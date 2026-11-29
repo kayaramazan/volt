@@ -32,7 +32,6 @@ import { ExportCollectionModal } from '@/components/modals/ExportCollectionModal
 import { GlobalSearchModal } from '@/components/modals/GlobalSearchModal';
 import { ResponseDiffModal } from '@/components/modals/ResponseDiffModal';
 import { WebSocketModal } from '@/components/modals/WebSocketModal';
-import { ChainModal } from '@/components/modals/ChainModal';
 import { CollectionMocksModal } from '@/components/modals/CollectionMocksModal';
 import { MockSettingsModal } from '@/components/modals/MockSettingsModal';
 import { PluginsModal } from '@/components/modals/PluginsModal';
@@ -204,7 +203,6 @@ export function App() {
       <GlobalSearchModal />
       <ResponseDiffModal />
       <WebSocketModal />
-      <ChainModal />
       <CollectionMocksModal />
       <MockSettingsModal />
       <PluginsModal />

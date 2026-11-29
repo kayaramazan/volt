@@ -7,6 +7,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
 import { useModals } from '@/stores/modals';
+import { useEffectiveTheme } from '@/stores/theme';
 import {
   LANGUAGES,
   generate,
@@ -23,6 +24,7 @@ import {
  */
 export function CodeGenModal() {
   const { current, close } = useModals();
+  const editorTheme = useEffectiveTheme();
   const isOpen = current.kind === 'codegen';
   const snapshot = current.kind === 'codegen' ? current.request : null;
   const title = current.kind === 'codegen' ? current.title : '';
@@ -86,7 +88,7 @@ export function CodeGenModal() {
             value={code}
             readOnly
             extensions={cmExtensionsFor(language)}
-            theme="dark"
+            theme={editorTheme}
             basicSetup={{
               lineNumbers: true,
               foldGutter: false,

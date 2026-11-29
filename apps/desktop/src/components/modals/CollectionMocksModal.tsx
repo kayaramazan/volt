@@ -20,7 +20,7 @@ import {
 } from '@/hooks/useData';
 import { useModals } from '@/stores/modals';
 import { useSelection } from '@/stores/selection';
-import { cn, rowId } from '@/lib/util';
+import { cn, methodColorClass, rowId } from '@/lib/util';
 
 const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 
@@ -283,8 +283,12 @@ export function CollectionMocksModal() {
                       <Select
                         value={selected.method}
                         onChange={(e) => patchSelected({ method: e.target.value })}
-                        options={METHODS.map((m) => ({ value: m, label: m === '*' ? '* (any)' : m }))}
-                        className="font-mono font-semibold"
+                        options={METHODS.map((m) => ({
+                          value: m,
+                          label: m === '*' ? '* (any)' : m,
+                          className: cn('font-mono font-semibold', methodColorClass(m)),
+                        }))}
+                        className={cn('font-mono font-semibold', methodColorClass(selected.method))}
                       />
                     </label>
                     <label className="text-xs text-text-muted">

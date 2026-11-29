@@ -21,7 +21,10 @@ interface SelectionState {
   sidebarOpen: boolean;
   /** Which sidebar pane is showing (persisted so it survives workspace switches). */
   sidebarTab: 'collections' | 'history';
+  /** What the main area shows: the request editor tabs or the chain board. */
+  mainView: 'requests' | 'chain';
 
+  setMainView: (view: 'requests' | 'chain') => void;
   setWorkspaceId: (id: string | null) => void;
   setSidebarTab: (tab: 'collections' | 'history') => void;
   /** Move the tab at `from` to index `to` (drag-and-drop reorder). */
@@ -54,7 +57,9 @@ export const useSelection = create<SelectionState>()(
       responsePanelOpen: true,
       sidebarOpen: true,
       sidebarTab: 'collections',
+      mainView: 'requests',
 
+      setMainView: (view) => set({ mainView: view }),
       setWorkspaceId: (id) => {
         // No-op when already selected — otherwise we'd close every tab for
         // nothing (e.g. global search picking a request in the current workspace).
@@ -88,7 +93,8 @@ export const useSelection = create<SelectionState>()(
         }
         const current = get().requestId;
         const tabs = get().openTabs;
-        const next: Partial<SelectionState> = { requestId: id };
+        // Opening a request always brings the editor back from the chain board.
+        const next: Partial<SelectionState> = { requestId: id, mainView: 'requests' };
         if (!tabs.includes(id)) next.openTabs = [...tabs, id];
         // Switching to a different request resets the focused example.
         if (current !== id) next.selectedExampleId = null;
@@ -99,6 +105,7 @@ export const useSelection = create<SelectionState>()(
         const next: Partial<SelectionState> = {
           requestId,
           selectedExampleId: exampleId,
+          mainView: 'requests',
         };
         if (!tabs.includes(requestId)) next.openTabs = [...tabs, requestId];
         set(next as SelectionState);
@@ -131,6 +138,7 @@ export const useSelection = create<SelectionState>()(
         responsePanelOpen: state.responsePanelOpen,
         sidebarOpen: state.sidebarOpen,
         sidebarTab: state.sidebarTab,
+        mainView: state.mainView,
       }),
     },
   ),

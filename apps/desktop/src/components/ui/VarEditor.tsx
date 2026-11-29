@@ -4,14 +4,12 @@
 // the variable was resolved from (globals / env / collection), or to the
 // active environment when the variable is unresolved (creates a new entry).
 
-import { useRef, useState } from 'react';
-import { Save, X, AlertCircle, CheckCircle2, Eye, EyeOff } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { X, AlertCircle, CheckCircle2, Eye, EyeOff, Loader2 } from 'lucide-react';
 
-import { Button } from './Button';
 import { Input } from './Input';
 import {
-  useCollections,
-  useEnvironments,
   useSetGlobal,
   useUpdateCollection,
   useUpdateEnvironment,
@@ -23,6 +21,16 @@ import {
 } from '@/lib/variables-context';
 import { isDynamicVariable, resolveDynamicVariable } from '@/lib/variables';
 import { cn } from '@/lib/util';
+import { voltApi } from '@/lib/volt-api';
+
+type VarRow = { key: string; value: string; secret?: boolean; enabled?: boolean };
+
+// Every popup save goes through this chain so two quick edits (e.g. var A,
+// then var B in the same environment) never race: each write re-reads the
+// scope's variable list after the previous write has landed.
+let saveChain: Promise<unknown> = Promise.resolve();
+
+const AUTOSAVE_DELAY_MS = 500;
 
 interface Props {
   name: string;
@@ -45,10 +53,15 @@ export function VarEditor({ name, onClose, className }: Props) {
   // generated per send and can't be edited — show a sample value instead.
   if (!info && isDynamicVariable(name)) {
     return (
-      <DynamicVarPreview name={name} onClose={onClose} className={className} />
+      <DynamicVarPreview key={name} name={name} onClose={onClose} className={className} />
     );
   }
-  return <VarEditorBody name={name} info={info} onClose={onClose} className={className} />;
+  // `key` matters: the popup stays mounted while the pointer moves from one
+  // {{var}} to the next, and without a remount the input would keep the first
+  // variable's value.
+  return (
+    <VarEditorBody key={name} name={name} info={info} onClose={onClose} className={className} />
+  );
 }
 
 function DynamicVarPreview({ name, onClose, className }: Props) {
@@ -111,43 +124,109 @@ function VarEditorBody({
   // Secret variables start masked (Postman parity); the eye toggles.
   const [reveal, setReveal] = useState(!info?.secret);
   const [error, setError] = useState<string | null>(null);
-  const [savedFlash, setSavedFlash] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const inputRef = useRef<HTMLInputElement>(null);
   const hasSelectedRef = useRef(false);
 
-  const { data: environments } = useEnvironments(ctx?.workspaceId ?? null);
-  const { data: collections } = useCollections(ctx?.workspaceId ?? null);
+  const qc = useQueryClient();
   const setGlobal = useSetGlobal();
   const updateEnv = useUpdateEnvironment();
   const updateCol = useUpdateCollection();
+  const workspaceId = ctx?.workspaceId ?? null;
 
-  async function persist() {
-    setError(null);
-    setIsSaving(true);
-    try {
-      if (target.scope === 'globals') {
-        await setGlobal.mutateAsync({ key: name, value });
-      } else if (target.scope === 'env' && target.scopeId) {
-        const env = environments?.find((e) => e.id === target.scopeId);
-        const current = (env?.variables ?? []) as Array<{ key: string; value: string; secret?: boolean }>;
-        const next = upsertVar(current, name, value);
-        await updateEnv.mutateAsync({ id: target.scopeId, variables: next });
-      } else if (target.scope === 'collection' && target.scopeId) {
-        const col = collections?.find((c) => c.id === target.scopeId);
-        const current = ((col as { variables?: Array<{ key: string; value: string; secret?: boolean }> })
-          ?.variables ?? []) as Array<{ key: string; value: string; secret?: boolean }>;
-        const next = upsertVar(current, name, value);
-        await updateCol.mutateAsync({ id: target.scopeId, variables: next });
-      }
-      setSavedFlash(true);
-      // Brief checkmark, then close.
-      setTimeout(() => onClose(), 400);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      setIsSaving(false);
+  const mountedRef = useRef(true);
+  const timerRef = useRef<number | null>(null);
+  const lastSavedRef = useRef(info?.value ?? '');
+  const valueRef = useRef(value);
+  valueRef.current = value;
+
+  async function write(v: string) {
+    if (target.scope === 'globals') {
+      await setGlobal.mutateAsync({ key: name, value: v });
+    } else if (target.scope === 'env' && target.scopeId && workspaceId) {
+      // Fresh read, not the render-time cache: a save that just landed may
+      // not have refetched yet, and writing a stale list would undo it.
+      const envs = await qc.fetchQuery({
+        queryKey: ['environments', workspaceId],
+        queryFn: () => voltApi['env:list']({ workspaceId }),
+        staleTime: 0,
+      });
+      const env = envs?.find((e) => e.id === target.scopeId);
+      const current = (env?.variables ?? []) as VarRow[];
+      await updateEnv.mutateAsync({ id: target.scopeId, variables: upsertVar(current, name, v) });
+    } else if (target.scope === 'collection' && target.scopeId && workspaceId) {
+      const cols = await qc.fetchQuery({
+        queryKey: ['collections', workspaceId],
+        queryFn: () => voltApi['collection:list']({ workspaceId }),
+        staleTime: 0,
+      });
+      const col = cols?.find((c) => c.id === target.scopeId);
+      const current = ((col as { variables?: VarRow[] } | undefined)?.variables ?? []) as VarRow[];
+      await updateCol.mutateAsync({ id: target.scopeId, variables: upsertVar(current, name, v) });
     }
   }
+
+  function save(v: string): Promise<void> {
+    if (v === lastSavedRef.current) return Promise.resolve();
+    lastSavedRef.current = v;
+    if (mountedRef.current) {
+      setError(null);
+      setStatus('saving');
+    }
+    const run = () => write(v);
+    const p = saveChain.then(run, run).then(
+      () => {
+        if (mountedRef.current && valueRef.current === v) setStatus('saved');
+      },
+      (e: unknown) => {
+        // Let the next keystroke retry the same value.
+        lastSavedRef.current = '\u0000unsaved';
+        if (mountedRef.current) {
+          setError(e instanceof Error ? e.message : String(e));
+          setStatus('idle');
+        }
+      },
+    );
+    saveChain = p;
+    return p;
+  }
+
+  // Latest `save` for the unmount flush below (its closure must see the
+  // current target/scope, not the first render's).
+  const saveRef = useRef(save);
+  saveRef.current = save;
+
+  function flush() {
+    if (timerRef.current != null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    return saveRef.current(valueRef.current);
+  }
+
+  function onValueChange(v: string) {
+    setValue(v);
+    setStatus('idle');
+    if (timerRef.current != null) clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      void saveRef.current(valueRef.current);
+    }, AUTOSAVE_DELAY_MS);
+  }
+
+  // The popup unmounts when the pointer leaves or moves to another variable;
+  // write any edit still waiting on the debounce instead of dropping it.
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (timerRef.current != null) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+        void saveRef.current(valueRef.current);
+      }
+    };
+  }, []);
 
   return (
     <div
@@ -193,7 +272,7 @@ function VarEditorBody({
         ref={inputRef}
         type={reveal ? 'text' : 'password'}
         value={value}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={(e) => onValueChange(e.target.value)}
         onFocus={() => {
           if (!hasSelectedRef.current) {
             hasSelectedRef.current = true;
@@ -201,11 +280,11 @@ function VarEditorBody({
           }
         }}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') {
+          if (e.key === 'Enter' || e.key === 'Escape') {
+            // Changes save automatically; both keys just write anything still
+            // pending and close.
             e.preventDefault();
-            persist();
-          } else if (e.key === 'Escape') {
-            e.preventDefault();
+            void flush();
             onClose();
           }
           // Don't let the parent input/editor see the keystrokes.
@@ -235,24 +314,27 @@ function VarEditorBody({
               {reveal ? <EyeOff size={11} /> : <Eye size={11} />}
             </button>
           )}
-          ⏎ to save · Esc to cancel
+          Saves automatically · ⏎ / Esc to close
         </span>
-        <Button
-          size="sm"
-          onClick={persist}
-          disabled={isSaving || savedFlash}
-          className="h-6 gap-1 px-2 text-[11px]"
+        <span
+          className={cn(
+            'flex items-center gap-1 text-[10px] transition-opacity',
+            status === 'idle' ? 'opacity-0' : 'opacity-100',
+            status === 'saved' ? 'text-success' : 'text-text-muted',
+          )}
+          aria-live="polite"
         >
-          {savedFlash ? (
+          {status === 'saving' && (
+            <>
+              <Loader2 size={11} className="animate-spin" /> Saving…
+            </>
+          )}
+          {status === 'saved' && (
             <>
               <CheckCircle2 size={11} /> Saved
             </>
-          ) : (
-            <>
-              <Save size={11} /> Save
-            </>
           )}
-        </Button>
+        </span>
       </div>
     </div>
   );

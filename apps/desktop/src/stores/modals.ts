@@ -21,7 +21,6 @@ type ModalKind =
   | { kind: 'global-search' }
   | { kind: 'response-diff'; leftId: string; rightId: string }
   | { kind: 'websocket' }
-  | { kind: 'chain'; chainId?: string }
   | { kind: 'collection-mocks'; collectionId: string }
   | { kind: 'mock-settings' }
   | { kind: 'plugins' }

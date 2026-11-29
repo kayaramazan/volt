@@ -11,6 +11,7 @@ import {
   XCircle,
 } from 'lucide-react';
 
+import { Select } from '@/components/ui/Select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
 import { CodeEditor } from '@/components/request/CodeEditor';
 import { useModals } from '@/stores/modals';
@@ -525,19 +526,17 @@ function BodyTab({ response, requestId }: { response: SendResponse; requestId: s
           {transformers.length > 0 && (
             <div className="flex items-center gap-1 rounded px-1 py-0.5 text-[10px] text-text-muted">
               <Puzzle size={11} className={transforming ? 'animate-pulse text-accent' : undefined} />
-              <select
+              <Select
+                variant="ghost"
                 value={transformerId}
                 onChange={(e) => runTransformer(e.target.value, formattedText)}
-                className="cursor-pointer appearance-none bg-transparent pr-1 text-[10px] text-text-muted outline-none hover:text-text"
+                options={[
+                  { value: '', label: 'Transform…' },
+                  ...transformers.map((t) => ({ value: t.id, label: t.name })),
+                ]}
+                className="h-5 px-1 text-[10px]"
                 title="Apply a plugin transformer to this response body"
-              >
-                <option value="">Transform…</option>
-                {transformers.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           )}
           {canSaveBody && (
