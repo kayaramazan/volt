@@ -13,6 +13,7 @@ import { useHotkey } from '@/hooks/useHotkey';
 import { useSyncEvents } from '@/hooks/useSyncEvents';
 import { useMenuEvents } from '@/hooks/useMenuEvents';
 import { useWidgetBridge } from '@/hooks/useWidgetBridge';
+import { useMcpChainBridge } from '@/hooks/useMcpChainBridge';
 
 // Modals
 import { NewWorkspaceModal } from '@/components/modals/NewWorkspaceModal';
@@ -82,6 +83,7 @@ export function App() {
   // Wire up sync event broadcasting → query invalidation
   useSyncEvents();
   useMenuEvents();
+  useMcpChainBridge();
   useWidgetBridge();
 
   // Global keyboard shortcuts

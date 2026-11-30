@@ -47,7 +47,7 @@ import {
   tidyLayout,
   wouldCreateCycle,
 } from '@/lib/chain/graph';
-import { cancelRun, createRunHandle, runChain, type RunHandle } from '@/lib/chain/runner';
+import { startChainRun, stopChainRun } from '@/lib/chain/execute';
 import {
   emptyBoard,
   type ChainBoard as Board,
@@ -68,9 +68,6 @@ import { ChainSwitcher } from './ChainSwitcher';
 
 const nodeTypes = { request: RequestNode };
 const edgeTypes = { chain: ChainEdgeView };
-
-/** Active run per chain — module level so Stop works after re-opening the board. */
-const activeRuns = new Map<string, RunHandle>();
 
 export function ChainBoard({ workspaceId }: { workspaceId: string }) {
   const chainId = useChain((s) => {
@@ -304,38 +301,9 @@ function ChainBoardInner({ workspaceId, chainId }: { workspaceId: string; chainI
   };
 
   // ── Run.
-  const setNodeRun = useChain((s) => s.setNodeRun);
   const clearRuns = useChain((s) => s.clearRuns);
-  const setRunning = useChain((s) => s.setRunning);
-  const setSummary = useChain((s) => s.setSummary);
-
-  const run = useCallback(async () => {
-    if (useChain.getState().running[chainId]) return;
-    const current = useChain.getState().chains[chainId]?.board;
-    if (!current?.nodes.length) return;
-    clearRuns(chainId);
-    setRunning(chainId, true);
-    const handle = createRunHandle();
-    activeRuns.set(chainId, handle);
-    const names = new Map([...requests.values()].map((r) => [r.id, r.name]));
-    try {
-      const s = await runChain(current, names, handle, (id, r) => setNodeRun(chainId, id, r));
-      setSummary(chainId, s);
-    } finally {
-      activeRuns.delete(chainId);
-      setRunning(chainId, false);
-      // Scripts / extract rules may have written env vars + globals, and
-      // every send recorded a history row.
-      qc.invalidateQueries({ queryKey: ['environments', workspaceId] });
-      qc.invalidateQueries({ queryKey: ['globals'] });
-      qc.invalidateQueries({ queryKey: ['history', workspaceId] });
-    }
-  }, [workspaceId, chainId, requests, clearRuns, setRunning, setNodeRun, setSummary, qc]);
-
-  const stop = () => {
-    const h = activeRuns.get(chainId);
-    if (h) void cancelRun(h);
-  };
+  const run = useCallback(() => startChainRun(chainId, qc), [chainId, qc]);
+  const stop = () => stopChainRun(chainId);
 
   useHotkey('mod+enter', () => void run(), { allowInInputs: true });
 

@@ -42,6 +42,7 @@ import { exportInsomnia } from '../export/insomnia';
 import { exportOpenAPI } from '../export/openapi';
 import { exportDocs } from '../export/docs';
 import { beginCapture, endCapture } from './capture';
+import { callChainOp } from './chain-bridge';
 
 export class ToolInputError extends Error {}
 
@@ -334,6 +335,59 @@ function renderNode(
 // ─────────────────────────────────────────────────────────
 // Tools
 // ─────────────────────────────────────────────────────────
+
+// ─────────────────────────────────────────────────────────
+// Request chains (state lives in the renderer, see ./chain-bridge.ts)
+// ─────────────────────────────────────────────────────────
+
+/** Chain / step / connection ids are short renderer ids (`chain-…`), not UUIDs. */
+const chainIdSchema = z.string().min(1).max(64);
+const CHAIN_RUN_TIMEOUT_MS = 15 * 60_000;
+
+const Extracts = z
+  .array(z.object({ path: z.string().trim().min(1).max(500), variable: z.string().trim().min(1).max(200) }))
+  .max(50);
+const ExtractsJson = {
+  type: 'array',
+  description:
+    'Copy values out of the JSON response into global variables for later steps. ' +
+    'path is dot/bracket notation into the body, e.g. "data.items[0].id"; variable is the global name (use as {{name}}).',
+  items: {
+    type: 'object',
+    properties: { path: { type: 'string' }, variable: { type: 'string' } },
+    required: ['path', 'variable'],
+  },
+};
+
+interface ChainView {
+  workspaceId: string;
+  steps: Array<{ requestId: string } & Json>;
+  [k: string]: unknown;
+}
+
+function requireChainRequests(requestIds: string[], workspaceId: string) {
+  for (const rid of new Set(requestIds)) {
+    const r = requireRequest(rid);
+    if (r.workspaceId !== workspaceId) {
+      throw new ToolInputError(`Request ${rid} belongs to another workspace than the chain`);
+    }
+  }
+}
+
+/** Steps only carry request ids; add what the request is. */
+function withRequestInfo(chain: ChainView): Json {
+  return {
+    ...chain,
+    steps: chain.steps.map((s) => {
+      const r = getRequest(s.requestId);
+      const request =
+        r && !r.deletedAt
+          ? { name: r.name, method: r.method, url: r.url }
+          : { missing: true, note: 'This request was deleted; the step will fail until it is changed or removed' };
+      return { ...s, request };
+    }),
+  };
+}
 
 export const MCP_TOOLS: ToolDef[] = [
   {
@@ -924,6 +978,331 @@ export const MCP_TOOLS: ToolDef[] = [
       changed(a.workspaceId, 'environment');
       return { workspaceId: a.workspaceId, activeEnvironmentId: a.environmentId };
     },
+  },
+  // ───────────────────────── Request chains ─────────────────────────
+  {
+    name: 'list_chains',
+    title: 'List request chains',
+    description:
+      'List the saved request chains of a workspace. A chain is a graph of saved requests run in order; ' +
+      'a step runs only after the steps it is connected after have succeeded, and values can be passed on ' +
+      'via extract rules ({{variable}} in later requests).',
+    inputSchema: { type: 'object', properties: { workspaceId: { type: 'string' } }, required: ['workspaceId'] },
+    annotations: { readOnlyHint: true },
+    run: async (args) => {
+      const a = parse(z.object({ workspaceId: id }), args);
+      requireWorkspace(a.workspaceId);
+      return callChainOp('list', a);
+    },
+  },
+  {
+    name: 'get_chain',
+    title: 'Get request chain',
+    description:
+      'Return a chain: settings, steps in execution order (request name/method/url, runsAfter, extract rules), ' +
+      'connections and the last run result of each step (status, failed stage, HTTP status, tests, extracted values).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        chainId: { type: 'string' },
+        bodyMaxChars: {
+          type: 'integer',
+          default: 0,
+          description: 'Include up to this many characters of each step\'s last response body (0 = none)',
+        },
+      },
+      required: ['chainId'],
+    },
+    annotations: { readOnlyHint: true },
+    run: async (args) => {
+      const a = parse(z.object({ chainId: chainIdSchema, bodyMaxChars: z.number().int().min(0).max(100_000).default(0) }), args);
+      return withRequestInfo(await callChainOp<ChainView>('get', a));
+    },
+  },
+  {
+    name: 'create_chain',
+    title: 'Create request chain',
+    description:
+      'Create a chain from saved requests in one call. Steps run in the given order: when no step sets dependsOn, ' +
+      'each step runs after the previous one. For branching, give dependsOn (indexes of earlier steps) on the steps instead. ' +
+      'Use extracts to pass response values on, e.g. {path:"data.token", variable:"token"} makes {{token}} available to later steps. ' +
+      'Does not switch the board the user is looking at unless open=true.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspaceId: { type: 'string' },
+        name: { type: 'string', description: 'Defaults to "Chain N"' },
+        steps: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              requestId: { type: 'string', description: 'Saved request id (same workspace)' },
+              extracts: ExtractsJson,
+              dependsOn: {
+                type: 'array',
+                items: { type: 'integer' },
+                description: '0-based indexes of earlier steps this one runs after',
+              },
+            },
+            required: ['requestId'],
+          },
+        },
+        stopOnFailure: { type: 'boolean', default: true, description: 'Stop the whole run at the first failure' },
+        failOnHttpError: { type: 'boolean', default: true, description: 'Treat HTTP 4xx/5xx as a failure' },
+        open: { type: 'boolean', default: false, description: 'Show the new chain on the board in the Volt window' },
+      },
+      required: ['workspaceId'],
+    },
+    run: async (args) => {
+      const a = parse(
+        z.object({
+          workspaceId: id,
+          name: z.string().trim().min(1).max(80).optional(),
+          steps: z
+            .array(
+              z.object({
+                requestId: id,
+                extracts: Extracts.optional(),
+                dependsOn: z.array(z.number().int().min(0)).optional(),
+              }),
+            )
+            .max(200)
+            .default([]),
+          stopOnFailure: z.boolean().optional(),
+          failOnHttpError: z.boolean().optional(),
+          open: z.boolean().default(false),
+        }),
+        args,
+      );
+      requireWorkspace(a.workspaceId);
+      requireChainRequests(a.steps.map((s) => s.requestId), a.workspaceId);
+      return withRequestInfo(await callChainOp<ChainView>('create', a));
+    },
+  },
+  {
+    name: 'update_chain',
+    title: 'Update request chain',
+    description: 'Rename a chain, change its run settings, or tidy its board layout.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        chainId: { type: 'string' },
+        name: { type: 'string' },
+        stopOnFailure: { type: 'boolean' },
+        failOnHttpError: { type: 'boolean' },
+        tidy: { type: 'boolean', description: 'Re-arrange the steps left to right' },
+      },
+      required: ['chainId'],
+    },
+    run: async (args) => {
+      const a = parse(
+        z.object({
+          chainId: chainIdSchema,
+          name: z.string().trim().min(1).max(80).optional(),
+          stopOnFailure: z.boolean().optional(),
+          failOnHttpError: z.boolean().optional(),
+          tidy: z.boolean().optional(),
+        }),
+        args,
+      );
+      return withRequestInfo(await callChainOp<ChainView>('update', a));
+    },
+  },
+  {
+    name: 'delete_chain',
+    title: 'Delete request chain',
+    description: 'Delete a saved chain. The requests in it are not touched.',
+    inputSchema: { type: 'object', properties: { chainId: { type: 'string' } }, required: ['chainId'] },
+    annotations: { destructiveHint: true },
+    run: async (args) => callChainOp('delete', parse(z.object({ chainId: chainIdSchema }), args)),
+  },
+  {
+    name: 'duplicate_chain',
+    title: 'Duplicate request chain',
+    description: 'Copy a chain (steps, connections, extract rules) under a new name.',
+    inputSchema: {
+      type: 'object',
+      properties: { chainId: { type: 'string' }, name: { type: 'string', description: 'Defaults to "<name> copy"' } },
+      required: ['chainId'],
+    },
+    run: async (args) => {
+      const a = parse(z.object({ chainId: chainIdSchema, name: z.string().trim().min(1).max(80).optional() }), args);
+      return withRequestInfo(await callChainOp<ChainView>('duplicate', a));
+    },
+  },
+  {
+    name: 'add_chain_step',
+    title: 'Add step to chain',
+    description:
+      'Add a saved request as a step. By default it runs after the current last step; pass after=[stepIds] to ' +
+      'run it after specific steps (several = waits for all of them), or after=[] for an unconnected step.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        chainId: { type: 'string' },
+        requestId: { type: 'string', description: 'Saved request id (same workspace as the chain)' },
+        after: { type: 'array', items: { type: 'string' }, description: 'Step ids this step runs after' },
+        extracts: ExtractsJson,
+      },
+      required: ['chainId', 'requestId'],
+    },
+    run: async (args) => {
+      const a = parse(
+        z.object({
+          chainId: chainIdSchema,
+          requestId: id,
+          after: z.array(chainIdSchema).max(50).optional(),
+          extracts: Extracts.optional(),
+        }),
+        args,
+      );
+      const chain = await callChainOp<ChainView>('get', { chainId: a.chainId });
+      requireChainRequests([a.requestId], chain.workspaceId);
+      const r = await callChainOp<{ stepId: string; chain: ChainView }>('addStep', a);
+      return { stepId: r.stepId, chain: withRequestInfo(r.chain) };
+    },
+  },
+  {
+    name: 'update_chain_step',
+    title: 'Update chain step',
+    description:
+      'Change a step: point it at another saved request and/or replace its extract rules (extracts=[] removes them).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        chainId: { type: 'string' },
+        stepId: { type: 'string' },
+        requestId: { type: 'string' },
+        extracts: ExtractsJson,
+      },
+      required: ['chainId', 'stepId'],
+    },
+    run: async (args) => {
+      const a = parse(
+        z.object({ chainId: chainIdSchema, stepId: chainIdSchema, requestId: id.optional(), extracts: Extracts.optional() }),
+        args,
+      );
+      if (a.requestId) {
+        const chain = await callChainOp<ChainView>('get', { chainId: a.chainId });
+        requireChainRequests([a.requestId], chain.workspaceId);
+      }
+      return withRequestInfo(await callChainOp<ChainView>('updateStep', a));
+    },
+  },
+  {
+    name: 'remove_chain_step',
+    title: 'Remove chain step',
+    description:
+      'Remove a step from a chain. By default the steps before it are reconnected to the steps after it so the flow stays intact.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        chainId: { type: 'string' },
+        stepId: { type: 'string' },
+        reconnect: { type: 'boolean', default: true },
+      },
+      required: ['chainId', 'stepId'],
+    },
+    run: async (args) => {
+      const a = parse(
+        z.object({ chainId: chainIdSchema, stepId: chainIdSchema, reconnect: z.boolean().default(true) }),
+        args,
+      );
+      return withRequestInfo(await callChainOp<ChainView>('removeStep', a));
+    },
+  },
+  {
+    name: 'connect_chain_steps',
+    title: 'Connect chain steps',
+    description: 'Make step `to` run after step `from` (only if `from` succeeds). Connections that would form a cycle are rejected.',
+    inputSchema: {
+      type: 'object',
+      properties: { chainId: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' } },
+      required: ['chainId', 'from', 'to'],
+    },
+    run: async (args) => {
+      const a = parse(z.object({ chainId: chainIdSchema, from: chainIdSchema, to: chainIdSchema }), args);
+      return withRequestInfo(await callChainOp<ChainView>('connect', a));
+    },
+  },
+  {
+    name: 'disconnect_chain_steps',
+    title: 'Disconnect chain steps',
+    description: 'Remove a connection, given either its connectionId or the from/to step ids.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        chainId: { type: 'string' },
+        connectionId: { type: 'string' },
+        from: { type: 'string' },
+        to: { type: 'string' },
+      },
+      required: ['chainId'],
+    },
+    run: async (args) => {
+      const a = parse(
+        z
+          .object({
+            chainId: chainIdSchema,
+            connectionId: chainIdSchema.optional(),
+            from: chainIdSchema.optional(),
+            to: chainIdSchema.optional(),
+          })
+          .refine((x) => x.connectionId || (x.from && x.to), { message: 'give connectionId or both from and to' }),
+        args,
+      );
+      return withRequestInfo(await callChainOp<ChainView>('disconnect', a));
+    },
+  },
+  {
+    name: 'run_chain',
+    title: 'Run request chain',
+    description:
+      'Run a chain and wait for it to finish (same as the board\'s Run button: active environment, auth, scripts, tests, ' +
+      'extract rules → globals). Returns a summary plus, per step in order: status (success/failed/skipped), the stage it ' +
+      'failed at (Resolve, Pre-script, Request, Post-script, Tests, Extract) with the reason, HTTP status, timing, test ' +
+      'failures, extracted values and the start of the response body. The run shows live on the board if it is open.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        chainId: { type: 'string' },
+        bodyMaxChars: {
+          type: 'integer',
+          default: 2000,
+          description: 'Characters of each response body to return (0 = none)',
+        },
+        open: { type: 'boolean', default: false, description: 'Show the chain on the board while it runs' },
+      },
+      required: ['chainId'],
+    },
+    annotations: { openWorldHint: true },
+    run: async (args) => {
+      const a = parse(
+        z.object({
+          chainId: chainIdSchema,
+          bodyMaxChars: z.number().int().min(0).max(100_000).default(2000),
+          open: z.boolean().default(false),
+        }),
+        args,
+      );
+      const r = await callChainOp<{ summary: Json; chain: ChainView }>('run', a, CHAIN_RUN_TIMEOUT_MS);
+      return { summary: r.summary, chain: withRequestInfo(r.chain) };
+    },
+  },
+  {
+    name: 'stop_chain',
+    title: 'Stop request chain',
+    description: 'Stop a running chain. The request in flight is cancelled and the remaining steps are skipped.',
+    inputSchema: { type: 'object', properties: { chainId: { type: 'string' } }, required: ['chainId'] },
+    run: async (args) => callChainOp('stop', parse(z.object({ chainId: chainIdSchema }), args)),
+  },
+  {
+    name: 'open_chain',
+    title: 'Open request chain',
+    description: 'Show a chain on the board in the Volt window (switches workspace if needed).',
+    inputSchema: { type: 'object', properties: { chainId: { type: 'string' } }, required: ['chainId'] },
+    run: async (args) => callChainOp('open', parse(z.object({ chainId: chainIdSchema }), args)),
   },
 ];
 

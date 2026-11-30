@@ -66,6 +66,7 @@ import {
   scheduleSnapshot,
   setWidgetFavorite,
 } from '../core/widget/bridge';
+import { completeChainCall } from '../core/mcp/chain-bridge';
 import { wsClose, wsOpen, wsSend } from '../core/http/ws';
 import {
   invokeUnary,
@@ -924,6 +925,16 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
     case 'widget:runResult': {
       const { runId, ok, error } = input as { runId: string; ok: boolean; error?: string };
       completeWidgetRun(runId, { ok, error });
+      return { ok: true };
+    }
+    case 'mcp:chainResult': {
+      const { callId, ok, result, error } = input as {
+        callId: string;
+        ok: boolean;
+        result?: unknown;
+        error?: string;
+      };
+      completeChainCall(callId, ok, result, error);
       return { ok: true };
     }
 

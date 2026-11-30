@@ -1661,6 +1661,32 @@ export declare const WidgetRunResultContract: {
         ok: boolean;
     }>;
 };
+/** Renderer's reply to an MCP chain operation (electron/core/mcp/chain-bridge.ts). */
+export declare const McpChainResultContract: {
+    readonly input: z.ZodObject<{
+        callId: z.ZodString;
+        ok: z.ZodBoolean;
+        result: z.ZodOptional<z.ZodUnknown>;
+        error: z.ZodOptional<z.ZodString>;
+    }, "strip", z.ZodTypeAny, {
+        ok: boolean;
+        callId: string;
+        error?: string | undefined;
+        result?: unknown;
+    }, {
+        ok: boolean;
+        callId: string;
+        error?: string | undefined;
+        result?: unknown;
+    }>;
+    readonly output: z.ZodObject<{
+        ok: z.ZodBoolean;
+    }, "strip", z.ZodTypeAny, {
+        ok: boolean;
+    }, {
+        ok: boolean;
+    }>;
+};
 export declare const WorkspaceRenameContract: {
     readonly input: z.ZodObject<{
         id: z.ZodString;
@@ -13468,6 +13494,31 @@ export declare const IPC: {
             ok: boolean;
             runId: string;
             error?: string | undefined;
+        }>;
+        readonly output: z.ZodObject<{
+            ok: z.ZodBoolean;
+        }, "strip", z.ZodTypeAny, {
+            ok: boolean;
+        }, {
+            ok: boolean;
+        }>;
+    };
+    readonly 'mcp:chainResult': {
+        readonly input: z.ZodObject<{
+            callId: z.ZodString;
+            ok: z.ZodBoolean;
+            result: z.ZodOptional<z.ZodUnknown>;
+            error: z.ZodOptional<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            ok: boolean;
+            callId: string;
+            error?: string | undefined;
+            result?: unknown;
+        }, {
+            ok: boolean;
+            callId: string;
+            error?: string | undefined;
+            result?: unknown;
         }>;
         readonly output: z.ZodObject<{
             ok: z.ZodBoolean;
