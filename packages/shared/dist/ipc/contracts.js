@@ -6,8 +6,8 @@
 //
 // Naming convention: <domain>:<verb>  (e.g., "request:send", "collection:list")
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.HistoryClearContract = exports.HistoryGetContract = exports.HistoryListContract = exports.EnvGetActiveContract = exports.EnvSetActiveContract = exports.EnvDeleteContract = exports.EnvUpdateContract = exports.EnvCreateContract = exports.EnvListContract = exports.RequestDeleteContract = exports.RequestUpdateContract = exports.RequestCreateContract = exports.RequestGetContract = exports.RequestListContract = exports.CollectionExportContract = exports.CollectionDuplicateContract = exports.CollectionDeleteContract = exports.CollectionUpdateContract = exports.CollectionCreateContract = exports.CollectionListContract = exports.WorkspaceDeleteContract = exports.WorkspaceRenameContract = exports.WidgetRunResultContract = exports.WidgetReadyContract = exports.WidgetSetFavoriteContract = exports.WidgetFavoritesContract = exports.WorkspaceCreateContract = exports.WorkspaceListContract = exports.WsCloseContract = exports.WsSendContract = exports.WsOpenContract = exports.MockStopContract = exports.MockStartContract = exports.MockStatusContract = exports.McpClearActivityContract = exports.McpInfoContract = exports.McpStatusContract = exports.PluginsApplyTransformerContract = exports.PluginsOpenFolderContract = exports.PluginsReloadContract = exports.PluginsListContract = exports.GrpcStreamCloseContract = exports.GrpcStreamHalfCloseContract = exports.GrpcStreamSendContract = exports.GrpcOpenStreamContract = exports.GrpcInvokeContract = exports.GrpcLoadProtoContract = exports.ResponseSaveBodyContract = exports.RequestCancelContract = exports.RequestSendContract = void 0;
-exports.MainEvent = exports.DataChangedEvent = exports.ConflictDetectedEvent = exports.SyncStateChangedEvent = exports.IPC = exports.AutoHeadersSetContract = exports.AutoHeadersGetContract = exports.OAuthExchangeCodeContract = exports.OAuthGetAuthUrlContract = exports.OAuthEnsureTokenContract = exports.GlobalsDeleteContract = exports.GlobalsSetContract = exports.GlobalsListContract = exports.TeamAuditLogContract = exports.TeamBillingPortalContract = exports.TeamBillingCheckoutContract = exports.TeamBillingContract = exports.TeamAcceptInviteContract = exports.TeamInviteContract = exports.TeamCreateContract = exports.TeamListContract = exports.ReadFileTextContract = exports.ShowFilePickerContract = exports.OpenExternalContract = exports.AppInfoContract = exports.ImportSourceContract = exports.ConflictRestoreContract = exports.ConflictDismissContract = exports.ConflictListContract = exports.SyncForceContract = exports.SyncStatusContract = exports.AuthLogoutContract = exports.AuthRegisterContract = exports.AuthLoginContract = exports.AuthStatusContract = void 0;
+exports.HistoryGetContract = exports.HistoryListContract = exports.EnvGetActiveContract = exports.EnvSetActiveContract = exports.EnvDeleteContract = exports.EnvUpdateContract = exports.EnvCreateContract = exports.EnvListContract = exports.RequestDeleteContract = exports.RequestUpdateContract = exports.RequestCreateContract = exports.RequestGetContract = exports.RequestListContract = exports.CollectionExportContract = exports.CollectionDuplicateContract = exports.CollectionDeleteContract = exports.CollectionUpdateContract = exports.CollectionCreateContract = exports.CollectionListContract = exports.WorkspaceDeleteContract = exports.WorkspaceRenameContract = exports.McpChainResultContract = exports.WidgetRunResultContract = exports.WidgetReadyContract = exports.WidgetSetFavoriteContract = exports.WidgetFavoritesContract = exports.WorkspaceCreateContract = exports.WorkspaceListContract = exports.WsCloseContract = exports.WsSendContract = exports.WsOpenContract = exports.MockStopContract = exports.MockStartContract = exports.MockStatusContract = exports.McpClearActivityContract = exports.McpInfoContract = exports.McpStatusContract = exports.PluginsApplyTransformerContract = exports.PluginsOpenFolderContract = exports.PluginsReloadContract = exports.PluginsListContract = exports.GrpcStreamCloseContract = exports.GrpcStreamHalfCloseContract = exports.GrpcStreamSendContract = exports.GrpcOpenStreamContract = exports.GrpcInvokeContract = exports.GrpcLoadProtoContract = exports.ResponseSaveBodyContract = exports.RequestCancelContract = exports.RequestSendContract = void 0;
+exports.MainEvent = exports.DataChangedEvent = exports.ConflictDetectedEvent = exports.SyncStateChangedEvent = exports.IPC = exports.AutoHeadersSetContract = exports.AutoHeadersGetContract = exports.OAuthExchangeCodeContract = exports.OAuthGetAuthUrlContract = exports.OAuthEnsureTokenContract = exports.GlobalsDeleteContract = exports.GlobalsSetContract = exports.GlobalsListContract = exports.TeamAuditLogContract = exports.TeamBillingPortalContract = exports.TeamBillingCheckoutContract = exports.TeamBillingContract = exports.TeamAcceptInviteContract = exports.TeamInviteContract = exports.TeamCreateContract = exports.TeamListContract = exports.ReadFileTextContract = exports.ShowFilePickerContract = exports.OpenExternalContract = exports.AppInfoContract = exports.ImportSourceContract = exports.ConflictRestoreContract = exports.ConflictDismissContract = exports.ConflictListContract = exports.SyncForceContract = exports.SyncStatusContract = exports.AuthLogoutContract = exports.AuthRegisterContract = exports.AuthLoginContract = exports.AuthStatusContract = exports.HistoryClearContract = void 0;
 const zod_1 = require("zod");
 const index_1 = require("../index");
 const uuid = zod_1.z.string().uuid();
@@ -312,6 +312,16 @@ exports.WidgetReadyContract = {
 };
 exports.WidgetRunResultContract = {
     input: zod_1.z.object({ runId: zod_1.z.string().min(1).max(64), ok: zod_1.z.boolean(), error: zod_1.z.string().max(500).optional() }),
+    output: zod_1.z.object({ ok: zod_1.z.boolean() }),
+};
+/** Renderer's reply to an MCP chain operation (electron/core/mcp/chain-bridge.ts). */
+exports.McpChainResultContract = {
+    input: zod_1.z.object({
+        callId: zod_1.z.string().min(1).max(64),
+        ok: zod_1.z.boolean(),
+        result: zod_1.z.unknown().optional(),
+        error: zod_1.z.string().max(2000).optional(),
+    }),
     output: zod_1.z.object({ ok: zod_1.z.boolean() }),
 };
 exports.WorkspaceRenameContract = {
@@ -781,6 +791,7 @@ exports.IPC = {
     'widget:setFavorite': exports.WidgetSetFavoriteContract,
     'widget:ready': exports.WidgetReadyContract,
     'widget:runResult': exports.WidgetRunResultContract,
+    'mcp:chainResult': exports.McpChainResultContract,
     'globals:list': exports.GlobalsListContract,
     'globals:set': exports.GlobalsSetContract,
     'globals:delete': exports.GlobalsDeleteContract,

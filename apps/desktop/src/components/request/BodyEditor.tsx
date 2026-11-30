@@ -171,7 +171,8 @@ export function BodyEditor({ body, onChange }: Props) {
                 ) : null
               }
               renderRowExtra={(row, patch) => (
-                <select
+                <Select
+                  variant="ghost"
                   value={row.kind ?? 'text'}
                   onChange={(e) => {
                     const kind = e.target.value as 'text' | 'file';
@@ -179,12 +180,13 @@ export function BodyEditor({ body, onChange }: Props) {
                     // versa) — clear it when the kind flips.
                     patch(kind === row.kind ? { kind } : { kind, value: '' });
                   }}
-                  className="rounded border border-border bg-bg px-1 py-0.5 text-[10px] text-text-muted outline-none hover:text-text"
+                  options={[
+                    { value: 'text', label: 'Text' },
+                    { value: 'file', label: 'File' },
+                  ]}
+                  className="h-5 border border-border px-1 text-[10px]"
                   title="Send this field as text or as a file upload"
-                >
-                  <option value="text">Text</option>
-                  <option value="file">File</option>
-                </select>
+                />
               )}
             />
           </div>

@@ -361,6 +361,17 @@ export const WidgetRunResultContract = {
   output: z.object({ ok: z.boolean() }),
 } as const;
 
+/** Renderer's reply to an MCP chain operation (electron/core/mcp/chain-bridge.ts). */
+export const McpChainResultContract = {
+  input: z.object({
+    callId: z.string().min(1).max(64),
+    ok: z.boolean(),
+    result: z.unknown().optional(),
+    error: z.string().max(2000).optional(),
+  }),
+  output: z.object({ ok: z.boolean() }),
+} as const;
+
 export const WorkspaceRenameContract = {
   input: z.object({ id: uuid, name: z.string().min(1).max(120) }),
   output: Workspace,
@@ -903,6 +914,7 @@ export const IPC = {
   'widget:setFavorite': WidgetSetFavoriteContract,
   'widget:ready': WidgetReadyContract,
   'widget:runResult': WidgetRunResultContract,
+  'mcp:chainResult': McpChainResultContract,
 
   'globals:list': GlobalsListContract,
   'globals:set': GlobalsSetContract,

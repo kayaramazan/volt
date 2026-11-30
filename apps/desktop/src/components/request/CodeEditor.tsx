@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import CodeMirror from '@uiw/react-codemirror';
-import { EditorView } from '@codemirror/view';
+import CodeMirror, { Prec } from '@uiw/react-codemirror';
+import { EditorView, keymap } from '@codemirror/view';
 import { json } from '@codemirror/lang-json';
 import { xml } from '@codemirror/lang-xml';
 import { javascript } from '@codemirror/lang-javascript';
@@ -32,6 +32,12 @@ const langExt = {
   html: () => html(),
   text: () => null,
 } as const;
+
+// CodeMirror's default keymap binds Mod-Enter to insertBlankLine, so pressing
+// Cmd/Ctrl+Enter to send a request also added a newline to the body. Claim the
+// key here so the editor leaves the text alone. The event still bubbles to the
+// document-level `useHotkey('mod+enter')` listener that sends the request.
+const swallowModEnter = Prec.highest(keymap.of([{ key: 'Mod-Enter', run: () => true }]));
 
 interface VarPopup {
   name: string;
@@ -97,7 +103,9 @@ export function CodeEditor({
     // Array element type spans LanguageSupport | ViewPlugin | Extension —
     // CodeMirror accepts any of them but the TS inference picks the narrowest
     // pair. Widening to `unknown` keeps the JSX-prop typing happy.
-    const base: unknown[] = ext ? [ext, voltVarHighlight] : [voltVarHighlight];
+    const base: unknown[] = ext
+      ? [swallowModEnter, ext, voltVarHighlight]
+      : [swallowModEnter, voltVarHighlight];
     if (enableVarEditor) {
       base.push(
         EditorView.domEventHandlers({

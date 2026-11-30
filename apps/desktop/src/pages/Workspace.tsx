@@ -9,6 +9,7 @@ import { ResponseViewer } from '@/components/response/ResponseViewer';
 import { TabStrip } from '@/components/layout/TabStrip';
 import { EmptyState } from '@/components/layout/EmptyState';
 import { ConflictBanner } from '@/components/conflict/ConflictBanner';
+import { ChainBoard } from '@/components/chain/ChainBoard';
 import { useRequest, useRequests } from '@/hooks/useData';
 import { useSelection } from '@/stores/selection';
 import { useDrafts } from '@/stores/drafts';
@@ -23,7 +24,7 @@ interface Props {
  * vertically.
  */
 export function Workspace({ workspaceId }: Props) {
-  const { requestId, responsePanelOpen, sidebarOpen, setResponsePanelOpen, pruneTabs } =
+  const { requestId, responsePanelOpen, sidebarOpen, setResponsePanelOpen, pruneTabs, mainView } =
     useSelection();
   const setLastResponse = useDrafts((s) => s.setLastResponse);
   const lastResponses = useDrafts((s) => s.lastResponses);
@@ -65,26 +66,30 @@ export function Workspace({ workspaceId }: Props) {
         )}
 
         <Panel defaultSize={80} minSize={40}>
-          <div className="flex h-full flex-col bg-bg">
-            <TabStrip />
-            {requestId ? (
-              <EditorPane
-                requestId={requestId}
-                workspaceId={workspaceId}
-                responsePanelOpen={responsePanelOpen}
-                onResponse={(r) => {
-                  setLastResponse(requestId, r);
-                  setResponsePanelOpen(true);
-                  // Main just recorded a history row — refresh the History pane.
-                  qc.invalidateQueries({ queryKey: ['history', workspaceId] });
-                }}
-                response={response}
-                sending={sending}
-              />
-            ) : (
-              <EmptyState />
-            )}
-          </div>
+          {mainView === 'chain' ? (
+            <ChainBoard workspaceId={workspaceId} />
+          ) : (
+            <div className="flex h-full flex-col bg-bg">
+              <TabStrip />
+              {requestId ? (
+                <EditorPane
+                  requestId={requestId}
+                  workspaceId={workspaceId}
+                  responsePanelOpen={responsePanelOpen}
+                  onResponse={(r) => {
+                    setLastResponse(requestId, r);
+                    setResponsePanelOpen(true);
+                    // Main just recorded a history row — refresh the History pane.
+                    qc.invalidateQueries({ queryKey: ['history', workspaceId] });
+                  }}
+                  response={response}
+                  sending={sending}
+                />
+              ) : (
+                <EmptyState />
+              )}
+            </div>
+          )}
         </Panel>
       </PanelGroup>
     </div>

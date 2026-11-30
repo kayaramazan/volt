@@ -1,7 +1,7 @@
 // Pure helpers for {{variable}} handling in the renderer: the shared regex,
 // Postman-style dynamic variables ({{$guid}}, {{$timestamp}}, …), scope
 // precedence, and substitution. No React / CodeMirror imports so this can be
-// used from anywhere (RequestEditor, ChainModal, overlays, tests).
+// used from anywhere (RequestEditor, chain runner, overlays, tests).
 //
 // Scope precedence (Postman parity, highest wins):
 //   environment > collection (deepest first) > globals

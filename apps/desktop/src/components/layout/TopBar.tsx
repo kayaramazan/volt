@@ -11,6 +11,7 @@ import {
   Plus,
   Server,
   Settings2,
+  Workflow,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/Button';
@@ -34,7 +35,7 @@ import { useMcpInfo } from '@/components/modals/McpModal';
  */
 export function TopBar() {
   const { data: workspaces } = useWorkspaces();
-  const { workspaceId, setWorkspaceId } = useSelection();
+  const { workspaceId, setWorkspaceId, mainView, setMainView } = useSelection();
   const { data: environments } = useEnvironments(workspaceId);
   const { data: activeEnv } = useActiveEnv(workspaceId);
   const setActiveEnvM = useSetActiveEnv();
@@ -133,6 +134,18 @@ export function TopBar() {
       </div>
 
       <div className="flex items-center gap-2">
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={!workspaceId}
+          onClick={() => setMainView(mainView === 'chain' ? 'requests' : 'chain')}
+          title="Request chain board"
+          className={mainView === 'chain' ? 'bg-accent/15 text-accent hover:bg-accent/20 hover:text-accent' : undefined}
+        >
+          <Workflow size={13} />
+          <span className="text-xs">Chain</span>
+        </Button>
+
         <SyncIndicator status={syncStatus} loggedIn={authStatus?.loggedIn ?? false} />
         <MockIndicator />
         <McpIndicator />
@@ -185,7 +198,7 @@ function SyncIndicator({
   const pending = status?.pendingChanges ?? 0;
 
   const config = {
-    syncing: { icon: <RefreshCw size={12} className="animate-spin" />, label: 'Syncing…', cls: 'text-sky-400' },
+    syncing: { icon: <RefreshCw size={12} className="animate-spin" />, label: 'Syncing…', cls: 'text-info' },
     synced: { icon: <Cloud size={12} />, label: 'Synced', cls: 'text-success' },
     conflict: { icon: <AlertCircle size={12} />, label: 'Conflict', cls: 'text-warning' },
     error: { icon: <CloudOff size={12} />, label: 'Sync error', cls: 'text-error' },

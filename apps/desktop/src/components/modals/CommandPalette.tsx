@@ -5,6 +5,7 @@ import { Bot, Globe, Plug, Puzzle, Search, FileText, FolderPlus, Link2, Upload, 
 import { useRequests, useCollections, useSignOut } from '@/hooks/useData';
 import { useSelection } from '@/stores/selection';
 import { useModals } from '@/stores/modals';
+import { chainsOf, useChain } from '@/stores/chain';
 import { methodColorClass, cn } from '@/lib/util';
 
 import './command-palette.css';
@@ -12,9 +13,14 @@ import './command-palette.css';
 export function CommandPalette() {
   const { current, close, open } = useModals();
   const isOpen = current.kind === 'command-palette';
-  const { workspaceId, selectRequest } = useSelection();
+  const { workspaceId, selectRequest, setMainView } = useSelection();
   const { data: requests } = useRequests(workspaceId);
   const { data: collections } = useCollections(workspaceId);
+  const allChains = useChain((s) => s.chains);
+  const chains = useMemo(
+    () => (workspaceId ? chainsOf(allChains, workspaceId) : []),
+    [allChains, workspaceId],
+  );
   const [query, setQuery] = useState('');
   const signOut = useSignOut();
 
@@ -160,16 +166,48 @@ export function CommandPalette() {
             <span>WebSocket scratchpad…</span>
           </Command.Item>
           <Command.Item
-            value="chain runner request flow"
+            value="chain runner request flow board workflow"
             onSelect={() => {
               close();
-              open({ kind: 'chain' });
+              setMainView('chain');
             }}
             className="cmd-item"
           >
             <Link2 size={13} />
-            <span>Request chain…</span>
+            <span>Request chain board</span>
           </Command.Item>
+          <Command.Item
+            value="new request chain create board"
+            onSelect={() => {
+              close();
+              if (workspaceId) useChain.getState().createChain(workspaceId);
+              setMainView('chain');
+            }}
+            className="cmd-item"
+          >
+            <Link2 size={13} />
+            <span>New request chain</span>
+          </Command.Item>
+          {chains.map((c) => (
+            <Command.Item
+              key={c.id}
+              value={`open chain ${c.name} ${c.id}`}
+              onSelect={() => {
+                close();
+                useChain.getState().setActiveChain(c.workspaceId, c.id);
+                setMainView('chain');
+              }}
+              className="cmd-item"
+            >
+              <Link2 size={13} />
+              <span>
+                Open chain: <span className="font-medium">{c.name}</span>
+              </span>
+              <span className="ml-auto text-[10px] text-text-muted">
+                {c.board.nodes.length} request{c.board.nodes.length === 1 ? '' : 's'}
+              </span>
+            </Command.Item>
+          ))}
           <Command.Item
             value="globals view environment variables"
             onSelect={() => {

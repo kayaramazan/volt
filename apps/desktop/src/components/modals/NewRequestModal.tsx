@@ -234,7 +234,11 @@ export function NewRequestModal() {
                     <Select
                       value={method}
                       onChange={(e) => setMethod(e.target.value)}
-                      options={HTTP_METHODS.map((m) => ({ value: m, label: m }))}
+                      options={HTTP_METHODS.map((m) => ({
+                        value: m,
+                        label: m,
+                        className: cn('font-mono font-semibold', methodColorClass(m)),
+                      }))}
                       className={cn('font-mono font-semibold', methodColorClass(method))}
                     />
                   </div>

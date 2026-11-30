@@ -691,7 +691,7 @@ export function RequestEditor({ requestId, workspaceId, onResponse }: Props) {
         <Select
           value={activeRequest.method}
           onChange={(e) => patchActive({ method: e.target.value })}
-          options={METHODS.map((m) => ({ value: m, label: m }))}
+          options={METHODS.map((m) => ({ value: m, label: m, className: cn('font-mono font-semibold', methodColorClass(m)) }))}
           className={cn('w-24 font-mono font-semibold', methodColorClass(activeRequest.method))}
         />
         <HighlightedInput

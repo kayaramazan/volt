@@ -32,6 +32,9 @@ const SUPPORTED_PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const INSTRUCTIONS = `Volt is a local-first API client (like Postman). Data model: workspace → collections (folders nest via parentId) → requests. \
 Start with list_workspaces, then get_collection_tree (an overview with counts; open folders by collectionId) or search_requests to find a request by name/URL. Requests may use {{variables}} resolved from the active environment, collection variables and globals. \
 send_request runs a saved request exactly like the app's Send button (active environment, auth, scripts) and records it in history. \
+Request chains run several saved requests in order (a DAG: a step runs only after the steps it is connected after succeed); \
+build one in a single call with create_chain (steps + optional extracts that copy response values into {{variables}} for later steps), \
+then run_chain to execute it and see per step which stage failed and why. list_chains / get_chain inspect existing chains. \
 Changes appear in the open Volt window immediately.`;
 
 interface RuntimeState {

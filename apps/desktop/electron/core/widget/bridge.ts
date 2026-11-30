@@ -252,7 +252,7 @@ export function markRendererReady(sender: WebContents) {
   for (const w of waiters) w();
 }
 
-function whenRendererReady(): Promise<WebContents> {
+export function whenRendererReady(): Promise<WebContents> {
   if (rendererReady && !rendererReady.isDestroyed()) return Promise.resolve(rendererReady);
   getWindow(); // creates the window if it was closed (macOS keeps the app alive)
   return new Promise((resolve) => readyWaiters.push(() => resolve(rendererReady!)));

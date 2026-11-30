@@ -18,7 +18,7 @@ export function cn(...inputs: ClassValue[]): string {
 export function statusColorClass(status: number | null | undefined): string {
   if (status == null) return 'text-text-muted';
   if (status >= 200 && status < 300) return 'text-success';
-  if (status >= 300 && status < 400) return 'text-sky-400';
+  if (status >= 300 && status < 400) return 'text-info';
   if (status >= 400 && status < 500) return 'text-warning';
   if (status >= 500) return 'text-error';
   return 'text-text-muted';
@@ -34,9 +34,9 @@ export function methodColorClass(method: string): string {
     case 'POST':
       return 'text-warning';
     case 'PUT':
-      return 'text-sky-400';
+      return 'text-info';
     case 'PATCH':
-      return 'text-purple-400';
+      return 'text-violet';
     case 'DELETE':
       return 'text-error';
     case 'HEAD':
