@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -22,35 +22,56 @@ import {
   STAGES,
   type ChainNode,
   type ExtractRule,
+  type NodeOverrides,
   type NodeRun,
   type StageKey,
   type StageState,
 } from '@/lib/chain/types';
+import { nodeUrl } from '@/lib/send-saved';
 import type { RequestMeta } from './RequestNode';
+import { RequestDataSection } from './RequestDataSection';
+import { Collapsible, Section } from './inspector-ui';
 
 interface Props {
+  workspaceId: string;
   node: ChainNode;
   meta: RequestMeta | undefined;
   run: NodeRun | undefined;
   running: boolean;
   onChangeExtracts: (extracts: ExtractRule[]) => void;
+  onChangeOverrides: (overrides: NodeOverrides | undefined) => void;
   onDelete: () => void;
   onOpenRequest: () => void;
   onClose: () => void;
 }
 
 export function NodeInspector({
+  workspaceId,
   node,
   meta,
   run,
   running,
   onChangeExtracts,
+  onChangeOverrides,
   onDelete,
   onOpenRequest,
   onClose,
 }: Props) {
+  const [width, startResize] = useInspectorWidth();
+  const url = run?.sent?.url ?? (meta ? nodeUrl(meta.url, node.overrides) : undefined);
   return (
-    <aside className="flex h-full w-[380px] flex-shrink-0 flex-col border-l border-border bg-bg">
+    // `nokey`: keys typed in here (Backspace in an input) never reach React Flow.
+    <aside
+      className="nokey relative flex h-full flex-shrink-0 flex-col border-l border-border bg-bg"
+      style={{ width }}
+    >
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize panel"
+        onMouseDown={startResize}
+        className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize transition-colors hover:bg-accent/30"
+      />
       {/* Header */}
       <div className="flex items-start gap-2 border-b border-border px-4 py-3">
         <div className="min-w-0 flex-1">
@@ -69,9 +90,9 @@ export function NodeInspector({
           </div>
           <p
             className="mt-0.5 truncate font-mono text-[11px] text-text-muted"
-            title={run?.sent?.url ?? meta?.url}
+            title={url}
           >
-            {run?.sent?.url ?? meta?.url}
+            {url}
           </p>
         </div>
         <button
@@ -103,6 +124,17 @@ export function NodeInspector({
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <RunSection run={run} />
+        {meta && (
+          <RequestDataSection
+            key={node.requestId}
+            requestId={node.requestId}
+            workspaceId={workspaceId}
+            overrides={node.overrides}
+            onChangeOverrides={onChangeOverrides}
+            sent={run?.sentRequest}
+            disabled={running}
+          />
+        )}
         <ExtractSection
           extracts={node.extracts}
           run={run}
@@ -446,43 +478,52 @@ function ResponseSection({ run }: { run: NodeRun }) {
   );
 }
 
-// ─── Layout helpers ─────────────────────────────────────────
+// ─── Width ──────────────────────────────────────────────────
 
-function Section({
-  title,
-  aside,
-  children,
-}: {
-  title: string;
-  aside?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="border-b border-border px-4 py-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-          {title}
-        </h3>
-        {aside}
-      </div>
-      {children}
-    </section>
-  );
+const WIDTH_KEY = 'volt.chain.inspectorWidth';
+const MIN_WIDTH = 340;
+const MAX_WIDTH = 760;
+const DEFAULT_WIDTH = 380;
+
+const clampWidth = (w: number) =>
+  Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.min(w, window.innerWidth - 320)));
+
+function readWidth(): number {
+  try {
+    const n = Number(localStorage.getItem(WIDTH_KEY));
+    return n ? clampWidth(n) : DEFAULT_WIDTH;
+  } catch {
+    return DEFAULT_WIDTH;
+  }
 }
 
-function Collapsible({ title, children }: { title: string; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="mt-3">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-text-muted hover:text-text"
-      >
-        <ChevronRight size={11} className={cn('transition-transform', open && 'rotate-90')} />
-        {title}
-      </button>
-      {open && <div className="mt-1">{children}</div>}
-    </div>
-  );
+/** Drag the panel's left edge to resize; the width is remembered. */
+function useInspectorWidth(): [number, (e: React.MouseEvent) => void] {
+  const [width, setWidth] = useState(readWidth);
+  const widthRef = useRef(width);
+  widthRef.current = width;
+
+  const start = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = widthRef.current;
+    const onMove = (ev: MouseEvent) => setWidth(clampWidth(startW + startX - ev.clientX));
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      document.body.style.removeProperty('cursor');
+      document.body.style.removeProperty('user-select');
+      try {
+        localStorage.setItem(WIDTH_KEY, String(widthRef.current));
+      } catch {
+        /* not persisted */
+      }
+    };
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  }, []);
+
+  return [width, start];
 }

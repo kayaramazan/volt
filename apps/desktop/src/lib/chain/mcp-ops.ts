@@ -13,7 +13,13 @@ import { useSelection } from '@/stores/selection';
 
 import { startChainRun, stopChainRun } from './execute';
 import { NODE_HEIGHT, NODE_WIDTH, executionOrder, tidyLayout, wouldCreateCycle } from './graph';
-import { STAGES, type ChainBoard, type ChainNode, type NodeRun } from './types';
+import {
+  STAGES,
+  overriddenFields,
+  type ChainBoard,
+  type ChainNode,
+  type NodeRun,
+} from './types';
 
 export class ChainOpError extends Error {}
 
@@ -135,6 +141,10 @@ function describeChain(c: SavedChain, opts: { bodyMaxChars?: number } = {}) {
       requestId: n.requestId,
       runsAfter: parents.get(n.id) ?? [],
       extracts: n.extracts.map(({ path, variable }) => ({ path, variable })),
+      ...(overriddenFields(n.overrides).length && {
+        // Edited on the board for this chain only; the saved request has other values.
+        customizedForChain: overriddenFields(n.overrides),
+      }),
       ...(nodeRuns[n.id] && { lastRun: compactRun(nodeRuns[n.id]!, opts.bodyMaxChars ?? 0) }),
     })),
     connections: c.board.edges.map((e) => ({ id: e.id, from: e.source, to: e.target })),
@@ -276,7 +286,9 @@ export async function runChainOp(op: string, a: Args, qc: QueryClient): Promise<
             ? x
             : {
                 ...x,
-                ...(typeof a.requestId === 'string' && { requestId: a.requestId }),
+                // Chain-only data belongs to the old request, so it goes with it.
+                ...(typeof a.requestId === 'string' &&
+                  a.requestId !== x.requestId && { requestId: a.requestId, overrides: undefined }),
                 ...(Array.isArray(a.extracts) && { extracts: toRules(a.extracts as ExtractInput[]) }),
               },
         ),

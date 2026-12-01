@@ -261,6 +261,8 @@ exports.SuccessResponse = zod_1.z.object({
     // Output of pre/post-request scripts, if any ran.
     preScript: exports.ScriptOutput.optional(),
     postScript: exports.ScriptOutput.optional(),
+    // The request as dispatched (variables resolved, pre-request script applied).
+    sentRequest: exports.ResolvedRequest.optional(),
 });
 exports.ErrorResponse = zod_1.z.object({
     ok: zod_1.z.literal(false),
@@ -269,6 +271,8 @@ exports.ErrorResponse = zod_1.z.object({
     timing: exports.ResponseTiming.nullable(),
     preScript: exports.ScriptOutput.optional(),
     postScript: exports.ScriptOutput.optional(),
+    // Set when the request got as far as dispatch (see SuccessResponse).
+    sentRequest: exports.ResolvedRequest.optional(),
 });
 exports.SendRequestOutput = zod_1.z.discriminatedUnion('ok', [exports.SuccessResponse, exports.ErrorResponse]);
 // ─────────────────────────────────────────────────────────

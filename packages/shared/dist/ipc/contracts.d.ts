@@ -347,6 +347,154 @@ export declare const RequestSendContract: {
                 skipped?: boolean | undefined;
             }[] | undefined;
         }>>;
+        sentRequest: z.ZodOptional<z.ZodObject<{
+            method: z.ZodEnum<["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]>;
+            url: z.ZodString;
+            headers: z.ZodRecord<z.ZodString, z.ZodString>;
+            body: z.ZodUnion<[z.ZodObject<{
+                type: z.ZodLiteral<"none">;
+            }, "strip", z.ZodTypeAny, {
+                type: "none";
+            }, {
+                type: "none";
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"raw">;
+                content: z.ZodString;
+            }, "strip", z.ZodTypeAny, {
+                type: "raw";
+                content: string;
+            }, {
+                type: "raw";
+                content: string;
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"form">;
+                fields: z.ZodArray<z.ZodObject<{
+                    key: z.ZodString;
+                    kind: z.ZodEnum<["text", "file"]>;
+                    value: z.ZodString;
+                }, "strip", z.ZodTypeAny, {
+                    value: string;
+                    key: string;
+                    kind: "text" | "file";
+                }, {
+                    value: string;
+                    key: string;
+                    kind: "text" | "file";
+                }>, "many">;
+            }, "strip", z.ZodTypeAny, {
+                type: "form";
+                fields: {
+                    value: string;
+                    key: string;
+                    kind: "text" | "file";
+                }[];
+            }, {
+                type: "form";
+                fields: {
+                    value: string;
+                    key: string;
+                    kind: "text" | "file";
+                }[];
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"urlencoded">;
+                content: z.ZodString;
+            }, "strip", z.ZodTypeAny, {
+                type: "urlencoded";
+                content: string;
+            }, {
+                type: "urlencoded";
+                content: string;
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"binary">;
+                filePath: z.ZodString;
+            }, "strip", z.ZodTypeAny, {
+                type: "binary";
+                filePath: string;
+            }, {
+                type: "binary";
+                filePath: string;
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"graphql">;
+                query: z.ZodDefault<z.ZodString>;
+                variables: z.ZodDefault<z.ZodString>;
+                operationName: z.ZodOptional<z.ZodString>;
+            }, "strip", z.ZodTypeAny, {
+                query: string;
+                type: "graphql";
+                variables: string;
+                operationName?: string | undefined;
+            }, {
+                type: "graphql";
+                query?: string | undefined;
+                variables?: string | undefined;
+                operationName?: string | undefined;
+            }>]>;
+            timeoutMs: z.ZodDefault<z.ZodNumber>;
+            followRedirects: z.ZodDefault<z.ZodBoolean>;
+            ignoreTlsErrors: z.ZodDefault<z.ZodBoolean>;
+        }, "strip", z.ZodTypeAny, {
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            headers: Record<string, string>;
+            body: {
+                type: "none";
+            } | {
+                type: "raw";
+                content: string;
+            } | {
+                type: "form";
+                fields: {
+                    value: string;
+                    key: string;
+                    kind: "text" | "file";
+                }[];
+            } | {
+                type: "urlencoded";
+                content: string;
+            } | {
+                type: "binary";
+                filePath: string;
+            } | {
+                query: string;
+                type: "graphql";
+                variables: string;
+                operationName?: string | undefined;
+            };
+            url: string;
+            timeoutMs: number;
+            followRedirects: boolean;
+            ignoreTlsErrors: boolean;
+        }, {
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            headers: Record<string, string>;
+            body: {
+                type: "none";
+            } | {
+                type: "raw";
+                content: string;
+            } | {
+                type: "form";
+                fields: {
+                    value: string;
+                    key: string;
+                    kind: "text" | "file";
+                }[];
+            } | {
+                type: "urlencoded";
+                content: string;
+            } | {
+                type: "binary";
+                filePath: string;
+            } | {
+                type: "graphql";
+                query?: string | undefined;
+                variables?: string | undefined;
+                operationName?: string | undefined;
+            };
+            url: string;
+            timeoutMs?: number | undefined;
+            followRedirects?: boolean | undefined;
+            ignoreTlsErrors?: boolean | undefined;
+        }>>;
     }, "strip", z.ZodTypeAny, {
         headers: [string, string][];
         ok: true;
@@ -384,6 +532,38 @@ export declare const RequestSendContract: {
                 skipped?: boolean | undefined;
             }[] | undefined;
         } | undefined;
+        sentRequest?: {
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            headers: Record<string, string>;
+            body: {
+                type: "none";
+            } | {
+                type: "raw";
+                content: string;
+            } | {
+                type: "form";
+                fields: {
+                    value: string;
+                    key: string;
+                    kind: "text" | "file";
+                }[];
+            } | {
+                type: "urlencoded";
+                content: string;
+            } | {
+                type: "binary";
+                filePath: string;
+            } | {
+                query: string;
+                type: "graphql";
+                variables: string;
+                operationName?: string | undefined;
+            };
+            url: string;
+            timeoutMs: number;
+            followRedirects: boolean;
+            ignoreTlsErrors: boolean;
+        } | undefined;
     }, {
         headers: [string, string][];
         ok: true;
@@ -420,6 +600,38 @@ export declare const RequestSendContract: {
                 error?: string | null | undefined;
                 skipped?: boolean | undefined;
             }[] | undefined;
+        } | undefined;
+        sentRequest?: {
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            headers: Record<string, string>;
+            body: {
+                type: "none";
+            } | {
+                type: "raw";
+                content: string;
+            } | {
+                type: "form";
+                fields: {
+                    value: string;
+                    key: string;
+                    kind: "text" | "file";
+                }[];
+            } | {
+                type: "urlencoded";
+                content: string;
+            } | {
+                type: "binary";
+                filePath: string;
+            } | {
+                type: "graphql";
+                query?: string | undefined;
+                variables?: string | undefined;
+                operationName?: string | undefined;
+            };
+            url: string;
+            timeoutMs?: number | undefined;
+            followRedirects?: boolean | undefined;
+            ignoreTlsErrors?: boolean | undefined;
         } | undefined;
     }>, z.ZodObject<{
         ok: z.ZodLiteral<false>;
@@ -523,6 +735,154 @@ export declare const RequestSendContract: {
                 skipped?: boolean | undefined;
             }[] | undefined;
         }>>;
+        sentRequest: z.ZodOptional<z.ZodObject<{
+            method: z.ZodEnum<["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]>;
+            url: z.ZodString;
+            headers: z.ZodRecord<z.ZodString, z.ZodString>;
+            body: z.ZodUnion<[z.ZodObject<{
+                type: z.ZodLiteral<"none">;
+            }, "strip", z.ZodTypeAny, {
+                type: "none";
+            }, {
+                type: "none";
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"raw">;
+                content: z.ZodString;
+            }, "strip", z.ZodTypeAny, {
+                type: "raw";
+                content: string;
+            }, {
+                type: "raw";
+                content: string;
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"form">;
+                fields: z.ZodArray<z.ZodObject<{
+                    key: z.ZodString;
+                    kind: z.ZodEnum<["text", "file"]>;
+                    value: z.ZodString;
+                }, "strip", z.ZodTypeAny, {
+                    value: string;
+                    key: string;
+                    kind: "text" | "file";
+                }, {
+                    value: string;
+                    key: string;
+                    kind: "text" | "file";
+                }>, "many">;
+            }, "strip", z.ZodTypeAny, {
+                type: "form";
+                fields: {
+                    value: string;
+                    key: string;
+                    kind: "text" | "file";
+                }[];
+            }, {
+                type: "form";
+                fields: {
+                    value: string;
+                    key: string;
+                    kind: "text" | "file";
+                }[];
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"urlencoded">;
+                content: z.ZodString;
+            }, "strip", z.ZodTypeAny, {
+                type: "urlencoded";
+                content: string;
+            }, {
+                type: "urlencoded";
+                content: string;
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"binary">;
+                filePath: z.ZodString;
+            }, "strip", z.ZodTypeAny, {
+                type: "binary";
+                filePath: string;
+            }, {
+                type: "binary";
+                filePath: string;
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"graphql">;
+                query: z.ZodDefault<z.ZodString>;
+                variables: z.ZodDefault<z.ZodString>;
+                operationName: z.ZodOptional<z.ZodString>;
+            }, "strip", z.ZodTypeAny, {
+                query: string;
+                type: "graphql";
+                variables: string;
+                operationName?: string | undefined;
+            }, {
+                type: "graphql";
+                query?: string | undefined;
+                variables?: string | undefined;
+                operationName?: string | undefined;
+            }>]>;
+            timeoutMs: z.ZodDefault<z.ZodNumber>;
+            followRedirects: z.ZodDefault<z.ZodBoolean>;
+            ignoreTlsErrors: z.ZodDefault<z.ZodBoolean>;
+        }, "strip", z.ZodTypeAny, {
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            headers: Record<string, string>;
+            body: {
+                type: "none";
+            } | {
+                type: "raw";
+                content: string;
+            } | {
+                type: "form";
+                fields: {
+                    value: string;
+                    key: string;
+                    kind: "text" | "file";
+                }[];
+            } | {
+                type: "urlencoded";
+                content: string;
+            } | {
+                type: "binary";
+                filePath: string;
+            } | {
+                query: string;
+                type: "graphql";
+                variables: string;
+                operationName?: string | undefined;
+            };
+            url: string;
+            timeoutMs: number;
+            followRedirects: boolean;
+            ignoreTlsErrors: boolean;
+        }, {
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            headers: Record<string, string>;
+            body: {
+                type: "none";
+            } | {
+                type: "raw";
+                content: string;
+            } | {
+                type: "form";
+                fields: {
+                    value: string;
+                    key: string;
+                    kind: "text" | "file";
+                }[];
+            } | {
+                type: "urlencoded";
+                content: string;
+            } | {
+                type: "binary";
+                filePath: string;
+            } | {
+                type: "graphql";
+                query?: string | undefined;
+                variables?: string | undefined;
+                operationName?: string | undefined;
+            };
+            url: string;
+            timeoutMs?: number | undefined;
+            followRedirects?: boolean | undefined;
+            ignoreTlsErrors?: boolean | undefined;
+        }>>;
     }, "strip", z.ZodTypeAny, {
         ok: false;
         timing: {
@@ -555,6 +915,38 @@ export declare const RequestSendContract: {
                 skipped?: boolean | undefined;
             }[] | undefined;
         } | undefined;
+        sentRequest?: {
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            headers: Record<string, string>;
+            body: {
+                type: "none";
+            } | {
+                type: "raw";
+                content: string;
+            } | {
+                type: "form";
+                fields: {
+                    value: string;
+                    key: string;
+                    kind: "text" | "file";
+                }[];
+            } | {
+                type: "urlencoded";
+                content: string;
+            } | {
+                type: "binary";
+                filePath: string;
+            } | {
+                query: string;
+                type: "graphql";
+                variables: string;
+                operationName?: string | undefined;
+            };
+            url: string;
+            timeoutMs: number;
+            followRedirects: boolean;
+            ignoreTlsErrors: boolean;
+        } | undefined;
     }, {
         ok: false;
         timing: {
@@ -586,6 +978,38 @@ export declare const RequestSendContract: {
                 error?: string | null | undefined;
                 skipped?: boolean | undefined;
             }[] | undefined;
+        } | undefined;
+        sentRequest?: {
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            headers: Record<string, string>;
+            body: {
+                type: "none";
+            } | {
+                type: "raw";
+                content: string;
+            } | {
+                type: "form";
+                fields: {
+                    value: string;
+                    key: string;
+                    kind: "text" | "file";
+                }[];
+            } | {
+                type: "urlencoded";
+                content: string;
+            } | {
+                type: "binary";
+                filePath: string;
+            } | {
+                type: "graphql";
+                query?: string | undefined;
+                variables?: string | undefined;
+                operationName?: string | undefined;
+            };
+            url: string;
+            timeoutMs?: number | undefined;
+            followRedirects?: boolean | undefined;
+            ignoreTlsErrors?: boolean | undefined;
         } | undefined;
     }>]>;
 };
@@ -7378,6 +7802,154 @@ export declare const IPC: {
                     skipped?: boolean | undefined;
                 }[] | undefined;
             }>>;
+            sentRequest: z.ZodOptional<z.ZodObject<{
+                method: z.ZodEnum<["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]>;
+                url: z.ZodString;
+                headers: z.ZodRecord<z.ZodString, z.ZodString>;
+                body: z.ZodUnion<[z.ZodObject<{
+                    type: z.ZodLiteral<"none">;
+                }, "strip", z.ZodTypeAny, {
+                    type: "none";
+                }, {
+                    type: "none";
+                }>, z.ZodObject<{
+                    type: z.ZodLiteral<"raw">;
+                    content: z.ZodString;
+                }, "strip", z.ZodTypeAny, {
+                    type: "raw";
+                    content: string;
+                }, {
+                    type: "raw";
+                    content: string;
+                }>, z.ZodObject<{
+                    type: z.ZodLiteral<"form">;
+                    fields: z.ZodArray<z.ZodObject<{
+                        key: z.ZodString;
+                        kind: z.ZodEnum<["text", "file"]>;
+                        value: z.ZodString;
+                    }, "strip", z.ZodTypeAny, {
+                        value: string;
+                        key: string;
+                        kind: "text" | "file";
+                    }, {
+                        value: string;
+                        key: string;
+                        kind: "text" | "file";
+                    }>, "many">;
+                }, "strip", z.ZodTypeAny, {
+                    type: "form";
+                    fields: {
+                        value: string;
+                        key: string;
+                        kind: "text" | "file";
+                    }[];
+                }, {
+                    type: "form";
+                    fields: {
+                        value: string;
+                        key: string;
+                        kind: "text" | "file";
+                    }[];
+                }>, z.ZodObject<{
+                    type: z.ZodLiteral<"urlencoded">;
+                    content: z.ZodString;
+                }, "strip", z.ZodTypeAny, {
+                    type: "urlencoded";
+                    content: string;
+                }, {
+                    type: "urlencoded";
+                    content: string;
+                }>, z.ZodObject<{
+                    type: z.ZodLiteral<"binary">;
+                    filePath: z.ZodString;
+                }, "strip", z.ZodTypeAny, {
+                    type: "binary";
+                    filePath: string;
+                }, {
+                    type: "binary";
+                    filePath: string;
+                }>, z.ZodObject<{
+                    type: z.ZodLiteral<"graphql">;
+                    query: z.ZodDefault<z.ZodString>;
+                    variables: z.ZodDefault<z.ZodString>;
+                    operationName: z.ZodOptional<z.ZodString>;
+                }, "strip", z.ZodTypeAny, {
+                    query: string;
+                    type: "graphql";
+                    variables: string;
+                    operationName?: string | undefined;
+                }, {
+                    type: "graphql";
+                    query?: string | undefined;
+                    variables?: string | undefined;
+                    operationName?: string | undefined;
+                }>]>;
+                timeoutMs: z.ZodDefault<z.ZodNumber>;
+                followRedirects: z.ZodDefault<z.ZodBoolean>;
+                ignoreTlsErrors: z.ZodDefault<z.ZodBoolean>;
+            }, "strip", z.ZodTypeAny, {
+                method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+                headers: Record<string, string>;
+                body: {
+                    type: "none";
+                } | {
+                    type: "raw";
+                    content: string;
+                } | {
+                    type: "form";
+                    fields: {
+                        value: string;
+                        key: string;
+                        kind: "text" | "file";
+                    }[];
+                } | {
+                    type: "urlencoded";
+                    content: string;
+                } | {
+                    type: "binary";
+                    filePath: string;
+                } | {
+                    query: string;
+                    type: "graphql";
+                    variables: string;
+                    operationName?: string | undefined;
+                };
+                url: string;
+                timeoutMs: number;
+                followRedirects: boolean;
+                ignoreTlsErrors: boolean;
+            }, {
+                method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+                headers: Record<string, string>;
+                body: {
+                    type: "none";
+                } | {
+                    type: "raw";
+                    content: string;
+                } | {
+                    type: "form";
+                    fields: {
+                        value: string;
+                        key: string;
+                        kind: "text" | "file";
+                    }[];
+                } | {
+                    type: "urlencoded";
+                    content: string;
+                } | {
+                    type: "binary";
+                    filePath: string;
+                } | {
+                    type: "graphql";
+                    query?: string | undefined;
+                    variables?: string | undefined;
+                    operationName?: string | undefined;
+                };
+                url: string;
+                timeoutMs?: number | undefined;
+                followRedirects?: boolean | undefined;
+                ignoreTlsErrors?: boolean | undefined;
+            }>>;
         }, "strip", z.ZodTypeAny, {
             headers: [string, string][];
             ok: true;
@@ -7415,6 +7987,38 @@ export declare const IPC: {
                     skipped?: boolean | undefined;
                 }[] | undefined;
             } | undefined;
+            sentRequest?: {
+                method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+                headers: Record<string, string>;
+                body: {
+                    type: "none";
+                } | {
+                    type: "raw";
+                    content: string;
+                } | {
+                    type: "form";
+                    fields: {
+                        value: string;
+                        key: string;
+                        kind: "text" | "file";
+                    }[];
+                } | {
+                    type: "urlencoded";
+                    content: string;
+                } | {
+                    type: "binary";
+                    filePath: string;
+                } | {
+                    query: string;
+                    type: "graphql";
+                    variables: string;
+                    operationName?: string | undefined;
+                };
+                url: string;
+                timeoutMs: number;
+                followRedirects: boolean;
+                ignoreTlsErrors: boolean;
+            } | undefined;
         }, {
             headers: [string, string][];
             ok: true;
@@ -7451,6 +8055,38 @@ export declare const IPC: {
                     error?: string | null | undefined;
                     skipped?: boolean | undefined;
                 }[] | undefined;
+            } | undefined;
+            sentRequest?: {
+                method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+                headers: Record<string, string>;
+                body: {
+                    type: "none";
+                } | {
+                    type: "raw";
+                    content: string;
+                } | {
+                    type: "form";
+                    fields: {
+                        value: string;
+                        key: string;
+                        kind: "text" | "file";
+                    }[];
+                } | {
+                    type: "urlencoded";
+                    content: string;
+                } | {
+                    type: "binary";
+                    filePath: string;
+                } | {
+                    type: "graphql";
+                    query?: string | undefined;
+                    variables?: string | undefined;
+                    operationName?: string | undefined;
+                };
+                url: string;
+                timeoutMs?: number | undefined;
+                followRedirects?: boolean | undefined;
+                ignoreTlsErrors?: boolean | undefined;
             } | undefined;
         }>, z.ZodObject<{
             ok: z.ZodLiteral<false>;
@@ -7554,6 +8190,154 @@ export declare const IPC: {
                     skipped?: boolean | undefined;
                 }[] | undefined;
             }>>;
+            sentRequest: z.ZodOptional<z.ZodObject<{
+                method: z.ZodEnum<["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]>;
+                url: z.ZodString;
+                headers: z.ZodRecord<z.ZodString, z.ZodString>;
+                body: z.ZodUnion<[z.ZodObject<{
+                    type: z.ZodLiteral<"none">;
+                }, "strip", z.ZodTypeAny, {
+                    type: "none";
+                }, {
+                    type: "none";
+                }>, z.ZodObject<{
+                    type: z.ZodLiteral<"raw">;
+                    content: z.ZodString;
+                }, "strip", z.ZodTypeAny, {
+                    type: "raw";
+                    content: string;
+                }, {
+                    type: "raw";
+                    content: string;
+                }>, z.ZodObject<{
+                    type: z.ZodLiteral<"form">;
+                    fields: z.ZodArray<z.ZodObject<{
+                        key: z.ZodString;
+                        kind: z.ZodEnum<["text", "file"]>;
+                        value: z.ZodString;
+                    }, "strip", z.ZodTypeAny, {
+                        value: string;
+                        key: string;
+                        kind: "text" | "file";
+                    }, {
+                        value: string;
+                        key: string;
+                        kind: "text" | "file";
+                    }>, "many">;
+                }, "strip", z.ZodTypeAny, {
+                    type: "form";
+                    fields: {
+                        value: string;
+                        key: string;
+                        kind: "text" | "file";
+                    }[];
+                }, {
+                    type: "form";
+                    fields: {
+                        value: string;
+                        key: string;
+                        kind: "text" | "file";
+                    }[];
+                }>, z.ZodObject<{
+                    type: z.ZodLiteral<"urlencoded">;
+                    content: z.ZodString;
+                }, "strip", z.ZodTypeAny, {
+                    type: "urlencoded";
+                    content: string;
+                }, {
+                    type: "urlencoded";
+                    content: string;
+                }>, z.ZodObject<{
+                    type: z.ZodLiteral<"binary">;
+                    filePath: z.ZodString;
+                }, "strip", z.ZodTypeAny, {
+                    type: "binary";
+                    filePath: string;
+                }, {
+                    type: "binary";
+                    filePath: string;
+                }>, z.ZodObject<{
+                    type: z.ZodLiteral<"graphql">;
+                    query: z.ZodDefault<z.ZodString>;
+                    variables: z.ZodDefault<z.ZodString>;
+                    operationName: z.ZodOptional<z.ZodString>;
+                }, "strip", z.ZodTypeAny, {
+                    query: string;
+                    type: "graphql";
+                    variables: string;
+                    operationName?: string | undefined;
+                }, {
+                    type: "graphql";
+                    query?: string | undefined;
+                    variables?: string | undefined;
+                    operationName?: string | undefined;
+                }>]>;
+                timeoutMs: z.ZodDefault<z.ZodNumber>;
+                followRedirects: z.ZodDefault<z.ZodBoolean>;
+                ignoreTlsErrors: z.ZodDefault<z.ZodBoolean>;
+            }, "strip", z.ZodTypeAny, {
+                method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+                headers: Record<string, string>;
+                body: {
+                    type: "none";
+                } | {
+                    type: "raw";
+                    content: string;
+                } | {
+                    type: "form";
+                    fields: {
+                        value: string;
+                        key: string;
+                        kind: "text" | "file";
+                    }[];
+                } | {
+                    type: "urlencoded";
+                    content: string;
+                } | {
+                    type: "binary";
+                    filePath: string;
+                } | {
+                    query: string;
+                    type: "graphql";
+                    variables: string;
+                    operationName?: string | undefined;
+                };
+                url: string;
+                timeoutMs: number;
+                followRedirects: boolean;
+                ignoreTlsErrors: boolean;
+            }, {
+                method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+                headers: Record<string, string>;
+                body: {
+                    type: "none";
+                } | {
+                    type: "raw";
+                    content: string;
+                } | {
+                    type: "form";
+                    fields: {
+                        value: string;
+                        key: string;
+                        kind: "text" | "file";
+                    }[];
+                } | {
+                    type: "urlencoded";
+                    content: string;
+                } | {
+                    type: "binary";
+                    filePath: string;
+                } | {
+                    type: "graphql";
+                    query?: string | undefined;
+                    variables?: string | undefined;
+                    operationName?: string | undefined;
+                };
+                url: string;
+                timeoutMs?: number | undefined;
+                followRedirects?: boolean | undefined;
+                ignoreTlsErrors?: boolean | undefined;
+            }>>;
         }, "strip", z.ZodTypeAny, {
             ok: false;
             timing: {
@@ -7586,6 +8370,38 @@ export declare const IPC: {
                     skipped?: boolean | undefined;
                 }[] | undefined;
             } | undefined;
+            sentRequest?: {
+                method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+                headers: Record<string, string>;
+                body: {
+                    type: "none";
+                } | {
+                    type: "raw";
+                    content: string;
+                } | {
+                    type: "form";
+                    fields: {
+                        value: string;
+                        key: string;
+                        kind: "text" | "file";
+                    }[];
+                } | {
+                    type: "urlencoded";
+                    content: string;
+                } | {
+                    type: "binary";
+                    filePath: string;
+                } | {
+                    query: string;
+                    type: "graphql";
+                    variables: string;
+                    operationName?: string | undefined;
+                };
+                url: string;
+                timeoutMs: number;
+                followRedirects: boolean;
+                ignoreTlsErrors: boolean;
+            } | undefined;
         }, {
             ok: false;
             timing: {
@@ -7617,6 +8433,38 @@ export declare const IPC: {
                     error?: string | null | undefined;
                     skipped?: boolean | undefined;
                 }[] | undefined;
+            } | undefined;
+            sentRequest?: {
+                method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+                headers: Record<string, string>;
+                body: {
+                    type: "none";
+                } | {
+                    type: "raw";
+                    content: string;
+                } | {
+                    type: "form";
+                    fields: {
+                        value: string;
+                        key: string;
+                        kind: "text" | "file";
+                    }[];
+                } | {
+                    type: "urlencoded";
+                    content: string;
+                } | {
+                    type: "binary";
+                    filePath: string;
+                } | {
+                    type: "graphql";
+                    query?: string | undefined;
+                    variables?: string | undefined;
+                    operationName?: string | undefined;
+                };
+                url: string;
+                timeoutMs?: number | undefined;
+                followRedirects?: boolean | undefined;
+                ignoreTlsErrors?: boolean | undefined;
             } | undefined;
         }>]>;
     };
