@@ -20,6 +20,7 @@ import { cn, prettyPrintJson, prettyPrintXml } from '@/lib/util';
 import { voltVarHighlight } from '@/lib/var-highlight';
 import { VarEditor } from '@/components/ui/VarEditor';
 import { useEffectiveTheme } from '@/stores/theme';
+import { useReadOnlyContext } from '@/lib/readonly';
 
 type Language = 'json' | 'xml' | 'javascript' | 'html' | 'text';
 
@@ -69,6 +70,9 @@ export function CodeEditor({
   placeholder,
   enableVarEditor = true,
 }: Props) {
+  // F1-02: read-only inside a view-only workspace editor (cursor and
+  // selection still work).
+  const ctxReadOnly = useReadOnlyContext();
   const editorTheme = useEffectiveTheme();
   const { varExtension, popupNode } = useVarPopup();
 
@@ -90,7 +94,7 @@ export function CodeEditor({
         value={value}
         onChange={onChange}
         extensions={extensions as never}
-        readOnly={readOnly}
+        readOnly={readOnly || ctxReadOnly}
         placeholder={placeholder}
         theme={editorTheme}
         basicSetup={{

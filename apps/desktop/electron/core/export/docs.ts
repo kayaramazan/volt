@@ -290,11 +290,12 @@ function bodyBlock(req: RequestRow): string[] {
   }
 }
 
-function variableTable(vars: Array<{ key: string; value: string }>): string[] {
+function variableTable(vars: Array<{ key: string; value: string; secret?: boolean }>): string[] {
   if (!vars.length) return [];
   const lines = ['| Variable | Value |', '| --- | --- |'];
   for (const v of vars) {
-    lines.push(`| \`${escapeCell(v.key)}\` | ${escapeCell(v.value)} |`);
+    // F1-04: secret values are not exported.
+    lines.push(`| \`${escapeCell(v.key)}\` | ${v.secret === true ? '&lt;secret&gt;' : escapeCell(v.value)} |`);
   }
   return lines;
 }

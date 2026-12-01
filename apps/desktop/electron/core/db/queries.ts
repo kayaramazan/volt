@@ -15,6 +15,19 @@ import {
   pruneHistoryBodies,
   runHistoryBodyCleanup,
 } from './history-body';
+import { discardLocalChangesTx, type WorkspaceRoleValue } from './readonly';
+import {
+  applyLocalPlan,
+  applyScriptEnvWrites,
+  copyCollectionLocalValues,
+  deleteLocalValuesFor,
+  planLocalWrite,
+  preserveLocalOnPull,
+  readLocalValues,
+  withLocalValues,
+  type LocalScope,
+  type VariableRow,
+} from './variable-local';
 import {
   apiRequests,
   collections,
@@ -102,7 +115,17 @@ export function deleteWorkspaceLocal(id: string) {
   // Hard delete locally — cascade clears child rows.
   // For cloud workspaces, the sync engine will issue a server-side soft delete
   // before this is called (separate flow).
-  getDb().delete(workspaces).where(eq(workspaces.id, id)).run();
+  getDb().transaction(() => {
+    // F1-04: the local-values table has no FK, so drop this workspace's rows here.
+    const raw = getRawDb();
+    const ids = (table: 'environments' | 'collections') =>
+      (raw.prepare(`SELECT id FROM ${table} WHERE workspace_id = ?`).all(id) as Array<{ id: string }>).map(
+        (r) => r.id,
+      );
+    deleteLocalValuesFor(raw, 'environment', ids('environments'));
+    deleteLocalValuesFor(raw, 'collection', ids('collections'));
+    getDb().delete(workspaces).where(eq(workspaces.id, id)).run();
+  });
 }
 
 export function setActiveEnvironment(workspaceId: string, environmentId: string | null) {
@@ -167,7 +190,7 @@ export function createCollection(input: {
 
 export function getCollection(id: string) {
   const row = getDb().select().from(collections).where(eq(collections.id, id)).get();
-  return row ? parseCollection(row) : null;
+  return row ? withLocal('collection', [parseCollection(row)])[0]! : null;
 }
 
 export function listCollections(workspaceId: string) {
@@ -177,7 +200,7 @@ export function listCollections(workspaceId: string) {
     .where(and(eq(collections.workspaceId, workspaceId), isNull(collections.deletedAt)))
     .orderBy(asc(collections.sortOrder), asc(collections.name))
     .all();
-  return rows.map(parseCollection);
+  return withLocal('collection', rows.map(parseCollection));
 }
 
 export function updateCollection(
@@ -194,21 +217,36 @@ export function updateCollection(
   const existing = getDb().select().from(collections).where(eq(collections.id, id)).get();
   if (!existing) return null;
 
-  getDb()
-    .update(collections)
-    .set({
-      name: patch.name ?? existing.name,
-      parentId: patch.parentId === undefined ? existing.parentId : patch.parentId,
-      description: patch.description ?? existing.description,
-      sortOrder: patch.sortOrder ?? existing.sortOrder,
-      variables: patch.variables !== undefined ? JSON.stringify(patch.variables) : existing.variables,
-      mocks: patch.mocks !== undefined ? JSON.stringify(patch.mocks) : existing.mocks,
-      dirty: true,
-      updatedAt: now(),
-    })
-    .where(eq(collections.id, id))
-    .run();
-  markWorkspaceDirty(existing.workspaceId);
+  const next = {
+    name: patch.name ?? existing.name,
+    parentId: patch.parentId === undefined ? existing.parentId : patch.parentId,
+    description: patch.description ?? existing.description,
+    sortOrder: patch.sortOrder ?? existing.sortOrder,
+    variables: existing.variables,
+    mocks: patch.mocks !== undefined ? JSON.stringify(patch.mocks) : existing.mocks,
+  };
+  // F1-04: secret values and `localValue` go to the local table only.
+  const local = planLocalWrite(getRawDb(), 'collection', id, existing.variables, patch.variables);
+  if (local) next.variables = local.json;
+  const unchanged =
+    next.name === existing.name &&
+    next.parentId === existing.parentId &&
+    next.description === existing.description &&
+    next.sortOrder === existing.sortOrder &&
+    next.mocks === existing.mocks &&
+    (!local || local.sameShared);
+  getDb().transaction(() => {
+    if (local) applyLocalPlan(getRawDb(), 'collection', id, local.plan);
+    // Only this device's values changed: leave the synced row alone (no dirty,
+    // no push; allowed in viewer workspaces).
+    if (unchanged) return;
+    getDb()
+      .update(collections)
+      .set({ ...next, dirty: true, updatedAt: now() })
+      .where(eq(collections.id, id))
+      .run();
+  });
+  if (!unchanged) markWorkspaceDirty(existing.workspaceId);
   return getCollection(id);
 }
 
@@ -474,6 +512,10 @@ export function duplicateCollection(sourceId: string) {
           updatedAt: ts,
         })
         .run();
+      // Secret values live only in variable_local_values (never synced): carry
+      // them to the copy so its secrets don't blank out on first save. The raw
+      // handle shares the transaction's connection.
+      copyCollectionLocalValues(getRawDb(), fromId, toId, ts);
 
       const reqs = tx
         .select()
@@ -538,7 +580,7 @@ export function createEnvironment(input: { workspaceId: string; name: string }) 
 
 export function getEnvironment(id: string) {
   const row = getDb().select().from(environments).where(eq(environments.id, id)).get();
-  return row ? parseEnvironment(row) : null;
+  return row ? withLocal('environment', [parseEnvironment(row)])[0]! : null;
 }
 
 export function listEnvironments(workspaceId: string) {
@@ -548,7 +590,7 @@ export function listEnvironments(workspaceId: string) {
     .where(and(eq(environments.workspaceId, workspaceId), isNull(environments.deletedAt)))
     .orderBy(asc(environments.sortOrder), asc(environments.name))
     .all();
-  return rows.map(parseEnvironment);
+  return withLocal('environment', rows.map(parseEnvironment));
 }
 
 export function updateEnvironment(
@@ -558,19 +600,44 @@ export function updateEnvironment(
   const existing = getDb().select().from(environments).where(eq(environments.id, id)).get();
   if (!existing) return null;
 
-  getDb()
-    .update(environments)
-    .set({
-      name: patch.name ?? existing.name,
-      sortOrder: patch.sortOrder ?? existing.sortOrder,
-      variables: patch.variables !== undefined ? JSON.stringify(patch.variables) : existing.variables,
-      dirty: true,
-      updatedAt: now(),
-    })
-    .where(eq(environments.id, id))
-    .run();
-  markWorkspaceDirty(existing.workspaceId);
+  const next = {
+    name: patch.name ?? existing.name,
+    sortOrder: patch.sortOrder ?? existing.sortOrder,
+    variables: existing.variables,
+  };
+  // F1-04: secret values and `localValue` go to the local table only.
+  const local = planLocalWrite(getRawDb(), 'environment', id, existing.variables, patch.variables);
+  if (local) next.variables = local.json;
+  const unchanged =
+    next.name === existing.name && next.sortOrder === existing.sortOrder && (!local || local.sameShared);
+  getDb().transaction(() => {
+    if (local) applyLocalPlan(getRawDb(), 'environment', id, local.plan);
+    // Only this device's values changed: leave the synced row alone (no dirty,
+    // no push; allowed in viewer workspaces).
+    if (unchanged) return;
+    getDb()
+      .update(environments)
+      .set({ ...next, dirty: true, updatedAt: now() })
+      .where(eq(environments.id, id))
+      .run();
+  });
+  if (!unchanged) markWorkspaceDirty(existing.workspaceId);
   return getEnvironment(id);
+}
+
+/**
+ * F1-04: persist a script's pm.environment.set/unset. Values go to the local
+ * table; the synced row is written only when a key is created, removed or
+ * re-enabled. In a viewer workspace that row write is refused by the
+ * read-only trigger and only the local values are kept. Returns true when the
+ * synced row changed (the caller notifies the sync engine).
+ */
+export function applyScriptEnvChanges(environmentId: string, changes: Record<string, string | null>): boolean {
+  const existing = getDb().select().from(environments).where(eq(environments.id, environmentId)).get();
+  if (!existing) return false;
+  if (applyScriptEnvWrites(getRawDb(), environmentId, changes, now()) !== 'shared') return false;
+  markWorkspaceDirty(existing.workspaceId);
+  return true;
 }
 
 export function softDeleteEnvironment(id: string) {
@@ -946,6 +1013,8 @@ export function applyPulledChange(
       } else {
         const d = change.data ?? {};
         if (existing) {
+          // F1-04: keep this device's secret values before the overwrite.
+          preserveLocalOnPull(getRawDb(), 'collection', change.rowId, existing.variables, d.variables);
           tx
             .update(collections)
             .set({
@@ -1079,6 +1148,8 @@ export function applyPulledChange(
       } else {
         const d = change.data ?? {};
         if (existing) {
+          // F1-04: keep this device's secret values before the overwrite.
+          preserveLocalOnPull(getRawDb(), 'environment', change.rowId, existing.variables, d.variables);
           tx
             .update(environments)
             .set({
@@ -1418,10 +1489,38 @@ function parseEnvironment(row: typeof environments.$inferSelect) {
   };
 }
 
+/** Fill `localValue` on every variable of the rows: one indexed query for all of them. */
+function withLocal<T extends { id: string; variables: unknown }>(scope: LocalScope, rows: T[]): T[] {
+  if (rows.length === 0) return rows;
+  const local = readLocalValues(getRawDb(), scope, rows.map((r) => r.id));
+  return rows.map((r) =>
+    Array.isArray(r.variables)
+      ? { ...r, variables: withLocalValues(r.variables as VariableRow[], local.get(r.id)) }
+      : r,
+  );
+}
+
 function safeJsonParse<T>(s: string, fallback: T): T {
   try {
     return JSON.parse(s) as T;
   } catch {
     return fallback;
   }
+}
+
+// ─────────────────────────────────────────────────────────
+// F1-02: workspace role (viewer read-only mode)
+// ─────────────────────────────────────────────────────────
+
+/** Store the caller's role from the server workspace list. Never marks dirty. */
+export function setWorkspaceRole(id: string, role: WorkspaceRoleValue) {
+  getDb().update(workspaces).set({ role }).where(eq(workspaces.id, id)).run();
+}
+
+/**
+ * Drop a workspace's unpushed local changes (see discardLocalChangesTx). The
+ * sync engine runs this under the workspace lock, then pulls with since=0.
+ */
+export function discardLocalChanges(workspaceId: string): number {
+  return discardLocalChangesTx(getRawDb(), workspaceId);
 }

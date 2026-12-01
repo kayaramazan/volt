@@ -12,6 +12,8 @@ import path from 'node:path';
 import fs from 'node:fs';
 
 import { schema } from './schema';
+import { migrateWorkspaceRole } from './readonly';
+import { VARIABLE_LOCAL_DDL, migrateSecretsToLocal } from './variable-local';
 
 let _db: BetterSQLite3Database<typeof schema> | null = null;
 let _raw: Database.Database | null = null;
@@ -244,6 +246,14 @@ function runMigrations(raw: Database.Database) {
   if (!colCols2.some((c) => c.name === 'mocks')) {
     raw.exec(`ALTER TABLE collections ADD COLUMN mocks TEXT NOT NULL DEFAULT '[]'`);
   }
+
+  // F1-02: workspaces.role + trg_readonly_<table> triggers (viewer read-only).
+  migrateWorkspaceRole(raw);
+
+  // F1-04: local-only per-user variable values (never synced) + one-off copy
+  // of existing secret values into it (flag secrets.local.v1, batches of 200).
+  raw.exec(VARIABLE_LOCAL_DDL);
+  migrateSecretsToLocal(raw);
 }
 
 export function closeDb() {

@@ -7,6 +7,11 @@ import { AppError } from '../common/app.error';
 
 const INVITE_EXPIRY_DAYS = 7;
 
+/** Case-insensitive, whitespace-tolerant email comparison. */
+export function emailsMatch(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
 @Injectable()
 export class TeamService {
   private readonly auditLog = new Logger('TeamAudit');
@@ -116,13 +121,24 @@ export class TeamService {
     return invite;
   }
 
-  async acceptInvite(userId: string, code: string) {
+  /**
+   * `userEmail` is the signed-in account's email (from the session). The
+   * invite is bound to the address it was sent to, case-insensitively.
+   */
+  async acceptInvite(userId: string, code: string, userEmail: string) {
     const invite = await prisma.teamInvite.findUnique({ where: { code } });
-    if (!invite) throw new AppError('INVITE_EXPIRED', 404);
+    if (!invite) throw new AppError('INVITE_NOT_FOUND', 404);
     if (invite.acceptedAt) throw new AppError('INVITE_ALREADY_ACCEPTED', 409);
     if (invite.expiresAt < new Date()) throw new AppError('INVITE_EXPIRED', 410);
+    if (!emailsMatch(invite.email, userEmail)) {
+      throw new AppError('INVITE_EMAIL_MISMATCH', 403);
+    }
 
     const result = await prisma.$transaction(async (tx) => {
+      const team = await tx.team.findUniqueOrThrow({
+        where: { id: invite.teamId },
+        select: { id: true, name: true },
+      });
       // Check if user is already a member (race protection)
       const existing = await tx.teamMember.findFirst({
         where: { teamId: invite.teamId, userId },
@@ -132,7 +148,7 @@ export class TeamService {
           where: { id: invite.id },
           data: { acceptedAt: new Date() },
         });
-        return { teamId: invite.teamId, alreadyMember: true };
+        return { teamId: invite.teamId, alreadyMember: true, team };
       }
 
       await tx.teamMember.create({
@@ -142,7 +158,7 @@ export class TeamService {
         where: { id: invite.id },
         data: { acceptedAt: new Date() },
       });
-      return { teamId: invite.teamId, alreadyMember: false };
+      return { teamId: invite.teamId, alreadyMember: false, team };
     });
     if (!result.alreadyMember) {
       void this.audit(result.teamId, userId, AuditAction.MEMBER_JOINED, { inviteCode: code });

@@ -14,12 +14,21 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { voltApi } from '@/lib/volt-api';
+import { clearSessionExpired } from '@/lib/session-expired';
 import { toast } from '@/stores/toasts';
+import { showReadOnlyHint } from '@/stores/readonly';
+import { isReadOnlyError } from '@/lib/readonly';
 import { useSelection } from '@/stores/selection';
 import { useDrafts } from '@/stores/drafts';
 
 /** Shared onError for mutations: surface the failure instead of swallowing it. */
 const reportError = (title: string) => (err: unknown) => {
+  // F1-02: a write rejected in a view-only workspace re-shows the single
+  // hint strip instead of a toast (no toast storm on repeated attempts).
+  if (isReadOnlyError(err)) {
+    showReadOnlyHint();
+    return;
+  }
   console.error(`${title}:`, err);
   toast.error(title, err);
 };
@@ -395,6 +404,7 @@ export function useSignOut() {
       // so the user isn't stuck in a half-signed-in screen.
       console.error('auth:logout failed:', e);
     }
+    clearSessionExpired();
     localStorage.removeItem('volt:offline-skip');
     window.dispatchEvent(new Event('volt:signed-out'));
     await qc.invalidateQueries({ queryKey: ['auth-status'] });

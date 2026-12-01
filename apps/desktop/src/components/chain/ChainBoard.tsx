@@ -65,6 +65,8 @@ import {
 } from './RequestNode';
 import { NodeInspector } from './NodeInspector';
 import { ChainSwitcher } from './ChainSwitcher';
+import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
+import { showReadOnlyHint } from '@/stores/readonly';
 
 const nodeTypes = { request: RequestNode };
 const edgeTypes = { chain: ChainEdgeView };
@@ -99,9 +101,18 @@ function ChainBoardInner({ workspaceId, chainId }: { workspaceId: string; chainI
   const summary = useChain((s) => s.summaries[chainId]) ?? null;
   const running = useChain((s) => !!s.running[chainId]);
 
+  // F1-02: view-only workspace. Pan/zoom/select/inspect and Run work; board
+  // edits are no-ops that re-show the hint. The viewport is not an edit.
+  const readOnly = useWorkspaceReadOnly(workspaceId);
   const update = useCallback(
-    (fn: (b: Board) => Board) => updateBoard(chainId, fn),
-    [updateBoard, chainId],
+    (fn: (b: Board) => Board) => {
+      if (readOnly) {
+        showReadOnlyHint();
+        return;
+      }
+      updateBoard(chainId, fn);
+    },
+    [updateBoard, chainId, readOnly],
   );
 
   const { data: requestRows } = useRequests(workspaceId);
@@ -133,7 +144,7 @@ function ChainBoardInner({ workspaceId, chainId }: { workspaceId: string; chainI
         if (c.type === 'position' && c.position) moved.set(c.id, c.position);
         if (c.type === 'remove') removed.add(c.id);
       }
-      if (moved.size || removed.size) {
+      if ((moved.size || removed.size) && !readOnly) {
         update((b) => ({
           ...b,
           nodes: b.nodes
@@ -143,7 +154,7 @@ function ChainBoardInner({ workspaceId, chainId }: { workspaceId: string; chainI
         }));
       }
     },
-    [update],
+    [update, readOnly],
   );
 
   // ── Edges: derived from the board + last run.
@@ -334,14 +345,14 @@ function ChainBoardInner({ workspaceId, chainId }: { workspaceId: string; chainI
 
         <Toggle
           checked={board.stopOnFailure}
-          disabled={running}
+          disabled={running || readOnly}
           onChange={(v) => update((b) => ({ ...b, stopOnFailure: v }))}
           label="Stop on failure"
           title="Stop the whole run at the first failure. When off, only requests connected after the failed one are skipped."
         />
         <Toggle
           checked={board.failOnHttpError}
-          disabled={running}
+          disabled={running || readOnly}
           onChange={(v) => update((b) => ({ ...b, failOnHttpError: v }))}
           label="4xx/5xx = fail"
           title="Treat HTTP error status codes as failures"
@@ -355,7 +366,7 @@ function ChainBoardInner({ workspaceId, chainId }: { workspaceId: string; chainI
           size="sm"
           variant="ghost"
           onClick={tidy}
-          disabled={running || board.nodes.length < 2}
+          disabled={running || readOnly || board.nodes.length < 2}
           title="Arrange left to right"
         >
           <LayoutGrid size={13} />
@@ -426,6 +437,8 @@ function ChainBoardInner({ workspaceId, chainId }: { workspaceId: string; chainI
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               onConnect={onConnect}
+              nodesDraggable={!readOnly}
+              nodesConnectable={!readOnly}
               isValidConnection={isValidConnection}
               onNodeClick={(_, n) => setSelectedId(n.id)}
               onNodeDoubleClick={(_, n) => openRequest((n.data as RequestNodeData).requestId)}
@@ -433,8 +446,8 @@ function ChainBoardInner({ workspaceId, chainId }: { workspaceId: string; chainI
               defaultViewport={board.viewport}
               fitView={fitOnOpen}
               fitViewOptions={{ padding: 0.25, maxZoom: 1 }}
-              onMoveEnd={(_, vp) => update((b) => ({ ...b, viewport: vp }))}
-              deleteKeyCode={running ? null : ['Backspace', 'Delete']}
+              onMoveEnd={(_, vp) => updateBoard(chainId, (b) => ({ ...b, viewport: vp }))}
+              deleteKeyCode={running || readOnly ? null : ['Backspace', 'Delete']}
               minZoom={0.25}
               maxZoom={1.75}
               connectionRadius={28}
@@ -472,7 +485,8 @@ function ChainBoardInner({ workspaceId, chainId }: { workspaceId: string; chainI
             node={selectedNode}
             meta={requests.get(selectedNode.requestId)}
             run={runs[selectedNode.id]}
-            running={running}
+            // F1-02: the inspector's edit controls lock the same way as during a run.
+            running={running || readOnly}
             onChangeExtracts={(extracts: ExtractRule[]) =>
               update((b) => ({
                 ...b,

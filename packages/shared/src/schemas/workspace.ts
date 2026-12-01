@@ -2,17 +2,20 @@ import { z } from 'zod';
 
 const uuid = z.string().uuid();
 
-// Variable: key-value, optionally a reference into the OS keychain for secrets.
-// On the client, secretRef points to a keychain entry; the actual value is
-// never persisted in the SQLite or Postgres DB.
+// Variable: key-value. For `secret: true` the shared `value` is always ""
+// (enforced server-side on every push); each user's own value lives in the
+// local-only `variable_local_values` table and is surfaced as `localValue`.
 export const Variable = z.object({
   key: z.string().min(1).max(200),
   value: z.string().max(10_000),
-  // If present, value is empty and the real value lives in OS keychain at this ref.
+  /** @deprecated Unused since F1-04 (secrets live in variable_local_values). */
   secretRef: z.string().nullable().optional(),
+  // Local-only "current value" filled by the desktop main process on reads.
+  // Never synced: stripped by the client before push and by the server scrub.
+  localValue: z.string().max(10_000).nullable().optional(),
   // Postman parity: unchecked rows are kept but skipped during {{}} resolution.
   enabled: z.boolean().optional(),
-  // Postman "secret" type: value is masked in the UI (still stored as-is).
+  // Postman "secret" type: masked in the UI; shared value is always "".
   secret: z.boolean().optional(),
 });
 export type Variable = z.infer<typeof Variable>;
@@ -57,6 +60,10 @@ export const RenameWorkspaceInput = z.object({
   name: z.string().min(1).max(120),
 });
 
+// Caller's role in a workspace. null = personal workspace (the caller owns it).
+export const WorkspaceRole = z.enum(['OWNER', 'EDITOR', 'VIEWER']).nullable();
+export type WorkspaceRole = z.infer<typeof WorkspaceRole>;
+
 export const Workspace = z.object({
   id: uuid,
   name: z.string(),
@@ -64,6 +71,9 @@ export const Workspace = z.object({
   ownerTeamId: uuid.nullable(),
   currentRevision: z.union([z.bigint(), z.number(), z.string()]).transform((v) => String(v)),
   createdAt: z.string().datetime(),
+  // Optional so responses from an older backend (no role) still parse;
+  // the client then keeps its stored role.
+  role: WorkspaceRole.optional(),
 });
 
 // ─────────────────────────────────────────────────────────

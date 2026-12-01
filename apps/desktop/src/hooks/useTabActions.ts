@@ -16,7 +16,7 @@ export function useTabActions() {
     (id: string) => {
       const draft = useDrafts.getState().drafts.get(id);
       const saved = qc.getQueryData(['request', id]);
-      return isDraftDirty(draft, saved);
+      return isDraftDirty(draft, saved, id);
     },
     [qc],
   );

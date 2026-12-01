@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import Database from 'better-sqlite3';
 
 import { dbPath } from './paths';
+import { applyLocalValues } from './local-values';
 
 export type Json = unknown;
 
@@ -22,14 +23,14 @@ export interface Collection {
   workspaceId: string;
   parentId: string | null;
   name: string;
-  variables: Array<{ key: string; value: string; secretRef?: string }>;
+  variables: Array<{ key: string; value: string; secretRef?: string; enabled?: boolean }>;
 }
 
 export interface Environment {
   id: string;
   workspaceId: string;
   name: string;
-  variables: Array<{ key: string; value: string; secretRef?: string }>;
+  variables: Array<{ key: string; value: string; secretRef?: string; enabled?: boolean }>;
 }
 
 export interface ApiRequest {
@@ -123,10 +124,15 @@ export function listCollections(workspaceId: string): Collection[] {
     name: string;
     variables: string;
   }>;
-  return rows.map((r) => ({
-    ...r,
-    variables: safeJson(r.variables, [] as Collection['variables']),
-  }));
+  // F1-04: this device's values (secrets, script writes) override the shared ones.
+  return applyLocalValues(
+    db,
+    'collection',
+    rows.map((r) => ({
+      ...r,
+      variables: safeJson(r.variables, [] as Collection['variables']),
+    })),
+  );
 }
 
 export function listRequests(workspaceId: string): ApiRequest[] {
@@ -221,10 +227,15 @@ export function listEnvironments(workspaceId: string): Environment[] {
     name: string;
     variables: string;
   }>;
-  return rows.map((r) => ({
-    ...r,
-    variables: safeJson(r.variables, [] as Environment['variables']),
-  }));
+  // F1-04: this device's values (secrets, script writes) override the shared ones.
+  return applyLocalValues(
+    db,
+    'environment',
+    rows.map((r) => ({
+      ...r,
+      variables: safeJson(r.variables, [] as Environment['variables']),
+    })),
+  );
 }
 
 /** Read app_state.value JSON-decoded for all keys with the given prefix. */

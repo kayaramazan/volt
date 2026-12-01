@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useIdleCaretBlur } from '@/hooks/useIdleCaretBlur';
 import { voltApi } from '@/lib/volt-api';
+import { clearSessionExpired, isSessionExpired } from '@/lib/session-expired';
 
 interface Props {
   /** Called when the user chooses "Continue offline" — sets a flag that suppresses re-prompt. */
@@ -26,6 +27,7 @@ export function AuthScreen({ onSkip }: Props) {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [expired] = useState(isSessionExpired);
   const qc = useQueryClient();
   useIdleCaretBlur();
 
@@ -44,6 +46,7 @@ export function AuthScreen({ onSkip }: Props) {
         setError(result.errorMessage ?? 'Something went wrong. Please try again.');
         return;
       }
+      clearSessionExpired();
       // Refresh auth status — App will re-render
       qc.invalidateQueries({ queryKey: ['auth-status'] });
       qc.invalidateQueries({ queryKey: ['workspaces'] });
@@ -112,6 +115,11 @@ export function AuthScreen({ onSkip }: Props) {
             />
           </div>
 
+          {expired && !error && (
+            <div className="rounded-md border border-border bg-bg-elevated px-3 py-2 text-xs text-text-muted">
+              Session expired, sign in again.
+            </div>
+          )}
           {error && (
             <div className="rounded-md border border-error/30 bg-error/10 px-3 py-2 text-xs text-error">
               {error}

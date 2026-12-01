@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 
 import { useSelection } from '@/stores/selection';
 import { useDrafts, isDraftDirty } from '@/stores/drafts';
+import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
 import { useTabActions } from '@/hooks/useTabActions';
 import { useQueries } from '@tanstack/react-query';
 import { voltApi } from '@/lib/volt-api';
@@ -17,6 +18,7 @@ import { cn, methodColorClass } from '@/lib/util';
 export function TabStrip() {
   const { openTabs, requestId, selectRequest, reorderTab } = useSelection();
   const drafts = useDrafts((s) => s.drafts);
+  const readOnly = useWorkspaceReadOnly(useSelection((s) => s.workspaceId));
   const { closeTab, closeOtherTabs } = useTabActions();
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
@@ -73,7 +75,7 @@ export function TabStrip() {
           | { name?: string; method?: string; body?: { type?: string } }
           | undefined;
         const active = id === requestId;
-        const dirty = isDraftDirty(drafts.get(id), data);
+        const dirty = !readOnly && isDraftDirty(drafts.get(id), data, id);
         const isGrpc = data?.body?.type === 'grpc';
         const label = isGrpc ? 'gRPC' : (data?.method ?? 'GET').slice(0, 4);
         return (

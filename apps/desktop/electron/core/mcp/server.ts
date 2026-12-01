@@ -21,6 +21,7 @@ import { randomUUID } from 'node:crypto';
 import { app } from 'electron';
 
 import { getState } from '../db/queries';
+import { isReadOnlyError, WorkspaceReadOnlyError } from '../db/readonly';
 import { MCP_TOOLS, callTool, ToolInputError } from './tools';
 import { closeClient, recordCall, registerClient, touchClient } from './activity';
 
@@ -304,7 +305,11 @@ async function handleRpc(raw: unknown, ctx: RpcContext): Promise<unknown | null>
       } catch (e) {
         // Tool failures go back as isError results so the model can recover.
         const message =
-          e instanceof ToolInputError ? `Invalid arguments: ${e.message}` : (e as Error).message;
+          e instanceof ToolInputError
+            ? `Invalid arguments: ${e.message}`
+            : isReadOnlyError(e)
+              ? new WorkspaceReadOnlyError().message // F1-02: viewer workspace
+              : (e as Error).message;
         log(false, { error: message });
         return rpcResult(id, { content: [{ type: 'text', text: message }], isError: true });
       }

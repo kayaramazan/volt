@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Plus, Mail, Check, Copy, CreditCard, ExternalLink, History, Loader2 } from 'lucide-react';
 
 import { Dialog } from '@/components/ui/Dialog';
@@ -17,13 +17,22 @@ import {
   useTeams,
 } from '@/hooks/useData';
 import { cn } from '@/lib/util';
+import { inviteErrorMessage } from '@/lib/invite-errors';
 
 type TeamRow = {
   id: string;
   name: string;
   members?: Array<{ userId: string; role: string; user: { email: string; name: string } }>;
+  role?: string;
   _count?: { members: number };
 };
+
+/** "Owner" / "Editor" / "Viewer" for the signed-in user, from the team's member list. */
+function roleLabel(t: TeamRow, email: string | null | undefined): string | null {
+  const mine = email ? t.members?.find((m) => m.user.email.toLowerCase() === email.toLowerCase()) : undefined;
+  const role = mine?.role ?? t.role;
+  return role ? role.charAt(0).toUpperCase() + role.slice(1).toLowerCase() : null;
+}
 
 export function TeamsModal() {
   const { current, close } = useModals();
@@ -42,6 +51,7 @@ export function TeamsModal() {
   const [acceptCode, setAcceptCode] = useState('');
   const [acceptResult, setAcceptResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const acceptInputRef = useRef<HTMLInputElement>(null);
 
   async function submitCreate(e: FormEvent) {
     e.preventDefault();
@@ -78,11 +88,14 @@ export function TeamsModal() {
     const code = acceptCode.trim();
     if (!code) return;
     try {
-      await accept.mutateAsync({ code });
-      setAcceptResult('Joined team. Refresh to see it below.');
+      const joined = (await accept.mutateAsync({ code })) as { team?: { name?: string }; name?: string } | null;
+      const teamName = joined?.team?.name ?? joined?.name;
+      setAcceptResult(teamName ? `Joined ${teamName}.` : 'Joined team.');
       setAcceptCode('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      // Keep the pasted code so it can be fixed without re-pasting.
+      setError(inviteErrorMessage(err));
+      acceptInputRef.current?.focus();
     }
   }
 
@@ -138,7 +151,14 @@ export function TeamsModal() {
                 <li key={t.id} className="rounded-md border border-border bg-bg p-3">
                   <div className="mb-2 flex items-center justify-between">
                     <div>
-                      <div className="text-13 font-medium text-text">{t.name}</div>
+                      <div className="text-13 font-medium text-text">
+                        {t.name}
+                        {roleLabel(t, authStatus?.email) && (
+                          <span className="ml-2 text-[11px] font-normal text-text-muted">
+                            {roleLabel(t, authStatus?.email)}
+                          </span>
+                        )}
+                      </div>
                       <div className="text-[10px] text-text-muted">
                         {(t._count?.members ?? t.members?.length ?? 0)} member
                         {((t._count?.members ?? t.members?.length ?? 0) === 1) ? '' : 's'}
@@ -181,6 +201,9 @@ export function TeamsModal() {
                       </button>
                     </div>
                   )}
+                  {inviteCode[t.id] && (
+                    <p className="mt-1 text-[11px] text-text-muted">Only the invited email address can use this code.</p>
+                  )}
 
                   {/* Billing + audit are owner-visible details for the team. */}
                   <TeamBillingPanel teamId={t.id} />
@@ -198,8 +221,12 @@ export function TeamsModal() {
           </h3>
           <form onSubmit={submitAccept} className="flex gap-2">
             <Input
+              ref={acceptInputRef}
               value={acceptCode}
-              onChange={(e) => setAcceptCode(e.target.value)}
+              onChange={(e) => {
+                setAcceptCode(e.target.value);
+                setError(null);
+              }}
               placeholder="Paste invite code"
               className="flex-1"
             />

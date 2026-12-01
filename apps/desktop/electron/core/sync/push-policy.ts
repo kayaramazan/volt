@@ -158,6 +158,8 @@ export interface PushRetryState {
   nextAttemptAt: number;
   parked: boolean;
   reason?: string;
+  /** Parked because the caller is a viewer (TEAM_VIEWER_READ_ONLY): not shown as an error. */
+  viewerBlocked?: boolean;
 }
 
 /** Next retry state after a transient failure. */

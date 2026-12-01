@@ -15,6 +15,7 @@ const h = vi.hoisted(() => {
     clearCalls: [] as string[][],
     authedFetch: (async () => new Response('{}')) as (p: string, init?: RequestInit) => Promise<Response>,
     snapshots: 0,
+    token: 'tok' as string | null,
   };
   return { state };
 });
@@ -27,7 +28,7 @@ vi.mock('../widget/bridge', () => ({
 }));
 vi.mock('../auth/manager', () => ({
   authedFetch: (p: string, init?: RequestInit) => h.state.authedFetch(p, init),
-  currentSessionToken: () => 'tok',
+  currentSessionToken: () => h.state.token,
   currentUser: () => ({ id: 'u1' }),
   getApiBase: () => 'http://127.0.0.1:1',
 }));
@@ -137,6 +138,7 @@ beforeEach(async () => {
   state.requests = [];
   state.clearCalls = [];
   state.snapshots = 0;
+  state.token = 'tok';
   vi.resetModules();
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -462,5 +464,57 @@ describe('tester: bounds, policy matrix, invariants', () => {
     });
     await expect(engine.__syncTest.pushWorkspace('ws-1')).rejects.toThrow(/Request "Big" too large/);
     expect(state.requests.map((r) => r.dirty)).toEqual([false, true, false]);
+  });
+});
+
+describe('session guards', () => {
+  it('runPushOnce does nothing without a session', async () => {
+    state.requests = [request(1)];
+    state.token = null;
+    const spy = vi.fn(async () => new Response('{}'));
+    state.authedFetch = spy;
+    await engine.__syncTest.runPushOnce();
+    expect(spy).not.toHaveBeenCalled();
+    expect(state.requests[0]!.dirty).toBe(true);
+  });
+
+  it('forceSync rejects with a session error and neither pushes nor pulls', async () => {
+    state.token = null;
+    const spy = vi.fn(async () => new Response('{}'));
+    state.authedFetch = spy;
+    await expect(engine.forceSync()).rejects.toThrow(/Not logged in/);
+    await expect(engine.forceSync('ws-1')).rejects.toThrow(/Not logged in/);
+    expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('F1-04 secrets in push', () => {
+  it('never sends a secret value or a local value, even for a row written before the local table', async () => {
+    state.collections = [
+      {
+        ...collection('c-root', null),
+        variables: JSON.stringify([
+          { key: 'token', value: 'legacy-plaintext', secret: true },
+          { key: 'host', value: 'shared.test', localValue: 'mine.test' },
+        ]),
+      },
+    ];
+    const bodies: string[] = [];
+    fakeServer((_n, call) => {
+      bodies.push(JSON.stringify(call));
+      return undefined;
+    });
+
+    await engine.__syncTest.pushWorkspace('ws-1');
+
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).not.toContain('legacy-plaintext');
+    expect(bodies[0]).not.toContain('mine.test');
+    expect(bodies[0]).not.toContain('localValue');
+    const data = (JSON.parse(bodies[0]!) as { changes: Array<{ data: { variables: unknown[] } }> }).changes[0]!.data;
+    expect(data.variables).toEqual([
+      { key: 'token', value: '', secret: true },
+      { key: 'host', value: 'shared.test' },
+    ]);
   });
 });
