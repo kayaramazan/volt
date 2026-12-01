@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Copy,
   Check,
@@ -8,12 +8,15 @@ import {
   Loader2,
   MinusCircle,
   Puzzle,
+  Send,
   XCircle,
 } from 'lucide-react';
+import { HISTORY_BODY_CAP, type ResponseBodyPayload } from '@volt/shared';
+import type { EditorView } from '@codemirror/view';
 
 import { Select } from '@/components/ui/Select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
-import { CodeEditor } from '@/components/request/CodeEditor';
+import { ResponseBodyEditor, prettyForDisplay } from '@/components/request/CodeEditor';
 import { useModals } from '@/stores/modals';
 import { usePlugins } from '@/hooks/useData';
 import {
@@ -21,21 +24,20 @@ import {
   formatBytes,
   formatDuration,
   mimeOf,
-  prettyPrintJson,
-  prettyPrintXml,
   statusColorClass,
-  tryDecodeBase64,
 } from '@/lib/util';
 import { parseCookies, type ParsedCookie } from '@/lib/cookies';
 import { suggestFilename } from '@/lib/contentDisposition';
 import { voltApi } from '@/lib/volt-api';
+import { takeDisplayBody } from '@/lib/response-body';
 
 interface SendResponse {
   ok: boolean;
   statusCode?: number;
   statusText?: string;
   headers?: [string, string][];
-  bodyBase64?: string | null;
+  /** Key of the body held in main (F0.5 P-02); the store has metadata only. */
+  responseId?: string;
   bodyTempFile?: string | null;
   bodyContentType?: string | null;
   bodySizeBytes?: number;
@@ -73,9 +75,11 @@ interface Props {
   loading?: boolean;
   /** When set, the "Save as example" button opens the AddExample modal for this request. */
   requestId?: string | null;
+  /** Re-run the request ("Send again" when the body is no longer available). */
+  onSendAgain?: () => void;
 }
 
-export function ResponseViewer({ response, loading, requestId }: Props) {
+export function ResponseViewer({ response, loading, requestId, onSendAgain }: Props) {
   if (!response) {
     if (loading) {
       return (
@@ -140,7 +144,7 @@ export function ResponseViewer({ response, loading, requestId }: Props) {
 
       <ScriptOutputBanner pre={response.preScript} post={response.postScript} />
 
-      <ResponseTabs response={response} requestId={requestId ?? null} />
+      <ResponseTabs response={response} requestId={requestId ?? null} onSendAgain={onSendAgain} />
     </div>
   );
 }
@@ -148,9 +152,11 @@ export function ResponseViewer({ response, loading, requestId }: Props) {
 function ResponseTabs({
   response,
   requestId,
+  onSendAgain,
 }: {
   response: SendResponse;
   requestId: string | null;
+  onSendAgain?: () => void;
 }) {
   const cookies = useMemo(() => parseCookies(response.headers), [response.headers]);
   // pm.test() results from both script phases, in run order (pre, then post).
@@ -200,7 +206,7 @@ function ResponseTabs({
       </TabsList>
 
       <TabsContent value="body" className="overflow-hidden">
-        <BodyTab response={response} requestId={requestId ?? null} />
+        <BodyTab response={response} requestId={requestId ?? null} onSendAgain={onSendAgain} />
       </TabsContent>
       <TabsContent value="headers" className="overflow-y-auto">
         <HeadersTab headers={response.headers ?? []} />
@@ -297,18 +303,99 @@ function TestsTab({
   );
 }
 
-function BodyTab({ response, requestId }: { response: SendResponse; requestId: string | null }) {
+function BodyTab({
+  response,
+  requestId,
+  onSendAgain,
+}: {
+  response: SendResponse;
+  requestId: string | null;
+  onSendAgain?: () => void;
+}) {
+  // Pretty / Raw / Preview — sticky across responses like Postman.
+  const [view, setView] = useState<BodyView>('pretty');
+  // One pane per response: its body state (loaded / evicted / formatting)
+  // starts fresh, and the previous body is dropped with the old pane.
+  return (
+    <BodyPane
+      key={response.responseId ?? 'no-body'}
+      response={response}
+      requestId={requestId}
+      view={view}
+      setView={setView}
+      onSendAgain={onSendAgain}
+    />
+  );
+}
+
+type BodyLoad =
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'ready'; body: ResponseBodyPayload };
+
+/** Initial body state: temp-file metadata, the payload parked by the send, or a reload. */
+function initialBodyLoad(response: SendResponse): BodyLoad {
+  if (response.bodyTempFile) {
+    return { status: 'ready', body: { kind: 'tempfile', size: response.bodySizeBytes ?? 0 } };
+  }
+  if (!response.responseId) {
+    return { status: 'ready', body: { kind: 'evicted', size: response.bodySizeBytes ?? null } };
+  }
+  const parked = takeDisplayBody(response.responseId);
+  return parked ? { status: 'ready', body: parked } : { status: 'loading' };
+}
+
+function BodyPane({
+  response,
+  requestId,
+  view,
+  setView,
+  onSendAgain,
+}: {
+  response: SendResponse;
+  requestId: string | null;
+  view: BodyView;
+  setView: (v: BodyView) => void;
+  onSendAgain?: () => void;
+}) {
   const [copied, setCopied] = useState(false);
   const { open: openModal } = useModals();
   const { data: pluginsData } = usePlugins();
+  const editorViewRef = useRef<EditorView | null>(null);
+  const responseId = response.responseId ?? null;
+
+  // The body lives in main (F0.5 P-02). This pane holds the one displayed
+  // copy; the editor doc is the second.
+  const [load, setLoad] = useState<BodyLoad>(() => initialBodyLoad(response));
+  // Large bodies: 'formatting' while main re-indents, 'failed' if it couldn't.
+  const [formatState, setFormatState] = useState<'idle' | 'formatting' | 'failed'>('idle');
+  const [formatRequested, setFormatRequested] = useState(false);
+
+  // One-shot reload (tab switched back, "Try again", "Plain text"); no polling.
+  useEffect(() => {
+    if (load.status !== 'loading' || !responseId) return;
+    let alive = true;
+    voltApi['response:getBody']({ responseId }).then(
+      (body) => alive && setLoad({ status: 'ready', body }),
+      () => alive && setLoad({ status: 'error' }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [load.status, responseId]);
+
+  const body = load.status === 'ready' ? load.body : null;
+  const text = body?.kind === 'text' ? body.text : null;
+  const large = body?.kind === 'text' && body.large;
+  const formatted = body?.kind === 'text' && body.formatted === true;
 
   const mime = mimeOf(response.bodyContentType) ?? '';
   const isSvg = mime === 'image/svg+xml';
   // SVG is text: show its markup under Pretty/Raw and render it under Preview.
   const isImage = mime.startsWith('image/') && !isSvg;
-  const canSaveBody = Boolean(response.bodyBase64 || response.bodyTempFile);
-  // Pretty / Raw / Preview — sticky across responses like Postman.
-  const [view, setView] = useState<BodyView>('pretty');
+  const canSaveBody =
+    Boolean(response.bodyTempFile) ||
+    (Boolean(responseId) && (body?.kind === 'text' || body?.kind === 'image' || body?.kind === 'binary'));
 
   // Transformers from loaded plugins that match this response's content-type.
   // An unset matchContentType means "any", so the entry shows up everywhere.
@@ -322,7 +409,7 @@ function BodyTab({ response, requestId }: { response: SendResponse; requestId: s
     );
   }, [pluginsData, response.bodyContentType]);
 
-  // Active transformer + its output, if any.
+  // Active transformer + its output, if any (reset with the pane per response).
   const [transformerId, setTransformerId] = useState<string>('');
   const [transformResult, setTransformResult] = useState<
     | { ok: true; body: string; contentType: string | null; transformerName: string }
@@ -331,34 +418,29 @@ function BodyTab({ response, requestId }: { response: SendResponse; requestId: s
   >(null);
   const [transforming, setTransforming] = useState(false);
 
-  // Reset transformer state on body change (new request fired, etc.).
-  useEffect(() => {
-    setTransformerId('');
-    setTransformResult(null);
-  }, [response.bodyBase64, response.bodyContentType]);
-
   const saveToFile = async () => {
     const defaultName = suggestFilename(response.headers, response.bodyContentType);
     try {
-      await voltApi['response:saveBody']({
-        defaultName,
-        contentBase64: response.bodyBase64 ?? null,
-        tempPath: response.bodyTempFile ?? null,
-      });
+      if (response.bodyTempFile) {
+        await voltApi['response:saveBody']({ defaultName, tempPath: response.bodyTempFile });
+      } else if (responseId) {
+        // Original bytes, from main.
+        await voltApi['response:save']({ responseId, defaultName });
+      }
     } catch (e) {
       // Surface in console; the native dialog already gives the user feedback.
       console.error('Failed to save response body', e);
     }
   };
 
-  const runTransformer = async (id: string, decodedText: string) => {
+  const runTransformer = async (id: string) => {
     if (!id) {
       setTransformerId('');
       setTransformResult(null);
       return;
     }
     const t = transformers.find((x) => x.id === id);
-    if (!t) return;
+    if (!t || text == null) return;
     setTransformerId(id);
     setTransforming(true);
     try {
@@ -366,7 +448,9 @@ function BodyTab({ response, requestId }: { response: SendResponse; requestId: s
       for (const [k, v] of response.headers ?? []) headers[k] = v;
       const out = await voltApi['plugins:applyTransformer']({
         transformerId: id,
-        body: decodedText,
+        // Same input as before: the pretty text for small bodies (computed on
+        // demand, not kept), the text as is for large ones.
+        body: large ? text : prettyForDisplay(text, language),
         contentType: response.bodyContentType ?? null,
         headers,
       });
@@ -385,11 +469,33 @@ function BodyTab({ response, requestId }: { response: SendResponse; requestId: s
     }
   };
 
-  // Decode body — first see if it's text-ish
-  const { text, isBinary } = useMemo(
-    () => tryDecodeBase64(response.bodyBase64 ?? null, response.bodyContentType ?? null),
-    [response.bodyBase64, response.bodyContentType],
-  );
+  const formatAnyway = async () => {
+    if (!responseId) return;
+    setFormatRequested(true);
+    setFormatState('formatting');
+    try {
+      const out = await voltApi['response:getBody']({ responseId, format: true });
+      if (out.kind === 'text' && out.formatted) {
+        // The formatted text replaces the plain one (still one copy + the doc).
+        setLoad({ status: 'ready', body: out });
+        setFormatState('idle');
+      } else if (out.kind === 'evicted') {
+        setLoad({ status: 'ready', body: out });
+        setFormatState('idle');
+      } else {
+        setFormatState('failed');
+      }
+    } catch {
+      setFormatState('failed');
+    }
+  };
+
+  // Back to plain text: reload the original text from main.
+  const plainText = () => {
+    setFormatRequested(false);
+    setFormatState('idle');
+    setLoad({ status: 'loading' });
+  };
 
   const language: 'json' | 'xml' | 'html' | 'javascript' | 'text' = useMemo(() => {
     const ct = (response.bodyContentType ?? '').toLowerCase();
@@ -400,26 +506,15 @@ function BodyTab({ response, requestId }: { response: SendResponse; requestId: s
     return 'text';
   }, [response.bodyContentType]);
 
-  // Pretty-print JSON / XML when applicable. JSON goes through a token-level
-  // formatter (not parse/stringify) so 64-bit ids keep their exact digits.
-  const formattedText = useMemo(() => {
-    if (!text) return '';
-    if (language === 'json') return prettyPrintJson(text) ?? text;
-    if (language === 'xml') return prettyPrintXml(text);
-    return text;
-  }, [text, language]);
-
   const canPreview = language === 'html' || isSvg;
   const effectiveView: BodyView = view === 'preview' && !canPreview ? 'pretty' : view;
 
-  // If a transformer ran successfully, its output replaces the displayed body
-  // (and we re-derive the editor language from the transformer's content-type).
-  const displayedText =
-    transformResult && transformResult.ok
-      ? transformResult.body
-      : effectiveView === 'raw'
-        ? (text ?? '')
-        : formattedText;
+  // "Raw" on a formatted large body means the original text again.
+  useEffect(() => {
+    // plainText only sets state; run when the view or format changes.
+    if (formatted && effectiveView === 'raw') plainText();
+  }, [formatted, effectiveView]);
+
   const displayedLanguage: 'json' | 'xml' | 'html' | 'javascript' | 'text' = useMemo(() => {
     if (!transformResult || !transformResult.ok) return language;
     const ct = (transformResult.contentType ?? '').toLowerCase();
@@ -430,17 +525,33 @@ function BodyTab({ response, requestId }: { response: SendResponse; requestId: s
     return 'text';
   }, [transformResult, language]);
 
+  const copyBody = async () => {
+    if (transformResult && transformResult.ok) {
+      await navigator.clipboard.writeText(transformResult.body);
+    } else if (large && responseId) {
+      // Large bodies: main writes the clipboard from the original bytes.
+      const r = await voltApi['response:copy']({ responseId });
+      if (!r.ok) return;
+    } else if (text != null) {
+      // As currently displayed (pretty or raw); read from the editor on demand.
+      const shown =
+        editorViewRef.current?.state.doc.toString() ??
+        (effectiveView === 'raw' ? text : prettyForDisplay(text, language));
+      await navigator.clipboard.writeText(shown);
+    } else {
+      return;
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
   // Image preview takes priority over the binary/temp-file branches so users
   // see the image inline instead of a "binary content" placeholder.
-  if (isImage && response.bodyBase64) {
+  if (isImage && body?.kind === 'image') {
     return (
       <div className="flex h-full flex-col">
         <div className="flex flex-1 items-center justify-center overflow-auto p-4">
-          <img
-            src={`data:${mime};base64,${response.bodyBase64}`}
-            alt="Response"
-            className="max-h-full max-w-full object-contain"
-          />
+          <BlobImage data={body.bytes} type={mime} alt="Response" className="max-h-full max-w-full object-contain" />
         </div>
         <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2 text-[10px] text-text-muted">
           <span>
@@ -468,7 +579,7 @@ function BodyTab({ response, requestId }: { response: SendResponse; requestId: s
     );
   }
 
-  if (isBinary) {
+  if (body?.kind === 'binary' || (body?.kind === 'image' && !isImage)) {
     return (
       <div className="flex h-full items-center justify-center p-4 text-center">
         <div>
@@ -496,7 +607,79 @@ function BodyTab({ response, requestId }: { response: SendResponse; requestId: s
     );
   }
 
+  const bodyAbsent = text == null;
   const showPreview = effectiveView === 'preview' && !(transformResult && transformResult.ok);
+  const offClass = 'cursor-not-allowed opacity-40 hover:text-text-muted';
+
+  let content: ReactNode;
+  if (load.status === 'loading') {
+    content = (
+      <BodyPlaceholder>
+        <Loader2 className="h-4 w-4 animate-spin text-accent" />
+        <p>Loading response body…</p>
+      </BodyPlaceholder>
+    );
+  } else if (load.status === 'error') {
+    content = (
+      <BodyPlaceholder>
+        <p>Couldn't load the response body.</p>
+        <button
+          type="button"
+          onClick={() => setLoad({ status: 'loading' })}
+          className="inline-flex items-center gap-1 rounded border border-border bg-bg-elevated px-2 py-1 text-[11px] text-text hover:bg-bg"
+        >
+          Try again
+        </button>
+        <p>Or send the request again.</p>
+      </BodyPlaceholder>
+    );
+  } else if (body?.kind === 'evicted') {
+    content = <BodyNotAvailable size={body.size ?? response.bodySizeBytes ?? null} onSendAgain={onSendAgain} />;
+  } else if (formatState === 'formatting') {
+    content = (
+      <BodyPlaceholder>
+        <Loader2 className="h-4 w-4 animate-spin text-accent" />
+        <p>Formatting…</p>
+      </BodyPlaceholder>
+    );
+  } else if (showPreview) {
+    content = isSvg ? (
+      <div className="flex h-full items-center justify-center overflow-auto bg-white p-4">
+        <BlobImage data={text ?? ''} type="image/svg+xml" alt="SVG preview" className="max-h-full max-w-full object-contain" />
+      </div>
+    ) : (
+      // Empty sandbox: no scripts, no same-origin access, no navigation —
+      // the markup is untrusted server output.
+      <iframe
+        title="HTML preview"
+        sandbox=""
+        srcDoc={text ?? ''}
+        className="h-full w-full border-0 bg-white"
+      />
+    );
+  } else if (transformResult && transformResult.ok) {
+    content = (
+      <ResponseBodyEditor
+        source={transformResult.body}
+        language={displayedLanguage}
+        className="h-full"
+        viewRef={editorViewRef}
+      />
+    );
+  } else {
+    // Small: pretty-printed + highlighted as before. Large: plain text unless
+    // the user chose "Format anyway" (main sent the formatted text).
+    content = (
+      <ResponseBodyEditor
+        source={text ?? ''}
+        pretty={!large && effectiveView !== 'raw'}
+        language={effectiveView === 'raw' ? 'text' : language}
+        plain={large && !formatted}
+        className="h-full"
+        viewRef={editorViewRef}
+      />
+    );
+  }
 
   return (
     <div className="flex h-full flex-col">
@@ -513,7 +696,7 @@ function BodyTab({ response, requestId }: { response: SendResponse; requestId: s
                 className={cn(
                   'px-2 py-0.5 capitalize',
                   effectiveView === v ? 'bg-bg-elevated text-text' : 'text-text-muted hover:text-text',
-                  disabled && 'cursor-not-allowed opacity-40 hover:text-text-muted',
+                  disabled && offClass,
                 )}
                 title={disabled ? 'Preview is available for HTML and SVG responses' : undefined}
               >
@@ -524,26 +707,36 @@ function BodyTab({ response, requestId }: { response: SendResponse; requestId: s
         </div>
         <div className="flex items-center gap-1">
           {transformers.length > 0 && (
-            <div className="flex items-center gap-1 rounded px-1 py-0.5 text-[10px] text-text-muted">
+            <div
+              className={cn(
+                'flex items-center gap-1 rounded px-1 py-0.5 text-[10px] text-text-muted',
+                bodyAbsent && 'pointer-events-none opacity-40',
+              )}
+            >
               <Puzzle size={11} className={transforming ? 'animate-pulse text-accent' : undefined} />
               <Select
                 variant="ghost"
                 value={transformerId}
-                onChange={(e) => runTransformer(e.target.value, formattedText)}
+                onChange={(e) => runTransformer(e.target.value)}
                 options={[
                   { value: '', label: 'Transform…' },
                   ...transformers.map((t) => ({ value: t.id, label: t.name })),
                 ]}
                 className="h-5 px-1 text-[10px]"
                 title="Apply a plugin transformer to this response body"
+                disabled={bodyAbsent}
               />
             </div>
           )}
-          {canSaveBody && (
+          {(canSaveBody || bodyAbsent) && (
             <button
               type="button"
               onClick={saveToFile}
-              className="flex items-center gap-1 rounded px-2 py-1 text-[10px] text-text-muted hover:text-text"
+              disabled={bodyAbsent}
+              className={cn(
+                'flex items-center gap-1 rounded px-2 py-1 text-[10px] text-text-muted hover:text-text',
+                bodyAbsent && offClass,
+              )}
               title="Save response body to a file"
             >
               <Download size={11} />
@@ -563,12 +756,12 @@ function BodyTab({ response, requestId }: { response: SendResponse; requestId: s
           )}
           <button
             type="button"
-            onClick={async () => {
-              await navigator.clipboard.writeText(displayedText);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
-            }}
-            className="flex items-center gap-1 rounded px-2 py-1 text-[10px] text-text-muted hover:text-text"
+            onClick={copyBody}
+            disabled={bodyAbsent}
+            className={cn(
+              'flex items-center gap-1 rounded px-2 py-1 text-[10px] text-text-muted hover:text-text',
+              bodyAbsent && offClass,
+            )}
             title="Copy the body as currently displayed"
           >
             {copied ? <Check size={11} className="text-success" /> : <Copy size={11} />}
@@ -576,6 +769,17 @@ function BodyTab({ response, requestId }: { response: SendResponse; requestId: s
           </button>
         </div>
       </div>
+      {large && !bodyAbsent && !(transformResult && transformResult.ok) && (
+        <LargeBodyNotice
+          size={response.bodySizeBytes ?? 0}
+          formatted={formatted}
+          failed={formatState === 'failed'}
+          busy={formatState === 'formatting'}
+          requested={formatRequested}
+          onFormat={formatAnyway}
+          onPlain={plainText}
+        />
+      )}
       {transformResult && !transformResult.ok && (
         <div className="mx-2 mt-1 rounded border border-error/30 bg-error/10 px-2 py-1 text-[11px] text-error">
           {transformResult.transformerName}: {transformResult.error}
@@ -587,37 +791,115 @@ function BodyTab({ response, requestId }: { response: SendResponse; requestId: s
           {transformResult.contentType ?? 'no content-type'}
         </div>
       )}
-      <div className="min-h-0 flex-1">
-        {showPreview ? (
-          isSvg ? (
-            <div className="flex h-full items-center justify-center overflow-auto bg-white p-4">
-              <img
-                src={`data:image/svg+xml;base64,${response.bodyBase64}`}
-                alt="SVG preview"
-                className="max-h-full max-w-full object-contain"
-              />
-            </div>
-          ) : (
-            // Empty sandbox: no scripts, no same-origin access, no navigation —
-            // the markup is untrusted server output.
-            <iframe
-              title="HTML preview"
-              sandbox=""
-              srcDoc={text ?? ''}
-              className="h-full w-full border-0 bg-white"
-            />
-          )
-        ) : (
-          <CodeEditor
-            value={displayedText}
-            language={effectiveView === 'raw' ? 'text' : displayedLanguage}
-            readOnly
-            className="h-full"
-          />
-        )}
-      </div>
+      <div className="min-h-0 flex-1">{content}</div>
     </div>
   );
+}
+
+/** Centered placeholder in the body box (same height as the editor). */
+function BodyPlaceholder({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center text-xs text-text-muted">
+      {children}
+    </div>
+  );
+}
+
+/** F0.5-ui (b): body not stored or dropped; metadata is still shown. */
+function BodyNotAvailable({ size, onSendAgain }: { size: number | null; onSendAgain?: () => void }) {
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  // Mounted only while the Body tab is shown: move focus to the one action.
+  useEffect(() => {
+    buttonRef.current?.focus();
+  }, []);
+  const message =
+    size != null && size > HISTORY_BODY_CAP
+      ? `Body not stored (${formatBytes(size)} exceeds the ${formatBytes(HISTORY_BODY_CAP)} limit). Status, headers and timing are still shown.`
+      : 'Body is no longer available. Status, headers and timing are still shown.';
+  return (
+    <BodyPlaceholder>
+      <p className="max-w-sm">{message}</p>
+      {onSendAgain && (
+        <button
+          ref={buttonRef}
+          type="button"
+          onClick={onSendAgain}
+          className="inline-flex items-center gap-1 rounded border border-border bg-bg-elevated px-2 py-1 text-[11px] text-text hover:bg-bg"
+          title="Send the request again"
+        >
+          <Send size={12} />
+          Send again
+        </button>
+      )}
+    </BodyPlaceholder>
+  );
+}
+
+/** F0.5-ui P-03 notice strip for bodies over LARGE_BODY_THRESHOLD. */
+function LargeBodyNotice({
+  size,
+  formatted,
+  failed,
+  busy,
+  requested,
+  onFormat,
+  onPlain,
+}: {
+  size: number;
+  formatted: boolean;
+  failed: boolean;
+  busy: boolean;
+  requested: boolean;
+  onFormat: () => void;
+  onPlain: () => void;
+}) {
+  const strip = 'mx-2 mt-1 flex items-center justify-between gap-2 rounded border border-accent/30 bg-accent/10 px-2 py-1 text-[11px] text-accent';
+  const action = 'shrink-0 rounded px-1 font-semibold hover:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent';
+  if (failed) {
+    return <div className={strip}>Couldn't format this response. Showing plain text.</div>;
+  }
+  if (formatted || (requested && busy)) {
+    return (
+      <div className={strip}>
+        <span>Formatting enabled for this response.</span>
+        <button type="button" onClick={onPlain} disabled={busy} className={action}>
+          Plain text
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className={strip}>
+      <span>Large response ({formatBytes(size)}). Shown as plain text to stay fast.</span>
+      <button type="button" onClick={onFormat} className={action}>
+        Format anyway
+      </button>
+    </div>
+  );
+}
+
+/**
+ * <img> backed by a Blob URL (no data: URL / base64 string). The URL is
+ * revoked when the image unmounts or its data changes.
+ */
+function BlobImage({
+  data,
+  type,
+  alt,
+  className,
+}: {
+  data: Uint8Array | string;
+  type: string;
+  alt: string;
+  className?: string;
+}) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const u = URL.createObjectURL(new Blob([data as BlobPart], { type }));
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [data, type]);
+  return url ? <img src={url} alt={alt} className={className} /> : null;
 }
 
 /** `content-type` → `Content-Type`, the way browsers' dev tools and Postman show it. */

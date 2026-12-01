@@ -1,7 +1,6 @@
 import { prepareSavedSend } from '@/lib/send-saved';
 import { selectPath } from '@/lib/jsonpath-mini';
 import { voltApi } from '@/lib/volt-api';
-import { tryDecodeBase64 } from '@/lib/util';
 
 import { executionOrder } from './graph';
 import type { ChainBoard, NodeRun, RunSummary, StageKey, StageState } from './types';
@@ -178,9 +177,11 @@ export async function runChain(
     run.statusCode = r.statusCode;
     run.statusText = r.statusText;
     run.sizeBytes = r.bodySizeBytes;
-    const decoded = r.bodyBase64
-      ? tryDecodeBase64(r.bodyBase64, r.bodyContentType ?? null).text
-      : null;
+    // Text is decoded in main (F0.5 P-03); binary / image bodies have none.
+    const decoded = r.body?.kind === 'text' ? r.body.text : null;
+    // Chain runs don't show the body in a response tab, so main's cached copy
+    // is not needed (history keeps its own).
+    void voltApi['response:release']?.({ responseId: r.responseId })?.catch(() => {});
     run.response = {
       headers: r.headers,
       contentType: r.bodyContentType,

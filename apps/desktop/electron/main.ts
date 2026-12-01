@@ -12,6 +12,7 @@ import { app, BrowserWindow, Menu, session, shell } from 'electron';
 import path from 'node:path';
 
 import { closeDb, getDb } from './core/db/connection';
+import { scheduleHistoryBodyCleanup } from './core/db/queries';
 import { restoreSession } from './core/auth/manager';
 import { registerIpcHandlers } from './ipc/handlers';
 import { bootMockServer } from './core/mock/server';
@@ -199,6 +200,8 @@ function createMainWindow(): BrowserWindow {
 
   mainWindow.once('ready-to-show', () => {
     mainWindow?.show();
+    // F0.5 P-04 one-off history body cleanup: after the first window, batched.
+    scheduleHistoryBodyCleanup();
   });
 
   win.on('closed', () => {

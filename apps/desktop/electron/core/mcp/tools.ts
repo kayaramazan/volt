@@ -1328,7 +1328,8 @@ type SendOutput =
       statusCode: number;
       statusText: string;
       headers: Array<[string, string]>;
-      bodyBase64: string | null;
+      // Main-side capture (see deliverSendOutput): raw bytes, no base64.
+      body: Buffer | null;
       bodyTempFile: string | null;
       bodyContentType: string | null;
       bodySizeBytes: number;
@@ -1359,8 +1360,8 @@ function summarizeSendOutput(o: SendOutput, includeHeaders: boolean): Json {
   }
   let body: string | null = null;
   let truncated = false;
-  if (o.bodyBase64) {
-    const buf = Buffer.from(o.bodyBase64, 'base64');
+  if (o.body) {
+    const buf = o.body;
     const isText = !o.bodyContentType || /json|text|xml|html|javascript|graphql|x-www-form-urlencoded/i.test(o.bodyContentType);
     if (isText) {
       truncated = buf.length > BODY_PREVIEW_BYTES;

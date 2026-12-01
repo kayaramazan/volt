@@ -30,6 +30,11 @@ export declare const SyncChange: z.ZodDiscriminatedUnion<"op", [z.ZodObject<{
     rowId: string;
 }>]>;
 export type SyncChange = z.infer<typeof SyncChange>;
+export declare const PUSH_CHUNK_MAX_CHANGES = 200;
+export declare const PUSH_CHUNK_MAX_BYTES: number;
+export declare const SYNC_PUSH_BODY_LIMIT_BYTES: number;
+export declare const PUSH_SINGLE_CHANGE_MAX_BYTES: number;
+export declare const PUSH_MAX_CHANGES = 500;
 export declare const SyncPushInput: z.ZodObject<{
     workspaceId: z.ZodString;
     baseRevision: z.ZodString;

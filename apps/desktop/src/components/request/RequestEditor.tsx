@@ -32,6 +32,8 @@ interface Props {
   requestId: string;
   workspaceId: string;
   onResponse: (response: unknown) => void;
+  /** Filled with the send action (used by the response viewer's "Send again"). */
+  sendRef?: { current: (() => void) | null };
 }
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
@@ -50,7 +52,7 @@ const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
  */
 const draftBaselines = new Map<string, string>();
 
-export function RequestEditor({ requestId, workspaceId, onResponse }: Props) {
+export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: Props) {
   const { data: saved, isLoading } = useRequest(requestId);
   const updateRequest = useUpdateRequest();
   const { data: activeEnv } = useActiveEnv(workspaceId);
@@ -602,6 +604,13 @@ export function RequestEditor({ requestId, workspaceId, onResponse }: Props) {
   }, [isExampleMode, flushExampleSave, save]);
 
   useHotkey('mod+enter', sendActive, { allowInInputs: true });
+  useEffect(() => {
+    if (!sendRef) return;
+    sendRef.current = () => void sendActive();
+    return () => {
+      sendRef.current = null;
+    };
+  }, [sendRef, sendActive]);
   useHotkey('mod+s', saveActive, { allowInInputs: true });
 
   if (isLoading || !saved || !draft) {

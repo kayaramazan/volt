@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { useIdleCaretBlur } from '@/hooks/useIdleCaretBlur';
 import { voltApi } from '@/lib/volt-api';
 
 interface Props {
@@ -26,6 +27,7 @@ export function AuthScreen({ onSkip }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const qc = useQueryClient();
+  useIdleCaretBlur();
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();

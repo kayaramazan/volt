@@ -245,7 +245,59 @@ export declare const RequestSendContract: {
         statusCode: z.ZodNumber;
         statusText: z.ZodString;
         headers: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>, "many">;
-        bodyBase64: z.ZodNullable<z.ZodString>;
+        responseId: z.ZodString;
+        body: z.ZodOptional<z.ZodNullable<z.ZodDiscriminatedUnion<"kind", [z.ZodObject<{
+            kind: z.ZodLiteral<"text">;
+            text: z.ZodString;
+            large: z.ZodBoolean;
+            formatted: z.ZodOptional<z.ZodBoolean>;
+        }, "strip", z.ZodTypeAny, {
+            text: string;
+            kind: "text";
+            large: boolean;
+            formatted?: boolean | undefined;
+        }, {
+            text: string;
+            kind: "text";
+            large: boolean;
+            formatted?: boolean | undefined;
+        }>, z.ZodObject<{
+            kind: z.ZodLiteral<"image">;
+            bytes: z.ZodType<Uint8Array<ArrayBufferLike>, z.ZodTypeDef, Uint8Array<ArrayBufferLike>>;
+        }, "strip", z.ZodTypeAny, {
+            kind: "image";
+            bytes: Uint8Array<ArrayBufferLike>;
+        }, {
+            kind: "image";
+            bytes: Uint8Array<ArrayBufferLike>;
+        }>, z.ZodObject<{
+            kind: z.ZodLiteral<"binary">;
+            size: z.ZodNumber;
+        }, "strip", z.ZodTypeAny, {
+            kind: "binary";
+            size: number;
+        }, {
+            kind: "binary";
+            size: number;
+        }>, z.ZodObject<{
+            kind: z.ZodLiteral<"tempfile">;
+            size: z.ZodNumber;
+        }, "strip", z.ZodTypeAny, {
+            kind: "tempfile";
+            size: number;
+        }, {
+            kind: "tempfile";
+            size: number;
+        }>, z.ZodObject<{
+            kind: z.ZodLiteral<"evicted">;
+            size: z.ZodNullable<z.ZodNumber>;
+        }, "strip", z.ZodTypeAny, {
+            kind: "evicted";
+            size: number | null;
+        }, {
+            kind: "evicted";
+            size: number | null;
+        }>]>>>;
         bodyTempFile: z.ZodNullable<z.ZodString>;
         bodyContentType: z.ZodNullable<z.ZodString>;
         bodySizeBytes: z.ZodNumber;
@@ -352,7 +404,7 @@ export declare const RequestSendContract: {
         ok: true;
         statusCode: number;
         statusText: string;
-        bodyBase64: string | null;
+        responseId: string;
         bodyTempFile: string | null;
         bodyContentType: string | null;
         bodySizeBytes: number;
@@ -364,6 +416,24 @@ export declare const RequestSendContract: {
             downloadMs: number | null;
             totalMs: number;
         };
+        body?: {
+            text: string;
+            kind: "text";
+            large: boolean;
+            formatted?: boolean | undefined;
+        } | {
+            kind: "image";
+            bytes: Uint8Array<ArrayBufferLike>;
+        } | {
+            kind: "binary";
+            size: number;
+        } | {
+            kind: "tempfile";
+            size: number;
+        } | {
+            kind: "evicted";
+            size: number | null;
+        } | null | undefined;
         preScript?: {
             error: string | null;
             logs: string[];
@@ -389,7 +459,7 @@ export declare const RequestSendContract: {
         ok: true;
         statusCode: number;
         statusText: string;
-        bodyBase64: string | null;
+        responseId: string;
         bodyTempFile: string | null;
         bodyContentType: string | null;
         bodySizeBytes: number;
@@ -401,6 +471,24 @@ export declare const RequestSendContract: {
             downloadMs: number | null;
             totalMs: number;
         };
+        body?: {
+            text: string;
+            kind: "text";
+            large: boolean;
+            formatted?: boolean | undefined;
+        } | {
+            kind: "image";
+            bytes: Uint8Array<ArrayBufferLike>;
+        } | {
+            kind: "binary";
+            size: number;
+        } | {
+            kind: "tempfile";
+            size: number;
+        } | {
+            kind: "evicted";
+            size: number | null;
+        } | null | undefined;
         preScript?: {
             error: string | null;
             logs: string[];
@@ -642,6 +730,136 @@ export declare const ResponseSaveBodyContract: {
         path?: string | undefined;
         errorMessage?: string | undefined;
         cancelled?: boolean | undefined;
+    }>;
+};
+export declare const ResponseGetBodyContract: {
+    readonly input: z.ZodObject<{
+        responseId: z.ZodString;
+        format: z.ZodOptional<z.ZodBoolean>;
+    }, "strip", z.ZodTypeAny, {
+        responseId: string;
+        format?: boolean | undefined;
+    }, {
+        responseId: string;
+        format?: boolean | undefined;
+    }>;
+    readonly output: z.ZodDiscriminatedUnion<"kind", [z.ZodObject<{
+        kind: z.ZodLiteral<"text">;
+        text: z.ZodString;
+        large: z.ZodBoolean;
+        formatted: z.ZodOptional<z.ZodBoolean>;
+    }, "strip", z.ZodTypeAny, {
+        text: string;
+        kind: "text";
+        large: boolean;
+        formatted?: boolean | undefined;
+    }, {
+        text: string;
+        kind: "text";
+        large: boolean;
+        formatted?: boolean | undefined;
+    }>, z.ZodObject<{
+        kind: z.ZodLiteral<"image">;
+        bytes: z.ZodType<Uint8Array<ArrayBufferLike>, z.ZodTypeDef, Uint8Array<ArrayBufferLike>>;
+    }, "strip", z.ZodTypeAny, {
+        kind: "image";
+        bytes: Uint8Array<ArrayBufferLike>;
+    }, {
+        kind: "image";
+        bytes: Uint8Array<ArrayBufferLike>;
+    }>, z.ZodObject<{
+        kind: z.ZodLiteral<"binary">;
+        size: z.ZodNumber;
+    }, "strip", z.ZodTypeAny, {
+        kind: "binary";
+        size: number;
+    }, {
+        kind: "binary";
+        size: number;
+    }>, z.ZodObject<{
+        kind: z.ZodLiteral<"tempfile">;
+        size: z.ZodNumber;
+    }, "strip", z.ZodTypeAny, {
+        kind: "tempfile";
+        size: number;
+    }, {
+        kind: "tempfile";
+        size: number;
+    }>, z.ZodObject<{
+        kind: z.ZodLiteral<"evicted">;
+        size: z.ZodNullable<z.ZodNumber>;
+    }, "strip", z.ZodTypeAny, {
+        kind: "evicted";
+        size: number | null;
+    }, {
+        kind: "evicted";
+        size: number | null;
+    }>]>;
+};
+export declare const ResponseReleaseContract: {
+    readonly input: z.ZodObject<{
+        responseId: z.ZodOptional<z.ZodString>;
+        all: z.ZodOptional<z.ZodBoolean>;
+    }, "strip", z.ZodTypeAny, {
+        responseId?: string | undefined;
+        all?: boolean | undefined;
+    }, {
+        responseId?: string | undefined;
+        all?: boolean | undefined;
+    }>;
+    readonly output: z.ZodObject<{
+        ok: z.ZodLiteral<true>;
+    }, "strip", z.ZodTypeAny, {
+        ok: true;
+    }, {
+        ok: true;
+    }>;
+};
+export declare const ResponseSaveContract: {
+    readonly input: z.ZodObject<{
+        responseId: z.ZodString;
+        defaultName: z.ZodString;
+    }, "strip", z.ZodTypeAny, {
+        responseId: string;
+        defaultName: string;
+    }, {
+        responseId: string;
+        defaultName: string;
+    }>;
+    readonly output: z.ZodObject<{
+        success: z.ZodBoolean;
+        cancelled: z.ZodOptional<z.ZodBoolean>;
+        path: z.ZodOptional<z.ZodString>;
+        errorMessage: z.ZodOptional<z.ZodString>;
+    }, "strip", z.ZodTypeAny, {
+        success: boolean;
+        path?: string | undefined;
+        errorMessage?: string | undefined;
+        cancelled?: boolean | undefined;
+    }, {
+        success: boolean;
+        path?: string | undefined;
+        errorMessage?: string | undefined;
+        cancelled?: boolean | undefined;
+    }>;
+};
+export declare const ResponseCopyContract: {
+    readonly input: z.ZodObject<{
+        responseId: z.ZodString;
+    }, "strip", z.ZodTypeAny, {
+        responseId: string;
+    }, {
+        responseId: string;
+    }>;
+    readonly output: z.ZodObject<{
+        ok: z.ZodBoolean;
+        errorMessage: z.ZodOptional<z.ZodString>;
+    }, "strip", z.ZodTypeAny, {
+        ok: boolean;
+        errorMessage?: string | undefined;
+    }, {
+        ok: boolean;
+        errorMessage?: string | undefined;
     }>;
 };
 export declare const GrpcLoadProtoContract: {
@@ -7276,7 +7494,59 @@ export declare const IPC: {
             statusCode: z.ZodNumber;
             statusText: z.ZodString;
             headers: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>, "many">;
-            bodyBase64: z.ZodNullable<z.ZodString>;
+            responseId: z.ZodString;
+            body: z.ZodOptional<z.ZodNullable<z.ZodDiscriminatedUnion<"kind", [z.ZodObject<{
+                kind: z.ZodLiteral<"text">;
+                text: z.ZodString;
+                large: z.ZodBoolean;
+                formatted: z.ZodOptional<z.ZodBoolean>;
+            }, "strip", z.ZodTypeAny, {
+                text: string;
+                kind: "text";
+                large: boolean;
+                formatted?: boolean | undefined;
+            }, {
+                text: string;
+                kind: "text";
+                large: boolean;
+                formatted?: boolean | undefined;
+            }>, z.ZodObject<{
+                kind: z.ZodLiteral<"image">;
+                bytes: z.ZodType<Uint8Array<ArrayBufferLike>, z.ZodTypeDef, Uint8Array<ArrayBufferLike>>;
+            }, "strip", z.ZodTypeAny, {
+                kind: "image";
+                bytes: Uint8Array<ArrayBufferLike>;
+            }, {
+                kind: "image";
+                bytes: Uint8Array<ArrayBufferLike>;
+            }>, z.ZodObject<{
+                kind: z.ZodLiteral<"binary">;
+                size: z.ZodNumber;
+            }, "strip", z.ZodTypeAny, {
+                kind: "binary";
+                size: number;
+            }, {
+                kind: "binary";
+                size: number;
+            }>, z.ZodObject<{
+                kind: z.ZodLiteral<"tempfile">;
+                size: z.ZodNumber;
+            }, "strip", z.ZodTypeAny, {
+                kind: "tempfile";
+                size: number;
+            }, {
+                kind: "tempfile";
+                size: number;
+            }>, z.ZodObject<{
+                kind: z.ZodLiteral<"evicted">;
+                size: z.ZodNullable<z.ZodNumber>;
+            }, "strip", z.ZodTypeAny, {
+                kind: "evicted";
+                size: number | null;
+            }, {
+                kind: "evicted";
+                size: number | null;
+            }>]>>>;
             bodyTempFile: z.ZodNullable<z.ZodString>;
             bodyContentType: z.ZodNullable<z.ZodString>;
             bodySizeBytes: z.ZodNumber;
@@ -7383,7 +7653,7 @@ export declare const IPC: {
             ok: true;
             statusCode: number;
             statusText: string;
-            bodyBase64: string | null;
+            responseId: string;
             bodyTempFile: string | null;
             bodyContentType: string | null;
             bodySizeBytes: number;
@@ -7395,6 +7665,24 @@ export declare const IPC: {
                 downloadMs: number | null;
                 totalMs: number;
             };
+            body?: {
+                text: string;
+                kind: "text";
+                large: boolean;
+                formatted?: boolean | undefined;
+            } | {
+                kind: "image";
+                bytes: Uint8Array<ArrayBufferLike>;
+            } | {
+                kind: "binary";
+                size: number;
+            } | {
+                kind: "tempfile";
+                size: number;
+            } | {
+                kind: "evicted";
+                size: number | null;
+            } | null | undefined;
             preScript?: {
                 error: string | null;
                 logs: string[];
@@ -7420,7 +7708,7 @@ export declare const IPC: {
             ok: true;
             statusCode: number;
             statusText: string;
-            bodyBase64: string | null;
+            responseId: string;
             bodyTempFile: string | null;
             bodyContentType: string | null;
             bodySizeBytes: number;
@@ -7432,6 +7720,24 @@ export declare const IPC: {
                 downloadMs: number | null;
                 totalMs: number;
             };
+            body?: {
+                text: string;
+                kind: "text";
+                large: boolean;
+                formatted?: boolean | undefined;
+            } | {
+                kind: "image";
+                bytes: Uint8Array<ArrayBufferLike>;
+            } | {
+                kind: "binary";
+                size: number;
+            } | {
+                kind: "tempfile";
+                size: number;
+            } | {
+                kind: "evicted";
+                size: number | null;
+            } | null | undefined;
             preScript?: {
                 error: string | null;
                 logs: string[];
@@ -7673,6 +7979,136 @@ export declare const IPC: {
             path?: string | undefined;
             errorMessage?: string | undefined;
             cancelled?: boolean | undefined;
+        }>;
+    };
+    readonly 'response:getBody': {
+        readonly input: z.ZodObject<{
+            responseId: z.ZodString;
+            format: z.ZodOptional<z.ZodBoolean>;
+        }, "strip", z.ZodTypeAny, {
+            responseId: string;
+            format?: boolean | undefined;
+        }, {
+            responseId: string;
+            format?: boolean | undefined;
+        }>;
+        readonly output: z.ZodDiscriminatedUnion<"kind", [z.ZodObject<{
+            kind: z.ZodLiteral<"text">;
+            text: z.ZodString;
+            large: z.ZodBoolean;
+            formatted: z.ZodOptional<z.ZodBoolean>;
+        }, "strip", z.ZodTypeAny, {
+            text: string;
+            kind: "text";
+            large: boolean;
+            formatted?: boolean | undefined;
+        }, {
+            text: string;
+            kind: "text";
+            large: boolean;
+            formatted?: boolean | undefined;
+        }>, z.ZodObject<{
+            kind: z.ZodLiteral<"image">;
+            bytes: z.ZodType<Uint8Array<ArrayBufferLike>, z.ZodTypeDef, Uint8Array<ArrayBufferLike>>;
+        }, "strip", z.ZodTypeAny, {
+            kind: "image";
+            bytes: Uint8Array<ArrayBufferLike>;
+        }, {
+            kind: "image";
+            bytes: Uint8Array<ArrayBufferLike>;
+        }>, z.ZodObject<{
+            kind: z.ZodLiteral<"binary">;
+            size: z.ZodNumber;
+        }, "strip", z.ZodTypeAny, {
+            kind: "binary";
+            size: number;
+        }, {
+            kind: "binary";
+            size: number;
+        }>, z.ZodObject<{
+            kind: z.ZodLiteral<"tempfile">;
+            size: z.ZodNumber;
+        }, "strip", z.ZodTypeAny, {
+            kind: "tempfile";
+            size: number;
+        }, {
+            kind: "tempfile";
+            size: number;
+        }>, z.ZodObject<{
+            kind: z.ZodLiteral<"evicted">;
+            size: z.ZodNullable<z.ZodNumber>;
+        }, "strip", z.ZodTypeAny, {
+            kind: "evicted";
+            size: number | null;
+        }, {
+            kind: "evicted";
+            size: number | null;
+        }>]>;
+    };
+    readonly 'response:release': {
+        readonly input: z.ZodObject<{
+            responseId: z.ZodOptional<z.ZodString>;
+            all: z.ZodOptional<z.ZodBoolean>;
+        }, "strip", z.ZodTypeAny, {
+            responseId?: string | undefined;
+            all?: boolean | undefined;
+        }, {
+            responseId?: string | undefined;
+            all?: boolean | undefined;
+        }>;
+        readonly output: z.ZodObject<{
+            ok: z.ZodLiteral<true>;
+        }, "strip", z.ZodTypeAny, {
+            ok: true;
+        }, {
+            ok: true;
+        }>;
+    };
+    readonly 'response:save': {
+        readonly input: z.ZodObject<{
+            responseId: z.ZodString;
+            defaultName: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            responseId: string;
+            defaultName: string;
+        }, {
+            responseId: string;
+            defaultName: string;
+        }>;
+        readonly output: z.ZodObject<{
+            success: z.ZodBoolean;
+            cancelled: z.ZodOptional<z.ZodBoolean>;
+            path: z.ZodOptional<z.ZodString>;
+            errorMessage: z.ZodOptional<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            success: boolean;
+            path?: string | undefined;
+            errorMessage?: string | undefined;
+            cancelled?: boolean | undefined;
+        }, {
+            success: boolean;
+            path?: string | undefined;
+            errorMessage?: string | undefined;
+            cancelled?: boolean | undefined;
+        }>;
+    };
+    readonly 'response:copy': {
+        readonly input: z.ZodObject<{
+            responseId: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            responseId: string;
+        }, {
+            responseId: string;
+        }>;
+        readonly output: z.ZodObject<{
+            ok: z.ZodBoolean;
+            errorMessage: z.ZodOptional<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            ok: boolean;
+            errorMessage?: string | undefined;
+        }, {
+            ok: boolean;
+            errorMessage?: string | undefined;
         }>;
     };
     readonly 'ws:open': {

@@ -104,6 +104,16 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       };
     }
 
+    // body-parser rejects bodies over the JSON limit before any handler runs.
+    if ((exception as { type?: unknown } | null)?.type === 'entity.too.large') {
+      return {
+        status: 413,
+        body: {
+          error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body too large.' },
+        },
+      };
+    }
+
     return {
       status: 500,
       body: { error: { code: 'INTERNAL_ERROR', message: 'Internal server error.' } },

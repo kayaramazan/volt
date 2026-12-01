@@ -1,10 +1,12 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import helmet from 'helmet';
 
 import { AppModule } from './app.module';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
+import { configureBodyParsers } from './common/body-limit';
 
 // Prisma BigInt columns (currentRevision, revision, etc.) can't be JSON.stringify'd
 // by default — Express's res.json() throws "Do not know how to serialize a BigInt".
@@ -17,13 +19,15 @@ import { GlobalExceptionFilter } from './common/filters/global-exception.filter'
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
 
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: ['error', 'warn', 'log'],
     bodyParser: true,
     // Raw body required for Stripe webhook signature verification —
     // BillingController reads `req.rawBody` for /api/webhooks/stripe.
     rawBody: true,
   });
+  // JSON body limit for chunked sync pushes (express default is 100 kB).
+  configureBodyParsers(app);
 
   app.use(
     helmet({

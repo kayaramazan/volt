@@ -29,12 +29,24 @@ export type SyncChange = z.infer<typeof SyncChange>;
 // Push
 // ─────────────────────────────────────────────────────────
 
+// Push size limits (docs/decisions/F0.5.md, P-01). The client splits a large
+// dirty set into chunks of at most PUSH_CHUNK_MAX_CHANGES changes and
+// PUSH_CHUNK_MAX_BYTES of serialized changes; the server accepts JSON bodies
+// up to SYNC_PUSH_BODY_LIMIT_BYTES. A single change larger than
+// PUSH_SINGLE_CHANGE_MAX_BYTES can never fit and is not sent.
+export const PUSH_CHUNK_MAX_CHANGES = 200;
+export const PUSH_CHUNK_MAX_BYTES = 1024 * 1024;
+export const SYNC_PUSH_BODY_LIMIT_BYTES = 2 * 1024 * 1024;
+export const PUSH_SINGLE_CHANGE_MAX_BYTES = Math.floor(1.9 * 1024 * 1024);
+// Hard cap per push request. Stays 500 so older clients keep working.
+export const PUSH_MAX_CHANGES = 500;
+
 export const SyncPushInput = z.object({
   workspaceId: uuid,
   // The revision the client last saw. If this is stale, server returns 409.
   baseRevision: z.string(), // bigint as string to survive JSON
-  // Batched changes — usually 1-20, soft-capped at 500.
-  changes: z.array(SyncChange).min(1).max(500),
+  // Batched changes — usually 1-20, capped at PUSH_MAX_CHANGES.
+  changes: z.array(SyncChange).min(1).max(PUSH_MAX_CHANGES),
 });
 export type SyncPushInput = z.infer<typeof SyncPushInput>;
 

@@ -8,14 +8,15 @@
 //
 // All handlers are async and return promises; renderer awaits via window.volt.
 
-import { app, ipcMain, shell, dialog, BrowserWindow } from 'electron';
+import { app, ipcMain, shell, dialog, BrowserWindow, clipboard } from 'electron';
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import { z } from 'zod';
 import {
   IPC,
   type IpcChannel,
   type ResolvedRequest,
-  type SendRequestOutput,
+  type ResponseBodyPayload,
 } from '@volt/shared';
 
 import {
@@ -29,6 +30,7 @@ import {
   getActiveEnvironment,
   getAutoHeaders,
   getEnvironment,
+  getHistoryBody,
   getHistoryEntry,
   getRequest,
   getWorkspace,
@@ -56,7 +58,9 @@ import {
 } from '../core/db/queries';
 import { getDbPath } from '../core/db/connection';
 import { authedFetch, currentUser, login as authLogin, logout as authLogout, register as authRegister } from '../core/auth/manager';
-import { executeRequest, cancelRequest } from '../core/http/engine';
+import { executeRequest, cancelRequest, isTempResponsePath, type EngineOutput } from '../core/http/engine';
+import { bodyCache } from '../core/http/body-cache';
+import { bodyText, resolveBody, toPayload } from '../core/http/body-view';
 import {
   completeWidgetRun,
   getWidgetFavorites,
@@ -222,10 +226,26 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
 
       const output = await executeRequest(inFlightId, request);
 
+      // F0.5 P-02/P-03: main owns the body. Cache the Buffer under a
+      // responseId (= history row id) and decode the display payload once;
+      // the post-script reuses that text.
+      const responseId = randomUUID();
+      let display: ResponseBodyPayload | null = null;
+      if (output.ok) {
+        bodyCache.set(responseId, {
+          body: output.body,
+          tempFile: output.bodyTempFile,
+          contentType: output.bodyContentType,
+          size: output.bodySizeBytes,
+        });
+        if (output.body) display = toPayload(output.body, output.bodyContentType);
+        else if (output.bodyTempFile) display = { kind: 'tempfile', size: output.bodySizeBytes };
+      }
+
       // Post-response script
       if (postResponseScript && postResponseScript.trim()) {
         const view = toScriptRequestView(request);
-        const responseView = toScriptResponseView(output);
+        const responseView = toScriptResponseView(output, display);
         const envCtx = loadEnvCtx();
         const result = await runPostResponse(
           postResponseScript,
@@ -253,6 +273,7 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
         const workspaceId = sent.workspaceId ?? guessActiveWorkspace();
         if (workspaceId) {
           recordHistory({
+            id: responseId,
             workspaceId,
             requestId: sent.requestId ?? null,
             method: request.method,
@@ -260,10 +281,8 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
             requestSnapshot: request,
             statusCode: output.ok ? output.statusCode : null,
             responseHeaders: output.ok ? output.headers : null,
-            responseBody:
-              output.ok && output.bodyBase64
-                ? Buffer.from(output.bodyBase64, 'base64')
-                : null,
+            // The Buffer itself: no copy; recordHistory drops it when over the cap.
+            responseBody: output.ok ? output.body : null,
             responseSizeBytes: output.ok ? output.bodySizeBytes : null,
             responseContentType: output.ok ? output.bodyContentType : null,
             startedAt: Date.now() - (output.timing?.totalMs ?? 0),
@@ -276,9 +295,17 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
       }
 
       recordWidgetResult(requestId, output);
-      const final = { ...output, preScript: preScriptOutput, postScript: postScriptOutput };
-      deliverSendOutput(requestId, final);
-      return final;
+      if (!output.ok) {
+        const failed = { ...output, preScript: preScriptOutput, postScript: postScriptOutput };
+        deliverSendOutput(requestId, failed);
+        return failed;
+      }
+      // The renderer gets metadata + the display payload, never the Buffer.
+      const { body, ...meta } = output;
+      const scripts = { preScript: preScriptOutput, postScript: postScriptOutput };
+      // MCP reads the raw bytes in main.
+      deliverSendOutput(requestId, { ...meta, body, ...scripts });
+      return { ...meta, responseId, body: display, ...scripts };
     }
     case 'ws:open': {
       // headers/protocols are forwarded when the contract carries them.
@@ -388,6 +415,11 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
         tempPath?: string | null;
       };
       try {
+        // Only copy files the HTTP engine spilled itself, never an arbitrary
+        // path supplied by the renderer. Checked before showing the dialog.
+        if (!contentBase64 && tempPath && !isTempResponsePath(tempPath)) {
+          return { success: false, errorMessage: 'Response body file is not available.' };
+        }
         const window = BrowserWindow.getFocusedWindow();
         const save = await dialog.showSaveDialog(window ?? undefined!, {
           title: 'Save response',
@@ -407,6 +439,44 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
       } catch (e) {
         return { success: false, errorMessage: (e as Error).message };
       }
+    }
+
+    case 'response:getBody': {
+      const { responseId, format } = input as { responseId: string; format?: boolean };
+      return resolveBody(responseId, { format }, { cache: bodyCache, loadHistory: getHistoryBody });
+    }
+    case 'response:release': {
+      const { responseId, all } = input as { responseId?: string; all?: boolean };
+      if (all) bodyCache.clear();
+      else if (responseId) bodyCache.delete(responseId);
+      return { ok: true as const };
+    }
+    case 'response:save': {
+      const { responseId, defaultName } = input as { responseId: string; defaultName: string };
+      try {
+        const src = responseBytes(responseId);
+        if (!src) return { success: false, errorMessage: 'No response body to save.' };
+        const window = BrowserWindow.getFocusedWindow();
+        const save = await dialog.showSaveDialog(window ?? undefined!, {
+          title: 'Save response',
+          defaultPath: defaultName,
+        });
+        if (save.canceled || !save.filePath) {
+          return { success: false, cancelled: true };
+        }
+        if (src.body) fs.writeFileSync(save.filePath, src.body);
+        else fs.copyFileSync(src.tempFile!, save.filePath);
+        return { success: true, path: save.filePath };
+      } catch (e) {
+        return { success: false, errorMessage: (e as Error).message };
+      }
+    }
+    case 'response:copy': {
+      const { responseId } = input as { responseId: string };
+      const src = responseBytes(responseId);
+      if (!src?.body) return { ok: false, errorMessage: 'Response body is not available.' };
+      clipboard.writeText(bodyText(src.body, src.contentType));
+      return { ok: true };
     }
 
     // ──── Workspaces
@@ -681,6 +751,7 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
       }
     }
     case 'auth:logout': {
+      bodyCache.clear();
       stopSync();
       await authLogout();
       return { ok: true as const };
@@ -955,6 +1026,17 @@ function parseConflictPrevState(s: unknown): unknown {
   }
 }
 
+/** Original body bytes for Save / Copy: main cache, then the history row. */
+function responseBytes(
+  responseId: string,
+): { body: Buffer | null; tempFile: string | null; contentType: string | null } | null {
+  const hit = bodyCache.get(responseId);
+  if (hit && (hit.body || hit.tempFile)) return hit;
+  const row = getHistoryBody(responseId);
+  if (row?.body) return { body: row.body, tempFile: null, contentType: row.contentType };
+  return null;
+}
+
 function guessActiveWorkspace(): string | null {
   const wss = listWorkspaces();
   return wss[0]?.id ?? null;
@@ -1050,7 +1132,10 @@ interface ScriptOutputView {
   tests: ScriptTestResult[];
 }
 
-function toScriptResponseView(output: SendRequestOutput): ScriptResponseView {
+function toScriptResponseView(
+  output: EngineOutput,
+  display: ResponseBodyPayload | null,
+): ScriptResponseView {
   if (!output.ok) {
     return {
       ok: false,
@@ -1063,9 +1148,12 @@ function toScriptResponseView(output: SendRequestOutput): ScriptResponseView {
       durationMs: output.timing?.totalMs ?? 0,
     };
   }
-  const text = output.bodyBase64
-    ? Buffer.from(output.bodyBase64, 'base64').toString('utf-8')
-    : null;
+  // Reuse the text already decoded for the viewer instead of decoding again.
+  const text = !output.body?.length
+    ? null
+    : display?.kind === 'text'
+      ? display.text
+      : output.body.toString('utf-8');
   let json: unknown = null;
   if (text && /json/i.test(output.bodyContentType ?? '')) {
     try {

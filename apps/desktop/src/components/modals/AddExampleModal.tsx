@@ -6,13 +6,14 @@ import { Button } from '@/components/ui/Button';
 import { useRequest, useUpdateRequest } from '@/hooks/useData';
 import { useModals } from '@/stores/modals';
 import { useDrafts } from '@/stores/drafts';
-import { rowId, tryDecodeBase64 } from '@/lib/util';
+import { rowId } from '@/lib/util';
+import { voltApi } from '@/lib/volt-api';
 
 type RawResponse = {
   ok: boolean;
   statusCode?: number;
   headers?: [string, string][];
-  bodyBase64?: string | null;
+  responseId?: string;
   bodyContentType?: string | null;
   bodySizeBytes?: number;
   errorCode?: string;
@@ -44,16 +45,31 @@ export function AddExampleModal() {
 
   const { data: request } = useRequest(requestId);
   const update = useUpdateRequest();
-  const lastResponses = useDrafts((s) => s.lastResponses);
-  const lastResponse = requestId ? (lastResponses.get(requestId) as RawResponse | undefined) : undefined;
+  const lastResponse = useDrafts((s) =>
+    requestId ? (s.lastResponses.get(requestId) as RawResponse | undefined) : undefined,
+  );
 
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [bodyGone, setBodyGone] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
     setName(suggestedName(lastResponse));
     setError(null);
+  }, [isOpen, lastResponse]);
+
+  // Only the kind is kept; the body text itself is dropped right away.
+  useEffect(() => {
+    setBodyGone(false);
+    if (!isOpen || !lastResponse?.ok || !lastResponse.responseId) return;
+    let live = true;
+    void voltApi['response:getBody']({ responseId: lastResponse.responseId })
+      .then((b) => live && setBodyGone(b.kind === 'evicted'))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
   }, [isOpen, lastResponse]);
 
   async function submit(e: FormEvent) {
@@ -62,7 +78,9 @@ export function AddExampleModal() {
     const trimmed = name.trim();
     if (!trimmed) return;
     try {
-      const snapshot = buildSnapshot(request as unknown as RawRequest, lastResponse, trimmed);
+      // The store holds metadata only; fetch the body text from main (F0.5 P-02).
+      const bodyText = await loadBodyText(lastResponse);
+      const snapshot = buildSnapshot(request as unknown as RawRequest, lastResponse, trimmed, bodyText);
       const currentExamples =
         ((request as unknown as RawRequest).examples as unknown[]) ?? [];
       await update.mutateAsync({
@@ -114,6 +132,12 @@ export function AddExampleModal() {
             )}
           </div>
 
+          {bodyGone && (
+            <p className="text-xs text-text-muted">
+              Response body isn't available; the example will be saved without a body.
+            </p>
+          )}
+
           {error && (
             <div className="rounded-md border border-error/30 bg-error/10 px-3 py-2 text-xs text-error">
               {error}
@@ -140,7 +164,19 @@ function suggestedName(resp?: RawResponse): string {
   return `Response ${resp.statusCode ?? ''}`.trim();
 }
 
-function buildSnapshot(req: RawRequest, resp: RawResponse | undefined, name: string) {
+/** Decoded text of the response body; null for binary / unavailable bodies. */
+async function loadBodyText(resp: RawResponse | undefined): Promise<string | null> {
+  if (!resp?.ok || !resp.responseId) return null;
+  const body = await voltApi['response:getBody']({ responseId: resp.responseId });
+  return body.kind === 'text' ? body.text : null;
+}
+
+function buildSnapshot(
+  req: RawRequest,
+  resp: RawResponse | undefined,
+  name: string,
+  bodyText: string | null,
+) {
   return {
     id: rowId('ex'),
     name,
@@ -165,11 +201,8 @@ function buildSnapshot(req: RawRequest, resp: RawResponse | undefined, name: str
             statusCode: resp.statusCode,
             headers: resp.headers ?? [],
             contentType: resp.bodyContentType ?? null,
-            // tryDecodeBase64 returns { text, isBinary } — we only persist the
-            // decoded text. Binary bodies (images, etc.) are stored as null.
-            bodyText: resp.bodyBase64
-              ? tryDecodeBase64(resp.bodyBase64, resp.bodyContentType ?? null).text
-              : null,
+            // Only decoded text is persisted. Binary bodies (images, etc.) are null.
+            bodyText,
             bodySizeBytes: resp.bodySizeBytes ?? 0,
             durationMs: resp.timing?.totalMs ?? 0,
           }

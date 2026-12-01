@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -13,6 +13,18 @@ import { ChainBoard } from '@/components/chain/ChainBoard';
 import { useRequest, useRequests } from '@/hooks/useData';
 import { useSelection } from '@/stores/selection';
 import { useDrafts } from '@/stores/drafts';
+import { stashDisplayBody } from '@/lib/response-body';
+
+/**
+ * Store a send result: metadata goes to the drafts store, the body payload is
+ * parked for the response viewer (F0.5 P-02, renderer keeps one body).
+ */
+function splitResponse(r: unknown): unknown {
+  if (!r || typeof r !== 'object' || !('body' in r)) return r;
+  const { body, ...meta } = r as { body?: unknown; responseId?: string };
+  if (body && meta.responseId) stashDisplayBody(meta.responseId, body as never);
+  return meta;
+}
 
 interface Props {
   workspaceId: string;
@@ -27,7 +39,6 @@ export function Workspace({ workspaceId }: Props) {
   const { requestId, responsePanelOpen, sidebarOpen, setResponsePanelOpen, pruneTabs, mainView } =
     useSelection();
   const setLastResponse = useDrafts((s) => s.setLastResponse);
-  const lastResponses = useDrafts((s) => s.lastResponses);
   const inFlight = useDrafts((s) => s.inFlight);
   const qc = useQueryClient();
 
@@ -48,7 +59,7 @@ export function Workspace({ workspaceId }: Props) {
   // Each request's last response is cached by requestId in the drafts store,
   // so switching between requests shows each one's own response (or nothing
   // if it hasn't been sent yet in this session).
-  const response = requestId ? (lastResponses.get(requestId) ?? null) : null;
+  const response = useDrafts((s) => (requestId ? (s.lastResponses.get(requestId) ?? null) : null));
   const sending = !!(requestId && inFlight.get(requestId));
 
   return (
@@ -77,7 +88,7 @@ export function Workspace({ workspaceId }: Props) {
                   workspaceId={workspaceId}
                   responsePanelOpen={responsePanelOpen}
                   onResponse={(r) => {
-                    setLastResponse(requestId, r);
+                    setLastResponse(requestId, splitResponse(r));
                     setResponsePanelOpen(true);
                     // Main just recorded a history row — refresh the History pane.
                     qc.invalidateQueries({ queryKey: ['history', workspaceId] });
@@ -111,6 +122,9 @@ function EditorPane({
   response: unknown;
   sending: boolean;
 }) {
+  // RequestEditor fills this with its send action so the response viewer's
+  // "Send again" (body no longer available) can run the request.
+  const sendRef = useRef<(() => void) | null>(null);
   // Peek at the saved row so we can dispatch on body.type. gRPC requests get a
   // dedicated editor that owns the full pane (no separate ResponseViewer — the
   // gRPC response renders inside its own Response tab).
@@ -124,13 +138,23 @@ function EditorPane({
   return (
     <PanelGroup direction="vertical" className="flex-1">
       <Panel defaultSize={60} minSize={25}>
-        <RequestEditor requestId={requestId} workspaceId={workspaceId} onResponse={onResponse} />
+        <RequestEditor
+          requestId={requestId}
+          workspaceId={workspaceId}
+          onResponse={onResponse}
+          sendRef={sendRef}
+        />
       </Panel>
       {responsePanelOpen && (
         <>
           <PanelResizeHandle className="h-px bg-border transition-colors hover:bg-accent/40" />
           <Panel defaultSize={40} minSize={15}>
-            <ResponseViewer response={response as never} loading={sending} requestId={requestId} />
+            <ResponseViewer
+              response={response as never}
+              loading={sending}
+              requestId={requestId}
+              onSendAgain={() => sendRef.current?.()}
+            />
           </Panel>
         </>
       )}

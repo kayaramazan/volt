@@ -16,17 +16,40 @@ export function useSyncEvents() {
   const qc = useQueryClient();
 
   useEffect(() => {
-    return onVoltEvent((event) => {
-      const e = event as { type: string; workspaceId?: string; table?: string };
+    // The pending-changes count moves with local edits, which emit no sync
+    // event. Refresh it once after a burst of successful mutations (only when
+    // signed in, since a signed-out app always reports "offline").
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const unsubscribe = qc.getMutationCache().subscribe((ev) => {
+      if (ev.type !== 'updated' || ev.action.type !== 'success' || timer !== null) return;
+      const auth = qc.getQueryData<{ loggedIn?: boolean }>(['auth-status']);
+      if (!auth?.loggedIn) return;
+      timer = setTimeout(() => {
+        timer = null;
+        void qc.invalidateQueries({ queryKey: ['sync-status'] });
+      }, 1_000);
+    });
+    const off = onVoltEvent((event) => {
+      const e = event as { type: string; kind?: string; workspaceId?: string; table?: string };
+      if (e.kind === 'mock:status') {
+        qc.invalidateQueries({ queryKey: ['mock-status'] });
+        return;
+      }
 
       switch (e.type) {
         case 'sync:stateChanged':
           qc.invalidateQueries({ queryKey: ['sync-status'] });
           break;
         case 'data:changed':
+          // Row changes move the pending-changes count (MCP edits, pulls).
+          if (e.table === 'collection' || e.table === 'request' || e.table === 'environment') {
+            qc.invalidateQueries({ queryKey: ['sync-status'] });
+          }
           // Specific table → specific query key
           if (e.table === 'collection') {
             qc.invalidateQueries({ queryKey: ['collections', e.workspaceId] });
+            // The active-mock count is derived from collections' mocks.
+            qc.invalidateQueries({ queryKey: ['mock-status'] });
           } else if (e.table === 'request') {
             qc.invalidateQueries({ queryKey: ['requests', e.workspaceId] });
             qc.invalidateQueries({ queryKey: ['request'] });
@@ -44,5 +67,10 @@ export function useSyncEvents() {
           break;
       }
     });
+    return () => {
+      off();
+      unsubscribe();
+      if (timer !== null) clearTimeout(timer);
+    };
   }, [qc]);
 }

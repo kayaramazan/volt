@@ -21,7 +21,7 @@
 import { randomUUID } from 'node:crypto';
 import vm from 'node:vm';
 
-import type { ResolvedRequest, SendRequestOutput } from '@volt/shared';
+import type { ResolvedRequest } from '@volt/shared';
 
 import {
   deleteGlobal,
@@ -29,7 +29,7 @@ import {
   listGlobals,
   setGlobal,
 } from '../db/queries';
-import { cancelRequest, executeRequest } from '../http/engine';
+import { cancelRequest, executeRequest, type EngineOutput } from '../http/engine';
 
 export interface ScriptRequestView {
   method: string;
@@ -1489,14 +1489,14 @@ function specToResolved(spec: {
   };
 }
 
-function outputToPayload(out: SendRequestOutput): Record<string, unknown> {
+function outputToPayload(out: EngineOutput): Record<string, unknown> {
   if (!out.ok) return { error: out.errorMessage || out.errorCode || 'request failed' };
   return {
     response: {
       code: out.statusCode,
       status: out.statusText,
       headers: out.headers,
-      text: out.bodyBase64 ? Buffer.from(out.bodyBase64, 'base64').toString('utf-8') : '',
+      text: out.body ? out.body.toString('utf-8') : '',
       responseTime: out.timing?.totalMs ?? 0,
       responseSize: out.bodySizeBytes,
     },

@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.HistoryEntry = exports.SendRequestOutput = exports.ErrorResponse = exports.SuccessResponse = exports.ScriptOutput = exports.ScriptTestResult = exports.ResponseTiming = exports.SendRequestInput = exports.ResolvedRequest = exports.ApiRequest = exports.RequestExample = exports.RequestAuth = exports.OAuth2Auth = exports.ApiKeyAuth = exports.BasicAuth = exports.BearerAuth = exports.NoAuth = exports.RequestBody = exports.NoBody = exports.GrpcBody = exports.GraphQLBody = exports.BinaryBody = exports.UrlEncodedBody = exports.FormBody = exports.RawBody = exports.PathVariable = exports.QueryParam = exports.HeaderRow = void 0;
+exports.HistoryEntry = exports.SendRequestOutput = exports.ErrorResponse = exports.SuccessResponse = exports.ResponseBodyPayload = exports.ScriptOutput = exports.ScriptTestResult = exports.ResponseTiming = exports.SendRequestInput = exports.ResolvedRequest = exports.ApiRequest = exports.RequestExample = exports.RequestAuth = exports.OAuth2Auth = exports.ApiKeyAuth = exports.BasicAuth = exports.BearerAuth = exports.NoAuth = exports.RequestBody = exports.NoBody = exports.GrpcBody = exports.GraphQLBody = exports.BinaryBody = exports.UrlEncodedBody = exports.FormBody = exports.RawBody = exports.PathVariable = exports.QueryParam = exports.HeaderRow = void 0;
 const zod_1 = require("zod");
 const uuid = zod_1.z.string().uuid();
 // ─────────────────────────────────────────────────────────
@@ -246,14 +246,33 @@ exports.ScriptOutput = zod_1.z.object({
     // pm.test() results in declaration order.
     tests: zod_1.z.array(exports.ScriptTestResult).optional(),
 });
+// What the renderer gets for one response body (F0.5 P-02/P-03). Text is
+// decoded in main; images travel as raw bytes (no base64); binary and temp-file
+// bodies stay in main. `evicted` = neither the main cache nor history has it.
+exports.ResponseBodyPayload = zod_1.z.discriminatedUnion('kind', [
+    zod_1.z.object({
+        kind: zod_1.z.literal('text'),
+        text: zod_1.z.string(),
+        large: zod_1.z.boolean(),
+        // Only set for `response:getBody({format: true})`: false = could not format.
+        formatted: zod_1.z.boolean().optional(),
+    }),
+    zod_1.z.object({ kind: zod_1.z.literal('image'), bytes: zod_1.z.custom((v) => v instanceof Uint8Array) }),
+    zod_1.z.object({ kind: zod_1.z.literal('binary'), size: zod_1.z.number().int() }),
+    zod_1.z.object({ kind: zod_1.z.literal('tempfile'), size: zod_1.z.number().int() }),
+    zod_1.z.object({ kind: zod_1.z.literal('evicted'), size: zod_1.z.number().int().nullable() }),
+]);
 exports.SuccessResponse = zod_1.z.object({
     ok: zod_1.z.literal(true),
     statusCode: zod_1.z.number().int(),
     statusText: zod_1.z.string(),
     headers: zod_1.z.array(zod_1.z.tuple([zod_1.z.string(), zod_1.z.string()])),
-    // Body returned as base64 + content-type — renderer decodes for display.
-    // For large bodies (>10 MB) we return only metadata + a tempfile path.
-    bodyBase64: zod_1.z.string().nullable(),
+    // The main process owns the body bytes (F0.5 P-02). `responseId` keys them
+    // for `response:getBody` / `response:save` / `response:copy`; `body` is the
+    // display payload for the caller that sent the request (omitted elsewhere).
+    // For large bodies (>10 MB) only metadata + a tempfile path is returned.
+    responseId: zod_1.z.string(),
+    body: exports.ResponseBodyPayload.nullable().optional(),
     bodyTempFile: zod_1.z.string().nullable(),
     bodyContentType: zod_1.z.string().nullable(),
     bodySizeBytes: zod_1.z.number().int(),

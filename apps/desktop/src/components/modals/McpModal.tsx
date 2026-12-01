@@ -33,8 +33,9 @@ export function useMcpInfo(enabled = true) {
     queryKey: ['mcp-info'],
     queryFn: () => voltApi['mcp:info']({}),
     enabled,
-    // "Active" is time-based (seen in the last 5 min); refresh it now and then.
-    refetchInterval: 30_000,
+    // "Active" is time-based (seen in the last 5 min), so it can only decay
+    // while an agent is active; otherwise events (mcp:activity) are enough.
+    refetchInterval: (query) => (query.state.data?.clients.some((c) => c.active) ? 30_000 : false),
   });
 }
 
