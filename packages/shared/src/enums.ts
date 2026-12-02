@@ -43,6 +43,9 @@ export const ERROR_CODES = {
   CANNOT_REMOVE_LAST_OWNER: 'CANNOT_REMOVE_LAST_OWNER',
   INVITE_EXPIRED: 'INVITE_EXPIRED',
   INVITE_ALREADY_ACCEPTED: 'INVITE_ALREADY_ACCEPTED',
+  // The invite was addressed to a different email than the signed-in account.
+  INVITE_EMAIL_MISMATCH: 'INVITE_EMAIL_MISMATCH',
+  INVITE_NOT_FOUND: 'INVITE_NOT_FOUND',
   // Sync
   REVISION_CONFLICT: 'REVISION_CONFLICT',
   WORKSPACE_NOT_FOUND: 'WORKSPACE_NOT_FOUND',
@@ -75,6 +78,8 @@ export const ERROR_MESSAGES_EN: Record<ErrorCode, string> = {
   CANNOT_REMOVE_LAST_OWNER: 'A team must have at least one owner.',
   INVITE_EXPIRED: 'This invitation has expired.',
   INVITE_ALREADY_ACCEPTED: 'This invitation has already been used.',
+  INVITE_EMAIL_MISMATCH: 'This invitation was sent to a different email address.',
+  INVITE_NOT_FOUND: 'This invitation code is not valid.',
   REVISION_CONFLICT: 'Your workspace is out of date. Pulling latest changes...',
   WORKSPACE_NOT_FOUND: 'Workspace not found or you do not have access.',
   INVALID_URL: 'The URL is not valid.',

@@ -2,7 +2,9 @@ import { z } from 'zod';
 export declare const Variable: z.ZodObject<{
     key: z.ZodString;
     value: z.ZodString;
+    /** @deprecated Unused since F1-04 (secrets live in variable_local_values). */
     secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     enabled: z.ZodOptional<z.ZodBoolean>;
     secret: z.ZodOptional<z.ZodBoolean>;
 }, "strip", z.ZodTypeAny, {
@@ -10,12 +12,14 @@ export declare const Variable: z.ZodObject<{
     key: string;
     enabled?: boolean | undefined;
     secretRef?: string | null | undefined;
+    localValue?: string | null | undefined;
     secret?: boolean | undefined;
 }, {
     value: string;
     key: string;
     enabled?: boolean | undefined;
     secretRef?: string | null | undefined;
+    localValue?: string | null | undefined;
     secret?: boolean | undefined;
 }>;
 export type Variable = z.infer<typeof Variable>;
@@ -79,6 +83,8 @@ export declare const RenameWorkspaceInput: z.ZodObject<{
     name: string;
     id: string;
 }>;
+export declare const WorkspaceRole: z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>;
+export type WorkspaceRole = z.infer<typeof WorkspaceRole>;
 export declare const Workspace: z.ZodObject<{
     id: z.ZodString;
     name: z.ZodString;
@@ -86,6 +92,7 @@ export declare const Workspace: z.ZodObject<{
     ownerTeamId: z.ZodNullable<z.ZodString>;
     currentRevision: z.ZodEffects<z.ZodUnion<[z.ZodBigInt, z.ZodNumber, z.ZodString]>, string, string | number | bigint>;
     createdAt: z.ZodString;
+    role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
 }, "strip", z.ZodTypeAny, {
     name: string;
     id: string;
@@ -93,6 +100,7 @@ export declare const Workspace: z.ZodObject<{
     ownerUserId: string | null;
     ownerTeamId: string | null;
     currentRevision: string;
+    role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
 }, {
     name: string;
     id: string;
@@ -100,6 +108,7 @@ export declare const Workspace: z.ZodObject<{
     ownerUserId: string | null;
     ownerTeamId: string | null;
     currentRevision: string | number | bigint;
+    role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
 }>;
 export declare const MockDefinition: z.ZodObject<{
     id: z.ZodString;
@@ -166,7 +175,9 @@ export declare const Collection: z.ZodObject<{
     variables: z.ZodDefault<z.ZodArray<z.ZodObject<{
         key: z.ZodString;
         value: z.ZodString;
+        /** @deprecated Unused since F1-04 (secrets live in variable_local_values). */
         secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         enabled: z.ZodOptional<z.ZodBoolean>;
         secret: z.ZodOptional<z.ZodBoolean>;
     }, "strip", z.ZodTypeAny, {
@@ -174,12 +185,14 @@ export declare const Collection: z.ZodObject<{
         key: string;
         enabled?: boolean | undefined;
         secretRef?: string | null | undefined;
+        localValue?: string | null | undefined;
         secret?: boolean | undefined;
     }, {
         value: string;
         key: string;
         enabled?: boolean | undefined;
         secretRef?: string | null | undefined;
+        localValue?: string | null | undefined;
         secret?: boolean | undefined;
     }>, "many">>;
     mocks: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -353,6 +366,7 @@ export declare const Collection: z.ZodObject<{
         key: string;
         enabled?: boolean | undefined;
         secretRef?: string | null | undefined;
+        localValue?: string | null | undefined;
         secret?: boolean | undefined;
     }[];
     workspaceId: string;
@@ -422,6 +436,7 @@ export declare const Collection: z.ZodObject<{
         key: string;
         enabled?: boolean | undefined;
         secretRef?: string | null | undefined;
+        localValue?: string | null | undefined;
         secret?: boolean | undefined;
     }[] | undefined;
     headers?: {
@@ -488,7 +503,9 @@ export declare const Environment: z.ZodObject<{
     variables: z.ZodDefault<z.ZodArray<z.ZodObject<{
         key: z.ZodString;
         value: z.ZodString;
+        /** @deprecated Unused since F1-04 (secrets live in variable_local_values). */
         secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         enabled: z.ZodOptional<z.ZodBoolean>;
         secret: z.ZodOptional<z.ZodBoolean>;
     }, "strip", z.ZodTypeAny, {
@@ -496,12 +513,14 @@ export declare const Environment: z.ZodObject<{
         key: string;
         enabled?: boolean | undefined;
         secretRef?: string | null | undefined;
+        localValue?: string | null | undefined;
         secret?: boolean | undefined;
     }, {
         value: string;
         key: string;
         enabled?: boolean | undefined;
         secretRef?: string | null | undefined;
+        localValue?: string | null | undefined;
         secret?: boolean | undefined;
     }>, "many">>;
     revision: z.ZodOptional<z.ZodString>;
@@ -513,6 +532,7 @@ export declare const Environment: z.ZodObject<{
         key: string;
         enabled?: boolean | undefined;
         secretRef?: string | null | undefined;
+        localValue?: string | null | undefined;
         secret?: boolean | undefined;
     }[];
     workspaceId: string;
@@ -527,6 +547,7 @@ export declare const Environment: z.ZodObject<{
         key: string;
         enabled?: boolean | undefined;
         secretRef?: string | null | undefined;
+        localValue?: string | null | undefined;
         secret?: boolean | undefined;
     }[] | undefined;
     sortOrder?: number | undefined;

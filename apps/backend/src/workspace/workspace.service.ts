@@ -1,9 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { prisma } from '@volt/db';
+import type { TeamRole } from '@volt/shared';
 import { AppError } from '../common/app.error';
 import { TeamService } from '../team/team.service';
 
 const SOFT_DELETE_RECOVERY_DAYS = 30;
+
+const ROLE_RANK: Record<TeamRole, number> = { VIEWER: 0, EDITOR: 1, OWNER: 2 };
+
+/** True when `role` grants at least `min`. */
+export function roleAtLeast(role: TeamRole, min: TeamRole): boolean {
+  return ROLE_RANK[role] >= ROLE_RANK[min];
+}
 
 @Injectable()
 export class WorkspaceService {
@@ -23,17 +31,32 @@ export class WorkspaceService {
         },
         orderBy: { createdAt: 'asc' },
         include: {
-          ownerTeam: { select: { id: true, name: true } },
+          ownerTeam: {
+            select: {
+              id: true,
+              name: true,
+              // Caller's own membership only: the role rides on the same query.
+              members: { where: { userId }, select: { role: true } },
+            },
+          },
         },
       }),
     ]);
 
-    return { personal, team };
+    return {
+      // null = personal workspace (shared contract, WorkspaceRole).
+      personal: personal.map((w) => ({ ...w, role: null })),
+      team: team.map(({ ownerTeam, ...w }) => ({
+        ...w,
+        ownerTeam: ownerTeam && { id: ownerTeam.id, name: ownerTeam.name },
+        role: (ownerTeam?.members[0]?.role ?? 'VIEWER') as TeamRole,
+      })),
+    };
   }
 
   async create(userId: string, name: string, teamId?: string, id?: string) {
     if (teamId) {
-      await this.teams.assertMember(userId, teamId);
+      await this.teams.assertEditor(userId, teamId);
       // Plan-limit gate — block once the team is at its workspace cap.
       await this.teams.assertCanAddWorkspace(teamId);
       return prisma.workspace.create({
@@ -46,7 +69,7 @@ export class WorkspaceService {
   }
 
   async rename(userId: string, workspaceId: string, name: string) {
-    await this.assertAccess(userId, workspaceId);
+    await this.assertRole(userId, workspaceId, 'EDITOR');
     return prisma.workspace.update({
       where: { id: workspaceId },
       data: { name },
@@ -58,7 +81,7 @@ export class WorkspaceService {
    * in list but rows are preserved.
    */
   async softDelete(userId: string, workspaceId: string) {
-    await this.assertAccess(userId, workspaceId);
+    await this.assertRole(userId, workspaceId, 'OWNER');
     await prisma.workspace.update({
       where: { id: workspaceId },
       data: { deletedAt: new Date() },
@@ -90,11 +113,12 @@ export class WorkspaceService {
    */
   async moveToTeam(userId: string, workspaceId: string, teamId: string) {
     const workspace = await prisma.workspace.findUnique({ where: { id: workspaceId } });
-    if (!workspace) throw new AppError('WORKSPACE_NOT_FOUND', 404);
-    if (workspace.ownerUserId !== userId) {
-      throw new AppError('WORKSPACE_NOT_FOUND', 403, 'Only the owner can move a workspace.');
+    // Only the personal owner may move it. Anyone else gets the same 404 as an
+    // unknown id, so workspace existence is never revealed (F1.md).
+    if (!workspace || workspace.deletedAt || workspace.ownerUserId !== userId) {
+      throw new AppError('WORKSPACE_NOT_FOUND', 404);
     }
-    await this.teams.assertMember(userId, teamId);
+    await this.teams.assertEditor(userId, teamId);
     // Plan-limit gate — moving in counts the same as creating a new one.
     await this.teams.assertCanAddWorkspace(teamId);
 
@@ -105,14 +129,16 @@ export class WorkspaceService {
   }
 
   /**
-   * Central access check. Used everywhere — sync, get, update.
-   * Returns the workspace or throws WORKSPACE_NOT_FOUND.
+   * Central access + role check. Used everywhere — sync, rename, delete.
+   * One query: the workspace plus the caller's own team membership.
    *
-   * We intentionally use the same error for "doesn't exist" and "no access"
-   * to avoid leaking workspace existence to unauthorized users.
+   * - Personal workspace owner counts as OWNER.
+   * - Non-member (or missing/deleted workspace) → 404 WORKSPACE_NOT_FOUND, so
+   *   workspace existence is never revealed.
+   * - Member whose role is below `min` → 403 TEAM_VIEWER_READ_ONLY.
    */
-  async assertAccess(userId: string, workspaceId: string) {
-    const workspace = await prisma.workspace.findFirst({
+  async assertRole(userId: string, workspaceId: string, min: TeamRole) {
+    const row = await prisma.workspace.findFirst({
       where: {
         id: workspaceId,
         deletedAt: null,
@@ -121,8 +147,21 @@ export class WorkspaceService {
           { ownerTeam: { members: { some: { userId } } } },
         ],
       },
+      include: {
+        ownerTeam: { select: { members: { where: { userId }, select: { role: true } } } },
+      },
     });
-    if (!workspace) throw new AppError('WORKSPACE_NOT_FOUND', 404);
-    return workspace;
+    if (!row) throw new AppError('WORKSPACE_NOT_FOUND', 404);
+    const { ownerTeam, ...workspace } = row;
+    const role: TeamRole =
+      workspace.ownerUserId === userId ? 'OWNER' : (ownerTeam?.members[0]?.role ?? 'VIEWER');
+    if (!roleAtLeast(role, min)) {
+      throw new AppError(
+        'TEAM_VIEWER_READ_ONLY',
+        403,
+        role === 'VIEWER' ? undefined : `This action requires the ${min} role.`,
+      );
+    }
+    return { workspace, role };
   }
 }

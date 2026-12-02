@@ -75,7 +75,7 @@ export class TrpcRouter {
         ),
       'team.acceptInvite': protectedProcedure
         .input(z.object({ code: z.string() }))
-        .mutation(({ ctx, input }) => this.teams.acceptInvite(ctx.user.id, input.code)),
+        .mutation(({ ctx, input }) => this.teams.acceptInvite(ctx.user.id, input.code, ctx.user.email)),
       'team.removeMember': protectedProcedure
         .input(z.object({ teamId: z.string().uuid(), userId: z.string().uuid() }))
         .mutation(({ ctx, input }) =>
@@ -108,7 +108,7 @@ export class TrpcRouter {
       'sync.push': protectedProcedure
         .input(SyncPushInput)
         .mutation(async ({ ctx, input }) => {
-          await this.workspaces.assertAccess(ctx.user.id, input.workspaceId);
+          await this.workspaces.assertRole(ctx.user.id, input.workspaceId, 'EDITOR');
           return this.sync.push(
             ctx.user.id,
             input.workspaceId,
@@ -119,20 +119,22 @@ export class TrpcRouter {
       'sync.pull': protectedProcedure
         .input(SyncPullInput)
         .query(async ({ ctx, input }) => {
-          await this.workspaces.assertAccess(ctx.user.id, input.workspaceId);
+          await this.workspaces.assertRole(ctx.user.id, input.workspaceId, 'VIEWER');
           return this.sync.pull(input.workspaceId, input.since);
         }),
       'sync.conflicts': protectedProcedure
         .input(z.object({ workspaceId: z.string().uuid() }))
         .query(async ({ ctx, input }) => {
-          await this.workspaces.assertAccess(ctx.user.id, input.workspaceId);
+          await this.workspaces.assertRole(ctx.user.id, input.workspaceId, 'VIEWER');
           return this.sync.listConflicts(input.workspaceId);
         }),
       'sync.restoreConflict': protectedProcedure
         .input(z.object({ conflictId: z.string().uuid() }))
-        .mutation(({ ctx, input }) =>
-          this.sync.restoreConflict(ctx.user.id, input.conflictId),
-        ),
+        .mutation(async ({ ctx, input }) => {
+          const conflict = await this.sync.findConflict(input.conflictId);
+          await this.workspaces.assertRole(ctx.user.id, conflict.workspaceId, 'EDITOR');
+          return this.sync.restoreConflict(ctx.user.id, conflict);
+        }),
     });
 
     return router;

@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import Database from 'better-sqlite3';
 
 import { dbPath } from './paths';
+import { applyLocalValues } from './local-values';
 
 export type Json = unknown;
 
@@ -22,7 +23,7 @@ export interface Collection {
   workspaceId: string;
   parentId: string | null;
   name: string;
-  variables: Array<{ key: string; value: string; secretRef?: string }>;
+  variables: Array<{ key: string; value: string; secretRef?: string; enabled?: boolean }>;
   /** Folder auth; `{ type: 'inherit' }` = take the parent folder's. */
   auth: { type?: string; [k: string]: unknown };
   /** Folder headers, sent with every request below this folder. */
@@ -33,7 +34,7 @@ export interface Environment {
   id: string;
   workspaceId: string;
   name: string;
-  variables: Array<{ key: string; value: string; secretRef?: string }>;
+  variables: Array<{ key: string; value: string; secretRef?: string; enabled?: boolean }>;
 }
 
 export interface ApiRequest {
@@ -130,15 +131,20 @@ export function listCollections(workspaceId: string): Collection[] {
     auth?: string;
     headers?: string;
   }>;
-  return rows.map((r) => ({
-    id: r.id,
-    workspaceId: r.workspace_id,
-    parentId: r.parent_id,
-    name: r.name,
-    variables: safeJson(r.variables, [] as Collection['variables']),
-    auth: safeJson(r.auth ?? '', { type: 'inherit' } as Collection['auth']),
-    headers: safeJson(r.headers ?? '', [] as Collection['headers']),
-  }));
+  // F1-04: this device's values (secrets, script writes) override the shared ones.
+  return applyLocalValues(
+    db,
+    'collection',
+    rows.map((r) => ({
+      id: r.id,
+      workspaceId: r.workspace_id,
+      parentId: r.parent_id,
+      name: r.name,
+      variables: safeJson(r.variables, [] as Collection['variables']),
+      auth: safeJson(r.auth ?? '', { type: 'inherit' } as Collection['auth']),
+      headers: safeJson(r.headers ?? '', [] as Collection['headers']),
+    })),
+  );
 }
 
 export function listRequests(workspaceId: string): ApiRequest[] {
@@ -233,10 +239,15 @@ export function listEnvironments(workspaceId: string): Environment[] {
     name: string;
     variables: string;
   }>;
-  return rows.map((r) => ({
-    ...r,
-    variables: safeJson(r.variables, [] as Environment['variables']),
-  }));
+  // F1-04: this device's values (secrets, script writes) override the shared ones.
+  return applyLocalValues(
+    db,
+    'environment',
+    rows.map((r) => ({
+      ...r,
+      variables: safeJson(r.variables, [] as Environment['variables']),
+    })),
+  );
 }
 
 /** Read app_state.value JSON-decoded for all keys with the given prefix. */

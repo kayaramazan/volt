@@ -20,6 +20,9 @@ import {
 import { useSelection } from '@/stores/selection';
 import { useModals } from '@/stores/modals';
 import { toast } from '@/stores/toasts';
+import { showReadOnlyHint } from '@/stores/readonly';
+import { readOnlyMenu } from '@/lib/readonly';
+import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
 
 interface Props {
   workspaceId: string;
@@ -90,6 +93,8 @@ interface TreeCtx {
   visibleRequests: Set<string>;
   /** Collection ids on the path from the root to the active request. */
   activeAncestors: Set<string>;
+  /** F1-02: view-only workspace (no rename, drag, delete or create). */
+  readOnly: boolean;
 }
 
 const TreeContext = createContext<TreeCtx | null>(null);
@@ -111,6 +116,7 @@ export function CollectionTree({ workspaceId }: Props) {
   const { data: requests } = useRequests(workspaceId);
   const qc = useQueryClient();
   const { open: openModal } = useModals();
+  const readOnly = useWorkspaceReadOnly(workspaceId);
   const [dragging, setDragging] = useState<DragPayload | null>(null);
   const [rootDropActive, setRootDropActive] = useState(false);
   const [query, setQuery] = useState('');
@@ -208,6 +214,7 @@ export function CollectionTree({ workspaceId }: Props) {
   }
 
   const ctx: TreeCtx = {
+    readOnly,
     dragging,
     setDragging,
     moveRequest: (requestId, toCollectionId) => {
@@ -613,7 +620,7 @@ function CollectionItem({
   return (
     <div onDragEnd={() => tree.setDragging(null)}>
       <div
-        draggable
+        draggable={!tree.readOnly}
         onDragStart={handleDragStart}
         onDragOver={handleDragOver}
         onDragLeave={() => setDropZone(null)}
@@ -648,7 +655,7 @@ function CollectionItem({
           <button
             type="button"
             onClick={() => setOpen(!open)}
-            onDoubleClick={() => setRenaming(true)}
+            onDoubleClick={() => (tree.readOnly ? showReadOnlyHint() : setRenaming(true))}
             className="flex flex-1 items-center gap-1.5 truncate text-left text-13"
           >
             <ChevronRight
@@ -824,7 +831,7 @@ function RequestItem({
     <div onDragEnd={() => tree.setDragging(null)}>
       <div
         ref={rowRef}
-        draggable
+        draggable={!tree.readOnly}
         onDragStart={handleDragStart}
         onDragOver={handleDragOver}
         onDragLeave={() => setDropZone(null)}
@@ -885,7 +892,7 @@ function RequestItem({
           <button
             type="button"
             onClick={() => selectRequest(request.id)}
-            onDoubleClick={() => setRenaming(true)}
+            onDoubleClick={() => (tree.readOnly ? showReadOnlyHint() : setRenaming(true))}
             className="flex flex-1 items-center gap-2 truncate text-left text-13"
           >
             {request.body?.type === 'grpc' ? (
@@ -1105,7 +1112,10 @@ function InlineRename({
   );
 }
 
-function ItemMenu({ actions }: { actions: MenuAction[] }) {
+function ItemMenu({ actions: all }: { actions: MenuAction[] }) {
+  // F1-02: viewers keep only the read-only entries (Export…).
+  const actions = readOnlyMenu(all, useTree().readOnly);
+  if (actions.length === 0) return null;
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>

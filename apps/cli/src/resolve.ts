@@ -16,7 +16,7 @@ export interface ResolvedRequest {
 }
 
 export interface ResolveContext {
-  collectionChain: Collection[]; // direct parent first (deepest wins)
+  collectionChain: Collection[]; // deepest → root (deepest wins), as collectionChainFor returns
   environment: Environment | null;
   globals: Record<string, unknown>;
 }
@@ -28,15 +28,16 @@ export interface ResolveWarning {
 
 export function buildVarMap(ctx: ResolveContext): Map<string, string> {
   const m = new Map<string, string>();
-  // Globals → env → collection chain (deepest last so it overrides).
+  // Same precedence as the desktop resolver: globals < collection chain
+  // (root first, so deeper wins) < environment. Disabled variables are skipped.
   for (const [k, v] of Object.entries(ctx.globals)) {
-    if (v != null) m.set(k, typeof v === 'string' ? v : JSON.stringify(v));
-  }
-  if (ctx.environment) {
-    for (const v of ctx.environment.variables) m.set(v.key, v.value);
+    if (v != null && k) m.set(k, typeof v === 'string' ? v : JSON.stringify(v));
   }
   for (const c of [...ctx.collectionChain].reverse()) {
-    for (const v of c.variables) m.set(v.key, v.value);
+    for (const v of c.variables) if (v.key && v.enabled !== false) m.set(v.key, v.value);
+  }
+  if (ctx.environment) {
+    for (const v of ctx.environment.variables) if (v.key && v.enabled !== false) m.set(v.key, v.value);
   }
   return m;
 }

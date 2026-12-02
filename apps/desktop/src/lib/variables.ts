@@ -17,6 +17,16 @@ export interface VariableLike {
   value: string;
   enabled?: boolean;
   secret?: boolean;
+  /** This device's value (F1-04, local-only); overrides `value` when set. */
+  localValue?: string | null;
+}
+
+/** Shown instead of a secret's value in generated code and other copies. */
+export const SECRET_PLACEHOLDER = '<secret>';
+
+/** Effective value of a variable on this device: local ?? shared. */
+export function effectiveValue(v: VariableLike): string {
+  return v.localValue ?? v.value;
 }
 
 // ─────────────────────────────────────────────────────────
@@ -126,7 +136,12 @@ export function buildVariableMap(
   globals: Record<string, unknown> | null | undefined,
   env: ScopeEnv | null | undefined,
   chain: ScopeCollection[],
+  opts: { maskSecrets?: boolean } = {},
 ): Map<string, VarInfo> {
+  // Secrets resolve to this device's value; `maskSecrets` (code generation)
+  // shows a placeholder instead so the value never lands in a copied snippet.
+  const valueOf = (v: VariableLike) =>
+    opts.maskSecrets && v.secret === true ? SECRET_PLACEHOLDER : effectiveValue(v);
   const m = new Map<string, VarInfo>();
   for (const [k, v] of Object.entries(globals ?? {})) {
     if (v == null || !k) continue;
@@ -141,7 +156,7 @@ export function buildVariableMap(
     for (const v of c.variables ?? []) {
       if (v.enabled === false || !v.key) continue;
       m.set(v.key, {
-        value: v.value,
+        value: valueOf(v),
         scope: 'collection',
         scopeId: c.id,
         scopeName: c.name ?? 'Collection',
@@ -153,7 +168,7 @@ export function buildVariableMap(
     for (const v of env.variables ?? []) {
       if (v.enabled === false || !v.key) continue;
       m.set(v.key, {
-        value: v.value,
+        value: valueOf(v),
         scope: 'env',
         scopeId: env.id,
         scopeName: env.name,
@@ -216,4 +231,17 @@ export function findVariableNames(input: string): string[] {
   let m: RegExpExecArray | null;
   while ((m = re.exec(input)) !== null) out.add(m[1]!);
   return Array.from(out);
+}
+
+/**
+ * Secret variables referenced in `texts` that have no value on this device
+ * (F1-04 send check). Runs only when Send is pressed.
+ */
+export function findUnsetSecrets(texts: string[], vars: Map<string, VarInfo>): string[] {
+  const out: string[] = [];
+  for (const name of findVariableNames(texts.join('\n'))) {
+    const info = vars.get(name);
+    if (info?.secret && info.value === '') out.push(name);
+  }
+  return out;
 }

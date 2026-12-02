@@ -196,7 +196,7 @@ describe.skipIf(!dbTestsEnabled())('SyncService — last-write-wins', () => {
     // Alice restores her version
     const conflicts = await sync.listConflicts(workspaceId);
     expect(conflicts).toHaveLength(1);
-    await sync.restoreConflict(userIdA, conflicts[0]!.id);
+    await sync.restoreConflict(userIdA, await sync.findConflict(conflicts[0]!.id));
 
     // Now Alice's version is back
     const stored = await prisma.apiRequest.findUnique({ where: { id: requestId } });

@@ -1,20 +1,23 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.Environment = exports.Collection = exports.MockDefinition = exports.Workspace = exports.RenameWorkspaceInput = exports.CreateWorkspaceInput = exports.UpdateMemberRoleInput = exports.AcceptInviteInput = exports.InviteTeamMemberInput = exports.CreateTeamInput = exports.Variable = void 0;
+exports.Environment = exports.Collection = exports.MockDefinition = exports.Workspace = exports.WorkspaceRole = exports.RenameWorkspaceInput = exports.CreateWorkspaceInput = exports.UpdateMemberRoleInput = exports.AcceptInviteInput = exports.InviteTeamMemberInput = exports.CreateTeamInput = exports.Variable = void 0;
 const zod_1 = require("zod");
 const request_1 = require("./request");
 const uuid = zod_1.z.string().uuid();
-// Variable: key-value, optionally a reference into the OS keychain for secrets.
-// On the client, secretRef points to a keychain entry; the actual value is
-// never persisted in the SQLite or Postgres DB.
+// Variable: key-value. For `secret: true` the shared `value` is always ""
+// (enforced server-side on every push); each user's own value lives in the
+// local-only `variable_local_values` table and is surfaced as `localValue`.
 exports.Variable = zod_1.z.object({
     key: zod_1.z.string().min(1).max(200),
     value: zod_1.z.string().max(10_000),
-    // If present, value is empty and the real value lives in OS keychain at this ref.
+    /** @deprecated Unused since F1-04 (secrets live in variable_local_values). */
     secretRef: zod_1.z.string().nullable().optional(),
+    // Local-only "current value" filled by the desktop main process on reads.
+    // Never synced: stripped by the client before push and by the server scrub.
+    localValue: zod_1.z.string().max(10_000).nullable().optional(),
     // Postman parity: unchecked rows are kept but skipped during {{}} resolution.
     enabled: zod_1.z.boolean().optional(),
-    // Postman "secret" type: value is masked in the UI (still stored as-is).
+    // Postman "secret" type: masked in the UI; shared value is always "".
     secret: zod_1.z.boolean().optional(),
 });
 // ─────────────────────────────────────────────────────────
@@ -49,6 +52,8 @@ exports.RenameWorkspaceInput = zod_1.z.object({
     id: uuid,
     name: zod_1.z.string().min(1).max(120),
 });
+// Caller's role in a workspace. null = personal workspace (the caller owns it).
+exports.WorkspaceRole = zod_1.z.enum(['OWNER', 'EDITOR', 'VIEWER']).nullable();
 exports.Workspace = zod_1.z.object({
     id: uuid,
     name: zod_1.z.string(),
@@ -56,6 +61,9 @@ exports.Workspace = zod_1.z.object({
     ownerTeamId: uuid.nullable(),
     currentRevision: zod_1.z.union([zod_1.z.bigint(), zod_1.z.number(), zod_1.z.string()]).transform((v) => String(v)),
     createdAt: zod_1.z.string().datetime(),
+    // Optional so responses from an older backend (no role) still parse;
+    // the client then keeps its stored role.
+    role: exports.WorkspaceRole.optional(),
 });
 // ─────────────────────────────────────────────────────────
 // Collections

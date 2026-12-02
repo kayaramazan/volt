@@ -179,9 +179,14 @@ function collectDescendants(rootId: string, all: CollectionRow[]): Set<string> {
   return out;
 }
 
-function postmanVars(vars: Array<{ key: string; value: string }>) {
+function postmanVars(vars: Array<{ key: string; value: string; secret?: boolean }>) {
   if (!vars.length) return undefined;
-  return vars.map((v) => ({ key: v.key, value: v.value, type: 'string' as const }));
+  // F1-04: secret values are not exported.
+  return vars.map((v) =>
+    v.secret === true
+      ? { key: v.key, value: '', type: 'secret' as const }
+      : { key: v.key, value: v.value, type: 'string' as const },
+  );
 }
 
 function buildRequest(r: RequestRow): unknown {

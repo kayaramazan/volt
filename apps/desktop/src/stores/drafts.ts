@@ -27,15 +27,23 @@ export interface RequestDraft {
  * `saved` is the row from the ['request', id] query (or undefined while
  * loading — treated as clean).
  */
-export function isDraftDirty(draft: RequestDraft | undefined, saved: unknown): boolean {
+export function isDraftDirty(draft: RequestDraft | undefined, saved: unknown, requestId?: string): boolean {
   if (!draft || !saved || typeof saved !== 'object') return false;
-  const s = saved as Partial<RequestDraft> & { bodyType?: string };
+  // The editor normalises the saved row when it builds the draft (URL query
+  // merged into Params rows, defaults filled in), so comparing against the raw
+  // row reports phantom edits. Prefer the normalised snapshot it recorded.
+  // Both must differ: the baseline lags one render behind right after a save.
+  const baseline = requestId ? draftBaselines.get(requestId) : undefined;
+  if (baseline !== undefined && JSON.stringify(draft) === baseline) return false;
+  const s = saved as Partial<RequestDraft> & { bodyType?: string; pathVariables?: unknown };
   return (
     s.name !== draft.name ||
     s.method !== draft.method ||
     s.url !== draft.url ||
     JSON.stringify(s.headers) !== JSON.stringify(draft.headers) ||
     JSON.stringify(s.queryParams) !== JSON.stringify(draft.queryParams) ||
+    JSON.stringify(s.pathVariables ?? []) !==
+      JSON.stringify((draft as { pathVariables?: unknown }).pathVariables ?? []) ||
     (s.bodyType ?? '') !== draft.bodyType ||
     JSON.stringify(s.body) !== JSON.stringify(draft.body) ||
     JSON.stringify(s.auth) !== JSON.stringify(draft.auth) ||
@@ -43,6 +51,14 @@ export function isDraftDirty(draft: RequestDraft | undefined, saved: unknown): b
     (s.postResponseScript ?? '') !== draft.postResponseScript
   );
 }
+
+/**
+ * Per-request snapshot (JSON) of the draft as built from the last saved row
+ * the editor showed. Tells "the user edited this" apart from "a teammate
+ * changed the row" and from normalisation differences. Module-level so it
+ * survives tab switches; entries are dropped with the request's draft.
+ */
+export const draftBaselines = new Map<string, string>();
 
 interface DraftState {
   drafts: Map<string, RequestDraft>;
@@ -99,6 +115,7 @@ export const useDrafts = create<DraftState>((set) => ({
     set((s) => {
       const drafts = new Map(s.drafts);
       drafts.delete(id);
+      draftBaselines.delete(id);
       const prev = s.lastResponses.get(id);
       if (!s.lastResponses.delete(id)) return { drafts };
       releaseResponseBody(responseIdOf(prev));
@@ -106,6 +123,7 @@ export const useDrafts = create<DraftState>((set) => ({
     }),
   clearAll: () => {
     releaseAllResponseBodies();
+    draftBaselines.clear();
     set((s) => ({ drafts: new Map(), lastResponses: new Map(), responsesVersion: s.responsesVersion + 1 }));
   },
   setInFlight: (id, sendId) =>

@@ -4,6 +4,7 @@
 //   - sync:stateChanged    (UI status indicator updates)
 //   - data:changed         (a workspace's data was updated by pull)
 //   - sync:conflictDetected (a local dirty row was overwritten)
+//   - auth:statusChanged   (session expired; renderer shows signed-out)
 //
 // We invalidate the relevant query keys so the UI re-fetches.
 
@@ -11,6 +12,7 @@ import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { onVoltEvent } from '@/lib/volt-api';
+import { markSessionExpired } from '@/lib/session-expired';
 
 export function useSyncEvents() {
   const qc = useQueryClient();
@@ -37,6 +39,13 @@ export function useSyncEvents() {
       }
 
       switch (e.type) {
+        case 'auth:statusChanged':
+          // Main dropped the session (401). Show signed-out right away and
+          // let the sign-in screen explain why; no polling involved.
+          qc.setQueryData(['auth-status'], { loggedIn: false, email: null, name: null });
+          qc.invalidateQueries({ queryKey: ['sync-status'] });
+          markSessionExpired();
+          break;
         case 'sync:stateChanged':
           qc.invalidateQueries({ queryKey: ['sync-status'] });
           break;

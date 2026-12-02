@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -14,6 +14,11 @@ import { useRequest, useRequests } from '@/hooks/useData';
 import { useSelection } from '@/stores/selection';
 import { useDrafts } from '@/stores/drafts';
 import { stashDisplayBody } from '@/lib/response-body';
+import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
+import { ReadOnlyContext } from '@/lib/readonly';
+
+// F1-02: viewer-only hint strip, loaded only for view-only workspaces.
+const ReadOnlyHint = lazy(() => import('@/components/readonly/ReadOnlyUi').then((m) => ({ default: m.ReadOnlyHint })));
 
 /**
  * Store a send result: metadata goes to the drafts store, the body payload is
@@ -41,6 +46,7 @@ export function Workspace({ workspaceId }: Props) {
   const setLastResponse = useDrafts((s) => s.setLastResponse);
   const inFlight = useDrafts((s) => s.inFlight);
   const qc = useQueryClient();
+  const readOnly = useWorkspaceReadOnly(workspaceId);
 
   // Keep the persisted tab list honest: a request can disappear underneath
   // an open tab (deleted from the sidebar, removed by a sync pull, parent
@@ -78,9 +84,25 @@ export function Workspace({ workspaceId }: Props) {
 
         <Panel defaultSize={80} minSize={40}>
           {mainView === 'chain' ? (
-            <ChainBoard workspaceId={workspaceId} />
+            readOnly ? (
+              <div className="flex h-full flex-col">
+                <Suspense fallback={null}>
+                  <ReadOnlyHint />
+                </Suspense>
+                <div className="min-h-0 flex-1">
+                  <ChainBoard workspaceId={workspaceId} />
+                </div>
+              </div>
+            ) : (
+              <ChainBoard workspaceId={workspaceId} />
+            )
           ) : (
             <div className="flex h-full flex-col bg-bg">
+              {readOnly && (
+                <Suspense fallback={null}>
+                  <ReadOnlyHint />
+                </Suspense>
+              )}
               <TabStrip />
               {requestId ? (
                 <EditorPane
@@ -125,6 +147,7 @@ function EditorPane({
   // RequestEditor fills this with its send action so the response viewer's
   // "Send again" (body no longer available) can run the request.
   const sendRef = useRef<(() => void) | null>(null);
+  const readOnly = useWorkspaceReadOnly(workspaceId);
   // Peek at the saved row so we can dispatch on body.type. gRPC requests get a
   // dedicated editor that owns the full pane (no separate ResponseViewer — the
   // gRPC response renders inside its own Response tab).
@@ -132,7 +155,11 @@ function EditorPane({
   const isGrpc = (saved?.body as { type?: string } | undefined)?.type === 'grpc';
 
   if (isGrpc) {
-    return <GrpcRequestEditor requestId={requestId} workspaceId={workspaceId} />;
+    return (
+      <ReadOnlyContext.Provider value={readOnly}>
+        <GrpcRequestEditor requestId={requestId} workspaceId={workspaceId} />
+      </ReadOnlyContext.Provider>
+    );
   }
 
   return (

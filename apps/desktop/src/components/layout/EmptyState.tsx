@@ -3,10 +3,12 @@ import { Plus, Upload, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useModals } from '@/stores/modals';
 import { useSelection } from '@/stores/selection';
+import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
 
 export function EmptyState() {
   const { open } = useModals();
   const { workspaceId } = useSelection();
+  const readOnly = useWorkspaceReadOnly(workspaceId);
 
   if (!workspaceId) {
     return (
@@ -36,6 +38,7 @@ export function EmptyState() {
         <p className="mt-1 text-xs text-text-muted">
           Pick one from the sidebar, or start fresh.
         </p>
+        {!readOnly && (
         <div className="mt-4 flex justify-center gap-2">
           <Button
             variant="primary"
@@ -52,6 +55,7 @@ export function EmptyState() {
             Import
           </Button>
         </div>
+        )}
         <p className="mt-6 text-[10px] text-text-muted">
           Try <kbd className="rounded border border-border bg-bg-elevated px-1.5 py-0.5 font-mono">⌘K</kbd>{' '}
           to search anything.

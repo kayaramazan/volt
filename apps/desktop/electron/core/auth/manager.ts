@@ -3,7 +3,7 @@
 // Single source of truth for "am I logged in" in the main process.
 // Used by IPC handlers and by sync engine.
 
-import { app } from 'electron';
+import { app, BrowserWindow } from 'electron';
 import os from 'node:os';
 import { setSecret, getSecret, deleteSecret } from './keychain';
 import { setState, getState, deleteState } from '../db/queries';
@@ -50,11 +50,13 @@ export async function restoreSession(): Promise<{ user: CurrentUser } | null> {
     const res = await fetch(`${getApiBase()}/api/auth/me`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    if (!res.ok) {
-      // Token invalid — clean up
+    if (res.status === 401) {
+      // Confirmed invalid token — clean up. Other failures (5xx, proxy
+      // errors) are transient and must keep the keychain token.
       await clearSession();
       return null;
     }
+    if (!res.ok) throw new Error(`Session check failed: ${res.status}`);
     const me = (await res.json()) as { id: string; email: string; name: string };
     state.user = me;
     setState(STATE_USER_KEY, JSON.stringify(me));
@@ -157,7 +159,25 @@ export async function authedFetch(
   if (init.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  return fetch(`${getApiBase()}${pathname}`, { ...init, headers });
+  const sent = state.sessionToken;
+  const res = await fetch(`${getApiBase()}${pathname}`, { ...init, headers });
+  // A 401 is the server confirming the session is dead: drop it everywhere
+  // so the UI stops showing "signed in". Network errors throw above and never
+  // reach this branch, so a flaky connection keeps the keychain token.
+  if (res.status === 401 && state.sessionToken === sent) await expireSession();
+  return res;
+}
+
+/**
+ * The server rejected our session. Clears in-memory + stored credentials and
+ * tells the renderer once (no polling) so it shows the sign-in state.
+ */
+export async function expireSession(): Promise<void> {
+  if (!state.sessionToken) return;
+  await clearSession();
+  for (const win of BrowserWindow.getAllWindows()) {
+    win.webContents.send('volt:event', { type: 'auth:statusChanged', loggedIn: false, reason: 'session-expired' });
+  }
 }
 
 // ─────────────────────────────────────────────────────────

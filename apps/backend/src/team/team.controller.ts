@@ -66,7 +66,7 @@ export class TeamController {
     @CurrentUser() user: RequestUser,
     @Param('code') code: string,
   ) {
-    return this.teams.acceptInvite(user.id, code);
+    return this.teams.acceptInvite(user.id, code, user.email);
   }
 
   @Patch(':id/members/:userId')

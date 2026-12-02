@@ -46,6 +46,8 @@ ipcRenderer.on('volt:event', (_event, payload: unknown) => {
 
 const volt = {
   ...api,
+  // F1-02: desktop-only channel, not in the shared contract.
+  discardLocalChanges: (workspaceId: string) => ipcRenderer.invoke('sync:discardLocal', { workspaceId }),
   on(listener: EventListener): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);

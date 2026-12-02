@@ -9,7 +9,8 @@ type ModalKind =
   | { kind: 'import' }
   | { kind: 'new-request'; collectionId: string | null }
   | { kind: 'new-collection'; parentId: string | null }
-  | { kind: 'edit-environment'; environmentId: string | null }
+  // focusKey (F1-04 "Set value"): focus that variable's value cell on open.
+  | { kind: 'edit-environment'; environmentId: string | null; focusKey?: string }
   | { kind: 'new-workspace' }
   | { kind: 'settings' }
   | { kind: 'teams' }
