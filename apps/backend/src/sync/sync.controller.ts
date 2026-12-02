@@ -48,10 +48,11 @@ export class SyncController {
     @CurrentUser() user: RequestUser,
     @Query('workspaceId', ParseUUIDPipe) workspaceId: string,
     @Query('since') since: string,
+    @Query('tables') tables?: string,
   ) {
     await this.workspaces.assertRole(user.id, workspaceId, 'VIEWER');
-    const parsed = SyncPullInput.parse({ workspaceId, since: since ?? '0' });
-    return this.sync.pull(parsed.workspaceId, parsed.since);
+    const parsed = SyncPullInput.parse({ workspaceId, since: since ?? '0', tables });
+    return this.sync.pull(parsed.workspaceId, parsed.since, parsed.tables);
   }
 
   /**

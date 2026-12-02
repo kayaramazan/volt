@@ -29,6 +29,7 @@ import {
   listGlobals,
   setGlobal,
 } from '../db/queries';
+import { globalValueText } from '../db/globals';
 import { cancelRequest, executeRequest, type EngineOutput } from '../http/engine';
 
 export interface ScriptRequestView {
@@ -101,6 +102,12 @@ export interface ScriptRunOptions {
   requestName?: string;
   /** Surfaced as pm.info.requestId / pm.request.id. */
   requestId?: string | null;
+  /**
+   * F3-01: workspace whose globals the script reads and writes. Writes go to
+   * this device only (never synced). Without it, globals read as empty and
+   * writes apply to this run only.
+   */
+  workspaceId?: string | null;
 }
 
 export interface EnvContext {
@@ -1172,24 +1179,28 @@ async function runScript(
   // Globals written during this run — overlaid onto the variable map so the
   // pre-request second substitution pass sees them.
   const globalsTouched = new Map<string, string | null>();
+  const wsId = options.workspaceId ?? null;
 
   const bridge: Record<string, (...args: string[]) => string> = {
     log: (level, text) => {
       if (logs.length < 1000) logs.push(`[${level}] ${text}`);
       return '';
     },
+    // F3-01: globals are per workspace; values are strings (non-strings are
+    // stored JSON-encoded) and written to this device only.
     globalGet: (key) => {
       try {
-        return ok(getGlobal(key));
+        if (globalsTouched.has(key)) return ok(globalsTouched.get(key) ?? undefined);
+        return ok(wsId ? getGlobal(wsId, key) : undefined);
       } catch (e) {
         return fail(e);
       }
     },
     globalSet: (key, valueJson) => {
       try {
-        const value = JSON.parse(valueJson);
-        setGlobal(key, value);
-        globalsTouched.set(key, typeof value === 'string' ? value : JSON.stringify(value));
+        const text = globalValueText(JSON.parse(valueJson));
+        if (wsId) setGlobal(wsId, key, text);
+        globalsTouched.set(key, text);
         return ok(null);
       } catch (e) {
         return fail(e);
@@ -1197,7 +1208,7 @@ async function runScript(
     },
     globalUnset: (key) => {
       try {
-        deleteGlobal(key);
+        if (wsId) deleteGlobal(wsId, key);
         globalsTouched.set(key, null);
         return ok(null);
       } catch (e) {
@@ -1206,7 +1217,12 @@ async function runScript(
     },
     globalAll: () => {
       try {
-        return ok(listGlobals());
+        const all: Record<string, string> = wsId ? listGlobals(wsId) : {};
+        for (const [k, v] of globalsTouched) {
+          if (v === null) delete all[k];
+          else all[k] = v;
+        }
+        return ok(all);
       } catch (e) {
         return fail(e);
       }

@@ -142,7 +142,8 @@ function VarEditorBody({
 
   async function write(v: string) {
     if (target.scope === 'globals') {
-      await setGlobal.mutateAsync({ key: name, value: v });
+      // F3-01: this device's value in this workspace (never synced).
+      await setGlobal.mutateAsync({ key: name, value: v, workspaceId });
     } else if (target.scope === 'env' && target.scopeId && workspaceId) {
       // Fresh read, not the render-time cache: a save that just landed may
       // not have refetched yet, and writing a stale list would undo it.

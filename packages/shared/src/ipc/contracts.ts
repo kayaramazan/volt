@@ -19,6 +19,9 @@ import {
   SendRequestOutput,
   Workspace,
   Variable,
+  GLOBALS_MAX_VARIABLES,
+  ChainSummarySchema,
+  ChainViewport,
 } from '../index';
 
 const uuid = z.string().uuid();
@@ -325,6 +328,14 @@ export const MockStartContract = {
 export const MockStopContract = {
   input: z.object({}),
   output: z.object({ running: z.literal(false) }),
+} as const;
+/**
+ * F3-03: the renderer names its active workspace (on start and on every
+ * switch). The mock server serves only that workspace's enabled routes.
+ */
+export const MockSetWorkspaceContract = {
+  input: z.object({ workspaceId: z.string().max(100).nullable() }),
+  output: MockStatusContract.output,
 } as const;
 
 // WebSocket — persistent connection lives in main; messages are pushed back
@@ -643,7 +654,7 @@ export const SyncForceContract = {
 const ConflictRowSchema = z.object({
   id: z.string(),
   workspaceId: uuid,
-  table: z.enum(['collection', 'request', 'environment']),
+  table: z.enum(['collection', 'request', 'environment', 'globals', 'chain_board']),
   rowId: z.string(),
   previousState: z.unknown(),
   overwrittenByName: z.string(),
@@ -820,22 +831,118 @@ export const TeamAuditLogContract = {
 } as const;
 
 // ─────────────────────────────────────────────────────────
-// Globals — per-device key/value set from pre/post-request scripts.
+// Globals — per workspace (F3-01). The shared list syncs and is edited only
+// in GlobalsModal (`globals:get` / `globals:save`). `globals:set` and
+// `globals:delete` (scripts, chain extracts, VarEditor, "On this device
+// only" rows) change this device's values only and never sync.
 // ─────────────────────────────────────────────────────────
 
+const GlobalsScope = z.object({ workspaceId: z.string().min(1) });
+
+/** Effective globals of the workspace: shared (enabled) overlaid by this device's values. */
 export const GlobalsListContract = {
-  input: z.object({}),
-  output: z.record(z.unknown()),
+  input: GlobalsScope,
+  output: z.record(z.string()),
+} as const;
+
+/** GlobalsModal: shared list (with this device's `localValue`) + device-only keys. */
+export const GlobalsGetContract = {
+  input: GlobalsScope,
+  output: z.object({
+    variables: z.array(Variable),
+    localOnly: z.array(z.object({ key: z.string(), value: z.string() })),
+  }),
+} as const;
+
+/** Explicit edit of the shared list (secret values and `localValue` stay on this device). */
+export const GlobalsSaveContract = {
+  input: GlobalsScope.extend({ variables: z.array(Variable).max(GLOBALS_MAX_VARIABLES) }),
+  output: z.object({ ok: z.literal(true) }),
 } as const;
 
 export const GlobalsSetContract = {
-  input: z.object({ key: z.string().min(1), value: z.unknown() }),
+  input: GlobalsScope.extend({ key: z.string().min(1), value: z.unknown() }),
   output: z.object({ ok: z.literal(true) }),
 } as const;
 
 export const GlobalsDeleteContract = {
-  input: z.object({ key: z.string().min(1) }),
+  input: GlobalsScope.extend({ key: z.string().min(1) }),
   output: z.object({ ok: z.literal(true) }),
+} as const;
+
+// ─────────────────────────────────────────────────────────
+// Chain boards (F3-02). Main owns the data (SQLite `chain_boards`, synced);
+// the renderer keeps summaries plus at most 8 open boards. Boards are
+// validated in main so a cap breach comes back as CHAIN_BOARD_TOO_LARGE.
+// ─────────────────────────────────────────────────────────
+
+export const ChainListContract = {
+  input: z.object({ workspaceId: z.string().min(1) }),
+  output: z.array(ChainSummarySchema),
+} as const;
+
+export const ChainGetContract = {
+  input: z.object({ id: z.string().min(1) }),
+  output: z
+    .object({
+      id: z.string(),
+      workspaceId: z.string(),
+      name: z.string(),
+      board: z.unknown(),
+      viewport: ChainViewport.nullable(),
+      createdAt: z.number().int(),
+      updatedAt: z.number().int(),
+    })
+    .nullable(),
+} as const;
+
+/**
+ * `baseUpdatedAt` is the board's `updatedAt` when the renderer loaded it (or
+ * last saved it). A pull that changed a clean row since then rejects the save
+ * with CHAIN_STALE.
+ */
+export const ChainSaveContract = {
+  input: z.object({
+    id: z.string().min(1),
+    name: z.string().optional(),
+    board: z.unknown().optional(),
+    baseUpdatedAt: z.number().int(),
+  }),
+  /** `localOnly`: the board is (still) kept on this device only after this save. */
+  output: z.object({ updatedAt: z.number().int(), changed: z.boolean(), localOnly: z.boolean().optional() }),
+} as const;
+
+export const ChainCreateContract = {
+  // `id`: a renderer placeholder board keeps its id when its first edit persists it.
+  input: z.object({ workspaceId: z.string().min(1), name: z.string(), board: z.unknown().optional(), id: uuid.optional() }),
+  output: ChainSummarySchema.extend({ createdAt: z.number().int() }),
+} as const;
+
+export const ChainDeleteContract = {
+  input: z.object({ id: z.string().min(1) }),
+  output: z.object({ ok: z.literal(true) }),
+} as const;
+
+/** Local pan/zoom: never dirty, never synced, `updatedAt` unchanged. */
+export const ChainSetViewportContract = {
+  input: z.object({ id: z.string().min(1), viewport: ChainViewport }),
+  output: z.object({ ok: z.literal(true) }),
+} as const;
+
+/** One-off hand-over of the pre-F3-02 localStorage boards (validated per chain in main). */
+export const ChainImportLegacyContract = {
+  input: z.object({ chains: z.array(z.unknown()).max(10_000) }),
+  output: z.object({
+    imported: z.number().int(),
+    updated: z.number().int(),
+    skipped: z.number().int(),
+    /** Imported as a device-only copy (over the node/size caps or the 200-boards cap); not synced. */
+    localOnly: z.number().int(),
+    /** Entries not imported (not boards) or boards imported with damaged parts left out: the panel says so. */
+    incomplete: z.number().int(),
+    /** legacy chain id → board id, for every legacy chain known to main. */
+    idMap: z.record(z.string()),
+  }),
 } as const;
 
 const OAuth2ConfigSchema = z.object({
@@ -926,6 +1033,7 @@ export const IPC = {
   'mock:status': MockStatusContract,
   'mock:start': MockStartContract,
   'mock:stop': MockStopContract,
+  'mock:setWorkspace': MockSetWorkspaceContract,
 
   'plugins:list': PluginsListContract,
   'plugins:reload': PluginsReloadContract,
@@ -982,8 +1090,18 @@ export const IPC = {
   'mcp:chainResult': McpChainResultContract,
 
   'globals:list': GlobalsListContract,
+  'globals:get': GlobalsGetContract,
+  'globals:save': GlobalsSaveContract,
   'globals:set': GlobalsSetContract,
   'globals:delete': GlobalsDeleteContract,
+
+  'chain:list': ChainListContract,
+  'chain:get': ChainGetContract,
+  'chain:save': ChainSaveContract,
+  'chain:create': ChainCreateContract,
+  'chain:delete': ChainDeleteContract,
+  'chain:setViewport': ChainSetViewportContract,
+  'chain:importLegacy': ChainImportLegacyContract,
 
   'oauth:ensureToken': OAuthEnsureTokenContract,
   'oauth:getAuthUrl': OAuthGetAuthUrlContract,

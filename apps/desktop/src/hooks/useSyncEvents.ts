@@ -51,7 +51,13 @@ export function useSyncEvents() {
           break;
         case 'data:changed':
           // Row changes move the pending-changes count (MCP edits, pulls).
-          if (e.table === 'collection' || e.table === 'request' || e.table === 'environment') {
+          if (
+            e.table === 'collection' ||
+            e.table === 'request' ||
+            e.table === 'environment' ||
+            e.table === 'globals' ||
+            e.table === 'chain_board'
+          ) {
             qc.invalidateQueries({ queryKey: ['sync-status'] });
           }
           // Specific table → specific query key
@@ -65,6 +71,11 @@ export function useSyncEvents() {
           } else if (e.table === 'environment') {
             qc.invalidateQueries({ queryKey: ['environments', e.workspaceId] });
             qc.invalidateQueries({ queryKey: ['active-env', e.workspaceId] });
+          } else if (e.table === 'globals') {
+            // F3-01: a teammate's shared globals arrived by pull.
+            qc.invalidateQueries({ queryKey: ['globals', e.workspaceId] });
+          } else if (e.table === 'chain_board') {
+            // F3-02: the open chain panel refreshes its own cache (ChainBoard).
           } else if (e.table === 'workspace') {
             // A team workspace was added, renamed or removed remotely.
             qc.invalidateQueries({ queryKey: ['workspaces'] });

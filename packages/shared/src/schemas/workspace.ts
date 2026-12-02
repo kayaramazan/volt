@@ -141,6 +141,39 @@ export const MockDefinition = z.object({
 });
 export type MockDefinition = z.infer<typeof MockDefinition>;
 
+// F3-03: mock definitions sync as the `mocks` field of the collection row
+// (docs/decisions/F3.md). Caps keep a collection row under the 1 MB push chunk.
+export const MOCKS_MAX_PER_COLLECTION = 100;
+export const MOCK_BODY_MAX_BYTES = 128 * 1024;
+export const MOCKS_MAX_BYTES = 512 * 1024;
+/** Error code prefix main raises when a mocks edit would grow past the caps. */
+export const MOCKS_TOO_LARGE = 'MOCKS_TOO_LARGE';
+
+const utf8Bytes = (s: string) => new TextEncoder().encode(s).length;
+
+/** Why a collection's mock list cannot sync (count, body or total size), or null. */
+export function mocksCapError(mocks: ReadonlyArray<unknown>): string | null {
+  if (mocks.length > MOCKS_MAX_PER_COLLECTION) {
+    return `A collection can hold at most ${MOCKS_MAX_PER_COLLECTION} mocks.`;
+  }
+  for (const m of mocks) {
+    const body = (m as { body?: unknown } | null)?.body;
+    if (typeof body === 'string' && utf8Bytes(body) > MOCK_BODY_MAX_BYTES) {
+      return `A mock response body is larger than ${MOCK_BODY_MAX_BYTES / 1024} KB.`;
+    }
+  }
+  if (utf8Bytes(JSON.stringify(mocks)) > MOCKS_MAX_BYTES) {
+    return `A collection's mocks are larger than ${MOCKS_MAX_BYTES / 1024} KB.`;
+  }
+  return null;
+}
+
+/** Wire `mocks` of a collection upsert, caps included (server 400, main check before queuing). */
+export const CollectionMocks = z.array(MockDefinition).superRefine((list, ctx) => {
+  const err = mocksCapError(list);
+  if (err) ctx.addIssue({ code: z.ZodIssueCode.custom, message: err });
+});
+
 export const Collection = z.object({
   id: uuid,
   workspaceId: uuid,

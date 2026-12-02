@@ -67,6 +67,7 @@ vi.mock('../db/queries', () => {
     applyPulledChange: () => ({}),
     recordConflict: () => {},
     createWorkspace: () => {},
+    countDeviceOnlyRows: (id: string) => (globalThis as { __deviceOnly?: Record<string, number> }).__deviceOnly?.[id] ?? 0,
     deleteWorkspaceLocal: () => {},
     updateWorkspaceFromRemote: () => {},
     getState: (k: string) => s.appState[k] ?? null,

@@ -2050,6 +2050,35 @@ export declare const MockStopContract: {
         running: false;
     }>;
 };
+/**
+ * F3-03: the renderer names its active workspace (on start and on every
+ * switch). The mock server serves only that workspace's enabled routes.
+ */
+export declare const MockSetWorkspaceContract: {
+    readonly input: z.ZodObject<{
+        workspaceId: z.ZodNullable<z.ZodString>;
+    }, "strip", z.ZodTypeAny, {
+        workspaceId: string | null;
+    }, {
+        workspaceId: string | null;
+    }>;
+    readonly output: z.ZodObject<{
+        running: z.ZodBoolean;
+        port: z.ZodNumber;
+        activeMockCount: z.ZodNumber;
+        error: z.ZodOptional<z.ZodString>;
+    }, "strip", z.ZodTypeAny, {
+        running: boolean;
+        port: number;
+        activeMockCount: number;
+        error?: string | undefined;
+    }, {
+        running: boolean;
+        port: number;
+        activeMockCount: number;
+        error?: string | undefined;
+    }>;
+};
 export declare const WsOpenContract: {
     readonly input: z.ZodObject<{
         url: z.ZodString;
@@ -8135,7 +8164,7 @@ export declare const ConflictListContract: {
     readonly output: z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         workspaceId: z.ZodString;
-        table: z.ZodEnum<["collection", "request", "environment"]>;
+        table: z.ZodEnum<["collection", "request", "environment", "globals", "chain_board"]>;
         rowId: z.ZodString;
         previousState: z.ZodUnknown;
         overwrittenByName: z.ZodString;
@@ -8145,7 +8174,7 @@ export declare const ConflictListContract: {
     }, "strip", z.ZodTypeAny, {
         id: string;
         workspaceId: string;
-        table: "request" | "collection" | "environment";
+        table: "request" | "collection" | "environment" | "globals" | "chain_board";
         rowId: string;
         overwrittenAt: number;
         overwrittenByName: string;
@@ -8155,7 +8184,7 @@ export declare const ConflictListContract: {
     }, {
         id: string;
         workspaceId: string;
-        table: "request" | "collection" | "environment";
+        table: "request" | "collection" | "environment" | "globals" | "chain_board";
         rowId: string;
         overwrittenAt: number;
         overwrittenByName: string;
@@ -8647,19 +8676,156 @@ export declare const TeamAuditLogContract: {
     }>;
     readonly output: z.ZodAny;
 };
+/** Effective globals of the workspace: shared (enabled) overlaid by this device's values. */
 export declare const GlobalsListContract: {
-    readonly input: z.ZodObject<{}, "strip", z.ZodTypeAny, {}, {}>;
-    readonly output: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+    readonly input: z.ZodObject<{
+        workspaceId: z.ZodString;
+    }, "strip", z.ZodTypeAny, {
+        workspaceId: string;
+    }, {
+        workspaceId: string;
+    }>;
+    readonly output: z.ZodRecord<z.ZodString, z.ZodString>;
+};
+/** GlobalsModal: shared list (with this device's `localValue`) + device-only keys. */
+export declare const GlobalsGetContract: {
+    readonly input: z.ZodObject<{
+        workspaceId: z.ZodString;
+    }, "strip", z.ZodTypeAny, {
+        workspaceId: string;
+    }, {
+        workspaceId: string;
+    }>;
+    readonly output: z.ZodObject<{
+        variables: z.ZodArray<z.ZodObject<{
+            key: z.ZodString;
+            value: z.ZodString;
+            secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            enabled: z.ZodOptional<z.ZodBoolean>;
+            secret: z.ZodOptional<z.ZodBoolean>;
+        }, "strip", z.ZodTypeAny, {
+            value: string;
+            key: string;
+            enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
+            secret?: boolean | undefined;
+        }, {
+            value: string;
+            key: string;
+            enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
+            secret?: boolean | undefined;
+        }>, "many">;
+        localOnly: z.ZodArray<z.ZodObject<{
+            key: z.ZodString;
+            value: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            value: string;
+            key: string;
+        }, {
+            value: string;
+            key: string;
+        }>, "many">;
+    }, "strip", z.ZodTypeAny, {
+        variables: {
+            value: string;
+            key: string;
+            enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
+            secret?: boolean | undefined;
+        }[];
+        localOnly: {
+            value: string;
+            key: string;
+        }[];
+    }, {
+        variables: {
+            value: string;
+            key: string;
+            enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
+            secret?: boolean | undefined;
+        }[];
+        localOnly: {
+            value: string;
+            key: string;
+        }[];
+    }>;
+};
+/** Explicit edit of the shared list (secret values and `localValue` stay on this device). */
+export declare const GlobalsSaveContract: {
+    readonly input: z.ZodObject<{
+        workspaceId: z.ZodString;
+    } & {
+        variables: z.ZodArray<z.ZodObject<{
+            key: z.ZodString;
+            value: z.ZodString;
+            secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            enabled: z.ZodOptional<z.ZodBoolean>;
+            secret: z.ZodOptional<z.ZodBoolean>;
+        }, "strip", z.ZodTypeAny, {
+            value: string;
+            key: string;
+            enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
+            secret?: boolean | undefined;
+        }, {
+            value: string;
+            key: string;
+            enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
+            secret?: boolean | undefined;
+        }>, "many">;
+    }, "strip", z.ZodTypeAny, {
+        variables: {
+            value: string;
+            key: string;
+            enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
+            secret?: boolean | undefined;
+        }[];
+        workspaceId: string;
+    }, {
+        variables: {
+            value: string;
+            key: string;
+            enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
+            secret?: boolean | undefined;
+        }[];
+        workspaceId: string;
+    }>;
+    readonly output: z.ZodObject<{
+        ok: z.ZodLiteral<true>;
+    }, "strip", z.ZodTypeAny, {
+        ok: true;
+    }, {
+        ok: true;
+    }>;
 };
 export declare const GlobalsSetContract: {
     readonly input: z.ZodObject<{
+        workspaceId: z.ZodString;
+    } & {
         key: z.ZodString;
         value: z.ZodUnknown;
     }, "strip", z.ZodTypeAny, {
         key: string;
+        workspaceId: string;
         value?: unknown;
     }, {
         key: string;
+        workspaceId: string;
         value?: unknown;
     }>;
     readonly output: z.ZodObject<{
@@ -8672,11 +8838,15 @@ export declare const GlobalsSetContract: {
 };
 export declare const GlobalsDeleteContract: {
     readonly input: z.ZodObject<{
+        workspaceId: z.ZodString;
+    } & {
         key: z.ZodString;
     }, "strip", z.ZodTypeAny, {
         key: string;
+        workspaceId: string;
     }, {
         key: string;
+        workspaceId: string;
     }>;
     readonly output: z.ZodObject<{
         ok: z.ZodLiteral<true>;
@@ -8684,6 +8854,269 @@ export declare const GlobalsDeleteContract: {
         ok: true;
     }, {
         ok: true;
+    }>;
+};
+export declare const ChainListContract: {
+    readonly input: z.ZodObject<{
+        workspaceId: z.ZodString;
+    }, "strip", z.ZodTypeAny, {
+        workspaceId: string;
+    }, {
+        workspaceId: string;
+    }>;
+    readonly output: z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        workspaceId: z.ZodString;
+        name: z.ZodString;
+        updatedAt: z.ZodNumber;
+        nodeCount: z.ZodNumber;
+        edgeCount: z.ZodNumber;
+        localOnly: z.ZodOptional<z.ZodBoolean>;
+    }, "strip", z.ZodTypeAny, {
+        name: string;
+        id: string;
+        workspaceId: string;
+        updatedAt: number;
+        nodeCount: number;
+        edgeCount: number;
+        localOnly?: boolean | undefined;
+    }, {
+        name: string;
+        id: string;
+        workspaceId: string;
+        updatedAt: number;
+        nodeCount: number;
+        edgeCount: number;
+        localOnly?: boolean | undefined;
+    }>, "many">;
+};
+export declare const ChainGetContract: {
+    readonly input: z.ZodObject<{
+        id: z.ZodString;
+    }, "strip", z.ZodTypeAny, {
+        id: string;
+    }, {
+        id: string;
+    }>;
+    readonly output: z.ZodNullable<z.ZodObject<{
+        id: z.ZodString;
+        workspaceId: z.ZodString;
+        name: z.ZodString;
+        board: z.ZodUnknown;
+        viewport: z.ZodNullable<z.ZodObject<{
+            x: z.ZodNumber;
+            y: z.ZodNumber;
+            zoom: z.ZodNumber;
+        }, "strip", z.ZodTypeAny, {
+            x: number;
+            y: number;
+            zoom: number;
+        }, {
+            x: number;
+            y: number;
+            zoom: number;
+        }>>;
+        createdAt: z.ZodNumber;
+        updatedAt: z.ZodNumber;
+    }, "strip", z.ZodTypeAny, {
+        name: string;
+        id: string;
+        createdAt: number;
+        workspaceId: string;
+        updatedAt: number;
+        viewport: {
+            x: number;
+            y: number;
+            zoom: number;
+        } | null;
+        board?: unknown;
+    }, {
+        name: string;
+        id: string;
+        createdAt: number;
+        workspaceId: string;
+        updatedAt: number;
+        viewport: {
+            x: number;
+            y: number;
+            zoom: number;
+        } | null;
+        board?: unknown;
+    }>>;
+};
+/**
+ * `baseUpdatedAt` is the board's `updatedAt` when the renderer loaded it (or
+ * last saved it). A pull that changed a clean row since then rejects the save
+ * with CHAIN_STALE.
+ */
+export declare const ChainSaveContract: {
+    readonly input: z.ZodObject<{
+        id: z.ZodString;
+        name: z.ZodOptional<z.ZodString>;
+        board: z.ZodOptional<z.ZodUnknown>;
+        baseUpdatedAt: z.ZodNumber;
+    }, "strip", z.ZodTypeAny, {
+        id: string;
+        baseUpdatedAt: number;
+        name?: string | undefined;
+        board?: unknown;
+    }, {
+        id: string;
+        baseUpdatedAt: number;
+        name?: string | undefined;
+        board?: unknown;
+    }>;
+    /** `localOnly`: the board is (still) kept on this device only after this save. */
+    readonly output: z.ZodObject<{
+        updatedAt: z.ZodNumber;
+        changed: z.ZodBoolean;
+        localOnly: z.ZodOptional<z.ZodBoolean>;
+    }, "strip", z.ZodTypeAny, {
+        updatedAt: number;
+        changed: boolean;
+        localOnly?: boolean | undefined;
+    }, {
+        updatedAt: number;
+        changed: boolean;
+        localOnly?: boolean | undefined;
+    }>;
+};
+export declare const ChainCreateContract: {
+    readonly input: z.ZodObject<{
+        workspaceId: z.ZodString;
+        name: z.ZodString;
+        board: z.ZodOptional<z.ZodUnknown>;
+        id: z.ZodOptional<z.ZodString>;
+    }, "strip", z.ZodTypeAny, {
+        name: string;
+        workspaceId: string;
+        id?: string | undefined;
+        board?: unknown;
+    }, {
+        name: string;
+        workspaceId: string;
+        id?: string | undefined;
+        board?: unknown;
+    }>;
+    readonly output: z.ZodObject<{
+        id: z.ZodString;
+        workspaceId: z.ZodString;
+        name: z.ZodString;
+        updatedAt: z.ZodNumber;
+        nodeCount: z.ZodNumber;
+        edgeCount: z.ZodNumber;
+        localOnly: z.ZodOptional<z.ZodBoolean>;
+    } & {
+        createdAt: z.ZodNumber;
+    }, "strip", z.ZodTypeAny, {
+        name: string;
+        id: string;
+        createdAt: number;
+        workspaceId: string;
+        updatedAt: number;
+        nodeCount: number;
+        edgeCount: number;
+        localOnly?: boolean | undefined;
+    }, {
+        name: string;
+        id: string;
+        createdAt: number;
+        workspaceId: string;
+        updatedAt: number;
+        nodeCount: number;
+        edgeCount: number;
+        localOnly?: boolean | undefined;
+    }>;
+};
+export declare const ChainDeleteContract: {
+    readonly input: z.ZodObject<{
+        id: z.ZodString;
+    }, "strip", z.ZodTypeAny, {
+        id: string;
+    }, {
+        id: string;
+    }>;
+    readonly output: z.ZodObject<{
+        ok: z.ZodLiteral<true>;
+    }, "strip", z.ZodTypeAny, {
+        ok: true;
+    }, {
+        ok: true;
+    }>;
+};
+/** Local pan/zoom: never dirty, never synced, `updatedAt` unchanged. */
+export declare const ChainSetViewportContract: {
+    readonly input: z.ZodObject<{
+        id: z.ZodString;
+        viewport: z.ZodObject<{
+            x: z.ZodNumber;
+            y: z.ZodNumber;
+            zoom: z.ZodNumber;
+        }, "strip", z.ZodTypeAny, {
+            x: number;
+            y: number;
+            zoom: number;
+        }, {
+            x: number;
+            y: number;
+            zoom: number;
+        }>;
+    }, "strip", z.ZodTypeAny, {
+        id: string;
+        viewport: {
+            x: number;
+            y: number;
+            zoom: number;
+        };
+    }, {
+        id: string;
+        viewport: {
+            x: number;
+            y: number;
+            zoom: number;
+        };
+    }>;
+    readonly output: z.ZodObject<{
+        ok: z.ZodLiteral<true>;
+    }, "strip", z.ZodTypeAny, {
+        ok: true;
+    }, {
+        ok: true;
+    }>;
+};
+/** One-off hand-over of the pre-F3-02 localStorage boards (validated per chain in main). */
+export declare const ChainImportLegacyContract: {
+    readonly input: z.ZodObject<{
+        chains: z.ZodArray<z.ZodUnknown, "many">;
+    }, "strip", z.ZodTypeAny, {
+        chains: unknown[];
+    }, {
+        chains: unknown[];
+    }>;
+    readonly output: z.ZodObject<{
+        imported: z.ZodNumber;
+        updated: z.ZodNumber;
+        skipped: z.ZodNumber;
+        /** Imported as a device-only copy (over the node/size caps or the 200-boards cap); not synced. */
+        localOnly: z.ZodNumber;
+        /** Entries not imported (not boards) or boards imported with damaged parts left out: the panel says so. */
+        incomplete: z.ZodNumber;
+        /** legacy chain id → board id, for every legacy chain known to main. */
+        idMap: z.ZodRecord<z.ZodString, z.ZodString>;
+    }, "strip", z.ZodTypeAny, {
+        skipped: number;
+        localOnly: number;
+        imported: number;
+        updated: number;
+        incomplete: number;
+        idMap: Record<string, string>;
+    }, {
+        skipped: number;
+        localOnly: number;
+        imported: number;
+        updated: number;
+        incomplete: number;
+        idMap: Record<string, string>;
     }>;
 };
 export declare const OAuthEnsureTokenContract: {
@@ -10778,6 +11211,31 @@ export declare const IPC: {
             running: false;
         }, {
             running: false;
+        }>;
+    };
+    readonly 'mock:setWorkspace': {
+        readonly input: z.ZodObject<{
+            workspaceId: z.ZodNullable<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            workspaceId: string | null;
+        }, {
+            workspaceId: string | null;
+        }>;
+        readonly output: z.ZodObject<{
+            running: z.ZodBoolean;
+            port: z.ZodNumber;
+            activeMockCount: z.ZodNumber;
+            error: z.ZodOptional<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            running: boolean;
+            port: number;
+            activeMockCount: number;
+            error?: string | undefined;
+        }, {
+            running: boolean;
+            port: number;
+            activeMockCount: number;
+            error?: string | undefined;
         }>;
     };
     readonly 'plugins:list': {
@@ -17079,18 +17537,152 @@ export declare const IPC: {
         }>;
     };
     readonly 'globals:list': {
-        readonly input: z.ZodObject<{}, "strip", z.ZodTypeAny, {}, {}>;
-        readonly output: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+        readonly input: z.ZodObject<{
+            workspaceId: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            workspaceId: string;
+        }, {
+            workspaceId: string;
+        }>;
+        readonly output: z.ZodRecord<z.ZodString, z.ZodString>;
+    };
+    readonly 'globals:get': {
+        readonly input: z.ZodObject<{
+            workspaceId: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            workspaceId: string;
+        }, {
+            workspaceId: string;
+        }>;
+        readonly output: z.ZodObject<{
+            variables: z.ZodArray<z.ZodObject<{
+                key: z.ZodString;
+                value: z.ZodString;
+                secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                enabled: z.ZodOptional<z.ZodBoolean>;
+                secret: z.ZodOptional<z.ZodBoolean>;
+            }, "strip", z.ZodTypeAny, {
+                value: string;
+                key: string;
+                enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
+                secret?: boolean | undefined;
+            }, {
+                value: string;
+                key: string;
+                enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
+                secret?: boolean | undefined;
+            }>, "many">;
+            localOnly: z.ZodArray<z.ZodObject<{
+                key: z.ZodString;
+                value: z.ZodString;
+            }, "strip", z.ZodTypeAny, {
+                value: string;
+                key: string;
+            }, {
+                value: string;
+                key: string;
+            }>, "many">;
+        }, "strip", z.ZodTypeAny, {
+            variables: {
+                value: string;
+                key: string;
+                enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
+                secret?: boolean | undefined;
+            }[];
+            localOnly: {
+                value: string;
+                key: string;
+            }[];
+        }, {
+            variables: {
+                value: string;
+                key: string;
+                enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
+                secret?: boolean | undefined;
+            }[];
+            localOnly: {
+                value: string;
+                key: string;
+            }[];
+        }>;
+    };
+    readonly 'globals:save': {
+        readonly input: z.ZodObject<{
+            workspaceId: z.ZodString;
+        } & {
+            variables: z.ZodArray<z.ZodObject<{
+                key: z.ZodString;
+                value: z.ZodString;
+                secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                enabled: z.ZodOptional<z.ZodBoolean>;
+                secret: z.ZodOptional<z.ZodBoolean>;
+            }, "strip", z.ZodTypeAny, {
+                value: string;
+                key: string;
+                enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
+                secret?: boolean | undefined;
+            }, {
+                value: string;
+                key: string;
+                enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
+                secret?: boolean | undefined;
+            }>, "many">;
+        }, "strip", z.ZodTypeAny, {
+            variables: {
+                value: string;
+                key: string;
+                enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
+                secret?: boolean | undefined;
+            }[];
+            workspaceId: string;
+        }, {
+            variables: {
+                value: string;
+                key: string;
+                enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
+                secret?: boolean | undefined;
+            }[];
+            workspaceId: string;
+        }>;
+        readonly output: z.ZodObject<{
+            ok: z.ZodLiteral<true>;
+        }, "strip", z.ZodTypeAny, {
+            ok: true;
+        }, {
+            ok: true;
+        }>;
     };
     readonly 'globals:set': {
         readonly input: z.ZodObject<{
+            workspaceId: z.ZodString;
+        } & {
             key: z.ZodString;
             value: z.ZodUnknown;
         }, "strip", z.ZodTypeAny, {
             key: string;
+            workspaceId: string;
             value?: unknown;
         }, {
             key: string;
+            workspaceId: string;
             value?: unknown;
         }>;
         readonly output: z.ZodObject<{
@@ -17103,11 +17695,15 @@ export declare const IPC: {
     };
     readonly 'globals:delete': {
         readonly input: z.ZodObject<{
+            workspaceId: z.ZodString;
+        } & {
             key: z.ZodString;
         }, "strip", z.ZodTypeAny, {
             key: string;
+            workspaceId: string;
         }, {
             key: string;
+            workspaceId: string;
         }>;
         readonly output: z.ZodObject<{
             ok: z.ZodLiteral<true>;
@@ -17115,6 +17711,262 @@ export declare const IPC: {
             ok: true;
         }, {
             ok: true;
+        }>;
+    };
+    readonly 'chain:list': {
+        readonly input: z.ZodObject<{
+            workspaceId: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            workspaceId: string;
+        }, {
+            workspaceId: string;
+        }>;
+        readonly output: z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            workspaceId: z.ZodString;
+            name: z.ZodString;
+            updatedAt: z.ZodNumber;
+            nodeCount: z.ZodNumber;
+            edgeCount: z.ZodNumber;
+            localOnly: z.ZodOptional<z.ZodBoolean>;
+        }, "strip", z.ZodTypeAny, {
+            name: string;
+            id: string;
+            workspaceId: string;
+            updatedAt: number;
+            nodeCount: number;
+            edgeCount: number;
+            localOnly?: boolean | undefined;
+        }, {
+            name: string;
+            id: string;
+            workspaceId: string;
+            updatedAt: number;
+            nodeCount: number;
+            edgeCount: number;
+            localOnly?: boolean | undefined;
+        }>, "many">;
+    };
+    readonly 'chain:get': {
+        readonly input: z.ZodObject<{
+            id: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            id: string;
+        }, {
+            id: string;
+        }>;
+        readonly output: z.ZodNullable<z.ZodObject<{
+            id: z.ZodString;
+            workspaceId: z.ZodString;
+            name: z.ZodString;
+            board: z.ZodUnknown;
+            viewport: z.ZodNullable<z.ZodObject<{
+                x: z.ZodNumber;
+                y: z.ZodNumber;
+                zoom: z.ZodNumber;
+            }, "strip", z.ZodTypeAny, {
+                x: number;
+                y: number;
+                zoom: number;
+            }, {
+                x: number;
+                y: number;
+                zoom: number;
+            }>>;
+            createdAt: z.ZodNumber;
+            updatedAt: z.ZodNumber;
+        }, "strip", z.ZodTypeAny, {
+            name: string;
+            id: string;
+            createdAt: number;
+            workspaceId: string;
+            updatedAt: number;
+            viewport: {
+                x: number;
+                y: number;
+                zoom: number;
+            } | null;
+            board?: unknown;
+        }, {
+            name: string;
+            id: string;
+            createdAt: number;
+            workspaceId: string;
+            updatedAt: number;
+            viewport: {
+                x: number;
+                y: number;
+                zoom: number;
+            } | null;
+            board?: unknown;
+        }>>;
+    };
+    readonly 'chain:save': {
+        readonly input: z.ZodObject<{
+            id: z.ZodString;
+            name: z.ZodOptional<z.ZodString>;
+            board: z.ZodOptional<z.ZodUnknown>;
+            baseUpdatedAt: z.ZodNumber;
+        }, "strip", z.ZodTypeAny, {
+            id: string;
+            baseUpdatedAt: number;
+            name?: string | undefined;
+            board?: unknown;
+        }, {
+            id: string;
+            baseUpdatedAt: number;
+            name?: string | undefined;
+            board?: unknown;
+        }>;
+        /** `localOnly`: the board is (still) kept on this device only after this save. */
+        readonly output: z.ZodObject<{
+            updatedAt: z.ZodNumber;
+            changed: z.ZodBoolean;
+            localOnly: z.ZodOptional<z.ZodBoolean>;
+        }, "strip", z.ZodTypeAny, {
+            updatedAt: number;
+            changed: boolean;
+            localOnly?: boolean | undefined;
+        }, {
+            updatedAt: number;
+            changed: boolean;
+            localOnly?: boolean | undefined;
+        }>;
+    };
+    readonly 'chain:create': {
+        readonly input: z.ZodObject<{
+            workspaceId: z.ZodString;
+            name: z.ZodString;
+            board: z.ZodOptional<z.ZodUnknown>;
+            id: z.ZodOptional<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            name: string;
+            workspaceId: string;
+            id?: string | undefined;
+            board?: unknown;
+        }, {
+            name: string;
+            workspaceId: string;
+            id?: string | undefined;
+            board?: unknown;
+        }>;
+        readonly output: z.ZodObject<{
+            id: z.ZodString;
+            workspaceId: z.ZodString;
+            name: z.ZodString;
+            updatedAt: z.ZodNumber;
+            nodeCount: z.ZodNumber;
+            edgeCount: z.ZodNumber;
+            localOnly: z.ZodOptional<z.ZodBoolean>;
+        } & {
+            createdAt: z.ZodNumber;
+        }, "strip", z.ZodTypeAny, {
+            name: string;
+            id: string;
+            createdAt: number;
+            workspaceId: string;
+            updatedAt: number;
+            nodeCount: number;
+            edgeCount: number;
+            localOnly?: boolean | undefined;
+        }, {
+            name: string;
+            id: string;
+            createdAt: number;
+            workspaceId: string;
+            updatedAt: number;
+            nodeCount: number;
+            edgeCount: number;
+            localOnly?: boolean | undefined;
+        }>;
+    };
+    readonly 'chain:delete': {
+        readonly input: z.ZodObject<{
+            id: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            id: string;
+        }, {
+            id: string;
+        }>;
+        readonly output: z.ZodObject<{
+            ok: z.ZodLiteral<true>;
+        }, "strip", z.ZodTypeAny, {
+            ok: true;
+        }, {
+            ok: true;
+        }>;
+    };
+    readonly 'chain:setViewport': {
+        readonly input: z.ZodObject<{
+            id: z.ZodString;
+            viewport: z.ZodObject<{
+                x: z.ZodNumber;
+                y: z.ZodNumber;
+                zoom: z.ZodNumber;
+            }, "strip", z.ZodTypeAny, {
+                x: number;
+                y: number;
+                zoom: number;
+            }, {
+                x: number;
+                y: number;
+                zoom: number;
+            }>;
+        }, "strip", z.ZodTypeAny, {
+            id: string;
+            viewport: {
+                x: number;
+                y: number;
+                zoom: number;
+            };
+        }, {
+            id: string;
+            viewport: {
+                x: number;
+                y: number;
+                zoom: number;
+            };
+        }>;
+        readonly output: z.ZodObject<{
+            ok: z.ZodLiteral<true>;
+        }, "strip", z.ZodTypeAny, {
+            ok: true;
+        }, {
+            ok: true;
+        }>;
+    };
+    readonly 'chain:importLegacy': {
+        readonly input: z.ZodObject<{
+            chains: z.ZodArray<z.ZodUnknown, "many">;
+        }, "strip", z.ZodTypeAny, {
+            chains: unknown[];
+        }, {
+            chains: unknown[];
+        }>;
+        readonly output: z.ZodObject<{
+            imported: z.ZodNumber;
+            updated: z.ZodNumber;
+            skipped: z.ZodNumber;
+            /** Imported as a device-only copy (over the node/size caps or the 200-boards cap); not synced. */
+            localOnly: z.ZodNumber;
+            /** Entries not imported (not boards) or boards imported with damaged parts left out: the panel says so. */
+            incomplete: z.ZodNumber;
+            /** legacy chain id → board id, for every legacy chain known to main. */
+            idMap: z.ZodRecord<z.ZodString, z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            skipped: number;
+            localOnly: number;
+            imported: number;
+            updated: number;
+            incomplete: number;
+            idMap: Record<string, string>;
+        }, {
+            skipped: number;
+            localOnly: number;
+            imported: number;
+            updated: number;
+            incomplete: number;
+            idMap: Record<string, string>;
         }>;
     };
     readonly 'oauth:ensureToken': {
@@ -17388,7 +18240,7 @@ export declare const IPC: {
         readonly output: z.ZodArray<z.ZodObject<{
             id: z.ZodString;
             workspaceId: z.ZodString;
-            table: z.ZodEnum<["collection", "request", "environment"]>;
+            table: z.ZodEnum<["collection", "request", "environment", "globals", "chain_board"]>;
             rowId: z.ZodString;
             previousState: z.ZodUnknown;
             overwrittenByName: z.ZodString;
@@ -17398,7 +18250,7 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             id: string;
             workspaceId: string;
-            table: "request" | "collection" | "environment";
+            table: "request" | "collection" | "environment" | "globals" | "chain_board";
             rowId: string;
             overwrittenAt: number;
             overwrittenByName: string;
@@ -17408,7 +18260,7 @@ export declare const IPC: {
         }, {
             id: string;
             workspaceId: string;
-            table: "request" | "collection" | "environment";
+            table: "request" | "collection" | "environment" | "globals" | "chain_board";
             rowId: string;
             overwrittenAt: number;
             overwrittenByName: string;

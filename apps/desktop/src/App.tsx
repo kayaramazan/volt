@@ -19,6 +19,7 @@ import { useMcpChainBridge } from '@/hooks/useMcpChainBridge';
 import { useDeepLinkEvents } from '@/hooks/useDeepLinks';
 import { useDeepLinks } from '@/stores/deeplink';
 import { VerifyBanner } from '@/components/layout/VerifyBanner';
+import { startLegacyChainImport } from '@/lib/chain/legacy-import';
 
 const InviteConfirm = lazy(() => import('@/components/modals/InviteConfirm'));
 const ResetConfirm = lazy(() => import('@/components/modals/ResetConfirm'));
@@ -96,6 +97,8 @@ export function App() {
   useMcpChainBridge();
   useWidgetBridge();
   useDeepLinkEvents();
+  // F3-02: one-off hand-over of localStorage chain boards to main, in idle time.
+  useEffect(() => startLegacyChainImport(), []);
   const pendingInvite = useDeepLinks((d) => d.invite);
   const pendingReset = useDeepLinks((d) => d.reset);
 
@@ -112,6 +115,12 @@ export function App() {
   // stale unsaved edits from the previous session in that workspace).
   useEffect(() => {
     useDrafts.getState().clearAll();
+  }, [workspaceId]);
+
+  // F3-03: the local mock server serves only the active workspace's routes;
+  // tell main on start and on every switch (it rebuilds its route table once).
+  useEffect(() => {
+    void voltApi['mock:setWorkspace']({ workspaceId }).catch(() => undefined);
   }, [workspaceId]);
 
   // Auto-select the first workspace once data loads. Also reset the

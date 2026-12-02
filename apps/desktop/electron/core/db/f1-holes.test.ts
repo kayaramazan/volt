@@ -3,6 +3,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { discardLocalChangesTx, migrateWorkspaceRole, normalizeRole } from './readonly';
+import { WORKSPACE_GLOBALS_DDL } from './globals';
+import { CHAIN_BOARDS_DDL } from './chain-boards';
 import {
   SECRETS_LOCAL_FLAG,
   VARIABLE_LOCAL_DDL,
@@ -41,6 +43,8 @@ beforeEach(() => {
     INSERT INTO workspaces (id, name) VALUES ('${V}', 'V'), ('${E}', 'E'), ('${P}', 'P');
   `);
   db.exec(VARIABLE_LOCAL_DDL);
+  db.exec(WORKSPACE_GLOBALS_DDL); // F3-00: registry table + its triggers
+  db.exec(CHAIN_BOARDS_DDL); // F3-02: registry table
   migrateWorkspaceRole(db);
   db.prepare(`UPDATE workspaces SET role='VIEWER' WHERE id=?`).run(V);
   db.prepare(`UPDATE workspaces SET role='EDITOR' WHERE id=?`).run(E);

@@ -38,7 +38,7 @@ export function ConflictBanner({ workspaceId }: Props) {
           ) : null}
         </p>
         <p className="text-[11px] text-text-muted">
-          Most recent {formatRelativeTime(latestAt)} · {tableLabel(latest.table)}
+          Most recent {formatRelativeTime(latestAt)} · {conflictLabel(latest)}
         </p>
       </div>
       <Button
@@ -66,9 +66,19 @@ export function ConflictBanner({ workspaceId }: Props) {
   );
 }
 
+/** Row label for the banner and ConflictsModal ("Chain '<name>'" for boards, F3-ui.md). */
+export function conflictLabel(c: { table: string; previousState?: unknown }): string {
+  if (c.table === 'chain_board') {
+    const name = (c.previousState as { name?: unknown } | null)?.name;
+    return `Chain '${typeof name === 'string' ? name : ''}'`;
+  }
+  return tableLabel(c.table);
+}
+
 function tableLabel(t: string): string {
   if (t === 'collection') return 'Collection edit';
   if (t === 'request') return 'Request edit';
   if (t === 'environment') return 'Environment edit';
+  if (t === 'globals') return 'Globals'; // F3-01 (F3-ui.md)
   return t;
 }

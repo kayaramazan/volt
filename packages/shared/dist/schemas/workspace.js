@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.Environment = exports.Collection = exports.MockDefinition = exports.Workspace = exports.WorkspaceRole = exports.RenameWorkspaceInput = exports.CreateWorkspaceInput = exports.UpdateMemberRoleInput = exports.AcceptInviteInput = exports.InvitePreviewOutput = exports.InviteOutput = exports.InviteMailResult = exports.InviteTeamMemberInput = exports.InviteRole = exports.CreateTeamInput = exports.Variable = void 0;
+exports.Environment = exports.Collection = exports.CollectionMocks = exports.MOCKS_TOO_LARGE = exports.MOCKS_MAX_BYTES = exports.MOCK_BODY_MAX_BYTES = exports.MOCKS_MAX_PER_COLLECTION = exports.MockDefinition = exports.Workspace = exports.WorkspaceRole = exports.RenameWorkspaceInput = exports.CreateWorkspaceInput = exports.UpdateMemberRoleInput = exports.AcceptInviteInput = exports.InvitePreviewOutput = exports.InviteOutput = exports.InviteMailResult = exports.InviteTeamMemberInput = exports.InviteRole = exports.CreateTeamInput = exports.Variable = void 0;
+exports.mocksCapError = mocksCapError;
 const zod_1 = require("zod");
 const request_1 = require("./request");
 const uuid = zod_1.z.string().uuid();
@@ -116,6 +117,36 @@ exports.MockDefinition = zod_1.z.object({
     body: zod_1.z.string().default(''),
     /** Artificial latency before sending the response. */
     delayMs: zod_1.z.number().int().min(0).max(60_000).default(0),
+});
+// F3-03: mock definitions sync as the `mocks` field of the collection row
+// (docs/decisions/F3.md). Caps keep a collection row under the 1 MB push chunk.
+exports.MOCKS_MAX_PER_COLLECTION = 100;
+exports.MOCK_BODY_MAX_BYTES = 128 * 1024;
+exports.MOCKS_MAX_BYTES = 512 * 1024;
+/** Error code prefix main raises when a mocks edit would grow past the caps. */
+exports.MOCKS_TOO_LARGE = 'MOCKS_TOO_LARGE';
+const utf8Bytes = (s) => new TextEncoder().encode(s).length;
+/** Why a collection's mock list cannot sync (count, body or total size), or null. */
+function mocksCapError(mocks) {
+    if (mocks.length > exports.MOCKS_MAX_PER_COLLECTION) {
+        return `A collection can hold at most ${exports.MOCKS_MAX_PER_COLLECTION} mocks.`;
+    }
+    for (const m of mocks) {
+        const body = m?.body;
+        if (typeof body === 'string' && utf8Bytes(body) > exports.MOCK_BODY_MAX_BYTES) {
+            return `A mock response body is larger than ${exports.MOCK_BODY_MAX_BYTES / 1024} KB.`;
+        }
+    }
+    if (utf8Bytes(JSON.stringify(mocks)) > exports.MOCKS_MAX_BYTES) {
+        return `A collection's mocks are larger than ${exports.MOCKS_MAX_BYTES / 1024} KB.`;
+    }
+    return null;
+}
+/** Wire `mocks` of a collection upsert, caps included (server 400, main check before queuing). */
+exports.CollectionMocks = zod_1.z.array(exports.MockDefinition).superRefine((list, ctx) => {
+    const err = mocksCapError(list);
+    if (err)
+        ctx.addIssue({ code: zod_1.z.ZodIssueCode.custom, message: err });
 });
 exports.Collection = zod_1.z.object({
     id: uuid,

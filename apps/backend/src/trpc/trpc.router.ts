@@ -120,7 +120,7 @@ export class TrpcRouter {
         .input(SyncPullInput)
         .query(async ({ ctx, input }) => {
           await this.workspaces.assertRole(ctx.user.id, input.workspaceId, 'VIEWER');
-          return this.sync.pull(input.workspaceId, input.since);
+          return this.sync.pull(input.workspaceId, input.since, input.tables);
         }),
       'sync.conflicts': protectedProcedure
         .input(z.object({ workspaceId: z.string().uuid() }))

@@ -230,6 +230,96 @@ export declare const MockDefinition: z.ZodObject<{
     delayMs?: number | undefined;
 }>;
 export type MockDefinition = z.infer<typeof MockDefinition>;
+export declare const MOCKS_MAX_PER_COLLECTION = 100;
+export declare const MOCK_BODY_MAX_BYTES: number;
+export declare const MOCKS_MAX_BYTES: number;
+/** Error code prefix main raises when a mocks edit would grow past the caps. */
+export declare const MOCKS_TOO_LARGE = "MOCKS_TOO_LARGE";
+/** Why a collection's mock list cannot sync (count, body or total size), or null. */
+export declare function mocksCapError(mocks: ReadonlyArray<unknown>): string | null;
+/** Wire `mocks` of a collection upsert, caps included (server 400, main check before queuing). */
+export declare const CollectionMocks: z.ZodEffects<z.ZodArray<z.ZodObject<{
+    id: z.ZodString;
+    name: z.ZodDefault<z.ZodString>;
+    /** HTTP method to match. Use '*' to match any method. */
+    method: z.ZodDefault<z.ZodString>;
+    /** Path pattern. `:name` segments match a single non-slash segment;
+     *  `*` matches the rest of the path. Anchored to the start of the URL.
+     *  Example: `/users/:id` matches `/users/123` but not `/users/123/posts`. */
+    pathPattern: z.ZodDefault<z.ZodString>;
+    enabled: z.ZodDefault<z.ZodBoolean>;
+    status: z.ZodDefault<z.ZodNumber>;
+    headers: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        key: z.ZodString;
+        value: z.ZodString;
+    }, "strip", z.ZodTypeAny, {
+        value: string;
+        key: string;
+    }, {
+        value: string;
+        key: string;
+    }>, "many">>;
+    contentType: z.ZodDefault<z.ZodString>;
+    body: z.ZodDefault<z.ZodString>;
+    /** Artificial latency before sending the response. */
+    delayMs: z.ZodDefault<z.ZodNumber>;
+}, "strip", z.ZodTypeAny, {
+    name: string;
+    status: number;
+    id: string;
+    enabled: boolean;
+    method: string;
+    headers: {
+        value: string;
+        key: string;
+    }[];
+    body: string;
+    pathPattern: string;
+    contentType: string;
+    delayMs: number;
+}, {
+    id: string;
+    name?: string | undefined;
+    status?: number | undefined;
+    enabled?: boolean | undefined;
+    method?: string | undefined;
+    headers?: {
+        value: string;
+        key: string;
+    }[] | undefined;
+    body?: string | undefined;
+    pathPattern?: string | undefined;
+    contentType?: string | undefined;
+    delayMs?: number | undefined;
+}>, "many">, {
+    name: string;
+    status: number;
+    id: string;
+    enabled: boolean;
+    method: string;
+    headers: {
+        value: string;
+        key: string;
+    }[];
+    body: string;
+    pathPattern: string;
+    contentType: string;
+    delayMs: number;
+}[], {
+    id: string;
+    name?: string | undefined;
+    status?: number | undefined;
+    enabled?: boolean | undefined;
+    method?: string | undefined;
+    headers?: {
+        value: string;
+        key: string;
+    }[] | undefined;
+    body?: string | undefined;
+    pathPattern?: string | undefined;
+    contentType?: string | undefined;
+    delayMs?: number | undefined;
+}[]>;
 export declare const Collection: z.ZodObject<{
     id: z.ZodString;
     workspaceId: z.ZodString;

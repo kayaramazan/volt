@@ -46,6 +46,8 @@ export function isWorkspaceReadOnly(
  * Sidebar context-menu entries a viewer keeps (UI spec). "Auth & headers…"
  * opens CollectionAuthModal, which renders view-only for a viewer: folder
  * auth and headers affect every request the viewer sends, so they can see them.
+ * "Mocks…" (F3-03) opens the collection's mock routes read-only; a viewer can
+ * still run the local mock server.
  */
 const READ_ONLY_MENU = new Set([
   'Open',
@@ -54,6 +56,7 @@ const READ_ONLY_MENU = new Set([
   'Export…',
   'Export',
   'Auth & headers…',
+  'Mocks…',
 ]);
 
 export function readOnlyMenu<T extends { label: string }>(actions: T[], readOnly: boolean): T[] {

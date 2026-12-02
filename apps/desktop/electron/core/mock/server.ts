@@ -1,7 +1,9 @@
 // Local HTTP mock server. Listens on a user-configurable port and answers
-// incoming requests with the first matching MockDefinition found across all
-// collections. Mocks live on the collection row (synced via the existing
-// collection sync), so sharing a mock = sharing the collection.
+// incoming requests with the best matching enabled MockDefinition of the
+// ACTIVE workspace (F3-03 user decision: a route a teammate enabled in
+// another workspace never goes live here unnoticed). Mocks live on the
+// collection row and sync with it; running state, `mock.port` and
+// `mock.autostart` stay in local app_state and are never synced.
 //
 // First milestone: method + path-pattern matching only. Body matchers and
 // per-collection toggles come later.
@@ -10,7 +12,7 @@ import http from 'node:http';
 import { BrowserWindow } from 'electron';
 
 import type { MockDefinition } from '@volt/shared';
-import { listCollections, listWorkspaces, getState, setState } from '../db/queries';
+import { getState, listEnabledMocks, mockRoutesVersion, setState } from '../db/queries';
 
 const STATE_PORT_KEY = 'mock.port';
 const STATE_AUTOSTART_KEY = 'mock.autostart';
@@ -121,37 +123,54 @@ export async function bootMockServer() {
 }
 
 // ─────────────────────────────────────────────────────────
+// Active workspace and route table (F3-03)
+// ─────────────────────────────────────────────────────────
+
+// Set by the renderer (IPC `mock:setWorkspace`) on start and on every
+// workspace switch. Memory only: one id plus one route table, no timer.
+let activeWorkspaceId: string | null = null;
+let routeTable: { workspaceId: string; version: number; routes: MockDefinition[] } | null = null;
+let routeBuilds = 0;
+
+/** The renderer's active workspace changed: rebuild the route table once and tell the UI. */
+export function setMockWorkspace(workspaceId: string | null): MockStatus {
+  if (workspaceId !== activeWorkspaceId) {
+    activeWorkspaceId = workspaceId;
+    routeTable = null;
+    safe(() => activeRoutes(), []);
+    broadcastStatus();
+  }
+  return getMockStatus();
+}
+
+/**
+ * Enabled mocks of the active workspace. Rebuilt only when the workspace
+ * changes or a write path invalidated the mocks (`invalidateMockRoutes` in
+ * every collection write: edit, delete, duplicate, pull, merge, discard).
+ */
+function activeRoutes(): MockDefinition[] {
+  const ws = activeWorkspaceId;
+  if (!ws) return [];
+  const version = mockRoutesVersion();
+  if (routeTable && routeTable.workspaceId === ws && routeTable.version === version) return routeTable.routes;
+  routeBuilds++;
+  routeTable = { workspaceId: ws, version, routes: listEnabledMocks(ws) };
+  return routeTable.routes;
+}
+
+// ─────────────────────────────────────────────────────────
 // Internals
 // ─────────────────────────────────────────────────────────
 
 function countActiveMocks(): number {
-  let total = 0;
-  for (const ws of listWorkspaces() as Array<{ id: string }>) {
-    for (const c of listCollections(ws.id) as Array<{ mocks?: MockDefinition[] }>) {
-      const mocks = c.mocks ?? [];
-      for (const m of mocks) if (m.enabled !== false) total++;
-    }
-  }
-  return total;
-}
-
-function getAllActiveMocks(): MockDefinition[] {
-  const out: MockDefinition[] = [];
-  for (const ws of listWorkspaces() as Array<{ id: string }>) {
-    for (const c of listCollections(ws.id) as Array<{ mocks?: MockDefinition[] }>) {
-      for (const m of c.mocks ?? []) {
-        if (m.enabled !== false) out.push(m);
-      }
-    }
-  }
-  return out;
+  return activeRoutes().length;
 }
 
 function findMatchingMock(method: string, urlPath: string): MockDefinition | null {
   const upperMethod = method.toUpperCase();
   // Most specific first, so `/users/me` beats `/users/:id` beats `/users/*`
   // and an exact-method mock beats a `*` one, regardless of list order.
-  const candidates = getAllActiveMocks()
+  const candidates = activeRoutes()
     .filter((m) => m.method === '*' || m.method.toUpperCase() === upperMethod)
     .map((m, idx) => ({ m, idx, score: specificity(m) }))
     .sort((a, b) => b.score - a.score || a.idx - b.idx);
@@ -262,6 +281,17 @@ function broadcastStatus() {
     w.webContents.send('volt:event', { kind: 'mock:status', ...status });
   }
 }
+
+/** Test hooks; not used by the app. */
+export const __mockTest = {
+  routeBuilds: () => routeBuilds,
+  routes: () => safe(() => activeRoutes(), []),
+  reset: () => {
+    activeWorkspaceId = null;
+    routeTable = null;
+    routeBuilds = 0;
+  },
+};
 
 function safe<T>(fn: () => T, fallback: T): T {
   try {

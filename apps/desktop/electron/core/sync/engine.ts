@@ -10,14 +10,17 @@
 
 import { BrowserWindow } from 'electron';
 import {
+  MOCKS_MIN_SERVER,
   SYNC_PULL_INTERVAL_MS,
   SYNC_PUSH_DEBOUNCE_MS,
   type SyncChange,
   type SyncPullOutput,
   type SyncPushOutput,
+  type SyncTable,
 } from '@volt/shared';
 
 import {
+  applyMocksBackfill,
   applyPulledChange,
   clearDirtyFlags,
   createWorkspace,
@@ -26,7 +29,11 @@ import {
   getState,
   listDirtyRows,
   listWorkspaces,
+  countDeviceOnlyRows,
+  parkRefusedRow,
+  readMocksPending,
   recordConflict,
+  seedMocksPending,
   setState as setAppState,
   setWorkspaceRemoteRevision,
   setWorkspaceRole,
@@ -34,6 +41,8 @@ import {
 } from '../db/queries';
 import { normalizeRole } from '../db/readonly';
 import { toSharedVariables, type VariableRow } from '../db/variable-local';
+import { MOCKS_BACKFILL_ENTRY, pushableMocks, type MocksPending } from '../db/mocks-sync';
+import { SYNC_REGISTRY, pullTables, type LocalSyncDescriptor, type LocalSyncRow } from './registry';
 import { authedFetch, currentSessionToken, currentUser, getApiBase } from '../auth/manager';
 import { scheduleSnapshot } from '../widget/bridge';
 import {
@@ -68,6 +77,64 @@ const pushRetry = new Map<string, PushRetryState>();
 // Workspaces with an SSE-triggered pull already queued behind the lock.
 const queuedPulls = new Set<string>();
 
+// F3-00: sync protocol version of the backend, from the last pull (absent =
+// 1). Registry tables are pushed only once it reaches their `minServer`, so a
+// new desktop against an old backend behaves like F2. Persisted in app_state
+// (SERVER_VERSION_KEY): after a start or stopSync the first push (5 s tick)
+// runs before the first pull (30 s tick or SSE), and must not treat a v3
+// backend as v1 (R1). null = not read yet.
+let knownServerVersion: number | null = null;
+const SERVER_VERSION_KEY = 'sync.serverVersion';
+
+function serverVersionNow(): number {
+  if (knownServerVersion === null) {
+    const v = Number(getState(SERVER_VERSION_KEY));
+    knownServerVersion = Number.isInteger(v) && v >= 1 ? v : 1;
+  }
+  return knownServerVersion;
+}
+
+/** A pull in this session reported the version (the stored one may be from a rolled-back or other server). */
+let versionConfirmed = false;
+
+function rememberServerVersion(v: number) {
+  const dropped = v < serverVersionNow();
+  if (v !== serverVersionNow() || getState(SERVER_VERSION_KEY) === null) setAppState(SERVER_VERSION_KEY, String(v));
+  knownServerVersion = v;
+  versionConfirmed = true;
+  // Rolled back (or another server): a push it refused for the new tables
+  // parked the workspace. Those rows are now held back, so the legacy rows
+  // go out on the next tick without waiting for a new edit (round 3, #1).
+  if (dropped) {
+    for (const [id, st] of pushRetry) if (st.parked && !st.viewerBlocked) pushRetry.delete(id);
+    if (!outstandingPushError()) lastError = undefined;
+  }
+}
+
+/**
+ * The stored version allows rows an older server would refuse, and no pull
+ * in this session has confirmed it yet: the push first pulls once (at most
+ * once per session, only when such rows are waiting).
+ */
+function needsVersionCheck(workspaceId: string): boolean {
+  if (versionConfirmed || serverVersionNow() < MOCKS_MIN_SERVER) return false;
+  const d: DirtyRows = listDirtyRows(workspaceId);
+  return (d.docs ?? []).length > 0 || (d.collections.length > 0 && backfillDone(workspaceId).includes(MOCKS_BACKFILL_ENTRY));
+}
+
+/** No pull has ever reported a version on this device (first start of this build). */
+const serverVersionUnknown = () => getState(SERVER_VERSION_KEY) === null;
+
+type DirtyRows = ReturnType<typeof listDirtyRows> & {
+  docs?: Array<{ desc: LocalSyncDescriptor; row: LocalSyncRow }>;
+};
+
+/** Unpushed rows of a workspace; `pushableOnly` skips registry rows the server can't take yet. */
+function dirtyCount(d: DirtyRows, pushableOnly = false): number {
+  const docs = (d.docs ?? []).filter((x) => !pushableOnly || serverVersionNow() >= x.desc.minServer).length;
+  return d.collections.length + d.requests.length + d.environments.length + docs;
+}
+
 // ─────────────────────────────────────────────────────────
 // Lifecycle
 // ─────────────────────────────────────────────────────────
@@ -84,6 +151,20 @@ export function startSync() {
   schedulePush();
   schedulePull();
   openStreams();
+  // First start of this build: one pull now teaches the server version, so
+  // registry rows (e.g. boards just handed over from localStorage) are counted
+  // and pushed on the next push tick, not after the first 30 s pull. Once per
+  // device (the version is then in app_state).
+  if (serverVersionUnknown()) {
+    const first = listWorkspaces().find((w) => !w.localOnly);
+    if (first) {
+      void pullWorkspace(first.id)
+        .then(() => {
+          if (getPendingChangesCount() > 0) notifyDirty();
+        })
+        .catch(() => undefined);
+    }
+  }
   // Pick up team workspaces this user can see but doesn't have locally yet
   // (joined a team, teammate created a workspace, …).
   void refreshRemoteWorkspaces().catch((err) => {
@@ -228,8 +309,8 @@ export async function refreshRemoteWorkspaces(): Promise<{ added: string[]; remo
     if (remoteIds.has(id)) continue;
     const lw = local.get(id);
     if (!lw || lw.localOnly) continue;
-    const d = listDirtyRows(id);
-    const hasUnpushed = d.collections.length + d.requests.length + d.environments.length > 0;
+    // R4: device-only boards and mock lists are in no dirty count but exist nowhere else.
+    const hasUnpushed = dirtyCount(listDirtyRows(id)) > 0 || countDeviceOnlyRows(id) > 0;
     sseControllers.get(id)?.abort();
     sseControllers.delete(id);
     pushRetry.delete(id);
@@ -273,6 +354,8 @@ export function stopSync() {
   queuedPulls.clear();
   viewerRejected.clear();
   accessLostRefreshed.clear();
+  knownServerVersion = null; // re-read from app_state
+  versionConfirmed = false;
   setState('offline');
 }
 
@@ -497,11 +580,25 @@ const MAX_CONFLICTS_PER_RUN = 3;
  *
  * Records each yielded row's updatedAt in `sent` (keyed `table:rowId`) so the
  * ack clears dirty only if the row was not edited while the run was in flight.
+ * `sentMocks` collects the collections whose change carried `mocks` (F3-03).
  */
-function* dirtyChanges(workspaceId: string, sent: Map<string, number>): Generator<SerializedChange> {
-  const dirty = listDirtyRows(workspaceId);
+function* dirtyChanges(
+  workspaceId: string,
+  sent: Map<string, number>,
+  sentMocks: Set<string> = new Set(),
+): Generator<SerializedChange> {
+  const dirty: DirtyRows = listDirtyRows(workspaceId);
+  // F3-03: mocks go only to a backend that stores them, and only after this
+  // workspace's one-off merge with the server's mocks ran (otherwise a push
+  // could overwrite a teammate's mocks this device never pulled).
+  // Both persisted: the merge's `mocks` entry and the last seen version (a
+  // rollback to an older backend turns mocks off again).
+  const mocksOn = backfillDone(workspaceId).includes(MOCKS_BACKFILL_ENTRY) && serverVersionNow() >= MOCKS_MIN_SERVER;
   for (const c of sortParentsFirst(dirty.collections)) {
     sent.set(`collection:${c.id}`, c.updatedAt);
+    // Over the caps (legacy data): pushed without `mocks`, they stay on this device.
+    const mocks = mocksOn && !c.deletedAt ? pushableMocks(c.mocks) : null;
+    if (mocks) sentMocks.add(c.id);
     yield serializeChange<SyncChange>(
       c.deletedAt
         ? { op: 'delete', table: 'collection', rowId: c.id }
@@ -518,6 +615,7 @@ function* dirtyChanges(workspaceId: string, sent: Map<string, number>): Generato
               variables: sharedVariables(c.variables),
               auth: JSON.parse(c.auth),
               headers: JSON.parse(c.headers),
+              ...(mocks ? { mocks } : {}),
             },
           },
       c.name,
@@ -573,6 +671,17 @@ function* dirtyChanges(workspaceId: string, sent: Map<string, number>): Generato
       e.name,
     );
   }
+  // F3-00: registry tables, only once the server speaks their version.
+  for (const { desc, row } of dirty.docs ?? []) {
+    if (serverVersionNow() < desc.minServer) continue;
+    sent.set(`${desc.table}:${row.id}`, row.updated_at);
+    yield serializeChange<SyncChange>(
+      row.deleted_at
+        ? { op: 'delete', table: desc.table, rowId: row.id }
+        : { op: 'upsert', table: desc.table, rowId: row.id, data: desc.toWire(row) },
+      desc.label(row),
+    );
+  }
   // History never leaves the device: snapshots carry resolved auth headers
   // and tokens, and teammates must not see each other's traffic.
 }
@@ -584,8 +693,16 @@ function* dirtyChanges(workspaceId: string, sent: Map<string, number>): Generato
  * later chunk pulls from the revision after the last accepted chunk.
  */
 async function pushWorkspaceLocked(workspaceId: string): Promise<void> {
+  if (needsVersionCheck(workspaceId)) {
+    const stored = serverVersionNow();
+    await pullWorkspaceLocked(workspaceId);
+    // The server's version dropped: nothing is sent this pass; the next tick
+    // sends what this server takes (the legacy rows).
+    if (serverVersionNow() < stored) return;
+  }
   let conflicts = 0;
   let pushedAny = false;
+  let parkedAny = false;
   const oversize: OversizeChange[] = [];
   try {
     for (;;) {
@@ -595,11 +712,12 @@ async function pushWorkspaceLocked(workspaceId: string): Promise<void> {
       if (!wsRow || wsRow.localOnly || wsRow.role === 'VIEWER') return;
       let baseRevision = wsRow.remoteRevision;
       oversize.length = 0;
-      let outcome: 'done' | 'conflict' = 'done';
+      let outcome: 'done' | 'conflict' | 'parked' = 'done';
       // Rebuilt on every pass (incl. after a 409) from a fresh dirty snapshot.
       const sent = new Map<string, number>();
+      const sentMocks = new Set<string>();
 
-      for (const chunk of packChunks(dirtyChanges(workspaceId, sent), (o) => oversize.push(o))) {
+      for (const chunk of packChunks(dirtyChanges(workspaceId, sent, sentMocks), (o) => oversize.push(o))) {
         const res = await authedFetch('/api/sync/push', {
           method: 'POST',
           body: buildPushBody(workspaceId, baseRevision, chunk),
@@ -617,6 +735,16 @@ async function pushWorkspaceLocked(workspaceId: string): Promise<void> {
         }
         if (!res.ok) {
           const err = await pushHttpError(res);
+          // F3: the server refused one row for a per-workspace cap (e.g. the
+          // 201st chain board). Keep that row on this device and resend the
+          // rest from a fresh dirty snapshot; anything else still surfaces.
+          if (res.status === 400 && err.serverCode === ROW_LIMIT_CODE && err.table && err.rowId) {
+            if (parkRefusedRow(workspaceId, err.table, err.rowId)) {
+              parkedAny = true;
+              outcome = 'parked';
+              break;
+            }
+          }
           // F1-02: our stored role is stale. One workspace-list refresh stores
           // the new role; the error itself parks the workspace (no loop).
           if (res.status === 403 && err.serverCode === VIEWER_READ_ONLY_CODE) onViewerRejected(workspaceId);
@@ -631,7 +759,11 @@ async function pushWorkspaceLocked(workspaceId: string): Promise<void> {
         const result = (await res.json()) as SyncPushOutput;
         clearDirtyFlags(
           workspaceId,
-          result.applied.map((a) => ({ ...a, updatedAt: sent.get(`${a.table}:${a.rowId}`) })),
+          result.applied.map((a) => ({
+            ...a,
+            updatedAt: sent.get(`${a.table}:${a.rowId}`),
+            ...(a.table === 'collection' && sentMocks.has(a.rowId) ? { mocks: true } : {}),
+          })),
         );
         for (const c of chunk) sent.delete(`${c.table}:${c.rowId}`);
         setWorkspaceRemoteRevision(workspaceId, result.newRevision);
@@ -640,6 +772,8 @@ async function pushWorkspaceLocked(workspaceId: string): Promise<void> {
       }
 
       if (outcome === 'done') break;
+      // Each park clears one dirty row, so this ends.
+      if (outcome === 'parked') continue;
       // Stale baseRevision: someone pushed first. Pull what we missed (from OUR
       // revision, never jump ahead or we'd skip their rows), then rebuild the
       // still-dirty list and continue.
@@ -648,10 +782,9 @@ async function pushWorkspaceLocked(workspaceId: string): Promise<void> {
       if (conflicts >= MAX_CONFLICTS_PER_RUN) return; // busy teammate; the next tick retries
     }
   } finally {
-    if (pushedAny) {
-      lastSyncedAt = Date.now();
-      emitDataChanged(workspaceId); // once per run, not per chunk
-    }
+    if (pushedAny) lastSyncedAt = Date.now();
+    // Once per run, not per chunk. A parked row shows "stays on this device".
+    if (pushedAny || parkedAny) emitDataChanged(workspaceId);
   }
 
   const [firstOversize] = oversize;
@@ -663,13 +796,22 @@ async function pushWorkspaceLocked(workspaceId: string): Promise<void> {
   settleState('synced');
 }
 
-async function pushHttpError(res: Response): Promise<PushHttpError & { serverCode?: string }> {
+/** Server code of a push refused for a per-workspace cap; `table`/`rowId` name the row. */
+const ROW_LIMIT_CODE = 'SYNC_ROW_LIMIT';
+
+async function pushHttpError(
+  res: Response,
+): Promise<PushHttpError & { serverCode?: string; table?: string; rowId?: string }> {
   let detail = '';
   let serverCode: string | undefined;
+  let table: string | undefined;
+  let rowId: string | undefined;
   try {
-    const body = (await res.json()) as { error?: { code?: string; message?: string } };
+    const body = (await res.json()) as { error?: { code?: string; message?: string }; table?: unknown; rowId?: unknown };
     detail = body?.error?.message ?? body?.error?.code ?? '';
     serverCode = body?.error?.code;
+    if (typeof body?.table === 'string') table = body.table;
+    if (typeof body?.rowId === 'string') rowId = body.rowId;
   } catch {
     /* not JSON */
   }
@@ -678,7 +820,7 @@ async function pushHttpError(res: Response): Promise<PushHttpError & { serverCod
     parseRetryAfter(res.headers.get('retry-after')),
     `Push failed: ${res.status}${detail ? ` (${detail})` : ''}`,
   );
-  return Object.assign(err, { serverCode });
+  return Object.assign(err, { serverCode, table, rowId });
 }
 
 // ─────────────────────────────────────────────────────────
@@ -733,8 +875,7 @@ function getViewOnlyPending(): { count: number; workspaceIds: string[] } {
   const workspaceIds: string[] = [];
   for (const w of listWorkspaces()) {
     if (w.localOnly || !w.dirty || w.role !== 'VIEWER') continue;
-    const d = listDirtyRows(w.id);
-    const n = d.collections.length + d.requests.length + d.environments.length;
+    const n = dirtyCount(listDirtyRows(w.id));
     if (n > 0) {
       count += n;
       workspaceIds.push(w.id);
@@ -815,7 +956,10 @@ async function pullWorkspaceLocked(workspaceId: string): Promise<void> {
   if (!ws || ws.localOnly) return;
   const since = ws.remoteRevision;
 
-  const res = await authedFetch(`/api/sync/pull?workspaceId=${workspaceId}&since=${since}`);
+  // F3-00: always name the tables; an old backend ignores the parameter.
+  const res = await authedFetch(
+    `/api/sync/pull?workspaceId=${workspaceId}&since=${since}&tables=${pullTables().join(',')}`,
+  );
   if (!res.ok) {
     if (res.status === 401) {
       // Session expired — stop syncing
@@ -825,51 +969,153 @@ async function pullWorkspaceLocked(workspaceId: string): Promise<void> {
     throw new Error(`Pull failed: ${res.status}`);
   }
   const data = (await res.json()) as SyncPullOutput;
-  if (data.changes.length === 0 && data.currentRevision === since) {
+  rememberServerVersion(typeof data.syncVersion === 'number' ? data.syncVersion : 1);
+  // F3-03: before this workspace's first changes with mocks are applied, note
+  // which collections hold local mocks, so pulls union instead of overwrite.
+  if (serverVersionNow() >= MOCKS_MIN_SERVER && !backfillDone(workspaceId).includes(MOCKS_BACKFILL_ENTRY)) {
+    seedMocksPending(workspaceId);
+  }
+  const hasNew = data.changes.length > 0 || data.currentRevision !== since;
+  const conflicts = hasNew ? applyChanges(workspaceId, data.changes) : [];
+  if (hasNew) setWorkspaceRemoteRevision(workspaceId, data.currentRevision);
+  // R2: the overwrites just applied are recorded (and the UI told) before the
+  // backfill, which may throw "unreachable": otherwise they would be lost.
+  if (conflicts.length > 0) recordPulledConflicts(workspaceId, conflicts);
+  // After the regular changes, so its (newer) rows are applied last. A full
+  // pull (since=0, e.g. a workspace just joined) already carried every table
+  // the backfill would fetch again (R5).
+  let backfilled: Awaited<ReturnType<typeof backfillLocked>>;
+  try {
+    backfilled = await backfillLocked(workspaceId, since === '0' ? data : undefined);
+  } catch (err) {
+    // Rows were applied (round 3, #3): the UI still has to reload them.
+    if (hasNew && conflicts.length === 0) emitDataChanged(workspaceId);
+    throw err;
+  }
+  if (backfilled && backfilled.conflicts.length > 0) recordPulledConflicts(workspaceId, backfilled.conflicts);
+  if (!hasNew && !backfilled) {
     settleState(currentState === 'conflict' ? 'conflict' : 'synced');
     return; // nothing new
   }
-
-  const conflicts: Array<{ table: string; rowId: string; previousState: object }> = [];
-
-  for (const change of data.changes) {
-    // History is device-private; ignore any that an older client uploaded.
-    if (change.table === 'history') continue;
-    const result = applyPulledChange(workspaceId, change);
-    if (result.conflict) {
-      conflicts.push({
-        table: change.table,
-        rowId: change.rowId,
-        previousState: result.conflict.previousState,
-      });
-    }
-  }
-
-  setWorkspaceRemoteRevision(workspaceId, data.currentRevision);
-
-  // Record overwrites in local conflict log (also exists on server, but local
-  // copy makes UI banner offline-resilient).
-  if (conflicts.length > 0) {
-    // We don't know overwrittenByName here without an extra fetch; fall back to "Teammate"
-    for (const c of conflicts) {
-      recordConflict({
-        workspaceId,
-        table: c.table as 'collection' | 'request' | 'environment',
-        rowId: c.rowId,
-        previousState: c.previousState,
-        overwrittenByName: 'A teammate',
-        overwrittenByUserId: '00000000-0000-0000-0000-000000000000',
-        overwrittenAt: Date.now(),
-      });
-      emitConflict(workspaceId, c.table, c.rowId);
-    }
-    setState('conflict');
-  } else {
+  if (conflicts.length === 0 && !backfilled?.conflicts.length) {
     lastSyncedAt = Date.now();
     settleState('synced');
   }
-
   emitDataChanged(workspaceId);
+}
+
+/** Local copy of the overwrites (the server logs them too; the banner works offline). */
+function recordPulledConflicts(workspaceId: string, conflicts: PulledConflict[]) {
+  // We don't know overwrittenByName here without an extra fetch; fall back to "Teammate"
+  for (const c of conflicts) {
+    recordConflict({
+      workspaceId,
+      table: c.table,
+      rowId: c.rowId,
+      previousState: c.previousState,
+      overwrittenByName: 'A teammate',
+      overwrittenByUserId: '00000000-0000-0000-0000-000000000000',
+      overwrittenAt: Date.now(),
+    });
+    emitConflict(workspaceId, c.table, c.rowId);
+  }
+  setState('conflict');
+  emitDataChanged(workspaceId);
+}
+
+type PulledConflict = { table: Exclude<SyncTable, 'history'>; rowId: string; previousState: object };
+
+function applyChanges(workspaceId: string, changes: SyncPullOutput['changes']): PulledConflict[] {
+  const conflicts: PulledConflict[] = [];
+  // F3-03: the pending mocks merge, read once per pull (viewers never merge).
+  let mocksPending: MocksPending | null = null;
+  if (serverVersionNow() >= MOCKS_MIN_SERVER && changes.some((c) => c.table === 'collection')) {
+    const ws = listWorkspaces().find((w) => w.id === workspaceId);
+    if (ws && ws.role !== 'VIEWER') {
+      const p = readMocksPending();
+      if (Object.keys(p).length > 0) mocksPending = p;
+    }
+  }
+  for (const change of changes) {
+    // History is device-private; ignore any that an older client uploaded.
+    if (change.table === 'history') continue;
+    const result = applyPulledChange(workspaceId, change, mocksPending);
+    if (result.conflict) {
+      conflicts.push({ table: change.table, rowId: change.rowId, previousState: result.conflict.previousState });
+    }
+  }
+  return conflicts;
+}
+
+const BACKFILL_KEY = 'sync.backfill.';
+
+/** Entries of `sync.backfill.<wsId>` (registry tables, `mocks`) that are done. */
+function backfillDone(workspaceId: string): string[] {
+  try {
+    const parsed = JSON.parse(getState(BACKFILL_KEY + workspaceId) ?? '[]') as unknown;
+    return Array.isArray(parsed) ? parsed.filter((t): t is string => typeof t === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * F3-00 backfill: the first time this desktop sees a server version that
+ * syncs a registry table, pull that table once from revision 0 (rows written
+ * before the upgrade, or while an older build skipped them). Runs under the
+ * caller's workspace lock and does not move remote_revision. The app_state
+ * key `sync.backfill.<wsId>` lists the tables that are done. Returns null when
+ * there was nothing to do; a failure leaves the tables for the next pull.
+ *
+ * F3-03 rides on the same request: the first time, `collection` is added and
+ * only the pulled `mocks` are applied (applyMocksBackfill: union with the
+ * pending local mocks, the server's list elsewhere). Entry `mocks` marks it done.
+ */
+async function backfillLocked(
+  workspaceId: string,
+  fullPull?: SyncPullOutput,
+): Promise<{ conflicts: PulledConflict[] } | null> {
+  const done = backfillDone(workspaceId);
+  const todo: string[] = SYNC_REGISTRY.filter((d) => serverVersionNow() >= d.minServer && !done.includes(d.table)).map(
+    (d) => d.table,
+  );
+  const mocksTodo = serverVersionNow() >= MOCKS_MIN_SERVER && !done.includes(MOCKS_BACKFILL_ENTRY);
+  if (todo.length === 0 && !mocksTodo) return null;
+  const tables = mocksTodo ? [...todo, 'collection'] : todo;
+  try {
+    let data: SyncPullOutput;
+    let conflicts: PulledConflict[];
+    if (fullPull) {
+      // R5: the since=0 pull just applied every row of these tables; only the
+      // mocks step (pending rows the server lacks -> dirty) is left.
+      data = fullPull;
+      conflicts = [];
+    } else {
+      const res = await authedFetch(`/api/sync/pull?workspaceId=${workspaceId}&since=0&tables=${tables.join(',')}`);
+      if (!res.ok) throw new Error(`Backfill pull failed: ${res.status}`);
+      data = (await res.json()) as SyncPullOutput;
+      conflicts = applyChanges(
+        workspaceId,
+        data.changes.filter((c) => c.table !== 'collection'),
+      );
+    }
+    if (mocksTodo) {
+      // A row with the user's own edits keeps its mocks (no conflict to record).
+      applyMocksBackfill(
+        workspaceId,
+        data.changes.filter((c) => c.table === 'collection'),
+      );
+    }
+    setAppState(
+      BACKFILL_KEY + workspaceId,
+      JSON.stringify([...done, ...todo, ...(mocksTodo ? [MOCKS_BACKFILL_ENTRY] : [])]),
+    );
+    return { conflicts };
+  } catch (err) {
+    if (isBackendUnreachable(err)) throw err;
+    console.warn(`[sync] backfill failed for ${workspaceId} (retried on the next pull):`, (err as Error).message);
+    return null;
+  }
 }
 
 // ─────────────────────────────────────────────────────────
@@ -1050,8 +1296,7 @@ function getPendingChangesCount(): number {
     .filter((w) => !w.localOnly && w.role !== 'VIEWER')
     .reduce((sum, w) => {
       if (!w.dirty) return sum;
-      const d = listDirtyRows(w.id);
-      return sum + d.collections.length + d.requests.length + d.environments.length;
+      return sum + dirtyCount(listDirtyRows(w.id), true);
     }, 0);
 }
 
@@ -1067,6 +1312,8 @@ function emitDataChanged(workspaceId: string) {
   broadcast({ type: 'data:changed', workspaceId, table: 'request' });
   broadcast({ type: 'data:changed', workspaceId, table: 'collection' });
   broadcast({ type: 'data:changed', workspaceId, table: 'environment' });
+  // F3-00: one event per registry table (globals, chain_board, …).
+  for (const d of SYNC_REGISTRY) broadcast({ type: 'data:changed', workspaceId, table: d.table });
 }
 
 function emitConflict(workspaceId: string, table: string, rowId: string) {
@@ -1153,5 +1400,7 @@ export const __syncTest = {
   queuedPulls,
   viewerRejected,
   refreshRemoteWorkspaces,
+  pullWorkspace,
   status: () => ({ state: currentState, lastError }),
+  serverVersion: () => serverVersionNow(),
 };

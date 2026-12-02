@@ -16,6 +16,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { voltApi } from '@/lib/volt-api';
 import { clearSessionExpired } from '@/lib/session-expired';
 import { toast } from '@/stores/toasts';
+import { withoutErrorCode } from '@/hooks/error-text';
 import { showReadOnlyHint } from '@/stores/readonly';
 import { isReadOnlyError } from '@/lib/readonly';
 import { useSelection } from '@/stores/selection';
@@ -32,8 +33,9 @@ const reportError = (title: string) => (err: unknown) => {
     return;
   }
   console.error(`${title}:`, err);
-  toast.error(title, err);
+  toast.error(title, withoutErrorCode(err));
 };
+
 
 // ─────────────────────────────────────────────────────────
 // Workspaces
@@ -551,27 +553,69 @@ export function useAppInfo() {
 // Globals (pre/post-request script scratch space)
 // ─────────────────────────────────────────────────────────
 
-export function useGlobals() {
+/**
+ * Effective globals of a workspace (default: the selected one): the shared
+ * list overlaid by this device's values (F3-01).
+ */
+export function useGlobals(workspaceId?: string | null) {
+  const selected = useSelection((s) => s.workspaceId);
+  const ws = workspaceId ?? selected;
   return useQuery({
-    queryKey: ['globals'],
+    queryKey: ['globals', ws],
     // No polling: every send path (editor, chains, widget) invalidates this
-    // key after scripts ran in main.
-    queryFn: () => voltApi['globals:list']({}),
+    // key after scripts ran in main; pulls emit data:changed(globals).
+    queryFn: () => voltApi['globals:list']({ workspaceId: ws! }),
+    enabled: !!ws,
   });
 }
 
-export function useSetGlobal() {
+/** GlobalsModal: shared list (with this device's values) + device-only keys. */
+export function useGlobalsView(workspaceId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ['globals', workspaceId, 'view'],
+    queryFn: () => voltApi['globals:get']({ workspaceId: workspaceId! }),
+    enabled: enabled && !!workspaceId,
+  });
+}
+
+/** Explicit edit of the shared (synced) list. */
+export function useSaveGlobals() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { key: string; value: unknown }) => voltApi['globals:set'](input),
+    mutationFn: (input: { workspaceId: string; variables: unknown[] }) =>
+      voltApi['globals:save'](input as never),
+    onSuccess: (_d, input) => qc.invalidateQueries({ queryKey: ['globals', input.workspaceId] }),
+    onError: reportError('Could not save globals'),
+  });
+}
+
+/** This device's value only (never synced). Defaults to the selected workspace. */
+export function useSetGlobal() {
+  const qc = useQueryClient();
+  const selected = useSelection((s) => s.workspaceId);
+  return useMutation({
+    mutationFn: (input: { key: string; value: unknown; workspaceId?: string | null }) => {
+      const workspaceId = input.workspaceId ?? selected;
+      if (!workspaceId) throw new Error('No workspace selected.');
+      return voltApi['globals:set']({ workspaceId, key: input.key, value: input.value });
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['globals'] }),
   });
 }
 
-export function useDeleteGlobal() {
+/**
+ * Remove this device's value of a key (a shared key keeps its shared value).
+ * Defaults to the selected workspace.
+ */
+export function useDeleteGlobal(workspaceId?: string | null) {
   const qc = useQueryClient();
+  const selected = useSelection((s) => s.workspaceId);
+  const ws = workspaceId ?? selected;
   return useMutation({
-    mutationFn: (key: string) => voltApi['globals:delete']({ key }),
+    mutationFn: (key: string) => {
+      if (!ws) throw new Error('No workspace selected.');
+      return voltApi['globals:delete']({ workspaceId: ws, key });
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['globals'] }),
   });
 }

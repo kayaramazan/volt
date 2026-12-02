@@ -3,7 +3,7 @@
 // variable is `local ?? shared`; for secrets the shared value is always "".
 // One indexed query per scope per send. No keychain.
 
-export type LocalScope = 'environment' | 'collection';
+export type LocalScope = 'environment' | 'collection' | 'global';
 
 /** Minimal surface shared by better-sqlite3 and node:sqlite (tests). */
 export interface LocalValuesDb {
@@ -45,4 +45,47 @@ export function applyLocalValues<T extends Row>(db: LocalValuesDb, scope: LocalS
     if (!m) return r;
     return { ...r, variables: r.variables.map((v) => (m.has(v.key) ? { ...v, value: m.get(v.key)! } : v)) };
   });
+}
+
+/**
+ * F3-01: effective globals of a workspace, as the desktop computes them: the
+ * shared list (`workspace_globals`, enabled rows) overlaid by every local
+ * value of scope 'global'. Returns null when the database predates F3-01
+ * (no `workspace_globals` table), so the caller can read the legacy
+ * app-wide `app_state` globals instead.
+ */
+export function readWorkspaceGlobals(db: LocalValuesDb, workspaceId: string): Record<string, string> | null {
+  let row: { variables: string } | undefined;
+  try {
+    row = db
+      .prepare(`SELECT variables FROM workspace_globals WHERE id = ? AND deleted_at IS NULL`)
+      .all(workspaceId)[0] as typeof row;
+  } catch (e) {
+    if (/no such table/i.test((e as Error).message)) return null;
+    throw e;
+  }
+  const out: Record<string, string> = {};
+  let shared: unknown = [];
+  try {
+    shared = JSON.parse(row?.variables ?? '[]');
+  } catch {
+    shared = [];
+  }
+  // Same rule as the app (effectiveGlobals): a disabled shared key does not
+  // resolve, even with a local value; device-only keys always apply.
+  const disabled = new Set<string>();
+  for (const v of Array.isArray(shared) ? (shared as Array<{ key?: string; value?: string; enabled?: boolean }>) : []) {
+    if (!v || !v.key) continue;
+    if (v.enabled === false) {
+      if (!(v.key in out)) disabled.add(v.key);
+      continue;
+    }
+    disabled.delete(v.key);
+    out[v.key] = v.value ?? '';
+  }
+  const local = db
+    .prepare(`SELECT key, value FROM variable_local_values WHERE scope = 'global' AND scope_id = ?`)
+    .all(workspaceId) as Array<{ key: string; value: string }>;
+  for (const l of local) if (!disabled.has(l.key)) out[l.key] = l.value;
+  return out;
 }

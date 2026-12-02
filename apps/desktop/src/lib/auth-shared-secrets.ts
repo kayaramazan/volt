@@ -39,6 +39,23 @@ export function literalAuthSecrets(auth: AuthLike | null | undefined): string[] 
   return found;
 }
 
+/** Header names that carry credentials (case-insensitive). */
+const CREDENTIAL_HEADER = /^(authorization|proxy-authorization|cookie|x-api-key|api-key|apikey)$|token|secret|password/i;
+
+/**
+ * Chain request overrides (F3-02): names of enabled headers whose value is a
+ * typed-in credential. Boards sync in team workspaces, so the auth editor's
+ * warning applies to them too.
+ */
+export function literalHeaderSecrets(
+  rows: Array<{ key?: string; value?: unknown; enabled?: boolean }> | null | undefined,
+): string[] {
+  if (!rows) return [];
+  return rows
+    .filter((r) => r.enabled !== false && !!r.key && CREDENTIAL_HEADER.test(r.key.trim()) && isLiteral(r.value))
+    .map((r) => r.key!.trim());
+}
+
 /** Team workspaces are the ones whose rows are shared with other members. */
 export function isTeamWorkspace(
   list: { team?: WorkspaceLike[] } | undefined,

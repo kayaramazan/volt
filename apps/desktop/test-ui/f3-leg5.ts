@@ -1,0 +1,20 @@
+import { launch } from './launcher';
+import { execFileSync } from 'node:child_process';
+import { SCRATCH, sleep, st, env, volt, shot, text, openChain, nodeCount, dragNode, connect } from './f3-lib';
+const s = st(), e = env(); const WS = s.ws.id; const db = (q: string) => execFileSync('sqlite3', [`${SCRATCH}/ud-L/volt.db`, q], { encoding: 'utf8' }).trim();
+(async () => { const app = await launch({ userDataDir: `${SCRATCH}/ud-L`, port: 9468, env: { VOLT_API_URL: e.plain } }); const p = app.page; await p.evaluate('window.__name=(f)=>f'); await sleep(5000); const a = await connect('A');
+  await openChain(p); await sleep(1500);
+  console.log('header', (await text(p)).match(/Legacy Big400|Legacy Small/)?.[0], 'nodes', await nodeCount(p));
+  const before = db(`select updated_at||'|'||dirty||'|'||node_count from chain_boards where name like '%Big400%'`);
+  await dragNode(p, 80, 40, 600, 0); await sleep(1500);
+  console.log('after drag: db', before, '->', db(`select updated_at||'|'||dirty||'|'||node_count from chain_boards where name like '%Big400%'`), 'strip still', /stays on this device/.test(await text(p)), 'error box text', (await text(p)).match(/Remove some nodes to save changes/)?.[0]);
+  const list = (await volt(p, 'chain:list', { workspaceId: WS })).v; const big = list.find((b: any) => /Big400/.test(b.name)); const g = (await volt(p, 'chain:get', { id: big.id })).v;
+  const grow = await volt(p, 'chain:save', { id: big.id, board: { ...g.board, nodes: [...g.board.nodes, { ...g.board.nodes[0], id: 'extra1' }] }, baseUpdatedAt: g.updatedAt });
+  console.log('grow attempt', JSON.stringify(grow).slice(0, 200));
+  const g2 = (await volt(p, 'chain:get', { id: big.id })).v; const keep = g2.board.nodes.slice(0, 299); const ids = new Set(keep.map((n: any) => n.id));
+  const red = await volt(p, 'chain:save', { id: big.id, board: { ...g2.board, nodes: keep, edges: g2.board.edges.filter((x: any) => ids.has(x.source) && ids.has(x.target)) }, baseUpdatedAt: g2.updatedAt });
+  console.log('reduce to 299', JSON.stringify(red).slice(0, 120), 'db', db(`select dirty||'|'||node_count from chain_boards where name like '%Big400%'`)); await sleep(1500);
+  console.log('strip after reduce', /stays on this device/.test(await text(p)), 'sync', JSON.stringify((await volt(p, 'sync:status', {})).v).slice(0, 120));
+  for (let i = 0; i < 6; i++) { await sleep(10000); const A = (await volt(a.page, 'chain:list', { workspaceId: WS })).v.map((b: any) => b.name + ':' + b.nodeCount); if (A.some((x: string) => /Big400/.test(x))) { console.log('A sees', A); break; } }
+  console.log('final db', db(`select name||':'||dirty||':'||remote_revision from chain_boards`)); await shot(p, 'leg-reduced');
+  await a.browser.close(); await app.close(); })();

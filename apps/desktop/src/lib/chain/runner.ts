@@ -276,7 +276,8 @@ export async function runChain(
           missing.push(rule.path.trim());
           continue;
         }
-        await voltApi['globals:set']({ key: rule.variable.trim(), value });
+        // F3-01: extracts write this device's value only (never synced).
+        await voltApi['globals:set']({ workspaceId: prepared.saved.workspaceId, key: rule.variable.trim(), value });
         run.extracted.push({ variable: rule.variable.trim(), value });
       }
       if (missing.length) {

@@ -1,0 +1,10 @@
+import { launch } from './launcher';
+import { SCRATCH, sleep, st, env, volt, shot, text, openChain, nodeCount } from './f3-lib';
+const s = st(), e = env(); const WS = s.ws.id;
+(async () => { const app = await launch({ userDataDir: `${SCRATCH}/ud-L`, port: 9468, env: { VOLT_API_URL: e.plain } }); const p = app.page; await p.evaluate('window.__name=(f)=>f'); await sleep(5000);
+  await openChain(p); await sleep(500);
+  await p.getByText('Legacy Small').first().evaluate((e: HTMLElement) => e.click()); await sleep(600); await shot(p, 'leg-switcher');
+  console.log(await p.evaluate(() => [...document.querySelectorAll('[role=option],[role=menuitem],[cmdk-item]')].map((e: any) => e.innerText.trim())));
+  await p.getByText('Legacy Big400').first().evaluate((e: HTMLElement) => e.click()); await sleep(1500);
+  console.log('nodes in DOM', await nodeCount(p)); const t = await text(p); console.log('strip text:', t.match(/[^\n]*(stays on this device|too large)[^\n]*/g)); await shot(p, 'leg-big400-strip');
+  await app.close(); })();

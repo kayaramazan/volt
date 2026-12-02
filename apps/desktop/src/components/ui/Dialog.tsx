@@ -12,6 +12,57 @@ export function restoreBodyPointerEvents() {
   document.body.style.pointerEvents = '';
 }
 
+/**
+ * The element focus returns to when a dialog closes: the focused element at
+ * the render that opens it; unchanged while open and while closing.
+ */
+export function openerOnRender(
+  wasOpen: boolean,
+  open: boolean,
+  current: HTMLElement | null,
+  doc: Pick<Document, 'activeElement' | 'body'> | null,
+): HTMLElement | null {
+  if (!open || wasOpen) return current;
+  const a = doc?.activeElement;
+  return a && a !== doc.body && typeof (a as HTMLElement).focus === 'function' ? (a as HTMLElement) : null;
+}
+
+type FocusEl = HTMLElement & Partial<Pick<Element, 'closest' | 'getAttribute'>>;
+
+/**
+ * Close focus targets for an opener, in order: the opener itself, then what
+ * stands in for it once it is gone. An opener inside a dropdown menu (the
+ * menu unmounts when an item opens a dialog) falls back to the menu's trigger
+ * ("More actions"); an opener inside another dialog that closed (Settings ->
+ * "Manage teams") falls back to that dialog's own targets. Lookups happen at
+ * open time, while the menu or the first dialog is still in the DOM.
+ */
+export function closeFocusTargets(
+  opener: HTMLElement | null,
+  doc: Pick<Document, 'getElementById'> | null,
+  openersOf: (dialog: Element) => HTMLElement[] | undefined,
+): HTMLElement[] {
+  if (!opener) return [];
+  const el = opener as FocusEl;
+  const out: HTMLElement[] = [opener];
+  const menu = el.closest?.('[role="menu"]');
+  const triggerId = menu?.getAttribute('aria-labelledby');
+  const trigger = triggerId && doc ? doc.getElementById(triggerId) : null;
+  if (trigger && trigger !== opener) out.push(trigger);
+  const dialog = el.closest?.('[role="dialog"]');
+  if (dialog) for (const t of openersOf(dialog) ?? []) if (!out.includes(t)) out.push(t);
+  return out;
+}
+
+/** First target still in the document. */
+export function pickFocusTarget(targets: readonly HTMLElement[]): HTMLElement | null {
+  return targets.find((t) => t.isConnected) ?? null;
+}
+
+// Open dialog content element -> its close focus targets, so a dialog opened
+// from inside it can fall back to them. Weak: an entry goes with its element.
+const dialogTargets = new WeakMap<Element, HTMLElement[]>();
+
 interface DialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -38,13 +89,28 @@ export function Dialog({
 }: DialogProps) {
   // Radix only restores focus to a <Dialog.Trigger>; these dialogs are opened
   // from arbitrary buttons, so remember the opener ourselves. Captured during
-  // render, i.e. before the dialog moves focus into itself.
+  // the render that opens the dialog, i.e. before it moves focus into itself.
+  // Kept through the closing render: Radix asks for the close focus target
+  // (onCloseAutoFocus) only after that render, when the content unmounts.
   const openerRef = useRef<HTMLElement | null>(null);
-  if (!open) openerRef.current = null;
-  else if (openerRef.current === null && typeof document !== 'undefined') {
-    const a = document.activeElement;
-    if (a instanceof HTMLElement && a !== document.body) openerRef.current = a;
+  const wasOpenRef = useRef(false);
+  openerRef.current = openerOnRender(
+    wasOpenRef.current,
+    open,
+    openerRef.current,
+    typeof document === 'undefined' ? null : document,
+  );
+  // Fallbacks are resolved on the opening render too (the menu or parent
+  // dialog is gone by close time). Cleared once used, so a closed dialog
+  // holds no element.
+  const targetsRef = useRef<HTMLElement[]>([]);
+  if (open && !wasOpenRef.current) {
+    targetsRef.current =
+      typeof document === 'undefined'
+        ? []
+        : closeFocusTargets(openerRef.current, document, (d) => dialogTargets.get(d));
   }
+  wasOpenRef.current = open;
 
   // Safety net: nested Radix layers (a Select inside a Dialog) can leave
   // body.pointer-events:none behind when both close in one tick. After this
@@ -81,10 +147,12 @@ export function Dialog({
           onPointerDownOutside={modal ? (e) => e.preventDefault() : undefined}
           onCloseAutoFocus={(e) => {
             restoreBodyPointerEvents();
-            const opener = openerRef.current;
-            if (opener?.isConnected) {
+            const target = pickFocusTarget(targetsRef.current);
+            openerRef.current = null;
+            targetsRef.current = [];
+            if (target) {
               e.preventDefault();
-              opener.focus();
+              target.focus();
             }
           }}
           onEscapeKeyDown={modal ? (e) => e.preventDefault() : undefined}
@@ -93,6 +161,7 @@ export function Dialog({
           // this: React focuses at mount, so the focus trap would remember an
           // element inside the dialog and could not restore the opener on close.
           onOpenAutoFocus={(e) => {
+            if (e.target instanceof Element) dialogTargets.set(e.target, targetsRef.current);
             const el = (e.target as HTMLElement | null)?.querySelector<HTMLElement>('[data-autofocus]');
             if (el) {
               e.preventDefault();

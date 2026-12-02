@@ -36,6 +36,7 @@ vi.mock('../db/queries', () => {
     recordConflict: () => {},
     createWorkspace: (w: { id: string; name: string; ownerTeamId: string | null; ownerUserId: string | null }) =>
       s.wss.push({ ...w, localOnly: false, remoteRevision: '0', role: 'OWNER' }),
+    countDeviceOnlyRows: (id: string) => (globalThis as { __deviceOnly?: Record<string, number> }).__deviceOnly?.[id] ?? 0,
     deleteWorkspaceLocal: (id: string) => { s.deleted.push(id); s.wss = s.wss.filter((w) => w.id !== id); },
     updateWorkspaceFromRemote: (id: string, p: Record<string, unknown>) => { const w = s.wss.find((x) => x.id === id); if (w) Object.assign(w, p); },
     getState: (k: string) => s.appState[k] ?? null,
@@ -93,6 +94,20 @@ describe('F2 sync effects', () => {
     for (let i = 0; i < 3; i++) await engine.__syncTest.runPushOnce();
     expect(calls.push).toBe(0);
     expect(calls.list).toBe(before);
+  });
+
+  it('R4: lost access with no dirty rows but device-only boards or mock lists: kept as an offline copy, not deleted', async () => {
+    ws('team-ws');
+    (globalThis as { __deviceOnly?: Record<string, number> }).__deviceOnly = { 'team-ws': 1 };
+    try {
+      state.appState[KNOWN] = JSON.stringify(['team-ws']);
+      server(() => ({ personal: [], team: [] }));
+      await engine.__syncTest.refreshRemoteWorkspaces();
+      expect(state.deleted).toEqual([]);
+      expect(state.wss[0]).toMatchObject({ localOnly: true, role: 'OWNER' });
+    } finally {
+      delete (globalThis as { __deviceOnly?: Record<string, number> }).__deviceOnly;
+    }
   });
 
   it('move to team: workspace and its local rows are kept (not deleted), ownership updated, stays syncable', async () => {

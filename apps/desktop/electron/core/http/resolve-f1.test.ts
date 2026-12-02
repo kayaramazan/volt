@@ -52,3 +52,19 @@ describe('F1-04 main resolve precedence', () => {
     expect((await run('http://x/{{k}}', null, chain)).resolved.url).toBe('http://x/deep');
   });
 });
+
+// F3-01: globals (workspace shared list overlaid by device values) stay the lowest scope.
+describe('F3-01 globals precedence in main resolve', () => {
+  it('globals < collection < environment for the same key; globals fill the gaps', async () => {
+    const env = { variables: [{ key: 'k', value: 'env' }] };
+    const col = [{ variables: [{ key: 'k', value: 'col' }, { key: 'c', value: 'col-c' }] }];
+    const globals = { k: 'glob', c: 'glob-c', only: 'glob-only' };
+    const { resolved } = await run('http://x/{{k}}/{{c}}/{{only}}', env, col, globals);
+    expect(resolved.url).toBe('http://x/env/col-c/glob-only');
+    expect((await run('http://x/{{k}}', null, col, globals)).resolved.url).toBe('http://x/col');
+    expect((await run('http://x/{{k}}', null, [], globals)).resolved.url).toBe('http://x/glob');
+  });
+  it('an effectiveGlobals result with a device-only key resolves; a key missing everywhere is empty', async () => {
+    expect((await run('http://x/{{scratch}}/{{missing}}', null, [], { scratch: 'device' })).resolved.url).toBe('http://x/device/');
+  });
+});

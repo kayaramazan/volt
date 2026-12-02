@@ -7,13 +7,12 @@ import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { HighlightedInput } from '@/components/ui/HighlightedInput';
 import { useModals } from '@/stores/modals';
+import { GlobalsEditor } from './GlobalsModal';
 import {
   useCreateEnvironment,
   useDeleteEnvironment,
-  useDeleteGlobal,
   useEnvironments,
   useGlobals,
-  useSetGlobal,
   useUpdateEnvironment,
 } from '@/hooks/useData';
 import { useSelection } from '@/stores/selection';
@@ -22,7 +21,7 @@ import { cn, rowId } from '@/lib/util';
 
 const GLOBALS_TAB = '__globals__';
 
-interface VarRow {
+export interface VarRow {
   id: string;
   key: string;
   /** Shown value. For a secret it is this device's value (F1-04). */
@@ -35,7 +34,7 @@ interface VarRow {
   loadedSecret: boolean;
 }
 
-type StoredVar = {
+export type StoredVar = {
   key: string;
   value: string;
   enabled?: boolean;
@@ -44,7 +43,7 @@ type StoredVar = {
 };
 
 /** Stored variable → editor row (a secret shows this device's value). */
-function toRow(v: StoredVar): VarRow {
+export function toRow(v: StoredVar): VarRow {
   const secret = v.secret === true;
   return {
     id: rowId('var'),
@@ -62,28 +61,11 @@ function toRow(v: StoredVar): VarRow {
  * (main keeps it on this device, the shared value stays ""); an empty one
  * clears this device's value.
  */
-function toStored(v: VarRow) {
+export function toStored(v: VarRow) {
   const key = v.key.trim();
   return v.secret
     ? { key, value: '', localValue: v.value, secretRef: null, enabled: v.enabled, secret: true }
     : { key, value: v.value, localValue: v.localValue, secretRef: null, enabled: v.enabled, secret: false };
-}
-
-/**
- * Parse a globals value the way scripts expect (numbers / booleans / objects)
- * but only when the text round-trips exactly — otherwise keep the raw string.
- * Prevents `1e5` → 100000, `007` → 7, big ids losing precision, `null`
- * vanishing from the variable map, etc.
- */
-function parseGlobalValue(raw: string): unknown {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed === null) return raw;
-    if (JSON.stringify(parsed) === raw.trim()) return parsed;
-  } catch {
-    /* string */
-  }
-  return raw;
 }
 
 export function EditEnvironmentModal() {
@@ -93,16 +75,15 @@ export function EditEnvironmentModal() {
   const focusKey = current.kind === 'edit-environment' ? current.focusKey ?? null : null;
 
   const { workspaceId } = useSelection();
-  // F1-02: viewers open the editor read-only (globals are per-device: editable).
+  // F1-02: viewers open the editor read-only (the Globals tab is GlobalsEditor,
+  // with the same rules as GlobalsModal).
   const wsReadOnly = useWorkspaceReadOnly(workspaceId);
   const qc = useQueryClient();
   const { data: environments } = useEnvironments(workspaceId);
-  const { data: globals } = useGlobals();
+  const { data: globals } = useGlobals(workspaceId);
   const create = useCreateEnvironment();
   const update = useUpdateEnvironment();
   const del = useDeleteEnvironment();
-  const setG = useSetGlobal();
-  const delG = useDeleteGlobal();
 
   // selectedId: env uuid | GLOBALS_TAB | null (new-env form)
   const [selectedId, setSelectedId] = useState<string | null>(requestedId);
@@ -138,27 +119,14 @@ export function EditEnvironmentModal() {
 
   // Sync form when the selected env / globals tab changes
   useEffect(() => {
-    if (isGlobals) {
-      setName('Globals');
-      setVariables(
-        Object.entries(globals ?? {}).map(([k, v]) => ({
-          id: rowId('var'),
-          key: k,
-          value: typeof v === 'string' ? v : JSON.stringify(v),
-          enabled: true,
-          secret: false,
-          localValue: null,
-          loadedSecret: false,
-        })),
-      );
-    } else if (selected) {
+    if (selected) {
       setName(selected.name);
       setVariables((selected.variables as StoredVar[]).map(toRow));
     } else {
       setName('');
       setVariables([]);
     }
-  }, [selected, isGlobals, globals]);
+  }, [selected]);
 
   // Duplicate keys: the last row wins at resolve time, warn so it's not silent.
   const duplicateKeys = useMemo(() => {
@@ -174,24 +142,6 @@ export function EditEnvironmentModal() {
   }, [variables]);
 
   async function save() {
-    if (isGlobals) {
-      // Diff the current rows against the live globals: upsert all + delete
-      // anything no longer present. Globals have no enabled flag — an
-      // unchecked row is simply not saved.
-      const live = globals ?? {};
-      const keptKeys = new Set<string>();
-      for (const v of variables) {
-        const key = v.key.trim();
-        if (!key || !v.enabled) continue;
-        keptKeys.add(key);
-        await setG.mutateAsync({ key, value: parseGlobalValue(v.value) });
-      }
-      for (const k of Object.keys(live)) {
-        if (!keptKeys.has(k)) await delG.mutateAsync(k);
-      }
-      return;
-    }
-
     if (!workspaceId) return;
     const cleanedVars = variables.filter((v) => v.key.trim()).map(toStored);
 
@@ -230,11 +180,9 @@ export function EditEnvironmentModal() {
     });
   }
 
-  const unsetSecretCount = isGlobals
-    ? 0
-    : variables.filter((v) => v.secret && v.key.trim() && !v.value).length;
-  const hasSecret = !isGlobals && variables.some((v) => v.secret);
-  const willSync = !isGlobals && variables.some((v) => v.loadedSecret && !v.secret && v.value);
+  const unsetSecretCount = variables.filter((v) => v.secret && v.key.trim() && !v.value).length;
+  const hasSecret = variables.some((v) => v.secret);
+  const willSync = variables.some((v) => v.loadedSecret && !v.secret && v.value);
 
   async function remove() {
     if (!selected) return;
@@ -252,7 +200,7 @@ export function EditEnvironmentModal() {
     setVariables([]);
   }
 
-  const saving = create.isPending || update.isPending || setG.isPending || delG.isPending;
+  const saving = create.isPending || update.isPending;
   const globalsCount = Object.keys(globals ?? {}).length;
 
   return (
@@ -315,26 +263,24 @@ export function EditEnvironmentModal() {
           )}
         </div>
 
-        {/* Right: edit form */}
+        {/* Right: the Globals tab is the GlobalsModal editor itself (F3-01). */}
+        {isGlobals ? (
+          <div className="flex-1 overflow-auto">
+            <GlobalsEditor workspaceId={workspaceId} active={isOpen} onClose={close} closeLabel="Cancel" />
+          </div>
+        ) : (
         <div className="flex flex-1 flex-col gap-3">
           <div>
             <label className="mb-1 block text-xs text-text-muted">
-              {isGlobals ? 'Scope' : selected ? 'Name' : 'New environment name'}
+              {selected ? 'Name' : 'New environment name'}
             </label>
-            {isGlobals ? (
-              <div className="flex h-8 items-center gap-2 rounded-md border border-border bg-bg-elevated px-2.5 text-13 text-text">
-                <Globe size={12} className="text-text-muted" />
-                Globals — per-device, lowest-priority variable layer
-              </div>
-            ) : (
-              <Input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                readOnly={wsReadOnly}
-                placeholder="e.g. Production"
-                autoFocus={!selected}
-              />
-            )}
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              readOnly={wsReadOnly}
+              placeholder="e.g. Production"
+              autoFocus={!selected}
+            />
           </div>
 
           <div className="flex flex-1 flex-col overflow-hidden">
@@ -349,10 +295,10 @@ export function EditEnvironmentModal() {
               <VariableTable
                 rows={variables}
                 onChange={setVariables}
-                allowSecret={!isGlobals}
+                allowSecret
                 focusKey={focusKey}
                 onCommitLocal={selected ? saveLocalValue : undefined}
-                readOnly={wsReadOnly && !isGlobals}
+                readOnly={wsReadOnly}
               />
             </div>
             {hasSecret && (
@@ -371,9 +317,7 @@ export function EditEnvironmentModal() {
               </p>
             )}
             <p className="mt-1 text-[10px] text-text-muted">
-              {isGlobals
-                ? 'Globals are read by scripts via volt.globals.get(key) and resolved as the lowest-priority layer in {{name}} substitution.'
-                : 'Reference variables in your requests as {{name}}. Environment values override collection and global values.'}
+              Reference variables in your requests as {'{{name}}'}. Environment values override collection and global values.
             </p>
           </div>
 
@@ -390,18 +334,19 @@ export function EditEnvironmentModal() {
               <Button variant="ghost" onClick={close}>
                 Cancel
               </Button>
-              {(!wsReadOnly || isGlobals) && (
+              {!wsReadOnly && (
               <Button
                 variant="primary"
                 onClick={save}
-                disabled={saving || (!isGlobals && !selected && !name.trim())}
+                disabled={saving || (!selected && !name.trim())}
               >
-                {isGlobals ? 'Save globals' : selected ? 'Save' : 'Create'}
+                {selected ? 'Save' : 'Create'}
               </Button>
               )}
             </div>
           </div>
         </div>
+        )}
       </div>
     </Dialog>
   );
@@ -429,7 +374,8 @@ function stripEmptyTail(rows: VarRow[]): VarRow[] {
   return rows;
 }
 
-function VariableTable({
+/** Also used by GlobalsModal (F3-01) for the shared globals list. */
+export function VariableTable({
   rows,
   onChange,
   allowSecret,

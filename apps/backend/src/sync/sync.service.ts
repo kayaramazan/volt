@@ -1,16 +1,20 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { prisma, Prisma } from '@volt/db';
-import type {
-  FetchedChange,
-  SyncChange,
-  SyncPullOutput,
-  SyncPushOutput,
-  SyncTable,
+import {
+  CollectionMocks,
+  LEGACY_SYNC_TABLES,
+  SYNC_VERSION,
+  type FetchedChange,
+  type SyncChange,
+  type SyncPullOutput,
+  type SyncPushOutput,
+  type SyncTable,
 } from '@volt/shared';
 
 import { AppError } from '../common/app.error';
 import { SyncStreamService } from './sync-stream.service';
 import { scrubVariables } from './scrub-variables';
+import { SERVER_SYNC_REGISTRY, serverDescriptorFor, type SyncRow } from './registry';
 
 /**
  * Sync engine — implements last-write-wins with monotonic per-workspace revision.
@@ -116,28 +120,39 @@ export class SyncService {
     };
   }
 
-  async pull(workspaceId: string, sinceStr: string): Promise<SyncPullOutput> {
+  /**
+   * `tables` (F3-00): which SyncTables to return. Omitted = the legacy three,
+   * exactly what desktops older than F3 receive.
+   */
+  async pull(workspaceId: string, sinceStr: string, tables?: readonly SyncTable[]): Promise<SyncPullOutput> {
     const since = BigInt(sinceStr);
+    const wanted = new Set<SyncTable>(tables ?? LEGACY_SYNC_TABLES);
+    // F3-03: collection `mocks` only for desktops that name the tables (F3+).
+    // A pull without `tables` gets exactly the pre-F3 payload.
+    const withMocks = tables !== undefined;
+    const none = Promise.resolve([] as never[]);
+    const where = { workspaceId, revision: { gt: since } };
 
     const workspace = await prisma.workspace.findUniqueOrThrow({
       where: { id: workspaceId },
       select: { currentRevision: true },
     });
 
-    // Four parallel queries — one per syncable table.
+    // One query per requested table, in parallel.
+    const registry = SERVER_SYNC_REGISTRY.filter((d) => wanted.has(d.table));
+    const docsP = Promise.all(
+      registry.map((d) => d.model(prisma).findMany({ where, orderBy: { revision: 'asc' } })),
+    );
     const [collections, requests, environments, history] = await Promise.all([
-      prisma.collection.findMany({
-        where: { workspaceId, revision: { gt: since } },
-        orderBy: { revision: 'asc' },
-      }),
-      prisma.apiRequest.findMany({
-        where: { workspaceId, revision: { gt: since } },
-        orderBy: { revision: 'asc' },
-      }),
-      prisma.environment.findMany({
-        where: { workspaceId, revision: { gt: since } },
-        orderBy: { revision: 'asc' },
-      }),
+      wanted.has('collection')
+        ? prisma.collection.findMany({ where, orderBy: { revision: 'asc' } })
+        : none,
+      wanted.has('request')
+        ? prisma.apiRequest.findMany({ where, orderBy: { revision: 'asc' } })
+        : none,
+      wanted.has('environment')
+        ? prisma.environment.findMany({ where, orderBy: { revision: 'asc' } })
+        : none,
       // History is device-private (snapshots carry resolved auth headers and
       // tokens). Never hand it to other members, including rows uploaded by
       // older desktop builds.
@@ -146,10 +161,13 @@ export class SyncService {
 
     // Merge by revision asc into a single ordered stream.
     const fetched: FetchedChange[] = [
-      ...collections.map((c): FetchedChange => this.collectionToChange(c)),
+      ...collections.map((c): FetchedChange => this.collectionToChange(c, withMocks)),
       ...requests.map((r): FetchedChange => this.requestToChange(r)),
       ...environments.map((e): FetchedChange => this.environmentToChange(e)),
       ...history.map((h): FetchedChange => this.historyToChange(h)),
+      ...(await docsP).flatMap((rows, i) =>
+        rows.map((row): FetchedChange => this.docToChange(registry[i]!.table, row)),
+      ),
     ].sort((a, b) => {
       const ar = BigInt(a.revision);
       const br = BigInt(b.revision);
@@ -159,6 +177,7 @@ export class SyncService {
     return {
       currentRevision: workspace.currentRevision.toString(),
       changes: fetched,
+      syncVersion: SYNC_VERSION,
     };
   }
 
@@ -254,6 +273,16 @@ export class SyncService {
         if (existing) {
           await this.logConflict(tx, workspaceId, userId, 'collection', existing);
         }
+        // F3-03: `mocks` is validated (caps included) when present; a push
+        // from an older desktop omits it and keeps the stored list.
+        let mocks: Prisma.InputJsonValue | undefined;
+        if (data.mocks !== undefined) {
+          const parsed = CollectionMocks.safeParse(data.mocks);
+          if (!parsed.success) {
+            throw new AppError('VALIDATION_ERROR', 400, parsed.error.errors[0]?.message ?? 'Invalid mocks.');
+          }
+          mocks = parsed.data as Prisma.InputJsonValue;
+        }
         await tx.collection.upsert({
           where: { id: rowId },
           create: {
@@ -266,6 +295,7 @@ export class SyncService {
             variables: scrubVariables(data.variables ?? []) as object,
             auth: (data.auth as object) ?? { type: 'inherit' },
             headers: (data.headers as object) ?? [],
+            mocks: mocks ?? [],
             revision: newRevision,
           },
           update: {
@@ -277,6 +307,7 @@ export class SyncService {
             variables: scrubVariables(data.variables ?? existing?.variables ?? []) as object,
             auth: (data.auth as object) ?? existing?.auth ?? { type: 'inherit' },
             headers: (data.headers as object) ?? existing?.headers ?? [],
+            mocks: mocks ?? (existing?.mocks as Prisma.InputJsonValue | undefined) ?? [],
             revision: newRevision,
             deletedAt: null,
           },
@@ -371,6 +402,43 @@ export class SyncService {
         // dirty flags clear) but drop the data.
         break;
       }
+      default: {
+        // F3-00: registry tables (globals, …).
+        const desc = serverDescriptorFor(table);
+        if (!desc) throw new AppError('VALIDATION_ERROR', 400, `Table ${table} is not synced by this server.`);
+        if (desc.rowIdRule && !desc.rowIdRule(rowId, workspaceId)) {
+          throw new AppError('VALIDATION_ERROR', 400, `Invalid row id for ${table}.`);
+        }
+        const parsed = desc.parse.safeParse(data);
+        if (!parsed.success) {
+          throw new AppError('VALIDATION_ERROR', 400, parsed.error.errors[0]?.message ?? 'Invalid input.');
+        }
+        const model = desc.model(tx);
+        const existing = await model.findUnique({ where: { id: rowId } });
+        if (existing && existing.workspaceId !== workspaceId) {
+          throw new AppError('WORKSPACE_NOT_FOUND', 403, 'Row belongs to another workspace.');
+        }
+        // R3: an overwrite by the row's last writer is not a conflict (every
+        // autosave would otherwise copy up to 512 KB into conflict_log).
+        if (existing && existing.updatedBy !== userId) {
+          await this.logConflict(tx, workspaceId, userId, table, this.withoutWriter(existing));
+        }
+        // A new (or un-deleted) row counts against the live-row cap. Inside the
+        // push transaction, so earlier changes of the same batch are counted.
+        if (desc.maxLivePerWorkspace && (!existing || existing.deletedAt)) {
+          const live = await model.count({ where: { workspaceId, deletedAt: null } });
+          if (live >= desc.maxLivePerWorkspace.max) {
+            // Distinct code + the row: the desktop keeps this row on the device and resends the rest.
+            throw new AppError('SYNC_ROW_LIMIT', 400, desc.maxLivePerWorkspace.message, { table, rowId });
+          }
+        }
+        await model.upsert({
+          where: { id: rowId },
+          create: { id: rowId, workspaceId, ...desc.toData(parsed.data), revision: newRevision, updatedBy: userId },
+          update: { ...desc.toData(parsed.data, existing), revision: newRevision, deletedAt: null, updatedBy: userId },
+        });
+        break;
+      }
     }
   }
 
@@ -423,7 +491,29 @@ export class SyncService {
         });
         break;
       }
+      default: {
+        // F3-00: registry tables.
+        const desc = serverDescriptorFor(table);
+        if (!desc) throw new AppError('VALIDATION_ERROR', 400, `Table ${table} is not synced by this server.`);
+        const model = desc.model(tx);
+        const existing = await model.findUnique({ where: { id: rowId } });
+        if (!existing || existing.workspaceId !== workspaceId) return;
+        if (existing.updatedBy !== userId) {
+          await this.logConflict(tx, workspaceId, userId, table, this.withoutWriter(existing));
+        }
+        await model.update({
+          where: { id: rowId },
+          data: { deletedAt: new Date(), revision: newRevision, updatedBy: userId },
+        });
+        break;
+      }
     }
+  }
+
+  /** Registry row as conflict previous state: the writer column is bookkeeping, not content. */
+  private withoutWriter(row: SyncRow): SyncRow {
+    const { updatedBy: _w, ...rest } = row;
+    return rest as SyncRow;
   }
 
   private async logConflict(
@@ -456,18 +546,22 @@ export class SyncService {
     );
   }
 
-  private collectionToChange(c: {
-    id: string;
-    parentId: string | null;
-    name: string;
-    description: string;
-    sortOrder: number;
-    variables: unknown;
-    auth: unknown;
-    headers: unknown;
-    revision: bigint;
-    deletedAt: Date | null;
-  }): FetchedChange {
+  private collectionToChange(
+    c: {
+      id: string;
+      parentId: string | null;
+      name: string;
+      description: string;
+      sortOrder: number;
+      variables: unknown;
+      auth: unknown;
+      headers: unknown;
+      mocks: unknown;
+      revision: bigint;
+      deletedAt: Date | null;
+    },
+    withMocks: boolean,
+  ): FetchedChange {
     if (c.deletedAt) {
       return {
         op: 'delete',
@@ -490,6 +584,7 @@ export class SyncService {
         variables: c.variables,
         auth: c.auth,
         headers: c.headers,
+        ...(withMocks ? { mocks: c.mocks } : {}),
       },
     };
   }
@@ -625,6 +720,14 @@ export class SyncService {
         pinned: h.pinned,
       },
     };
+  }
+
+  /** F3-00: registry row → pull change (soft-deleted rows become deletes). */
+  private docToChange(table: SyncTable, row: SyncRow): FetchedChange {
+    const revision = row.revision.toString();
+    if (row.deletedAt) return { op: 'delete', table, rowId: row.id, revision };
+    const desc = serverDescriptorFor(table)!;
+    return { op: 'upsert', table, rowId: row.id, revision, data: desc.toWire(row) };
   }
 
   /**

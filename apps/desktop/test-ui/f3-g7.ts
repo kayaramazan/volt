@@ -1,0 +1,15 @@
+import { connect, st, sleep, shot, text, volt, clickText, setOffline, setTheme } from './f3-lib';
+const ws = st().ws.id;
+(async () => { const a = await connect('A'), b = await connect('B');
+  const setK = async (p: any, v: string) => { const g = (await volt(p, 'globals:get', { workspaceId: ws })).v; await volt(p, 'globals:save', { workspaceId: ws, variables: g.variables.map((x: any) => x.key === 'shared_k' ? { ...x, value: v } : x) }); };
+  const getK = async (p: any) => (await volt(p, 'globals:get', { workspaceId: ws })).v.variables.find((x: any) => x.key === 'shared_k').value;
+  setOffline('A', true); setOffline('B', true); await sleep(1500);
+  await setK(a.page, 'A-val'); await setK(b.page, 'B-val'); await sleep(800); console.log('offline A', await getK(a.page), 'B', await getK(b.page));
+  setOffline('A', false); await sleep(25000); console.log('A pushed; A', await getK(a.page));
+  setOffline('B', false); await sleep(35000);
+  console.log('after B online: B', await getK(b.page), 'conflicts', JSON.stringify(((await volt(b.page, 'conflict:list', { workspaceId: ws })).v ?? []).map((c: any) => c.table)));
+  console.log('banner:', (await text(b.page)).match(/[^\n]*(overwritten|Globals)[^\n]*/g)); await shot(b.page, 'g7-B-banner-globals');
+  await clickText(b.page, /^Review/); await sleep(700); console.log('row:', (await b.page.locator('[role=dialog]').first().innerText()).replace(/\n+/g, ' | ').slice(0, 300)); await shot(b.page, 'g7-B-conflicts-globals');
+  await clickText(b.page, /Restore mine/); await sleep(1500); console.log('toast:', (await text(b.page)).match(/[^\n]*restored[^\n]*/g));
+  await b.page.keyboard.press('Escape'); await sleep(15000);
+  console.log('B', await getK(b.page), 'A', await getK(a.page), 'dirty?'); await a.browser.close(); await b.browser.close(); })();

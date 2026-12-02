@@ -30,6 +30,7 @@ import {
   getActiveEnvironment,
   getAutoHeaders,
   getEnvironment,
+  getGlobalsView,
   getHistoryBody,
   getHistoryEntry,
   getRequest,
@@ -42,6 +43,15 @@ import {
   listWorkspaces,
   recordHistory,
   renameWorkspace,
+  saveGlobals,
+  listChains,
+  getChain,
+  saveChain,
+  createChain,
+  deleteChain,
+  setChainViewportLocal,
+  importLegacyChainBoards,
+  restoreChain,
   setActiveEnvironment,
   setAutoHeaders,
   setGlobal,
@@ -84,7 +94,7 @@ import {
   streamHalfClose as grpcStreamHalfClose,
   streamSend as grpcStreamSend,
 } from '../core/grpc/engine';
-import { getMockStatus, startMockServer, stopMockServer } from '../core/mock/server';
+import { getMockStatus, setMockWorkspace, startMockServer, stopMockServer } from '../core/mock/server';
 import {
   applyTransformer,
   ensurePluginsFolder,
@@ -107,6 +117,7 @@ import {
 import { forceSync, getSyncStatus, notifyDirty, startSync, stopSync, refreshRemoteWorkspaces } from '../core/sync/engine';
 import { discardWorkspaceChanges } from '../core/sync/engine';
 import { isReadOnlyError, WorkspaceReadOnlyError } from '../core/db/readonly';
+import { globalValueText } from '../core/db/globals';
 import { runImport } from '../core/import/run';
 import { deliverSendOutput } from '../core/mcp/capture';
 import { getMcpStatus, getMcpTools } from '../core/mcp/server';
@@ -239,7 +250,12 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
         requestName?: string;
         requestId?: string | null;
       };
-      const scriptOptions = { requestName, requestId };
+      // F3-01: scripts read and write this workspace's globals.
+      const scriptOptions = {
+        requestName,
+        requestId,
+        workspaceId: (input as { workspaceId?: string }).workspaceId ?? guessActiveWorkspace(),
+      };
 
       const varMap = new Map<string, string>(Object.entries(variables ?? {}));
       let preScriptOutput: ScriptOutputView | undefined;
@@ -450,6 +466,10 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
     }
     case 'mock:stop': {
       return stopMockServer();
+    }
+    case 'mock:setWorkspace': {
+      const { workspaceId } = input as { workspaceId: string | null };
+      return setMockWorkspace(workspaceId);
     }
     case 'plugins:list': {
       return { plugins: listPlugins(), dir: pluginsDir() };
@@ -875,18 +895,65 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
       return teamApi('GET', `/api/teams/${teamId}/audit-log${q}`);
     }
 
-    // ──── Globals (per-device key/value, settable from scripts)
-    case 'globals:list':
-      return listGlobals();
+    // ──── Globals (F3-01: per workspace; set/delete = this device only)
+    case 'globals:list': {
+      const { workspaceId } = input as { workspaceId: string };
+      return listGlobals(workspaceId);
+    }
+    case 'globals:get': {
+      const { workspaceId } = input as { workspaceId: string };
+      return getGlobalsView(workspaceId);
+    }
+    case 'globals:save': {
+      const { workspaceId, variables } = input as { workspaceId: string; variables: unknown[] };
+      if (saveGlobals(workspaceId, variables)) notifyDirty();
+      return { ok: true as const };
+    }
     case 'globals:set': {
-      const { key, value } = input as { key: string; value: unknown };
-      setGlobal(key, value);
+      const { workspaceId, key, value } = input as { workspaceId: string; key: string; value: unknown };
+      setGlobal(workspaceId, key, globalValueText(value));
       return { ok: true as const };
     }
     case 'globals:delete': {
-      const { key } = input as { key: string };
-      deleteGlobal(key);
+      const { workspaceId, key } = input as { workspaceId: string; key: string };
+      deleteGlobal(workspaceId, key);
       return { ok: true as const };
+    }
+
+    // ──── Chain boards (F3-02: main owns them; synced through the registry)
+    case 'chain:list': {
+      const { workspaceId } = input as { workspaceId: string };
+      return listChains(workspaceId);
+    }
+    case 'chain:get': {
+      const { id } = input as { id: string };
+      return getChain(id);
+    }
+    case 'chain:save': {
+      const r = saveChain(input as { id: string; name?: string; board?: unknown; baseUpdatedAt: number });
+      if (r.changed) notifyDirty();
+      return r;
+    }
+    case 'chain:create': {
+      const r = createChain(input as { workspaceId: string; name: string; board?: unknown; id?: string });
+      notifyDirty();
+      return r;
+    }
+    case 'chain:delete': {
+      const { id } = input as { id: string };
+      if (deleteChain(id)) notifyDirty();
+      return { ok: true as const };
+    }
+    case 'chain:setViewport': {
+      const { id, viewport } = input as { id: string; viewport: unknown };
+      setChainViewportLocal(id, viewport);
+      return { ok: true as const };
+    }
+    case 'chain:importLegacy': {
+      const { chains } = input as { chains: unknown[] };
+      const r = await importLegacyChainBoards(chains);
+      if (r.imported + r.updated > 0) notifyDirty();
+      return r;
     }
 
     case 'oauth:ensureToken': {
@@ -949,7 +1016,7 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
       return rows.map((r) => ({
         id: r.id,
         workspaceId: r.workspaceId,
-        table: r.table as 'collection' | 'request' | 'environment',
+        table: r.table as 'collection' | 'request' | 'environment' | 'globals' | 'chain_board',
         rowId: r.rowId,
         previousState: parseConflictPrevState(r.previousState),
         overwrittenByName: r.overwrittenByName,
@@ -983,6 +1050,12 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
           updateRequest(row.rowId, prev as never);
         } else if (row.table === 'environment') {
           updateEnvironment(row.rowId, prev as never);
+        } else if (row.table === 'globals') {
+          // F3-01: the captured shared list (rowId = workspace id).
+          saveGlobals(row.rowId, (prev as { variables?: unknown }).variables ?? []);
+        } else if (row.table === 'chain_board') {
+          // F3-02: the captured board `{ id, name, board }` comes back whole.
+          restoreChain(row.workspaceId, row.rowId, prev);
         }
         dismissConflict(id);
         notifyDirty();

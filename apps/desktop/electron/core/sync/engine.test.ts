@@ -58,6 +58,7 @@ vi.mock('../db/queries', () => {
     applyPulledChange: () => ({}),
     recordConflict: () => {},
     createWorkspace: () => {},
+    countDeviceOnlyRows: (id: string) => (globalThis as { __deviceOnly?: Record<string, number> }).__deviceOnly?.[id] ?? 0,
     deleteWorkspaceLocal: () => {},
     updateWorkspaceFromRemote: () => {},
     getState: () => null,
@@ -165,8 +166,8 @@ describe('chunked push', () => {
     for (const p of srv.pushes) expect(p.bytes).toBeLessThanOrEqual(1024 * 1024 + 200);
     expect(state.ws.remoteRevision).toBe('452');
     expect([...state.collections, ...state.requests].every((r) => !r.dirty)).toBe(true);
-    // data:changed once per run (3 tables), not once per chunk
-    expect(state.snapshots).toBe(3);
+    // data:changed once per run (3 tables + globals + chain_board), not once per chunk
+    expect(state.snapshots).toBe(5);
   });
 
   it('clears dirty flags per accepted chunk, so a mid-run failure keeps only the rest dirty', async () => {

@@ -4,6 +4,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { READ_ONLY_ERROR, migrateWorkspaceRole } from './readonly';
+import { WORKSPACE_GLOBALS_DDL } from './globals';
+import { CHAIN_BOARDS_DDL } from './chain-boards';
 import {
   VARIABLE_LOCAL_DDL,
   applyLocalPlan,
@@ -41,6 +43,8 @@ beforeEach(() => {
     CREATE TABLE environments (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, variables TEXT NOT NULL DEFAULT '[]',
       dirty INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0);
   `);
+  db.exec(WORKSPACE_GLOBALS_DDL); // F3-00: registry table + its triggers
+  db.exec(CHAIN_BOARDS_DDL); // F3-02: registry table
   migrateWorkspaceRole(db);
   db.exec(VARIABLE_LOCAL_DDL);
   db.prepare(`INSERT INTO workspaces (id, name, role) VALUES (?, 'Team', 'VIEWER')`).run(WS);

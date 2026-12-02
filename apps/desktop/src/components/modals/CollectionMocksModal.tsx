@@ -1,10 +1,12 @@
 // Per-collection mock-server CRUD. The local mock server (main process)
-// walks every collection's `mocks[]` and routes incoming HTTP requests to
-// the first enabled, matching entry. Sharing a mock = sharing the
-// collection — mocks ride on the existing collection sync.
+// serves the enabled mocks of the active workspace's collections. Mocks
+// (including each route's `enabled` toggle) ride on the collection sync
+// (F3-03); viewers see the list read-only (F1-02).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Trash2, Server } from 'lucide-react';
+
+import { MOCKS_MAX_PER_COLLECTION } from '@volt/shared';
 
 import { Dialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
@@ -18,6 +20,9 @@ import {
   useStartMockServer,
   useUpdateCollection,
 } from '@/hooks/useData';
+import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
+import { ReadOnlyContext, VIEWER_TOOLTIP } from '@/lib/readonly';
+import { showReadOnlyHint } from '@/stores/readonly';
 import { useModals } from '@/stores/modals';
 import { useSelection } from '@/stores/selection';
 import { cn, methodColorClass, rowId } from '@/lib/util';
@@ -60,6 +65,9 @@ export function CollectionMocksModal() {
   const { data: collections } = useCollections(workspaceId);
   const collection = collections?.find((c) => c.id === collectionId) ?? null;
   const updateCollection = useUpdateCollection();
+  // F1-02 / F3-03: a viewer sees the routes (and can run the server) but
+  // cannot change them; the read-only trigger would reject the save anyway.
+  const readOnly = useWorkspaceReadOnly(workspaceId);
 
   const { data: mockStatus } = useMockStatus();
   const startMock = useStartMockServer();
@@ -80,6 +88,16 @@ export function CollectionMocksModal() {
   }, [collection?.id, isOpen]);
 
   const selected = useMemo(() => mocks.find((m) => m.id === selectedId) ?? null, [mocks, selectedId]);
+  const atCap = mocks.length >= MOCKS_MAX_PER_COLLECTION;
+
+  // The last saved list: a refused save (sync caps) rolls the dialog back to it.
+  const savedRef = useRef<Mock[]>([]);
+  savedRef.current = ((collection as { mocks?: Mock[] } | null)?.mocks ?? []) as Mock[];
+  const rollBack = useCallback(() => {
+    const saved = savedRef.current;
+    setMocks(saved);
+    setSelectedId((cur) => (cur && saved.some((m) => m.id === cur) ? cur : (saved[0]?.id ?? null)));
+  }, []);
 
   useEffect(() => {
     setStatusDraft(selected ? String(selected.status) : '');
@@ -101,13 +119,18 @@ export function CollectionMocksModal() {
     const pending = pendingRef.current;
     pendingRef.current = null;
     if (!pending) return;
-    void updateCollectionRef.current.mutateAsync({ id: pending.id, mocks: pending.mocks });
-  }, []);
+    // The mutation's onError shows the toast; the dialog goes back to the saved list.
+    updateCollectionRef.current.mutateAsync({ id: pending.id, mocks: pending.mocks }).catch(() => rollBack());
+  }, [rollBack]);
   useEffect(() => {
     return () => flush();
   }, [isOpen, collectionId, flush]);
 
   function persist(next: Mock[], immediate = false) {
+    if (readOnly) {
+      showReadOnlyHint();
+      return;
+    }
     setMocks(next);
     if (!collectionId) return;
     pendingRef.current = { id: collectionId, mocks: next };
@@ -123,6 +146,7 @@ export function CollectionMocksModal() {
   }
 
   function addMock() {
+    if (atCap) return;
     const m = blank();
     const next = [...mocks, m];
     persist(next, true);
@@ -210,12 +234,13 @@ export function CollectionMocksModal() {
                   <input
                     type="checkbox"
                     checked={m.enabled}
+                    disabled={readOnly}
                     onChange={(e) => {
                       const next = mocks.map((x) => (x.id === m.id ? { ...x, enabled: e.target.checked } : x));
                       persist(next, true);
                     }}
                     className="accent-accent"
-                    title={m.enabled ? 'Enabled' : 'Disabled'}
+                    title={readOnly ? VIEWER_TOOLTIP : m.enabled ? 'Enabled' : 'Disabled'}
                   />
                   <button
                     type="button"
@@ -226,26 +251,35 @@ export function CollectionMocksModal() {
                     <span className="font-mono text-[10px] font-semibold text-accent">{m.method}</span>
                     <span className="truncate">{m.name || m.pathPattern || '(unnamed)'}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => deleteMock(m.id)}
-                    className="rounded p-0.5 text-text-muted opacity-0 hover:bg-bg hover:text-error group-hover:opacity-100"
-                    aria-label="Delete mock"
-                  >
-                    <Trash2 size={11} />
-                  </button>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={() => deleteMock(m.id)}
+                      className="rounded p-0.5 text-text-muted opacity-0 hover:bg-bg hover:text-error group-hover:opacity-100"
+                      aria-label="Delete mock"
+                    >
+                      <Trash2 size={11} />
+                    </button>
+                  )}
                 </div>
               ))}
-              <button
-                type="button"
-                onClick={addMock}
-                className="mt-1 flex items-center justify-center gap-1.5 rounded border border-dashed border-border px-2 py-1.5 text-xs text-text-muted hover:bg-bg-elevated hover:text-text"
-              >
-                <Plus size={11} /> New mock
-              </button>
+              {readOnly ? (
+                <p className="mt-1 px-2 text-[11px] text-text-muted">{VIEWER_TOOLTIP}</p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={addMock}
+                  disabled={atCap}
+                  title={atCap ? `A collection can hold at most ${MOCKS_MAX_PER_COLLECTION} mocks.` : undefined}
+                  className="mt-1 flex items-center justify-center gap-1.5 rounded border border-dashed border-border px-2 py-1.5 text-xs text-text-muted hover:bg-bg-elevated hover:text-text disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-text-muted"
+                >
+                  <Plus size={11} /> New mock
+                </button>
+              )}
             </div>
 
             {/* Right — editor */}
+            <ReadOnlyContext.Provider value={readOnly}>
             <div className="flex flex-col gap-2 overflow-y-auto">
               {!selected ? (
                 <p className="px-2 py-6 text-center text-xs text-text-muted">
@@ -256,7 +290,11 @@ export function CollectionMocksModal() {
                   <div className="grid grid-cols-2 gap-2">
                     <label className="text-xs text-text-muted">
                       Name
-                      <Input value={selected.name} onChange={(e) => patchSelected({ name: e.target.value })} />
+                      <Input
+                        value={selected.name}
+                        readOnly={readOnly}
+                        onChange={(e) => patchSelected({ name: e.target.value })}
+                      />
                     </label>
                     <label className="text-xs text-text-muted">
                       Status
@@ -265,6 +303,7 @@ export function CollectionMocksModal() {
                         min={100}
                         max={599}
                         value={statusDraft}
+                        readOnly={readOnly}
                         onChange={(e) => {
                           const v = e.target.value;
                           setStatusDraft(v);
@@ -282,6 +321,7 @@ export function CollectionMocksModal() {
                       Method
                       <Select
                         value={selected.method}
+                        disabled={readOnly}
                         onChange={(e) => patchSelected({ method: e.target.value })}
                         options={METHODS.map((m) => ({
                           value: m,
@@ -295,6 +335,7 @@ export function CollectionMocksModal() {
                       Path pattern
                       <Input
                         value={selected.pathPattern}
+                        readOnly={readOnly}
                         onChange={(e) => patchSelected({ pathPattern: e.target.value })}
                         placeholder="/users/:id"
                         className="font-mono"
@@ -313,6 +354,7 @@ export function CollectionMocksModal() {
                       Content-Type
                       <Input
                         value={selected.contentType}
+                        readOnly={readOnly}
                         onChange={(e) => patchSelected({ contentType: e.target.value })}
                         placeholder="application/json"
                       />
@@ -324,6 +366,7 @@ export function CollectionMocksModal() {
                         min={0}
                         max={60_000}
                         value={selected.delayMs}
+                        readOnly={readOnly}
                         onChange={(e) =>
                           patchSelected({
                             delayMs: Math.max(0, Math.min(60_000, Number(e.target.value) || 0)),
@@ -363,12 +406,14 @@ export function CollectionMocksModal() {
                       value={selected.body}
                       onChange={(v) => patchSelected({ body: v })}
                       language={selected.contentType.includes('json') ? 'json' : 'text'}
+                      readOnly={readOnly}
                       className="flex-1"
                     />
                   </div>
                 </>
               )}
             </div>
+            </ReadOnlyContext.Provider>
           </div>
         </div>
       )}

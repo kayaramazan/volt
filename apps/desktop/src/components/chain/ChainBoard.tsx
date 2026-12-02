@@ -21,7 +21,9 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { useQueryClient } from '@tanstack/react-query';
+import { CHAIN_BOARD_MAX_NODES, CHAIN_BOARDS_MAX_PER_WORKSPACE } from '@volt/shared';
 import {
+  AlertTriangle,
   CheckCircle2,
   CircleSlash,
   Eraser,
@@ -38,7 +40,11 @@ import { useRequests } from '@/hooks/useData';
 import { useHotkey } from '@/hooks/useHotkey';
 import { useSelection } from '@/stores/selection';
 import { useEffectiveTheme } from '@/stores/theme';
-import { useChain } from '@/stores/chain';
+import { flushChainSaves, useChain } from '@/stores/chain';
+import { useModals } from '@/stores/modals';
+import { onVoltEvent } from '@/lib/volt-api';
+import { handOverNotice } from '@/lib/chain/legacy-import';
+import { boardEditFromNodeChanges } from '@/lib/chain/board-changes';
 import { cn, rowId } from '@/lib/util';
 import {
   executionOrder,
@@ -72,19 +78,191 @@ const nodeTypes = { request: RequestNode };
 const edgeTypes = { chain: ChainEdgeView };
 
 export function ChainBoard({ workspaceId }: { workspaceId: string }) {
+  const readOnly = useWorkspaceReadOnly(workspaceId);
+  const listed = useChain((s) => !!s.lists[workspaceId]);
+  const empty = useChain((s) => s.lists[workspaceId]?.length === 0);
   const chainId = useChain((s) => {
     const id = s.activeChain[workspaceId];
-    return id && s.chains[id] ? id : null;
+    return id && s.lists[workspaceId]?.some((c) => c.id === id) ? id : null;
   });
+  const loaded = useChain((s) => (chainId ? !!s.chains[chainId] : false));
+  const failed = useChain((s) => (chainId ? !!s.loadError[chainId] : false));
+  // The list waits for the hand-over, so its outcome is known once `listed`.
+  // Shown on the first panel open of the session only, until dismissed.
+  const [importStrip, setImportStrip] = useState<string | 'unknown' | null>('unknown');
   useEffect(() => {
-    if (!chainId) useChain.getState().ensureActiveChain(workspaceId);
-  }, [chainId, workspaceId]);
-  if (!chainId) return null;
+    if (!listed || importStrip !== 'unknown') return;
+    const text = importStripSeen ? null : handOverNotice();
+    importStripSeen = true;
+    setImportStrip(text);
+  }, [listed, importStrip]);
+  const showImportStrip = importStrip !== 'unknown' && importStrip !== null;
+
+  // F3-02: summaries when the panel opens (and on workspace switch); while it
+  // is open, pulls and restores refresh the list and the changed open boards.
+  // Pending saves are flushed when the panel closes.
+  useEffect(() => {
+    const store = useChain.getState();
+    void store.refreshList(workspaceId).catch((e: unknown) => console.warn('[chain] list failed:', e));
+    const off = onVoltEvent((event) => {
+      const e = event as { type?: string; table?: string; workspaceId?: string; rowId?: string };
+      if (e.workspaceId !== workspaceId || e.table !== 'chain_board') return;
+      if (e.type === 'data:changed') void useChain.getState().refreshList(workspaceId).catch(() => undefined);
+      if (e.type === 'sync:conflictDetected' && e.rowId) void useChain.getState().onConflict(e.rowId);
+    });
+    return () => {
+      off();
+      void flushChainSaves();
+    };
+  }, [workspaceId]);
+
+  useEffect(() => {
+    if (listed && !chainId) void useChain.getState().ensureActiveChain(workspaceId, !readOnly);
+  }, [listed, chainId, workspaceId, readOnly]);
+  useEffect(() => {
+    if (chainId && !loaded && !failed) void useChain.getState().openChain(chainId);
+  }, [chainId, loaded, failed]);
+
+  const strip = showImportStrip ? (
+    <ImportFailedStrip text={importStrip} onDismiss={() => setImportStrip(null)} />
+  ) : null;
+
+  if (failed && chainId) {
+    return (
+      <BoardMessage strip={strip} workspaceId={workspaceId} chainId={chainId}>
+        <div className="flex items-center gap-2 rounded-md border border-error/30 bg-error/10 px-3 py-2 text-xs text-error">
+          Couldn&apos;t open this chain.
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              useChain.setState((s) => ({ loadError: { ...s.loadError, [chainId]: false } }));
+            }}
+          >
+            Retry
+          </Button>
+        </div>
+      </BoardMessage>
+    );
+  }
+  if (empty && readOnly) {
+    return (
+      <BoardMessage strip={strip} workspaceId={workspaceId} chainId={null}>
+        <p className="text-xs text-text-muted">No chains in this workspace yet.</p>
+      </BoardMessage>
+    );
+  }
+  if (!chainId || !loaded) {
+    return (
+      <BoardMessage strip={strip} workspaceId={workspaceId} chainId={chainId}>
+        <p className="text-xs text-text-muted">Loading chain…</p>
+      </BoardMessage>
+    );
+  }
   // Keyed so switching chains starts React Flow (nodes, selection, viewport) fresh.
   return (
-    <ReactFlowProvider key={chainId}>
-      <ChainBoardInner workspaceId={workspaceId} chainId={chainId} />
-    </ReactFlowProvider>
+    <div className="flex h-full min-h-0 flex-col">
+      {strip}
+      <div className="min-h-0 flex-1">
+        <ReactFlowProvider key={chainId}>
+          <ChainBoardInner workspaceId={workspaceId} chainId={chainId} />
+        </ReactFlowProvider>
+      </div>
+    </div>
+  );
+}
+
+/** The hand-over failure strip is offered on the first chain panel open of a session only. */
+let importStripSeen = false;
+
+/**
+ * Loading, error and empty states. The header (switcher and close) stays, so
+ * the user can pick another chain or leave the panel while a board is loading
+ * or failed to open.
+ */
+function BoardMessage({
+  strip,
+  workspaceId,
+  chainId,
+  children,
+}: {
+  strip: React.ReactNode;
+  workspaceId: string;
+  chainId: string | null;
+  children: React.ReactNode;
+}) {
+  const setMainView = useSelection((s) => s.setMainView);
+  return (
+    <div className="flex h-full min-h-0 flex-col bg-bg">
+      <div className="flex h-11 flex-shrink-0 items-center gap-3 border-b border-border px-3">
+        <div className="flex min-w-0 items-center gap-2">
+          {chainId && <ChainSwitcher workspaceId={workspaceId} chainId={chainId} />}
+        </div>
+        <div className="flex-1" />
+        <button
+          type="button"
+          onClick={() => setMainView('requests')}
+          className="rounded p-1.5 text-text-muted hover:bg-bg-elevated hover:text-text"
+          title="Back to requests"
+          aria-label="Close chain board"
+        >
+          <X size={14} />
+        </button>
+      </div>
+      {strip}
+      <div className="flex flex-1 items-center justify-center">{children}</div>
+    </div>
+  );
+}
+
+function ImportFailedStrip({ text, onDismiss }: { text: string; onDismiss: () => void }) {
+  return (
+    <div role="status" className="flex items-center gap-2 border-b border-border bg-bg-elevated px-3 py-2 text-xs text-text-muted">
+      <span className="flex-1">{text}</span>
+      <button
+        type="button"
+        onClick={onDismiss}
+        className="rounded p-1 text-text-muted hover:bg-bg hover:text-text"
+        aria-label="Dismiss"
+        title="Dismiss"
+      >
+        <X size={13} />
+      </button>
+    </div>
+  );
+}
+
+/** "Updated by a teammate…" strip under the chain header (one at a time). */
+function NoticeStrip({ workspaceId, chainId }: { workspaceId: string; chainId: string }) {
+  const notice = useChain((s) => (s.notice?.chainId === chainId ? s.notice.kind : null));
+  const openModal = useModals((s) => s.open);
+  if (!notice) return null;
+  return (
+    <div
+      role="status"
+      className="flex items-center gap-2 border-b border-warning/40 bg-warning/10 px-3 py-1.5 text-xs"
+    >
+      <AlertTriangle size={14} className="shrink-0 text-warning" />
+      <span className="flex-1 text-text">
+        {notice === 'conflict'
+          ? 'Updated by a teammate. Your changes are in Conflicts.'
+          : 'Updated by a teammate. Your last edit was not saved.'}
+      </span>
+      {notice === 'conflict' && (
+        <Button size="sm" variant="ghost" onClick={() => openModal({ kind: 'conflicts', workspaceId })}>
+          Open Conflicts
+        </Button>
+      )}
+      <button
+        type="button"
+        onClick={() => useChain.getState().dismissNotice()}
+        className="rounded p-1 text-text-muted hover:bg-bg hover:text-text"
+        aria-label="Dismiss"
+        title="Dismiss"
+      >
+        <X size={13} />
+      </button>
+    </div>
   );
 }
 
@@ -97,6 +275,13 @@ function ChainBoardInner({ workspaceId, chainId }: { workspaceId: string; chainI
 
   const board = useChain((s) => s.chains[chainId]?.board) ?? EMPTY_BOARD;
   const updateBoard = useChain((s) => s.updateBoard);
+  const tooLarge = useChain((s) => !!s.tooLarge[chainId]);
+  const overCap = board.nodes.length > CHAIN_BOARD_MAX_NODES;
+  // Device-only copy within the caps: the workspace's 200 synced boards are taken.
+  const deviceOnly = useChain((s) => !!s.lists[workspaceId]?.find((x) => x.id === chainId)?.localOnly);
+  const setViewport = useChain((s) => s.setViewport);
+  // Read once on mount: React Flow owns the viewport afterwards.
+  const [initialViewport] = useState(() => useChain.getState().chains[chainId]?.viewport ?? undefined);
   const runs = useChain((s) => s.runs[chainId]) ?? EMPTY_RUNS;
   const summary = useChain((s) => s.summaries[chainId]) ?? null;
   const running = useChain((s) => !!s.running[chainId]);
@@ -138,21 +323,10 @@ function ChainBoardInner({ workspaceId, chainId }: { workspaceId: string; chainI
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
       setRfNodes((nds) => applyNodeChanges(changes, nds));
-      const moved = new Map<string, { x: number; y: number }>();
-      const removed = new Set<string>();
-      for (const c of changes) {
-        if (c.type === 'position' && c.position) moved.set(c.id, c.position);
-        if (c.type === 'remove') removed.add(c.id);
-      }
-      if ((moved.size || removed.size) && !readOnly) {
-        update((b) => ({
-          ...b,
-          nodes: b.nodes
-            .filter((n) => !removed.has(n.id))
-            .map((n) => (moved.has(n.id) ? { ...n, ...moved.get(n.id)! } : n)),
-          edges: b.edges.filter((e) => !removed.has(e.source) && !removed.has(e.target)),
-        }));
-      }
+      // F3-02: a drag moves the node in React Flow only; the board changes
+      // (and saves) once, on drop.
+      const edit = boardEditFromNodeChanges(changes);
+      if (edit && !readOnly) update(edit);
     },
     [update, readOnly],
   );
@@ -325,7 +499,7 @@ function ChainBoardInner({ workspaceId, chainId }: { workspaceId: string; chainI
 
   // Fit only when opening a board that has nodes but no saved viewport —
   // never later, or dropping the first node would yank the view around.
-  const [fitOnOpen] = useState(() => !board.viewport && board.nodes.length > 0);
+  const [fitOnOpen] = useState(() => !initialViewport && board.nodes.length > 0);
 
   const ctx = useMemo(() => ({ requests, runs, order, running }), [requests, runs, order, running]);
   const hasRuns = Object.keys(runs).length > 0;
@@ -410,6 +584,27 @@ function ChainBoardInner({ workspaceId, chainId }: { workspaceId: string; chainI
         </button>
       </div>
 
+      <NoticeStrip workspaceId={workspaceId} chainId={chainId} />
+      {tooLarge ? (
+        <div className="border-b border-error/30 bg-error/10 px-3 py-1.5 text-xs text-error" role="status">
+          This chain is too large to sync (max {CHAIN_BOARD_MAX_NODES} nodes). Remove some nodes to save changes.
+        </div>
+      ) : (
+        overCap && (
+          // A pre-F3-02 board imported over the caps: kept on this device, not synced.
+          <div className="border-b border-error/30 bg-error/10 px-3 py-1.5 text-xs text-error" role="status">
+            This chain is over the sync limit (max {CHAIN_BOARD_MAX_NODES} nodes), so it stays on this device. Remove
+            some nodes to sync it.
+          </div>
+        )
+      )}
+      {!tooLarge && !overCap && deviceOnly && !readOnly && (
+        <div className="border-b border-error/30 bg-error/10 px-3 py-1.5 text-xs text-error" role="status">
+          This workspace already syncs the maximum of {CHAIN_BOARDS_MAX_PER_WORKSPACE} chains, so this one stays on this
+          device. It syncs when you save it after a chain is deleted.
+        </div>
+      )}
+
       {running && (
         <div className="relative h-0.5 overflow-hidden bg-accent/10">
           <div className="volt-indeterminate-bar absolute inset-y-0 w-1/4 bg-accent" />
@@ -443,10 +638,11 @@ function ChainBoardInner({ workspaceId, chainId }: { workspaceId: string; chainI
               onNodeClick={(_, n) => setSelectedId(n.id)}
               onNodeDoubleClick={(_, n) => openRequest((n.data as RequestNodeData).requestId)}
               onPaneClick={() => setSelectedId(null)}
-              defaultViewport={board.viewport}
+              defaultViewport={initialViewport}
               fitView={fitOnOpen}
               fitViewOptions={{ padding: 0.25, maxZoom: 1 }}
-              onMoveEnd={(_, vp) => updateBoard(chainId, (b) => ({ ...b, viewport: vp }))}
+              // Pan/zoom stays on this device: never a change, never synced.
+              onMoveEnd={(_, vp) => setViewport(chainId, vp)}
               deleteKeyCode={running || readOnly ? null : ['Backspace', 'Delete']}
               minZoom={0.25}
               maxZoom={1.75}
