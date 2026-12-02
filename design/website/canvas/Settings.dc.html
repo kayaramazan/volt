@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Volt — Company settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0A0A0A}
+a{color:#FAFAFA;text-decoration:none}a:hover{color:#FACC15}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0A0A0A; color: #FAFAFA; font-family: Inter, -apple-system, 'Segoe UI', sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-wrap: wrap">
+
+<aside style="flex: 1 1 240px; max-width: 100%; box-sizing: border-box; border-right: 1px solid #262626; background: #0F0F0F; padding: 20px 14px; display: flex; flex-direction: column; gap: 20px">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 19px; padding: 4px 10px; min-height: 36px">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="#FACC15"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+<span>Volt</span>
+</a>
+<div style="border: 1px solid #262626; background: #171717; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column">
+<span style="font-weight: 600">Northwind Labs</span>
+<span style="font-size: 13px; color: #A3A3A3">Business · 20 seats</span>
+</div>
+<nav aria-label="Account" style="display: flex; flex-direction: column; gap: 2px">
+<a href="Overview.dc.html" style="padding: 11px 12px; border-radius: 8px; color: #A3A3A3">Overview</a>
+<a href="Members.dc.html" style="padding: 11px 12px; border-radius: 8px; color: #A3A3A3">Members</a>
+<a href="Teams.dc.html" style="padding: 11px 12px; border-radius: 8px; color: #A3A3A3">Teams</a>
+<a href="Billing.dc.html" style="padding: 11px 12px; border-radius: 8px; color: #A3A3A3">Billing</a>
+<a href="Settings.dc.html" aria-current="page" style="padding: 11px 12px; border-radius: 8px; background: #262626; font-weight: 500">Settings</a>
+</nav>
+<div style="flex-grow: 1"></div>
+<div style="border-top: 1px solid #262626; padding: 14px 10px 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-weight: 500">Elif Arslan</span>
+<span style="font-size: 13px; color: #A3A3A3">Owner</span>
+<a href="SignIn.dc.html" style="font-size: 14px; color: #A3A3A3; padding: 10px 0 0">Sign out</a>
+</div>
+</aside>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 40px 64px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+<div>
+<h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em">Settings</h1>
+<div style="color: #A3A3A3">Company profile, sign-in security and the audit log.</div>
+</div>
+
+<section style="border: 1px solid #262626; background: #171717; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600">Company</h2>
+<form style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="company-name" style="font-size: 14px; font-weight: 500">Company name</label>
+<input id="company-name" type="text" value="Northwind Labs" style="font: inherit; color: #FAFAFA; background: #0A0A0A; border: 1px solid #262626; border-radius: 8px; padding: 11px 14px; min-height: 44px; box-sizing: border-box">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="company-owner" style="font-size: 14px; font-weight: 500">Owner</label>
+<input id="company-owner" type="text" value="Elif Arslan" readonly style="font: inherit; color: #A3A3A3; background: #0A0A0A; border: 1px solid #262626; border-radius: 8px; padding: 11px 14px; min-height: 44px; box-sizing: border-box">
+</div>
+</form>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<button type="button" style="font: inherit; font-weight: 600; background: #FACC15; color: #0A0A0A; border: 0; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer">Save</button>
+<button type="button" style="font: inherit; font-weight: 500; background: transparent; color: #FAFAFA; border: 1px solid #262626; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer">Transfer ownership</button>
+</div>
+</section>
+
+<section style="border: 1px solid #262626; background: #171717; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0 0 12px; font-size: 18px; font-weight: 600">Sign-in and security</h2>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 16px 0; border-top: 1px solid #262626">
+<div style="flex: 1 1 360px">
+<div style="font-weight: 500">Single sign-on (OIDC)</div>
+<div style="color: #A3A3A3; font-size: 14px">Members sign in through your identity provider. Connected to [IDENTITY PROVIDER].</div>
+</div>
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #22C55E; border: 1px solid #14532D; background: #0B1F12; padding: 2px 8px; border-radius: 999px">On</span>
+<button type="button" style="font: inherit; font-size: 14px; background: transparent; color: #FAFAFA; border: 1px solid #262626; border-radius: 7px; padding: 0 14px; min-height: 40px; cursor: pointer">Configure</button>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 16px 0; border-top: 1px solid #262626">
+<div style="flex: 1 1 360px">
+<div style="font-weight: 500">Require SSO</div>
+<div style="color: #A3A3A3; font-size: 14px">Turn off password sign-in for everyone except the owner.</div>
+</div>
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A3A3A3; border: 1px solid #404040; padding: 2px 8px; border-radius: 999px">Off</span>
+<button type="button" style="font: inherit; font-size: 14px; background: transparent; color: #FAFAFA; border: 1px solid #262626; border-radius: 7px; padding: 0 14px; min-height: 40px; cursor: pointer">Turn on</button>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 16px 0; border-top: 1px solid #262626">
+<div style="flex: 1 1 360px">
+<div style="font-weight: 500">SCIM provisioning</div>
+<div style="color: #A3A3A3; font-size: 14px">Create and remove members automatically from your directory. Each provisioned member uses a seat.</div>
+</div>
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A3A3A3; border: 1px solid #404040; padding: 2px 8px; border-radius: 999px">Off</span>
+<button type="button" style="font: inherit; font-size: 14px; background: transparent; color: #FAFAFA; border: 1px solid #262626; border-radius: 7px; padding: 0 14px; min-height: 40px; cursor: pointer">Set up</button>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 16px 0 4px; border-top: 1px solid #262626">
+<div style="flex: 1 1 360px">
+<div style="font-weight: 500">Domain restriction</div>
+<div style="color: #A3A3A3; font-size: 14px">Only addresses at these domains can be invited.</div>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; border: 1px solid #262626; background: #0A0A0A; padding: 6px 10px; border-radius: 7px">northwind.example</span>
+<button type="button" style="font: inherit; font-size: 14px; background: transparent; color: #FAFAFA; border: 1px solid #262626; border-radius: 7px; padding: 0 14px; min-height: 40px; cursor: pointer">Add domain</button>
+</div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600">Audit log</h2>
+<div style="display: flex; gap: 10px; flex-wrap: wrap">
+<label for="audit-filter" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Filter by event type</label>
+<select id="audit-filter" style="font: inherit; font-size: 14px; color: #FAFAFA; background: #171717; border: 1px solid #262626; border-radius: 8px; padding: 0 12px; min-height: 40px"><option>All events</option><option>Members</option><option>Roles</option><option>Billing</option><option>Security</option></select>
+<button type="button" style="font: inherit; font-size: 14px; background: transparent; color: #FAFAFA; border: 1px solid #262626; border-radius: 8px; padding: 0 14px; min-height: 40px; cursor: pointer">Export CSV</button>
+</div>
+</div>
+<div style="overflow-x: auto; border: 1px solid #262626; border-radius: 12px; background: #171717">
+<table style="width: 100%; min-width: 720px; border-collapse: collapse; text-align: left">
+<thead>
+<tr style="color: #A3A3A3; font-size: 13px">
+<th scope="col" style="padding: 12px 20px; font-weight: 500">When</th>
+<th scope="col" style="padding: 12px 20px; font-weight: 500">Who</th>
+<th scope="col" style="padding: 12px 20px; font-weight: 500">Event</th>
+<th scope="col" style="padding: 12px 20px; font-weight: 500">Type</th>
+</tr>
+</thead>
+<tbody>
+<tr style="border-top: 1px solid #262626"><td style="padding: 13px 20px; color: #A3A3A3; white-space: nowrap">Today, 10:42</td><td style="padding: 13px 20px">Elif Arslan</td><td style="padding: 13px 20px">Invited mert@northwind.example as Member</td><td style="padding: 13px 20px; color: #A3A3A3">Members</td></tr>
+<tr style="border-top: 1px solid #262626"><td style="padding: 13px 20px; color: #A3A3A3; white-space: nowrap">Yesterday, 16:05</td><td style="padding: 13px 20px">Deniz Kurt</td><td style="padding: 13px 20px">Changed Selin Aydın from Viewer to Editor in Mobile</td><td style="padding: 13px 20px; color: #A3A3A3">Roles</td></tr>
+<tr style="border-top: 1px solid #262626"><td style="padding: 13px 20px; color: #A3A3A3; white-space: nowrap">Nov 28, 09:14</td><td style="padding: 13px 20px">Elif Arslan</td><td style="padding: 13px 20px">Added 5 seats (15 to 20)</td><td style="padding: 13px 20px; color: #A3A3A3">Billing</td></tr>
+<tr style="border-top: 1px solid #262626"><td style="padding: 13px 20px; color: #A3A3A3; white-space: nowrap">Nov 26, 14:30</td><td style="padding: 13px 20px">Deniz Kurt</td><td style="padding: 13px 20px">Created the team Mobile</td><td style="padding: 13px 20px; color: #A3A3A3">Members</td></tr>
+<tr style="border-top: 1px solid #262626"><td style="padding: 13px 20px; color: #A3A3A3; white-space: nowrap">Nov 20, 11:02</td><td style="padding: 13px 20px">Elif Arslan</td><td style="padding: 13px 20px">Turned on single sign-on</td><td style="padding: 13px 20px; color: #A3A3A3">Security</td></tr>
+<tr style="border-top: 1px solid #262626"><td style="padding: 13px 20px; color: #A3A3A3; white-space: nowrap">Nov 12, 17:48</td><td style="padding: 13px 20px">Elif Arslan</td><td style="padding: 13px 20px">Removed a member from the company</td><td style="padding: 13px 20px; color: #A3A3A3">Members</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section style="border: 1px solid #7F1D1D; border-radius: 12px; padding: 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<div style="flex: 1 1 360px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600">Delete company</h2>
+<div style="color: #A3A3A3; font-size: 14px">Removes the company, its teams and their synced workspaces from our servers after 30 days. Copies on members' devices stay where they are.</div>
+</div>
+<button type="button" style="font: inherit; font-weight: 500; background: transparent; color: #F87171; border: 1px solid #7F1D1D; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer">Delete company</button>
+</section>
+</main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1700}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

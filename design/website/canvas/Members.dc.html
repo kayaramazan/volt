@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Volt — Members</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0A0A0A}
+a{color:#FAFAFA;text-decoration:none}a:hover{color:#FACC15}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0A0A0A; color: #FAFAFA; font-family: Inter, -apple-system, 'Segoe UI', sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-wrap: wrap">
+
+<aside style="flex: 1 1 240px; max-width: 100%; box-sizing: border-box; border-right: 1px solid #262626; background: #0F0F0F; padding: 20px 14px; display: flex; flex-direction: column; gap: 20px">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 19px; padding: 4px 10px; min-height: 36px">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="#FACC15"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+<span>Volt</span>
+</a>
+<div style="border: 1px solid #262626; background: #171717; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column">
+<span style="font-weight: 600">Northwind Labs</span>
+<span style="font-size: 13px; color: #A3A3A3">Business · 20 seats</span>
+</div>
+<nav aria-label="Account" style="display: flex; flex-direction: column; gap: 2px">
+<a href="Overview.dc.html" style="padding: 11px 12px; border-radius: 8px; color: #A3A3A3">Overview</a>
+<a href="Members.dc.html" aria-current="page" style="padding: 11px 12px; border-radius: 8px; background: #262626; font-weight: 500">Members</a>
+<a href="Teams.dc.html" style="padding: 11px 12px; border-radius: 8px; color: #A3A3A3">Teams</a>
+<a href="Billing.dc.html" style="padding: 11px 12px; border-radius: 8px; color: #A3A3A3">Billing</a>
+<a href="Settings.dc.html" style="padding: 11px 12px; border-radius: 8px; color: #A3A3A3">Settings</a>
+</nav>
+<div style="flex-grow: 1"></div>
+<div style="border-top: 1px solid #262626; padding: 14px 10px 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-weight: 500">Elif Arslan</span>
+<span style="font-size: 13px; color: #A3A3A3">Owner</span>
+<a href="SignIn.dc.html" style="font-size: 14px; color: #A3A3A3; padding: 10px 0 0">Sign out</a>
+</div>
+</aside>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 40px 64px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<div>
+<h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em">Members</h1>
+<div style="color: #A3A3A3">14 of 20 seats used. Pending invites hold a seat.</div>
+</div>
+<a href="Billing.dc.html" style="border: 1px solid #262626; background: #171717; font-weight: 500; padding: 11px 18px; border-radius: 8px">Add seats</a>
+</div>
+
+<form style="border: 1px solid #262626; background: #171717; border-radius: 12px; padding: 20px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px">
+<div style="flex: 3 1 260px; display: flex; flex-direction: column; gap: 6px">
+<label for="invite-email" style="font-size: 14px; font-weight: 500">Invite by email</label>
+<input id="invite-email" type="email" placeholder="name@northwind.example" style="font: inherit; color: #FAFAFA; background: #0A0A0A; border: 1px solid #262626; border-radius: 8px; padding: 11px 14px; min-height: 44px; box-sizing: border-box">
+</div>
+<div style="flex: 1 1 140px; display: flex; flex-direction: column; gap: 6px">
+<label for="invite-role" style="font-size: 14px; font-weight: 500">Role</label>
+<select id="invite-role" style="font: inherit; color: #FAFAFA; background: #0A0A0A; border: 1px solid #262626; border-radius: 8px; padding: 11px 12px; min-height: 44px"><option>Member</option><option>Admin</option></select>
+</div>
+<div style="flex: 1 1 160px; display: flex; flex-direction: column; gap: 6px">
+<label for="invite-team" style="font-size: 14px; font-weight: 500">Team</label>
+<select id="invite-team" style="font: inherit; color: #FAFAFA; background: #0A0A0A; border: 1px solid #262626; border-radius: 8px; padding: 11px 12px; min-height: 44px"><option>Backend</option><option>Mobile</option><option>Payments</option><option>QA</option></select>
+</div>
+<button type="button" style="font: inherit; font-weight: 600; background: #FACC15; color: #0A0A0A; border: 0; border-radius: 8px; padding: 0 20px; min-height: 44px; cursor: pointer">Send invite</button>
+</form>
+
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
+<label for="member-search" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search members</label>
+<input id="member-search" type="search" placeholder="Search by name or email" style="flex: 1 1 260px; font: inherit; color: #FAFAFA; background: #171717; border: 1px solid #262626; border-radius: 8px; padding: 11px 14px; min-height: 44px; box-sizing: border-box">
+<div style="display: flex; gap: 4px; padding: 4px; border: 1px solid #262626; background: #171717; border-radius: 10px">
+<button type="button" aria-pressed="true" style="font: inherit; font-size: 14px; font-weight: 500; background: #262626; color: #FAFAFA; border: 0; border-radius: 7px; padding: 0 14px; min-height: 36px; cursor: pointer">All 14</button>
+<button type="button" aria-pressed="false" style="font: inherit; font-size: 14px; background: transparent; color: #A3A3A3; border: 0; border-radius: 7px; padding: 0 14px; min-height: 36px; cursor: pointer">Active 12</button>
+<button type="button" aria-pressed="false" style="font: inherit; font-size: 14px; background: transparent; color: #A3A3A3; border: 0; border-radius: 7px; padding: 0 14px; min-height: 36px; cursor: pointer">Pending 2</button>
+</div>
+</div>
+
+<div style="overflow-x: auto; border: 1px solid #262626; border-radius: 12px; background: #171717">
+<table style="width: 100%; min-width: 760px; border-collapse: collapse; text-align: left">
+<thead>
+<tr style="color: #A3A3A3; font-size: 13px">
+<th scope="col" style="padding: 12px 20px; font-weight: 500">Member</th>
+<th scope="col" style="padding: 12px 20px; font-weight: 500">Company role</th>
+<th scope="col" style="padding: 12px 20px; font-weight: 500">Teams</th>
+<th scope="col" style="padding: 12px 20px; font-weight: 500">Last active</th>
+<th scope="col" style="padding: 12px 20px; font-weight: 500"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Actions</span></th>
+</tr>
+</thead>
+<tbody>
+<tr style="border-top: 1px solid #262626"><td style="padding: 14px 20px"><div style="font-weight: 500">Elif Arslan</div><div style="font-size: 13px; color: #A3A3A3">elif@northwind.example</div></td><td style="padding: 14px 20px">Owner</td><td style="padding: 14px 20px; color: #A3A3A3">All teams</td><td style="padding: 14px 20px; color: #A3A3A3">Now</td><td style="padding: 14px 20px; text-align: right; color: #A3A3A3; font-size: 13px">You</td></tr>
+<tr style="border-top: 1px solid #262626"><td style="padding: 14px 20px"><div style="font-weight: 500">Deniz Kurt</div><div style="font-size: 13px; color: #A3A3A3">deniz@northwind.example</div></td><td style="padding: 14px 20px">Admin</td><td style="padding: 14px 20px; color: #A3A3A3">Backend, Payments</td><td style="padding: 14px 20px; color: #A3A3A3">2 hours ago</td><td style="padding: 14px 20px; text-align: right"><button type="button" style="font: inherit; font-size: 14px; background: transparent; color: #FAFAFA; border: 1px solid #262626; border-radius: 7px; padding: 0 14px; min-height: 36px; cursor: pointer">Manage</button></td></tr>
+<tr style="border-top: 1px solid #262626"><td style="padding: 14px 20px"><div style="font-weight: 500">Selin Aydın</div><div style="font-size: 13px; color: #A3A3A3">selin@northwind.example</div></td><td style="padding: 14px 20px">Member</td><td style="padding: 14px 20px; color: #A3A3A3">Mobile</td><td style="padding: 14px 20px; color: #A3A3A3">Yesterday</td><td style="padding: 14px 20px; text-align: right"><button type="button" style="font: inherit; font-size: 14px; background: transparent; color: #FAFAFA; border: 1px solid #262626; border-radius: 7px; padding: 0 14px; min-height: 36px; cursor: pointer">Manage</button></td></tr>
+<tr style="border-top: 1px solid #262626"><td style="padding: 14px 20px"><div style="font-weight: 500">Can Yıldız</div><div style="font-size: 13px; color: #A3A3A3">can@northwind.example</div></td><td style="padding: 14px 20px">Member</td><td style="padding: 14px 20px; color: #A3A3A3">Backend, QA</td><td style="padding: 14px 20px; color: #A3A3A3">3 days ago</td><td style="padding: 14px 20px; text-align: right"><button type="button" style="font: inherit; font-size: 14px; background: transparent; color: #FAFAFA; border: 1px solid #262626; border-radius: 7px; padding: 0 14px; min-height: 36px; cursor: pointer">Manage</button></td></tr>
+<tr style="border-top: 1px solid #262626"><td style="padding: 14px 20px"><div style="font-weight: 500">Zeynep Şahin</div><div style="font-size: 13px; color: #A3A3A3">zeynep@northwind.example</div></td><td style="padding: 14px 20px">Member</td><td style="padding: 14px 20px; color: #A3A3A3">Payments</td><td style="padding: 14px 20px; color: #A3A3A3">Nov 21</td><td style="padding: 14px 20px; text-align: right"><button type="button" style="font: inherit; font-size: 14px; background: transparent; color: #FAFAFA; border: 1px solid #262626; border-radius: 7px; padding: 0 14px; min-height: 36px; cursor: pointer">Manage</button></td></tr>
+<tr style="border-top: 1px solid #262626"><td style="padding: 14px 20px"><div style="font-weight: 500">mert@northwind.example</div><div style="font-size: 13px; color: #FACC15">Invite sent today · expires in 7 days</div></td><td style="padding: 14px 20px">Member</td><td style="padding: 14px 20px; color: #A3A3A3">Backend</td><td style="padding: 14px 20px; color: #A3A3A3">—</td><td style="padding: 14px 20px; text-align: right; white-space: nowrap"><button type="button" style="font: inherit; font-size: 14px; background: transparent; color: #FAFAFA; border: 1px solid #262626; border-radius: 7px; padding: 0 14px; min-height: 36px; cursor: pointer">Resend</button> <button type="button" style="font: inherit; font-size: 14px; background: transparent; color: #F87171; border: 1px solid #262626; border-radius: 7px; padding: 0 14px; min-height: 36px; cursor: pointer">Revoke</button></td></tr>
+<tr style="border-top: 1px solid #262626"><td style="padding: 14px 20px"><div style="font-weight: 500">ayse@northwind.example</div><div style="font-size: 13px; color: #FACC15">Invite sent Nov 29 · expires in 4 days</div></td><td style="padding: 14px 20px">Member</td><td style="padding: 14px 20px; color: #A3A3A3">QA</td><td style="padding: 14px 20px; color: #A3A3A3">—</td><td style="padding: 14px 20px; text-align: right; white-space: nowrap"><button type="button" style="font: inherit; font-size: 14px; background: transparent; color: #FAFAFA; border: 1px solid #262626; border-radius: 7px; padding: 0 14px; min-height: 36px; cursor: pointer">Resend</button> <button type="button" style="font: inherit; font-size: 14px; background: transparent; color: #F87171; border: 1px solid #262626; border-radius: 7px; padding: 0 14px; min-height: 36px; cursor: pointer">Revoke</button></td></tr>
+</tbody>
+</table>
+</div>
+<div style="color: #A3A3A3; font-size: 14px">Showing 7 of 14. Removing a member takes them out of every team and frees their seat; their personal workspaces stay with them.</div>
+</main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

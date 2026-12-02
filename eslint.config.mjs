@@ -14,6 +14,8 @@ export default tseslint.config(
       '**/build/**',
       '**/out/**',
       '**/coverage/**',
+      '**/.next/**',
+      '**/next-env.d.ts',
     ],
   },
 
@@ -37,7 +39,7 @@ export default tseslint.config(
 
   // Desktop renderer: browser + React hooks
   {
-    files: ['apps/desktop/src/**/*.{ts,tsx}'],
+    files: ['apps/desktop/src/**/*.{ts,tsx}', 'apps/web/src/**/*.{ts,tsx}'],
     languageOptions: {
       globals: { ...globals.browser },
     },
