@@ -14,12 +14,23 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { voltApi } from '@/lib/volt-api';
+import { clearSessionExpired } from '@/lib/session-expired';
 import { toast } from '@/stores/toasts';
+import { showReadOnlyHint } from '@/stores/readonly';
+import { isReadOnlyError } from '@/lib/readonly';
 import { useSelection } from '@/stores/selection';
 import { useDrafts } from '@/stores/drafts';
+import { teamAdminInvalidations } from '@/lib/team-permissions';
+import type { TeamAdminCall, TeamInviteRow, TeamMember } from '@/lib/team-admin-types';
 
 /** Shared onError for mutations: surface the failure instead of swallowing it. */
 const reportError = (title: string) => (err: unknown) => {
+  // F1-02: a write rejected in a view-only workspace re-shows the single
+  // hint strip instead of a toast (no toast storm on repeated attempts).
+  if (isReadOnlyError(err)) {
+    showReadOnlyHint();
+    return;
+  }
   console.error(`${title}:`, err);
   toast.error(title, err);
 };
@@ -397,6 +408,7 @@ export function useSignOut() {
       // so the user isn't stuck in a half-signed-in screen.
       console.error('auth:logout failed:', e);
     }
+    clearSessionExpired();
     localStorage.removeItem('volt:offline-skip');
     window.dispatchEvent(new Event('volt:signed-out'));
     await qc.invalidateQueries({ queryKey: ['auth-status'] });
@@ -627,6 +639,28 @@ export function useAcceptInvite() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['teams'] });
       qc.invalidateQueries({ queryKey: ['workspaces'] });
+    },
+  });
+}
+
+// F2-01..03: team administration (desktop-only IPC channel `teamAdmin`).
+
+/** Team detail (members). Only enabled while a Members section is expanded; gc'd shortly after. */
+export function useTeamDetail(teamId: string | null) {
+  return useQuery({
+    queryKey: ['team-detail', teamId],
+    queryFn: () => voltApi.teamAdmin({ op: 'detail', teamId: teamId! }) as Promise<{ members: TeamMember[]; invites?: TeamInviteRow[] }>,
+    enabled: !!teamId,
+    gcTime: 30_000,
+  });
+}
+
+export function useTeamAdmin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (call: TeamAdminCall) => voltApi.teamAdmin(call),
+    onSuccess: (_d, call) => {
+      for (const queryKey of teamAdminInvalidations(call)) qc.invalidateQueries({ queryKey });
     },
   });
 }

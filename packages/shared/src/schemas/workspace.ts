@@ -4,17 +4,20 @@ import { HeaderRow, RequestAuth } from './request';
 
 const uuid = z.string().uuid();
 
-// Variable: key-value, optionally a reference into the OS keychain for secrets.
-// On the client, secretRef points to a keychain entry; the actual value is
-// never persisted in the SQLite or Postgres DB.
+// Variable: key-value. For `secret: true` the shared `value` is always ""
+// (enforced server-side on every push); each user's own value lives in the
+// local-only `variable_local_values` table and is surfaced as `localValue`.
 export const Variable = z.object({
   key: z.string().min(1).max(200),
   value: z.string().max(10_000),
-  // If present, value is empty and the real value lives in OS keychain at this ref.
+  /** @deprecated Unused since F1-04 (secrets live in variable_local_values). */
   secretRef: z.string().nullable().optional(),
+  // Local-only "current value" filled by the desktop main process on reads.
+  // Never synced: stripped by the client before push and by the server scrub.
+  localValue: z.string().max(10_000).nullable().optional(),
   // Postman parity: unchecked rows are kept but skipped during {{}} resolution.
   enabled: z.boolean().optional(),
-  // Postman "secret" type: value is masked in the UI (still stored as-is).
+  // Postman "secret" type: masked in the UI; shared value is always "".
   secret: z.boolean().optional(),
 });
 export type Variable = z.infer<typeof Variable>;
@@ -27,10 +30,45 @@ export const CreateTeamInput = z.object({
   name: z.string().min(1).max(120),
 });
 
+/** Roles an invite may grant. OWNER is never granted by invite (F2-04b). */
+export const InviteRole = z.enum(['EDITOR', 'VIEWER']);
+export type InviteRole = z.infer<typeof InviteRole>;
+
 export const InviteTeamMemberInput = z.object({
   teamId: uuid,
   email: z.string().email(),
+  role: InviteRole.default('EDITOR'),
 });
+
+/** `sent`: SMTP accepted it. `failed`: SMTP error or timeout, the invite still
+ *  exists. `disabled`: no SMTP on this server, share `link` yourself. */
+export const InviteMailResult = z.enum(['sent', 'failed', 'disabled']);
+export type InviteMailResult = z.infer<typeof InviteMailResult>;
+
+/** POST /teams/:id/invite and POST /teams/:id/invites/:inviteId/resend. */
+export const InviteOutput = z.object({
+  id: uuid,
+  teamId: uuid,
+  email: z.string(),
+  code: z.string(),
+  role: InviteRole,
+  expiresAt: z.string(),
+  createdAt: z.string(),
+  mail: InviteMailResult,
+  mailConfigured: z.boolean(),
+  /** `${PUBLIC_URL}/l#invite/<code>` — HTTPS, clickable in chat and mail. */
+  link: z.string(),
+});
+export type InviteOutput = z.infer<typeof InviteOutput>;
+
+/** GET /teams/invite/:code — read-only, same checks as accept. */
+export const InvitePreviewOutput = z.object({
+  teamName: z.string(),
+  inviterName: z.string(),
+  role: InviteRole,
+  expiresAt: z.string(),
+});
+export type InvitePreviewOutput = z.infer<typeof InvitePreviewOutput>;
 
 export const AcceptInviteInput = z.object({
   code: z.string().min(8).max(64),
@@ -59,6 +97,10 @@ export const RenameWorkspaceInput = z.object({
   name: z.string().min(1).max(120),
 });
 
+// Caller's role in a workspace. null = personal workspace (the caller owns it).
+export const WorkspaceRole = z.enum(['OWNER', 'EDITOR', 'VIEWER']).nullable();
+export type WorkspaceRole = z.infer<typeof WorkspaceRole>;
+
 export const Workspace = z.object({
   id: uuid,
   name: z.string(),
@@ -66,6 +108,9 @@ export const Workspace = z.object({
   ownerTeamId: uuid.nullable(),
   currentRevision: z.union([z.bigint(), z.number(), z.string()]).transform((v) => String(v)),
   createdAt: z.string().datetime(),
+  // Optional so responses from an older backend (no role) still parse;
+  // the client then keeps its stored role.
+  role: WorkspaceRole.optional(),
 });
 
 // ─────────────────────────────────────────────────────────

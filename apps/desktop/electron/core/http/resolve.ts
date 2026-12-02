@@ -135,6 +135,9 @@ async function resolveValue(
   v: Variable,
   resolveSecret: (ref: string) => Promise<string | null>,
 ): Promise<string> {
+  // F1-04: this device's value (variable_local_values, filled by the queries
+  // layer as `localValue`) overrides the shared one.
+  if (v.localValue != null) return v.localValue;
   if (v.secretRef) {
     const secret = await resolveSecret(v.secretRef);
     return secret ?? '';

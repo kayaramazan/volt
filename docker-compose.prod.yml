@@ -36,6 +36,10 @@ services:
       NODE_ENV: production
       PORT: 4000
       CORS_ORIGINS: ${CORS_ORIGINS:-app://*}
+      # Email (optional). MAIL_FROM is required when SMTP_URL is set.
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      PUBLIC_URL: ${PUBLIC_URL:-https://api.volt.dev}
     depends_on:
       postgres:
         condition: service_healthy

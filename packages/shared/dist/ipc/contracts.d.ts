@@ -2132,6 +2132,7 @@ export declare const WorkspaceListContract: {
             ownerTeamId: z.ZodNullable<z.ZodString>;
             currentRevision: z.ZodEffects<z.ZodUnion<[z.ZodBigInt, z.ZodNumber, z.ZodString]>, string, string | number | bigint>;
             createdAt: z.ZodString;
+            role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
@@ -2139,6 +2140,7 @@ export declare const WorkspaceListContract: {
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string;
+            role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }, {
             name: string;
             id: string;
@@ -2146,6 +2148,7 @@ export declare const WorkspaceListContract: {
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
+            role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }>, "many">;
         team: z.ZodArray<z.ZodObject<{
             id: z.ZodString;
@@ -2154,6 +2157,7 @@ export declare const WorkspaceListContract: {
             ownerTeamId: z.ZodNullable<z.ZodString>;
             currentRevision: z.ZodEffects<z.ZodUnion<[z.ZodBigInt, z.ZodNumber, z.ZodString]>, string, string | number | bigint>;
             createdAt: z.ZodString;
+            role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
@@ -2161,6 +2165,7 @@ export declare const WorkspaceListContract: {
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string;
+            role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }, {
             name: string;
             id: string;
@@ -2168,6 +2173,7 @@ export declare const WorkspaceListContract: {
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
+            role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }>, "many">;
     }, "strip", z.ZodTypeAny, {
         personal: {
@@ -2177,6 +2183,7 @@ export declare const WorkspaceListContract: {
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string;
+            role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }[];
         team: {
             name: string;
@@ -2185,6 +2192,7 @@ export declare const WorkspaceListContract: {
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string;
+            role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }[];
     }, {
         personal: {
@@ -2194,6 +2202,7 @@ export declare const WorkspaceListContract: {
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
+            role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }[];
         team: {
             name: string;
@@ -2202,6 +2211,7 @@ export declare const WorkspaceListContract: {
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
+            role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }[];
     }>;
 };
@@ -2223,6 +2233,7 @@ export declare const WorkspaceCreateContract: {
         ownerTeamId: z.ZodNullable<z.ZodString>;
         currentRevision: z.ZodEffects<z.ZodUnion<[z.ZodBigInt, z.ZodNumber, z.ZodString]>, string, string | number | bigint>;
         createdAt: z.ZodString;
+        role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
@@ -2230,6 +2241,7 @@ export declare const WorkspaceCreateContract: {
         ownerUserId: string | null;
         ownerTeamId: string | null;
         currentRevision: string;
+        role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
     }, {
         name: string;
         id: string;
@@ -2237,6 +2249,7 @@ export declare const WorkspaceCreateContract: {
         ownerUserId: string | null;
         ownerTeamId: string | null;
         currentRevision: string | number | bigint;
+        role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
     }>;
 };
 export declare const WidgetFavoritesContract: {
@@ -2347,6 +2360,7 @@ export declare const WorkspaceRenameContract: {
         ownerTeamId: z.ZodNullable<z.ZodString>;
         currentRevision: z.ZodEffects<z.ZodUnion<[z.ZodBigInt, z.ZodNumber, z.ZodString]>, string, string | number | bigint>;
         createdAt: z.ZodString;
+        role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
@@ -2354,6 +2368,7 @@ export declare const WorkspaceRenameContract: {
         ownerUserId: string | null;
         ownerTeamId: string | null;
         currentRevision: string;
+        role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
     }, {
         name: string;
         id: string;
@@ -2361,6 +2376,7 @@ export declare const WorkspaceRenameContract: {
         ownerUserId: string | null;
         ownerTeamId: string | null;
         currentRevision: string | number | bigint;
+        role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
     }>;
 };
 export declare const WorkspaceDeleteContract: {
@@ -2398,6 +2414,7 @@ export declare const CollectionListContract: {
             key: z.ZodString;
             value: z.ZodString;
             secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             enabled: z.ZodOptional<z.ZodBoolean>;
             secret: z.ZodOptional<z.ZodBoolean>;
         }, "strip", z.ZodTypeAny, {
@@ -2405,12 +2422,14 @@ export declare const CollectionListContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }, {
             value: string;
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }>, "many">>;
         mocks: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -2579,6 +2598,7 @@ export declare const CollectionListContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
         workspaceId: string;
@@ -2648,6 +2668,7 @@ export declare const CollectionListContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
         headers?: {
@@ -2731,6 +2752,7 @@ export declare const CollectionCreateContract: {
             key: z.ZodString;
             value: z.ZodString;
             secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             enabled: z.ZodOptional<z.ZodBoolean>;
             secret: z.ZodOptional<z.ZodBoolean>;
         }, "strip", z.ZodTypeAny, {
@@ -2738,12 +2760,14 @@ export declare const CollectionCreateContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }, {
             value: string;
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }>, "many">>;
         mocks: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -2912,6 +2936,7 @@ export declare const CollectionCreateContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
         workspaceId: string;
@@ -2981,6 +3006,7 @@ export declare const CollectionCreateContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
         headers?: {
@@ -3050,6 +3076,7 @@ export declare const CollectionUpdateContract: {
             key: z.ZodString;
             value: z.ZodString;
             secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             enabled: z.ZodOptional<z.ZodBoolean>;
             secret: z.ZodOptional<z.ZodBoolean>;
         }, "strip", z.ZodTypeAny, {
@@ -3057,12 +3084,14 @@ export declare const CollectionUpdateContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }, {
             value: string;
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }>, "many">>;
         mocks: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -3230,6 +3259,7 @@ export declare const CollectionUpdateContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
         headers?: {
@@ -3295,6 +3325,7 @@ export declare const CollectionUpdateContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
         headers?: {
@@ -3363,6 +3394,7 @@ export declare const CollectionUpdateContract: {
             key: z.ZodString;
             value: z.ZodString;
             secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             enabled: z.ZodOptional<z.ZodBoolean>;
             secret: z.ZodOptional<z.ZodBoolean>;
         }, "strip", z.ZodTypeAny, {
@@ -3370,12 +3402,14 @@ export declare const CollectionUpdateContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }, {
             value: string;
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }>, "many">>;
         mocks: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -3544,6 +3578,7 @@ export declare const CollectionUpdateContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
         workspaceId: string;
@@ -3613,6 +3648,7 @@ export declare const CollectionUpdateContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
         headers?: {
@@ -3707,6 +3743,7 @@ export declare const CollectionDuplicateContract: {
             key: z.ZodString;
             value: z.ZodString;
             secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             enabled: z.ZodOptional<z.ZodBoolean>;
             secret: z.ZodOptional<z.ZodBoolean>;
         }, "strip", z.ZodTypeAny, {
@@ -3714,12 +3751,14 @@ export declare const CollectionDuplicateContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }, {
             value: string;
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }>, "many">>;
         mocks: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -3888,6 +3927,7 @@ export declare const CollectionDuplicateContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
         workspaceId: string;
@@ -3957,6 +3997,7 @@ export declare const CollectionDuplicateContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
         headers?: {
@@ -7532,6 +7573,7 @@ export declare const EnvListContract: {
             key: z.ZodString;
             value: z.ZodString;
             secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             enabled: z.ZodOptional<z.ZodBoolean>;
             secret: z.ZodOptional<z.ZodBoolean>;
         }, "strip", z.ZodTypeAny, {
@@ -7539,12 +7581,14 @@ export declare const EnvListContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }, {
             value: string;
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }>, "many">>;
         revision: z.ZodOptional<z.ZodString>;
@@ -7556,6 +7600,7 @@ export declare const EnvListContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
         workspaceId: string;
@@ -7570,6 +7615,7 @@ export declare const EnvListContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
         sortOrder?: number | undefined;
@@ -7596,6 +7642,7 @@ export declare const EnvCreateContract: {
             key: z.ZodString;
             value: z.ZodString;
             secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             enabled: z.ZodOptional<z.ZodBoolean>;
             secret: z.ZodOptional<z.ZodBoolean>;
         }, "strip", z.ZodTypeAny, {
@@ -7603,12 +7650,14 @@ export declare const EnvCreateContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }, {
             value: string;
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }>, "many">>;
         revision: z.ZodOptional<z.ZodString>;
@@ -7620,6 +7669,7 @@ export declare const EnvCreateContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
         workspaceId: string;
@@ -7634,6 +7684,7 @@ export declare const EnvCreateContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
         sortOrder?: number | undefined;
@@ -7648,6 +7699,7 @@ export declare const EnvUpdateContract: {
             key: z.ZodString;
             value: z.ZodString;
             secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             enabled: z.ZodOptional<z.ZodBoolean>;
             secret: z.ZodOptional<z.ZodBoolean>;
         }, "strip", z.ZodTypeAny, {
@@ -7655,12 +7707,14 @@ export declare const EnvUpdateContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }, {
             value: string;
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }>, "many">>>;
         workspaceId: z.ZodOptional<z.ZodString>;
@@ -7674,6 +7728,7 @@ export declare const EnvUpdateContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
         workspaceId?: string | undefined;
@@ -7687,6 +7742,7 @@ export declare const EnvUpdateContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
         workspaceId?: string | undefined;
@@ -7702,6 +7758,7 @@ export declare const EnvUpdateContract: {
             key: z.ZodString;
             value: z.ZodString;
             secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             enabled: z.ZodOptional<z.ZodBoolean>;
             secret: z.ZodOptional<z.ZodBoolean>;
         }, "strip", z.ZodTypeAny, {
@@ -7709,12 +7766,14 @@ export declare const EnvUpdateContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }, {
             value: string;
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }>, "many">>;
         revision: z.ZodOptional<z.ZodString>;
@@ -7726,6 +7785,7 @@ export declare const EnvUpdateContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
         workspaceId: string;
@@ -7740,6 +7800,7 @@ export declare const EnvUpdateContract: {
             key: string;
             enabled?: boolean | undefined;
             secretRef?: string | null | undefined;
+            localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
         sortOrder?: number | undefined;
@@ -8669,15 +8730,15 @@ export declare const OAuthEnsureTokenContract: {
     }, "strip", z.ZodTypeAny, {
         ok: boolean;
         error?: string | undefined;
+        expiresAt?: number | undefined;
         accessToken?: string | undefined;
         tokenType?: string | undefined;
-        expiresAt?: number | undefined;
     }, {
         ok: boolean;
         error?: string | undefined;
+        expiresAt?: number | undefined;
         accessToken?: string | undefined;
         tokenType?: string | undefined;
-        expiresAt?: number | undefined;
     }>;
 };
 export declare const OAuthGetAuthUrlContract: {
@@ -10982,6 +11043,7 @@ export declare const IPC: {
                 ownerTeamId: z.ZodNullable<z.ZodString>;
                 currentRevision: z.ZodEffects<z.ZodUnion<[z.ZodBigInt, z.ZodNumber, z.ZodString]>, string, string | number | bigint>;
                 createdAt: z.ZodString;
+                role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
             }, "strip", z.ZodTypeAny, {
                 name: string;
                 id: string;
@@ -10989,6 +11051,7 @@ export declare const IPC: {
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string;
+                role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             }, {
                 name: string;
                 id: string;
@@ -10996,6 +11059,7 @@ export declare const IPC: {
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string | number | bigint;
+                role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             }>, "many">;
             team: z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
@@ -11004,6 +11068,7 @@ export declare const IPC: {
                 ownerTeamId: z.ZodNullable<z.ZodString>;
                 currentRevision: z.ZodEffects<z.ZodUnion<[z.ZodBigInt, z.ZodNumber, z.ZodString]>, string, string | number | bigint>;
                 createdAt: z.ZodString;
+                role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
             }, "strip", z.ZodTypeAny, {
                 name: string;
                 id: string;
@@ -11011,6 +11076,7 @@ export declare const IPC: {
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string;
+                role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             }, {
                 name: string;
                 id: string;
@@ -11018,6 +11084,7 @@ export declare const IPC: {
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string | number | bigint;
+                role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             }>, "many">;
         }, "strip", z.ZodTypeAny, {
             personal: {
@@ -11027,6 +11094,7 @@ export declare const IPC: {
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string;
+                role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             }[];
             team: {
                 name: string;
@@ -11035,6 +11103,7 @@ export declare const IPC: {
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string;
+                role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             }[];
         }, {
             personal: {
@@ -11044,6 +11113,7 @@ export declare const IPC: {
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string | number | bigint;
+                role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             }[];
             team: {
                 name: string;
@@ -11052,6 +11122,7 @@ export declare const IPC: {
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string | number | bigint;
+                role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             }[];
         }>;
     };
@@ -11073,6 +11144,7 @@ export declare const IPC: {
             ownerTeamId: z.ZodNullable<z.ZodString>;
             currentRevision: z.ZodEffects<z.ZodUnion<[z.ZodBigInt, z.ZodNumber, z.ZodString]>, string, string | number | bigint>;
             createdAt: z.ZodString;
+            role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
@@ -11080,6 +11152,7 @@ export declare const IPC: {
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string;
+            role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }, {
             name: string;
             id: string;
@@ -11087,6 +11160,7 @@ export declare const IPC: {
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
+            role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }>;
     };
     readonly 'workspace:rename': {
@@ -11107,6 +11181,7 @@ export declare const IPC: {
             ownerTeamId: z.ZodNullable<z.ZodString>;
             currentRevision: z.ZodEffects<z.ZodUnion<[z.ZodBigInt, z.ZodNumber, z.ZodString]>, string, string | number | bigint>;
             createdAt: z.ZodString;
+            role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
@@ -11114,6 +11189,7 @@ export declare const IPC: {
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string;
+            role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }, {
             name: string;
             id: string;
@@ -11121,6 +11197,7 @@ export declare const IPC: {
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
+            role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }>;
     };
     readonly 'workspace:delete': {
@@ -11158,6 +11235,7 @@ export declare const IPC: {
                 key: z.ZodString;
                 value: z.ZodString;
                 secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
                 enabled: z.ZodOptional<z.ZodBoolean>;
                 secret: z.ZodOptional<z.ZodBoolean>;
             }, "strip", z.ZodTypeAny, {
@@ -11165,12 +11243,14 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }, {
                 value: string;
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }>, "many">>;
             mocks: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -11339,6 +11419,7 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
             workspaceId: string;
@@ -11408,6 +11489,7 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
             headers?: {
@@ -11491,6 +11573,7 @@ export declare const IPC: {
                 key: z.ZodString;
                 value: z.ZodString;
                 secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
                 enabled: z.ZodOptional<z.ZodBoolean>;
                 secret: z.ZodOptional<z.ZodBoolean>;
             }, "strip", z.ZodTypeAny, {
@@ -11498,12 +11581,14 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }, {
                 value: string;
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }>, "many">>;
             mocks: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -11672,6 +11757,7 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
             workspaceId: string;
@@ -11741,6 +11827,7 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
             headers?: {
@@ -11810,6 +11897,7 @@ export declare const IPC: {
                 key: z.ZodString;
                 value: z.ZodString;
                 secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
                 enabled: z.ZodOptional<z.ZodBoolean>;
                 secret: z.ZodOptional<z.ZodBoolean>;
             }, "strip", z.ZodTypeAny, {
@@ -11817,12 +11905,14 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }, {
                 value: string;
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }>, "many">>;
             mocks: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -11990,6 +12080,7 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
             headers?: {
@@ -12055,6 +12146,7 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
             headers?: {
@@ -12123,6 +12215,7 @@ export declare const IPC: {
                 key: z.ZodString;
                 value: z.ZodString;
                 secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
                 enabled: z.ZodOptional<z.ZodBoolean>;
                 secret: z.ZodOptional<z.ZodBoolean>;
             }, "strip", z.ZodTypeAny, {
@@ -12130,12 +12223,14 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }, {
                 value: string;
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }>, "many">>;
             mocks: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -12304,6 +12399,7 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
             workspaceId: string;
@@ -12373,6 +12469,7 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
             headers?: {
@@ -12466,6 +12563,7 @@ export declare const IPC: {
                 key: z.ZodString;
                 value: z.ZodString;
                 secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
                 enabled: z.ZodOptional<z.ZodBoolean>;
                 secret: z.ZodOptional<z.ZodBoolean>;
             }, "strip", z.ZodTypeAny, {
@@ -12473,12 +12571,14 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }, {
                 value: string;
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }>, "many">>;
             mocks: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -12647,6 +12747,7 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
             workspaceId: string;
@@ -12716,6 +12817,7 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
             headers?: {
@@ -16291,6 +16393,7 @@ export declare const IPC: {
                 key: z.ZodString;
                 value: z.ZodString;
                 secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
                 enabled: z.ZodOptional<z.ZodBoolean>;
                 secret: z.ZodOptional<z.ZodBoolean>;
             }, "strip", z.ZodTypeAny, {
@@ -16298,12 +16401,14 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }, {
                 value: string;
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }>, "many">>;
             revision: z.ZodOptional<z.ZodString>;
@@ -16315,6 +16420,7 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
             workspaceId: string;
@@ -16329,6 +16435,7 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
             sortOrder?: number | undefined;
@@ -16355,6 +16462,7 @@ export declare const IPC: {
                 key: z.ZodString;
                 value: z.ZodString;
                 secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
                 enabled: z.ZodOptional<z.ZodBoolean>;
                 secret: z.ZodOptional<z.ZodBoolean>;
             }, "strip", z.ZodTypeAny, {
@@ -16362,12 +16470,14 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }, {
                 value: string;
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }>, "many">>;
             revision: z.ZodOptional<z.ZodString>;
@@ -16379,6 +16489,7 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
             workspaceId: string;
@@ -16393,6 +16504,7 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
             sortOrder?: number | undefined;
@@ -16407,6 +16519,7 @@ export declare const IPC: {
                 key: z.ZodString;
                 value: z.ZodString;
                 secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
                 enabled: z.ZodOptional<z.ZodBoolean>;
                 secret: z.ZodOptional<z.ZodBoolean>;
             }, "strip", z.ZodTypeAny, {
@@ -16414,12 +16527,14 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }, {
                 value: string;
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }>, "many">>>;
             workspaceId: z.ZodOptional<z.ZodString>;
@@ -16433,6 +16548,7 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
             workspaceId?: string | undefined;
@@ -16446,6 +16562,7 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
             workspaceId?: string | undefined;
@@ -16461,6 +16578,7 @@ export declare const IPC: {
                 key: z.ZodString;
                 value: z.ZodString;
                 secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
                 enabled: z.ZodOptional<z.ZodBoolean>;
                 secret: z.ZodOptional<z.ZodBoolean>;
             }, "strip", z.ZodTypeAny, {
@@ -16468,12 +16586,14 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }, {
                 value: string;
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }>, "many">>;
             revision: z.ZodOptional<z.ZodString>;
@@ -16485,6 +16605,7 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
             workspaceId: string;
@@ -16499,6 +16620,7 @@ export declare const IPC: {
                 key: string;
                 enabled?: boolean | undefined;
                 secretRef?: string | null | undefined;
+                localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
             sortOrder?: number | undefined;
@@ -17039,15 +17161,15 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             ok: boolean;
             error?: string | undefined;
+            expiresAt?: number | undefined;
             accessToken?: string | undefined;
             tokenType?: string | undefined;
-            expiresAt?: number | undefined;
         }, {
             ok: boolean;
             error?: string | undefined;
+            expiresAt?: number | undefined;
             accessToken?: string | undefined;
             tokenType?: string | undefined;
-            expiresAt?: number | undefined;
         }>;
     };
     readonly 'oauth:getAuthUrl': {

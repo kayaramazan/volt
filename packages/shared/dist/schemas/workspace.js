@@ -1,20 +1,23 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.Environment = exports.Collection = exports.MockDefinition = exports.Workspace = exports.RenameWorkspaceInput = exports.CreateWorkspaceInput = exports.UpdateMemberRoleInput = exports.AcceptInviteInput = exports.InviteTeamMemberInput = exports.CreateTeamInput = exports.Variable = void 0;
+exports.Environment = exports.Collection = exports.MockDefinition = exports.Workspace = exports.WorkspaceRole = exports.RenameWorkspaceInput = exports.CreateWorkspaceInput = exports.UpdateMemberRoleInput = exports.AcceptInviteInput = exports.InvitePreviewOutput = exports.InviteOutput = exports.InviteMailResult = exports.InviteTeamMemberInput = exports.InviteRole = exports.CreateTeamInput = exports.Variable = void 0;
 const zod_1 = require("zod");
 const request_1 = require("./request");
 const uuid = zod_1.z.string().uuid();
-// Variable: key-value, optionally a reference into the OS keychain for secrets.
-// On the client, secretRef points to a keychain entry; the actual value is
-// never persisted in the SQLite or Postgres DB.
+// Variable: key-value. For `secret: true` the shared `value` is always ""
+// (enforced server-side on every push); each user's own value lives in the
+// local-only `variable_local_values` table and is surfaced as `localValue`.
 exports.Variable = zod_1.z.object({
     key: zod_1.z.string().min(1).max(200),
     value: zod_1.z.string().max(10_000),
-    // If present, value is empty and the real value lives in OS keychain at this ref.
+    /** @deprecated Unused since F1-04 (secrets live in variable_local_values). */
     secretRef: zod_1.z.string().nullable().optional(),
+    // Local-only "current value" filled by the desktop main process on reads.
+    // Never synced: stripped by the client before push and by the server scrub.
+    localValue: zod_1.z.string().max(10_000).nullable().optional(),
     // Postman parity: unchecked rows are kept but skipped during {{}} resolution.
     enabled: zod_1.z.boolean().optional(),
-    // Postman "secret" type: value is masked in the UI (still stored as-is).
+    // Postman "secret" type: masked in the UI; shared value is always "".
     secret: zod_1.z.boolean().optional(),
 });
 // ─────────────────────────────────────────────────────────
@@ -23,9 +26,36 @@ exports.Variable = zod_1.z.object({
 exports.CreateTeamInput = zod_1.z.object({
     name: zod_1.z.string().min(1).max(120),
 });
+/** Roles an invite may grant. OWNER is never granted by invite (F2-04b). */
+exports.InviteRole = zod_1.z.enum(['EDITOR', 'VIEWER']);
 exports.InviteTeamMemberInput = zod_1.z.object({
     teamId: uuid,
     email: zod_1.z.string().email(),
+    role: exports.InviteRole.default('EDITOR'),
+});
+/** `sent`: SMTP accepted it. `failed`: SMTP error or timeout, the invite still
+ *  exists. `disabled`: no SMTP on this server, share `link` yourself. */
+exports.InviteMailResult = zod_1.z.enum(['sent', 'failed', 'disabled']);
+/** POST /teams/:id/invite and POST /teams/:id/invites/:inviteId/resend. */
+exports.InviteOutput = zod_1.z.object({
+    id: uuid,
+    teamId: uuid,
+    email: zod_1.z.string(),
+    code: zod_1.z.string(),
+    role: exports.InviteRole,
+    expiresAt: zod_1.z.string(),
+    createdAt: zod_1.z.string(),
+    mail: exports.InviteMailResult,
+    mailConfigured: zod_1.z.boolean(),
+    /** `${PUBLIC_URL}/l#invite/<code>` — HTTPS, clickable in chat and mail. */
+    link: zod_1.z.string(),
+});
+/** GET /teams/invite/:code — read-only, same checks as accept. */
+exports.InvitePreviewOutput = zod_1.z.object({
+    teamName: zod_1.z.string(),
+    inviterName: zod_1.z.string(),
+    role: exports.InviteRole,
+    expiresAt: zod_1.z.string(),
 });
 exports.AcceptInviteInput = zod_1.z.object({
     code: zod_1.z.string().min(8).max(64),
@@ -49,6 +79,8 @@ exports.RenameWorkspaceInput = zod_1.z.object({
     id: uuid,
     name: zod_1.z.string().min(1).max(120),
 });
+// Caller's role in a workspace. null = personal workspace (the caller owns it).
+exports.WorkspaceRole = zod_1.z.enum(['OWNER', 'EDITOR', 'VIEWER']).nullable();
 exports.Workspace = zod_1.z.object({
     id: uuid,
     name: zod_1.z.string(),
@@ -56,6 +88,9 @@ exports.Workspace = zod_1.z.object({
     ownerTeamId: uuid.nullable(),
     currentRevision: zod_1.z.union([zod_1.z.bigint(), zod_1.z.number(), zod_1.z.string()]).transform((v) => String(v)),
     createdAt: zod_1.z.string().datetime(),
+    // Optional so responses from an older backend (no role) still parse;
+    // the client then keeps its stored role.
+    role: exports.WorkspaceRole.optional(),
 });
 // ─────────────────────────────────────────────────────────
 // Collections

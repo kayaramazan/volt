@@ -26,10 +26,14 @@ model User {
   passwordHash String   @map("password_hash")
   name         String
   active       Boolean  @default(true)
+  // Set when the user proved control of `email` (verify link or password
+  // reset). Null for accounts created before F2-05 until they verify.
+  emailVerifiedAt DateTime? @map("email_verified_at")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   sessions       Session[]
+  authTokens     AuthToken[]
   devices        Device[]
   ownedTeams     Team[]            @relation("TeamOwner")
   memberships    TeamMember[]
@@ -38,6 +42,31 @@ model User {
   conflictsCaused ConflictLog[]    @relation("ConflictAuthor")
 
   @@map("users")
+}
+
+enum AuthTokenPurpose {
+  PASSWORD_RESET
+  EMAIL_VERIFY
+}
+
+// Single-use password-reset / email-verification tokens. Only the SHA-256
+// hash of the raw token is stored. Expired rows are deleted on every issue
+// call (no timer), so the table stays bounded.
+model AuthToken {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  purpose   AuthTokenPurpose
+  tokenHash String           @unique @map("token_hash") // sha256 hex of the raw token
+  email     String           // address it was sent to
+  expiresAt DateTime         @map("expires_at")
+  usedAt    DateTime?        @map("used_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, createdAt])
+  @@index([expiresAt])
+  @@map("auth_tokens")
 }
 
 // Lucia session
@@ -119,6 +148,8 @@ model TeamInvite {
   teamId     String    @map("team_id") @db.Uuid
   email      String
   code       String    @unique // URL-safe, 32 chars
+  // Role granted on accept. OWNER is never granted by invite.
+  role       TeamRole  @default(EDITOR)
   createdBy  String    @map("created_by") @db.Uuid
   expiresAt  DateTime  @map("expires_at")
   acceptedAt DateTime? @map("accepted_at")

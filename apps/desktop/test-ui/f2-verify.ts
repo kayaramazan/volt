@@ -1,0 +1,15 @@
+import fs from 'node:fs';
+import { connect, text, shot, sleep, login, deepLink, SCRATCH, setTheme } from './f2-lib';
+import { tokenFor } from './f2-mail';
+(async () => { const s = JSON.parse(fs.readFileSync(`${SCRATCH}/smtp-state.json`, 'utf8')); const { page, browser } = await connect('E');
+  await page.getByText('Sign in / Create account').first().click().catch(() => {}); await sleep(500);
+  await login(page, s.email, s.pw); await sleep(2000);
+  let t = await text(page); console.log('BANNER:', t.match(/Verify your email[^\n]*/)?.[0], '| buttons:', await page.getByRole('button', { name: /Resend email|Sent|Dismiss/ }.constructor === Object ? { name: /Resend email/ } : {}).allTextContents().catch(() => ''));
+  await shot(page, 'E-verify-banner-light');
+  await page.getByRole('button', { name: 'Resend email' }).click(); await sleep(1500);
+  t = await text(page); console.log('after resend toast:', t.match(/Verification email sent[^\n]*/)?.[0], '| label Sent:', /\bSent\b/.test(t)); await shot(page, 'E-verify-resent-light');
+  console.log('resend btn disabled:', await page.getByRole('button', { name: 'Sent' }).isDisabled().catch(() => 'n/a'));
+  await deepLink('E', 'volt://verify/' + 'A'.repeat(43)); t = await text(page); console.log('invalid verify toast:', t.match(/verification link[^\n]*/)?.[0], '| banner kept:', t.includes('Verify your email')); await shot(page, 'E-verify-invalid-light');
+  const tok = tokenFor('verify', s.email); console.log('token', !!tok);
+  await deepLink('E', 'volt://verify/' + tok); await sleep(1200); t = await text(page); console.log('verified toast:', t.match(/Email verified[^\n]*/)?.[0], '| banner gone:', !t.includes('Verify your email')); await shot(page, 'E-verified-light');
+  await browser.close(); })();

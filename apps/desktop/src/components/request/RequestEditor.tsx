@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Code2, FileCode2, Send, Save, Loader2, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { AlertTriangle, Code2, FileCode2, Send, Save, Loader2, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { Button } from '@/components/ui/Button';
@@ -13,7 +13,17 @@ import { InheritedHeaders } from './InheritedHeaders';
 import { CodeEditor } from './CodeEditor';
 import { AutoHeadersEditor } from '@/components/modals/AutoHeadersEditor';
 import { VariablesProvider } from '@/lib/variables-context';
-import { buildVariableMap, substituteVariables, type ScopeCollection } from '@/lib/variables';
+import { ReadOnlyContext } from '@/lib/readonly';
+import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
+import { showReadOnlyHint } from '@/stores/readonly';
+import {
+  buildVariableMap,
+  findUnsetSecrets,
+  substituteVariables,
+  type ScopeCollection,
+} from '@/lib/variables';
+import { holdSendFor } from '@/lib/unset-secrets';
+import { isTeamWorkspace } from '@/lib/auth-shared-secrets';
 import {
   collectInheritedHeaders,
   resolveEffectiveAuth,
@@ -26,8 +36,9 @@ import {
   useGlobals,
   useRequest,
   useUpdateRequest,
+  useWorkspaces,
 } from '@/hooks/useData';
-import { useDrafts } from '@/stores/drafts';
+import { useDrafts, draftBaselines, isDraftDirty } from '@/stores/drafts';
 import { useModals } from '@/stores/modals';
 import { useSelection } from '@/stores/selection';
 import { useHotkey } from '@/hooks/useHotkey';
@@ -50,14 +61,6 @@ const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
  * Send executes the request (using draft state, even unsaved) and streams
  * the response to the parent.
  */
-/**
- * Per-request snapshot (JSON) of the draft as it was built from the last
- * saved row we showed. Lets us tell "the user edited this" apart from "a
- * teammate changed the saved row underneath us". Module-level so it survives
- * tab switches, like the drafts store.
- */
-const draftBaselines = new Map<string, string>();
-
 export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: Props) {
   const { data: saved, isLoading } = useRequest(requestId);
   const updateRequest = useUpdateRequest();
@@ -72,7 +75,18 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
   const draft = drafts.get(requestId);
   const sendIdRef = useRef<string | null>(null);
   const [sending, setSending] = useState(false);
+  // F1-04: secrets this request uses that have no value on this device.
+  const [unsetSecrets, setUnsetSecrets] = useState<string[] | null>(null);
+  const setValueBtnRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => setUnsetSecrets(null), [requestId]);
+  useEffect(() => {
+    if (unsetSecrets) setValueBtnRef.current?.focus();
+  }, [unsetSecrets]);
   const [sendSettings, patchSendSettings] = useSendSettings();
+  // F1-02: view-only workspace. Edits are no-ops that re-show the hint.
+  const readOnly = useWorkspaceReadOnly(workspaceId);
+  // Request auth syncs with the row: warn editors about typed-in credentials.
+  const sharedAuth = isTeamWorkspace(useWorkspaces().data, workspaceId) && !readOnly;
 
   // Active editor tab. Controlled so we can jump to "examples" automatically
   // when the user clicks an example row in the sidebar.
@@ -223,6 +237,10 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
 
   const setActiveName = useCallback(
     (name: string) => {
+      if (readOnly) {
+        showReadOnlyHint();
+        return;
+      }
       if (isExampleMode) {
         setExampleWorking((cur) =>
           cur ? { ...cur, example: { ...cur.example, name } } : cur,
@@ -232,7 +250,7 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
         patchDraft(requestId, { name });
       }
     },
-    [isExampleMode, scheduleExampleSave, patchDraft, requestId],
+    [readOnly, isExampleMode, scheduleExampleSave, patchDraft, requestId],
   );
 
   const patchActive = useCallback(
@@ -250,6 +268,10 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
         postResponseScript: string;
       }>,
     ) => {
+      if (readOnly) {
+        showReadOnlyHint();
+        return;
+      }
       if (isExampleMode) {
         setExampleWorking((cur) =>
           cur
@@ -267,7 +289,7 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
         patchDraft(requestId, partial as never);
       }
     },
-    [isExampleMode, scheduleExampleSave, patchDraft, requestId],
+    [readOnly, isExampleMode, scheduleExampleSave, patchDraft, requestId],
   );
 
   const exitExampleMode = useCallback(() => {
@@ -378,28 +400,18 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
   }, [environments, activeEnv?.environmentId]);
 
   // Detect dirty
-  const dirty = useMemo(() => {
-    if (!saved || !draft) return false;
-    const savedPre = (saved as { preRequestScript?: string }).preRequestScript ?? '';
-    const savedPost = (saved as { postResponseScript?: string }).postResponseScript ?? '';
-    return (
-      saved.name !== draft.name ||
-      saved.method !== draft.method ||
-      saved.url !== draft.url ||
-      JSON.stringify(saved.headers) !== JSON.stringify(draft.headers) ||
-      JSON.stringify(saved.queryParams) !== JSON.stringify(draft.queryParams) ||
-      JSON.stringify((saved as { pathVariables?: unknown }).pathVariables ?? []) !==
-        JSON.stringify((draft as { pathVariables?: unknown }).pathVariables ?? []) ||
-      ((saved as { bodyType?: string }).bodyType ?? '') !== draft.bodyType ||
-      JSON.stringify(saved.body) !== JSON.stringify(draft.body) ||
-      JSON.stringify(saved.auth) !== JSON.stringify(draft.auth) ||
-      savedPre !== draft.preRequestScript ||
-      savedPost !== draft.postResponseScript
-    );
-  }, [saved, draft]);
+  // Viewers can't save, so nothing is ever "dirty" for them.
+  const dirty = useMemo(
+    () => !readOnly && isDraftDirty(draft as never, saved, requestId),
+    [readOnly, saved, draft, requestId],
+  );
 
   const save = useCallback(async () => {
     if (!draft) return;
+    if (readOnly) {
+      showReadOnlyHint();
+      return;
+    }
     await updateRequest.mutateAsync({
       id: requestId,
       name: draft.name,
@@ -414,17 +426,29 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
       preRequestScript: draft.preRequestScript,
       postResponseScript: draft.postResponseScript,
     });
-  }, [draft, requestId, updateRequest]);
+  }, [readOnly, draft, requestId, updateRequest]);
 
-  const send = useCallback(async () => {
+  const send = useCallback(async (force = false) => {
     if (!draft) return;
-    setSending(true);
 
     // Build the active environment + collection chain for resolution
     const env = environments?.find((e) => e.id === activeEnv?.environmentId) ?? null;
     const collectionChain = saved?.collectionId
       ? collectColChain(saved.collectionId, collections ?? [])
       : [];
+
+    // F1-04: the first Send that uses a secret with no value on this device
+    // shows the strip instead; after that (or "Send anyway") it goes out.
+    const unset = findUnsetSecrets(
+      [JSON.stringify([draft.url, draft.headers, draft.queryParams, (draft as { pathVariables?: unknown }).pathVariables, draft.body, draft.auth])],
+      buildVariableMap(globals, env, collectionChain as ScopeCollection[]),
+    );
+    if (!force && holdSendFor(unset).length > 0) {
+      setUnsetSecrets(unset);
+      return;
+    }
+    setUnsetSecrets(null);
+    setSending(true);
 
     // OAuth: if the request uses oauth2, refresh/fetch the token now so the
     // resolved request can carry the Authorization header. (resolveLocally is
@@ -520,7 +544,8 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
     const collectionChain = saved?.collectionId
       ? collectColChain(saved.collectionId, collections ?? [])
       : [];
-    const { resolved } = resolveLocally(draft, env, collectionChain, globals ?? {});
+    // F1-04: generated code shows "<secret>", never a secret's value.
+    const { resolved } = resolveLocally(draft, env, collectionChain, globals ?? {}, { maskSecrets: true });
     openModal({
       kind: 'codegen',
       title: draft.name ?? 'Request',
@@ -648,7 +673,11 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
         activeEnvName,
       }}
     >
-    <div className="flex h-full flex-col">
+    <div
+      className="flex h-full flex-col"
+      onKeyDownCapture={readOnly ? blockedEditKey : undefined}
+      onPasteCapture={readOnly ? blockedEdit : undefined}
+    >
       {remoteChange && remoteChange.requestId === requestId && (
         <div className="flex items-center justify-between gap-2 border-b border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-text">
           <span className="truncate">
@@ -708,6 +737,7 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
         <input
           value={activeName}
           onChange={(e) => setActiveName(e.target.value)}
+          readOnly={readOnly}
           placeholder={isExampleMode ? 'Example name' : 'Untitled request'}
           className="w-full bg-transparent text-sm font-medium text-text outline-none placeholder:text-text-muted"
         />
@@ -718,6 +748,7 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
         <Select
           value={activeRequest.method}
           onChange={(e) => patchActive({ method: e.target.value })}
+          disabled={readOnly}
           options={METHODS.map((m) => ({ value: m, label: m, className: cn('font-mono font-semibold', methodColorClass(m)) }))}
           className={cn('w-24 font-mono font-semibold', methodColorClass(activeRequest.method))}
         />
@@ -733,6 +764,7 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
           }}
           placeholder="https://api.example.com/endpoint"
           className="flex-1"
+          readOnly={readOnly}
         />
         {sending ? (
           <Button onClick={cancel} variant="danger" size="md">
@@ -745,7 +777,7 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
             Send
           </Button>
         )}
-        {!isExampleMode && (
+        {!isExampleMode && !readOnly && (
           <Button
             onClick={save}
             variant={dirty ? 'default' : 'ghost'}
@@ -769,6 +801,7 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
       </div>
 
       {/* Tabs */}
+      <ReadOnlyContext.Provider value={readOnly}>
       <Tabs value={tab} onValueChange={setTab} className="flex flex-1 flex-col overflow-hidden">
         <TabsList>
           <TabsTrigger value="params">
@@ -839,7 +872,12 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
         </TabsContent>
 
         <TabsContent value="headers" className="overflow-y-auto">
-          {!isExampleMode && <AutoHeadersEditor />}
+          {/* App-wide setting, not workspace data: stays editable. */}
+          {!isExampleMode && (
+            <ReadOnlyContext.Provider value={false}>
+              <AutoHeadersEditor />
+            </ReadOnlyContext.Provider>
+          )}
           <InheritedHeaders
             chain={folderChain}
             ownHeaders={activeRequest.headers as Array<{ key: string; enabled?: boolean }>}
@@ -865,6 +903,7 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
             auth={activeRequest.auth as never}
             onChange={(auth) => patchActive({ auth: auth as never })}
             inherited={inheritedAuth}
+            shared={sharedAuth}
           />
         </TabsContent>
 
@@ -899,9 +938,54 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
         </TabsContent>
 
         <TabsContent value="settings" className="overflow-y-auto p-3">
-          <SendSettingsTab settings={sendSettings} onChange={patchSendSettings} />
+          <SendSettingsTab
+            settings={sendSettings}
+            onChange={readOnly ? showReadOnlyHint : patchSendSettings}
+            readOnly={readOnly}
+          />
         </TabsContent>
       </Tabs>
+      </ReadOnlyContext.Provider>
+      {unsetSecrets && unsetSecrets.length > 0 && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-2 border-t border-warning/30 bg-warning/10 px-3 py-1.5 text-xs text-text"
+        >
+          <span className="flex min-w-0 items-center gap-1.5">
+            <AlertTriangle size={12} className="flex-shrink-0 text-warning" />
+            <span className="truncate">
+              This request uses a secret with no value on this device:{' '}
+              <span className="font-mono">{unsetSecrets.map((n) => `{{${n}}}`).join(', ')}</span>.
+            </span>
+          </span>
+          <div className="flex flex-shrink-0 items-center gap-1.5">
+            <button
+              ref={setValueBtnRef}
+              type="button"
+              className="rounded px-2 py-0.5 font-medium hover:bg-warning/20"
+              onClick={() => {
+                const name = unsetSecrets[0]!;
+                const info = variableMap.get(name);
+                setUnsetSecrets(null);
+                openModal({
+                  kind: 'edit-environment',
+                  environmentId: info?.scope === 'env' ? info.scopeId : activeEnv?.environmentId ?? null,
+                  focusKey: name,
+                });
+              }}
+            >
+              Set value
+            </button>
+            <button
+              type="button"
+              className="rounded px-2 py-0.5 hover:bg-warning/20"
+              onClick={() => void send(true)}
+            >
+              Send anyway
+            </button>
+          </div>
+        </div>
+      )}
     </div>
     </VariablesProvider>
   );
@@ -968,12 +1052,37 @@ export function applySendSettings(
   resolved.ignoreTlsErrors = !s.verifyTls;
 }
 
+/**
+ * Viewer mode: typing or pasting into a locked (readOnly) field brings the
+ * "ask a team editor" hint back if it was dismissed. Shortcuts (Cmd/Ctrl),
+ * navigation and selection keys stay silent so copying still works.
+ */
+function blockedEdit(e: { target: EventTarget }) {
+  const el = e.target as HTMLElement | null;
+  if (!el) return;
+  const locked =
+    el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement
+      ? el.readOnly
+      : // Every CodeMirror editor in a read-only request is locked; CM keeps
+        // contenteditable="true" in readOnly mode so text stays selectable.
+        !!el.closest?.('.cm-editor');
+  if (locked) showReadOnlyHint();
+}
+
+function blockedEditKey(e: KeyboardEvent<HTMLElement>) {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const edits = e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete' || e.key === 'Enter';
+  if (edits) blockedEdit(e);
+}
+
 function SendSettingsTab({
   settings,
   onChange,
+  readOnly = false,
 }: {
   settings: SendSettings;
   onChange: (patch: Partial<SendSettings>) => void;
+  readOnly?: boolean;
 }) {
   return (
     <div className="flex max-w-md flex-col gap-3 text-xs">
@@ -1012,6 +1121,7 @@ function SendSettingsTab({
           min={0}
           step={1000}
           value={settings.timeoutMs}
+          readOnly={readOnly}
           onChange={(e) => {
             const n = Number(e.target.value);
             if (Number.isFinite(n) && n >= 0) onChange({ timeoutMs: Math.floor(n) });
@@ -1078,10 +1188,12 @@ export function resolveLocally(
   env: { id: string; name: string; variables?: Array<{ key: string; value: string }> } | null,
   collections: unknown[],
   globals: Record<string, unknown> = {},
+  opts: { maskSecrets?: boolean } = {},
 ) {
   // Precedence (Postman): env > collection chain (deepest first) > globals.
   // Disabled rows are skipped; {{$guid}} / {{$timestamp}} / … are generated.
-  const vars = buildVariableMap(globals, env, collections as ScopeCollection[]);
+  // Secrets resolve to this device's value (F1-04: local ?? shared).
+  const vars = buildVariableMap(globals, env, collections as ScopeCollection[], opts);
   const subst = (s: string) => substituteVariables(s, vars);
 
   // Headers: folder headers first (root → deepest), then the request's own

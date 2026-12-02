@@ -22,14 +22,18 @@ import {
   clearDirtyFlags,
   createWorkspace,
   deleteWorkspaceLocal,
+  discardLocalChanges,
   getState,
   listDirtyRows,
   listWorkspaces,
   recordConflict,
   setState as setAppState,
   setWorkspaceRemoteRevision,
+  setWorkspaceRole,
   updateWorkspaceFromRemote,
 } from '../db/queries';
+import { normalizeRole } from '../db/readonly';
+import { toSharedVariables, type VariableRow } from '../db/variable-local';
 import { authedFetch, currentSessionToken, currentUser, getApiBase } from '../auth/manager';
 import { scheduleSnapshot } from '../widget/bridge';
 import {
@@ -145,6 +149,8 @@ interface RemoteWorkspace {
   name: string;
   ownerUserId: string | null;
   ownerTeamId: string | null;
+  /** F1-02. Absent from an old backend: keep the stored role. */
+  role?: string | null;
 }
 
 const KNOWN_REMOTE_KEY = 'sync.known_remote_workspaces.';
@@ -187,13 +193,26 @@ export async function refreshRemoteWorkspaces(): Promise<{ added: string[]; remo
         ownerUserId: rw.ownerUserId,
         ownerTeamId: rw.ownerTeamId,
       });
+      const role = normalizeRole(rw.role);
+      if (role && role !== 'OWNER') setWorkspaceRole(rw.id, role);
       out.added.push(rw.id);
-    } else if (lw.name !== rw.name || lw.localOnly || (lw.ownerTeamId ?? null) !== (rw.ownerTeamId ?? null)) {
+      continue;
+    }
+    // F1-02: a role change is applied like a rename (no extra request).
+    const role = normalizeRole(rw.role);
+    const roleChanged = !!role && lw.role !== role;
+    if (roleChanged && role) setWorkspaceRole(rw.id, role);
+    // Promoted to a non-viewer role: re-arm the 403 refresh for a later
+    // downgrade. An unchanged (stale) role keeps it armed-off, so no loop.
+    if (roleChanged && role !== 'VIEWER') viewerRejected.delete(rw.id);
+    if (lw.name !== rw.name || lw.localOnly || (lw.ownerTeamId ?? null) !== (rw.ownerTeamId ?? null)) {
       updateWorkspaceFromRemote(rw.id, {
         name: rw.name,
         ownerTeamId: rw.ownerTeamId,
         ownerUserId: rw.ownerUserId,
       });
+      out.renamed.push(rw.id);
+    } else if (roleChanged) {
       out.renamed.push(rw.id);
     }
   }
@@ -218,6 +237,9 @@ export async function refreshRemoteWorkspaces(): Promise<{ added: string[]; remo
     if (hasUnpushed) {
       // Keep the user's unsynced work; it just stops syncing.
       updateWorkspaceFromRemote(id, { localOnly: true, name: `${lw.name} (offline copy)` });
+      // A local-only copy is the user's own: never read-only.
+      if (lw.role !== 'OWNER') setWorkspaceRole(id, 'OWNER');
+      viewerRejected.delete(id);
       console.log(`[sync] lost access to workspace ${id}; kept as a local-only copy (unsynced edits)`);
     } else {
       deleteWorkspaceLocal(id);
@@ -249,6 +271,8 @@ export function stopSync() {
   sseControllers.clear();
   pushRetry.clear();
   queuedPulls.clear();
+  viewerRejected.clear();
+  accessLostRefreshed.clear();
   setState('offline');
 }
 
@@ -309,7 +333,11 @@ export function notifyDirty() {
   if (!currentSessionToken()) return;
   // A new local edit is the user's retry for workspaces parked on a
   // permanent error (the edit may have fixed it). Backoff stays untouched.
-  for (const [id, st] of pushRetry) if (st.parked) pushRetry.delete(id);
+  // Viewer workspaces (F1-02) stay parked: their edits can never be pushed.
+  if (pushRetry.size > 0) {
+    const viewers = viewerWorkspaceIds();
+    for (const [id, st] of pushRetry) if (st.parked && !viewers.has(id)) pushRetry.delete(id);
+  }
   // Coalesce bursts of edits (typing, multi-row saves) into one push shortly
   // after the last change. runPushOnce() is re-entrancy safe, and the regular
   // interval still runs as a fallback.
@@ -336,9 +364,11 @@ function schedulePush() {
 }
 
 async function runPushOnce() {
+  if (!currentSessionToken()) return; // signed out or session expired: no push
   if (breakerTripped) return; // backend was unreachable, stand down
   const all = listWorkspaces();
-  const workspacesToSync = all.filter((w) => !w.localOnly && w.dirty);
+  // F1-02: viewer workspaces never push (the server would answer 403).
+  const workspacesToSync = all.filter((w) => !w.localOnly && w.dirty && w.role !== 'VIEWER');
   if (workspacesToSync.length === 0) {
     // Loud diagnostic: explain why nothing was pushed. Only log once per
     // 10s window so this doesn't drown the terminal.
@@ -391,6 +421,19 @@ async function runPushOnce() {
 function recordPushFailure(workspaceId: string, err: unknown) {
   const msg = err instanceof Error ? err.message : String(err);
   const prev = pushRetry.get(workspaceId);
+  // F1-02: a viewer's rejected push is not a sync error. Park the workspace
+  // (no retry loop) and let the view-only pending status speak for it.
+  if ((err as { serverCode?: string }).serverCode === VIEWER_READ_ONLY_CODE) {
+    pushRetry.set(workspaceId, {
+      failures: (prev?.failures ?? 0) + 1,
+      nextAttemptAt: Number.POSITIVE_INFINITY,
+      parked: true,
+      reason: msg,
+      viewerBlocked: true,
+    });
+    emitStateChanged();
+    return;
+  }
   if (err instanceof PushHttpError && err.kind === 'permanent') {
     console.error(`[sync] push FAILED for ${workspaceId} (not retrying until the next edit):`, msg);
     pushRetry.set(workspaceId, {
@@ -419,6 +462,7 @@ function recordPushFailure(workspaceId: string, err: unknown) {
 /** The push error that should stay visible, if any workspace has one. */
 function outstandingPushError(): string | undefined {
   for (const st of pushRetry.values()) {
+    if (st.viewerBlocked) continue;
     if (st.parked || st.failures >= ERROR_AFTER_FAILURES) return st.reason;
   }
   return undefined;
@@ -471,7 +515,7 @@ function* dirtyChanges(workspaceId: string, sent: Map<string, number>): Generato
               name: c.name,
               description: c.description ?? '',
               sortOrder: c.sortOrder,
-              variables: JSON.parse(c.variables),
+              variables: sharedVariables(c.variables),
               auth: JSON.parse(c.auth),
               headers: JSON.parse(c.headers),
             },
@@ -523,7 +567,7 @@ function* dirtyChanges(workspaceId: string, sent: Map<string, number>): Generato
               id: e.id,
               name: e.name,
               sortOrder: e.sortOrder,
-              variables: JSON.parse(e.variables),
+              variables: sharedVariables(e.variables),
             },
           },
       e.name,
@@ -548,7 +592,7 @@ async function pushWorkspaceLocked(workspaceId: string): Promise<void> {
       // Always read the CURRENT base revision under the lock; a pull that ran
       // just before us may have advanced it.
       const wsRow = listWorkspaces().find((w) => w.id === workspaceId);
-      if (!wsRow || wsRow.localOnly) return;
+      if (!wsRow || wsRow.localOnly || wsRow.role === 'VIEWER') return;
       let baseRevision = wsRow.remoteRevision;
       oversize.length = 0;
       let outcome: 'done' | 'conflict' = 'done';
@@ -571,7 +615,19 @@ async function pushWorkspaceLocked(workspaceId: string): Promise<void> {
           stopSync();
           return;
         }
-        if (!res.ok) throw await pushHttpError(res);
+        if (!res.ok) {
+          const err = await pushHttpError(res);
+          // F1-02: our stored role is stale. One workspace-list refresh stores
+          // the new role; the error itself parks the workspace (no loop).
+          if (res.status === 403 && err.serverCode === VIEWER_READ_ONLY_CODE) onViewerRejected(workspaceId);
+          // F2: removed from the team (or team deleted) by someone else. The
+          // server answers 404/403 WORKSPACE_NOT_FOUND; one refresh drops the
+          // workspace or turns it into an offline copy (same as the leave path).
+          if ((res.status === 404 || res.status === 403) && err.serverCode === 'WORKSPACE_NOT_FOUND') {
+            onAccessLost(workspaceId);
+          }
+          throw err;
+        }
         const result = (await res.json()) as SyncPushOutput;
         clearDirtyFlags(
           workspaceId,
@@ -607,19 +663,104 @@ async function pushWorkspaceLocked(workspaceId: string): Promise<void> {
   settleState('synced');
 }
 
-async function pushHttpError(res: Response): Promise<PushHttpError> {
+async function pushHttpError(res: Response): Promise<PushHttpError & { serverCode?: string }> {
   let detail = '';
+  let serverCode: string | undefined;
   try {
     const body = (await res.json()) as { error?: { code?: string; message?: string } };
     detail = body?.error?.message ?? body?.error?.code ?? '';
+    serverCode = body?.error?.code;
   } catch {
     /* not JSON */
   }
-  return new PushHttpError(
+  const err = new PushHttpError(
     res.status,
     parseRetryAfter(res.headers.get('retry-after')),
     `Push failed: ${res.status}${detail ? ` (${detail})` : ''}`,
   );
+  return Object.assign(err, { serverCode });
+}
+
+// ─────────────────────────────────────────────────────────
+// F1-02: viewer workspaces (docs/decisions/F1.md)
+// ─────────────────────────────────────────────────────────
+
+const VIEWER_READ_ONLY_CODE = 'TEAM_VIEWER_READ_ONLY';
+// Workspaces whose push got TEAM_VIEWER_READ_ONLY: one refresh each until
+// stopSync. Bounded by the workspace count.
+const viewerRejected = new Set<string>();
+
+// F2: workspaces whose push got WORKSPACE_NOT_FOUND; one refresh each until
+// stopSync (bounded by workspace count, cannot loop).
+const accessLostRefreshed = new Set<string>();
+
+function onAccessLost(workspaceId: string) {
+  if (accessLostRefreshed.has(workspaceId)) return;
+  accessLostRefreshed.add(workspaceId);
+  void refreshRemoteWorkspaces()
+    .then(() => {
+      // Gone or now a local-only copy: clear the error state for it.
+      pushRetry.delete(workspaceId);
+      // Only clear the error when no other workspace still has a push error.
+      if (currentState === 'error' && !outstandingPushError()) settleState('synced');
+      else emitStateChanged();
+    })
+    .catch((err) => console.warn('[sync] workspace refresh after access loss failed:', (err as Error).message));
+}
+
+function viewerWorkspaceIds(): Set<string> {
+  return new Set(listWorkspaces().filter((w) => w.role === 'VIEWER').map((w) => w.id));
+}
+
+function onViewerRejected(workspaceId: string) {
+  if (viewerRejected.has(workspaceId)) return;
+  viewerRejected.add(workspaceId);
+  void refreshRemoteWorkspaces()
+    .then(() => {
+      // Role stored: the push error gives way to the "view only" status.
+      if (viewerWorkspaceIds().has(workspaceId)) {
+        pushRetry.delete(workspaceId);
+        if (currentState === 'error') settleState('synced');
+        else emitStateChanged();
+      }
+    })
+    .catch((err) => console.warn('[sync] workspace refresh after 403 failed:', (err as Error).message));
+}
+
+/** Unpushed rows in viewer workspaces: shown as "N local changes can't sync (view only)". */
+function getViewOnlyPending(): { count: number; workspaceIds: string[] } {
+  let count = 0;
+  const workspaceIds: string[] = [];
+  for (const w of listWorkspaces()) {
+    if (w.localOnly || !w.dirty || w.role !== 'VIEWER') continue;
+    const d = listDirtyRows(w.id);
+    const n = d.collections.length + d.requests.length + d.environments.length;
+    if (n > 0) {
+      count += n;
+      workspaceIds.push(w.id);
+    }
+  }
+  return { count, workspaceIds };
+}
+
+/**
+ * "Discard local changes" for a viewer workspace: under the workspace lock,
+ * hard-delete never-synced rows, clear dirty on the rest, then pull since=0.
+ */
+export async function discardWorkspaceChanges(workspaceId: string): Promise<{ discarded: number }> {
+  const ws = listWorkspaces().find((w) => w.id === workspaceId);
+  if (!ws || ws.localOnly) return { discarded: 0 };
+  return withWorkspaceLock(workspaceId, async () => {
+    const discarded = discardLocalChanges(workspaceId);
+    pushRetry.delete(workspaceId);
+    emitDataChanged(workspaceId);
+    try {
+      if (currentSessionToken()) await pullWorkspaceLocked(workspaceId);
+    } finally {
+      emitStateChanged();
+    }
+    return { discarded };
+  });
 }
 
 // ─────────────────────────────────────────────────────────
@@ -906,7 +1047,7 @@ function setState(next: SyncState) {
 
 function getPendingChangesCount(): number {
   return listWorkspaces()
-    .filter((w) => !w.localOnly)
+    .filter((w) => !w.localOnly && w.role !== 'VIEWER')
     .reduce((sum, w) => {
       if (!w.dirty) return sum;
       const d = listDirtyRows(w.id);
@@ -952,10 +1093,13 @@ export function getSyncStatus() {
     lastSyncedAt: lastSyncedAt ? new Date(lastSyncedAt).toISOString() : null,
     pendingChanges: getPendingChangesCount(),
     errorMessage: lastError,
+    // F1-02 (desktop-only fields; the renderer reads them via a local type).
+    viewOnlyPending: getViewOnlyPending(),
   };
 }
 
 export async function forceSync(workspaceId?: string) {
+  if (!currentSessionToken()) throw new Error('Not logged in.');
   // User-driven retry — clear the breaker, reschedule the periodic timers
   // if the backend stays reachable, and kick the SSE streams back up.
   const wasTripped = breakerTripped;
@@ -981,6 +1125,16 @@ export async function forceSync(workspaceId?: string) {
   }
 }
 
+/**
+ * F1-04: what a variable list may carry to the server. Secret values are
+ * blanked and `localValue` is dropped, also for rows still holding a value
+ * written before the local table existed.
+ */
+function sharedVariables(json: string): unknown[] {
+  const vars = safeParse<unknown>(json, []);
+  return Array.isArray(vars) ? toSharedVariables(vars as VariableRow[]) : [];
+}
+
 function safeParse<T>(s: string | null, fallback: T): T {
   if (s == null) return fallback;
   try {
@@ -997,5 +1151,7 @@ export const __syncTest = {
   handleSseEvent,
   pushRetry,
   queuedPulls,
+  viewerRejected,
+  refreshRemoteWorkspaces,
   status: () => ({ state: currentState, lastError }),
 };

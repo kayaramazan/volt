@@ -32,6 +32,7 @@ export class SessionGuard implements CanActivate {
       id: user.id,
       email: user.email,
       name: user.name,
+      emailVerified: user.emailVerifiedAt != null,
     };
 
     // Bump device lastSeen — best-effort, no await
@@ -65,10 +66,13 @@ function extractSessionId(request: Request): string | null {
     return authHeader.slice(7).trim();
   }
 
-  // 3) Query string ?token=... (for SSE, where browsers don't send custom headers)
+  // 3) Query string ?token=... only for the SSE stream (EventSource can't send
+  // headers). Elsewhere a token in the URL would end up in logs.
   const url = new URL(request.url, 'http://localhost');
-  const token = url.searchParams.get('token');
-  if (token) return token;
+  if (url.pathname.endsWith('/sync/stream')) {
+    const token = url.searchParams.get('token');
+    if (token) return token;
+  }
 
   return null;
 }

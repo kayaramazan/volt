@@ -341,7 +341,7 @@ function VarEditorBody({
 }
 
 function upsertVar(
-  list: Array<{ key: string; value: string; secret?: boolean; enabled?: boolean }>,
+  list: Array<{ key: string; value: string; secret?: boolean; enabled?: boolean; localValue?: string | null }>,
   key: string,
   value: string,
 ) {
@@ -358,7 +358,11 @@ function upsertVar(
   const next = list.slice();
   // Saving from the popup re-enables a row the user had unchecked; otherwise
   // the edit would be invisible in {{key}} substitution.
-  next[idx] = { ...next[idx]!, value, enabled: true };
+  // F1-04: a secret's value stays on this device (main keeps the shared value
+  // ""); a plain value is shared and replaces this device's override.
+  next[idx] = next[idx]!.secret
+    ? { ...next[idx]!, localValue: value, enabled: true }
+    : { ...next[idx]!, value, localValue: null, enabled: true };
   return next;
 }
 

@@ -13,6 +13,7 @@ import {
   useDeleteWorkspace,
   useRenameWorkspace,
   useSignOut,
+  useTeams,
   useWorkspaces,
 } from '@/hooks/useData';
 import { useTheme, type ThemePref } from '@/stores/theme';
@@ -20,6 +21,8 @@ import { Select } from '@/components/ui/Select';
 import { formatRelativeTime } from '@/lib/util';
 import { voltApi } from '@/lib/volt-api';
 import { toast } from '@/stores/toasts';
+import { writableTeams } from '@/lib/team-permissions';
+import type { TeamSummary } from '@/lib/team-admin-types';
 import { useUpdateActions, useUpdateStatus } from '@/hooks/useUpdate';
 
 interface MeResponse {
@@ -260,6 +263,10 @@ function WorkspaceSection({ open, onClose }: { open: boolean; onClose: () => voi
   const all = [...(workspaces?.personal ?? []), ...(workspaces?.team ?? [])];
   const current = all.find((w) => w.id === workspaceId) ?? null;
   const [name, setName] = useState('');
+  const openModal = useModals((m) => m.open);
+  const { data: authStatus } = useAuthStatus();
+  const { data: teams } = useTeams(open && !!authStatus?.loggedIn);
+  const hasWritableTeam = writableTeams(teams as TeamSummary[] | undefined, authStatus?.email).length > 0;
 
   // Re-seed the input whenever the modal opens or the selection changes.
   useEffect(() => {
@@ -275,6 +282,8 @@ function WorkspaceSection({ open, onClose }: { open: boolean; onClose: () => voi
     );
   }
 
+  // Personal workspaces while signed in; the server rejects anything else with 404.
+  const canMove = !current.ownerTeamId && !!authStatus?.loggedIn;
   const trimmed = name.trim();
   const dirty = trimmed.length > 0 && trimmed !== current.name;
 
@@ -317,6 +326,19 @@ function WorkspaceSection({ open, onClose }: { open: boolean; onClose: () => voi
         <p className="text-[11px] text-text-muted">
           {current.ownerTeamId ? 'Team workspace' : 'Personal workspace'}
         </p>
+        {canMove && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              openModal({ kind: 'move-workspace', workspaceId: current.id });
+            }}
+            disabled={!hasWritableTeam}
+            title={hasWritableTeam ? undefined : 'Join or create a team first.'}
+          >
+            Move to team…
+          </Button>
+        )}
         <Button
           variant="danger"
           size="sm"

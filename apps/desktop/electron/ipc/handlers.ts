@@ -50,14 +50,18 @@ import {
   softDeleteRequest,
   updateCollection,
   updateEnvironment,
+  applyScriptEnvChanges,
   updateRequest,
   clearHistory,
   listActiveConflicts,
   dismissConflict,
   getConflictById,
 } from '../core/db/queries';
+import { AuthExtInput, runAuthExt } from '../core/auth-ext';
+import { deepLinks, publicFetch } from '../core/deeplink-main';
+import { TeamAdminInput, buildTeamAdminRequest } from '../core/team-admin';
 import { getDbPath } from '../core/db/connection';
-import { authedFetch, currentUser, login as authLogin, logout as authLogout, register as authRegister } from '../core/auth/manager';
+import { authedFetch, currentUser, expireSession, login as authLogin, logout as authLogout, register as authRegister } from '../core/auth/manager';
 import { executeRequest, cancelRequest, isTempResponsePath, type EngineOutput } from '../core/http/engine';
 import { bodyCache } from '../core/http/body-cache';
 import { bodyText, resolveBody, toPayload } from '../core/http/body-view';
@@ -101,6 +105,8 @@ import {
   type ScriptTestResult,
 } from '../core/scripts/runner';
 import { forceSync, getSyncStatus, notifyDirty, startSync, stopSync, refreshRemoteWorkspaces } from '../core/sync/engine';
+import { discardWorkspaceChanges } from '../core/sync/engine';
+import { isReadOnlyError, WorkspaceReadOnlyError } from '../core/db/readonly';
 import { runImport } from '../core/import/run';
 import { deliverSendOutput } from '../core/mcp/capture';
 import { getMcpStatus, getMcpTools } from '../core/mcp/server';
@@ -145,11 +151,64 @@ export function registerIpcHandlers() {
           console.error(`[ipc] zod failed for ${channel}:`, err.errors);
           throw new Error(`Invalid input for ${channel}: ${err.errors[0]?.message ?? 'validation failed'}`);
         }
+        // F1-02: a write the read-only trigger rejected is an expected
+        // outcome for viewers; the renderer shows the hint strip, no toast.
+        if (isReadOnlyError(err)) {
+          console.log(`[ipc] ${channel} rejected: workspace is view-only`);
+          throw new WorkspaceReadOnlyError();
+        }
         console.error(`[ipc] handler threw for ${channel}:`, err);
         throw err;
       }
     });
   }
+  registerReadOnlyHandlers();
+}
+
+// F1-02: desktop-only channel (not in the shared IPC contract): drop a viewer
+// workspace's unpushed changes and re-pull it. Exposed by the preload as
+// window.volt.discardLocalChanges.
+function registerReadOnlyHandlers() {
+  ipcMain.handle('sync:discardLocal', async (_event, rawInput) => {
+    const { workspaceId } = z.object({ workspaceId: z.string().uuid() }).parse(rawInput ?? {});
+    console.log('[ipc] <- sync:discardLocal');
+    return discardWorkspaceChanges(workspaceId);
+  });
+
+  // F2-04/05: forgot/reset password, verification, deep-link invite. Results
+  // are plain objects; the reset token and invite code stay in main.
+  ipcMain.handle('auth:ext', async (_event, rawInput) => {
+    const input = AuthExtInput.parse(rawInput ?? {});
+    console.log(`[ipc] <- auth:ext ${input.op}`);
+    return runAuthExt(input, {
+      router: deepLinks,
+      publicFetch,
+      authedFetch,
+      currentUser,
+      expireSession,
+      refreshWorkspaces: () => refreshRemoteWorkspaces(),
+    });
+  });
+
+  // F2-01..03: member admin, ownership, team delete, move workspace. One
+  // request per call; the workspace list is re-read once when ownership or
+  // membership changed (stops sync for workspaces that disappeared).
+  ipcMain.handle('team:admin', async (_event, rawInput) => {
+    const input = TeamAdminInput.parse(rawInput ?? {});
+    console.log(`[ipc] <- team:admin ${input.op}`);
+    const user = currentUser();
+    if (!user) throw new Error('Sign in to manage teams.');
+    const req = buildTeamAdminRequest(input, user.id);
+    const result = await teamApi(req.method, req.path, req.body).catch((e: Error & { code?: string }) => {
+      throw e.code ? new Error(`VOLT_ERR:${e.code}|${e.message}`) : e;
+    });
+    if (req.refreshWorkspaces) {
+      await refreshRemoteWorkspaces().catch((e) =>
+        console.warn('[sync] refresh after team admin failed:', (e as Error).message),
+      );
+    }
+    return result;
+  });
 }
 
 // ─────────────────────────────────────────────────────────
@@ -195,11 +254,11 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
         if (!env) return null;
         return {
           name: env.name,
-          // Full rows: the runner skips `enabled: false` vars in pm.environment.get
-          // and carries the other flags through to write-back.
-          variables: (env.variables as Array<{ key: string; value: string }>).map((v) => ({
-            ...v,
-          })),
+          // Full rows: the runner skips `enabled: false` vars in pm.environment.get.
+          // Scripts see this device's value (F1-04: local ?? shared).
+          variables: (env.variables as Array<{ key: string; value: string; localValue?: string | null }>).map(
+            ({ localValue, ...v }) => ({ ...v, value: localValue ?? v.value }),
+          ),
         };
       }
 
@@ -211,10 +270,9 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
         const result = await runPreRequest(preRequestScript, view, varMap, envCtx, scriptOptions);
         preScriptOutput = { logs: result.logs, error: result.error, tests: result.tests };
         if (result.envMutations && environmentId) {
-          await updateEnvironment(environmentId, {
-            variables: mergeScriptEnvVars(environmentId, result.envMutations.finalVars),
-          });
-          notifyDirty();
+          // F1-04: values go to the local table (no sync churn, works for
+          // viewers); the synced row changes only for new/removed keys.
+          if (applyScriptEnvChanges(environmentId, result.envMutations.changes)) notifyDirty();
         }
         if (!result.ok) {
           recordWidgetResult(requestId, { ok: false, errorMessage: `Pre-request script failed` });
@@ -264,10 +322,9 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
         );
         postScriptOutput = { logs: result.logs, error: result.error, tests: result.tests };
         if (result.envMutations && environmentId) {
-          await updateEnvironment(environmentId, {
-            variables: mergeScriptEnvVars(environmentId, result.envMutations.finalVars),
-          });
-          notifyDirty();
+          // F1-04: values go to the local table (no sync churn, works for
+          // viewers); the synced row changes only for new/removed keys.
+          if (applyScriptEnvChanges(environmentId, result.envMutations.changes)) notifyDirty();
         }
       }
 
@@ -765,6 +822,7 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
     case 'auth:logout': {
       bodyCache.clear();
       stopSync();
+      deepLinks.onLogout();
       await authLogout();
       return { ok: true as const };
     }
@@ -782,7 +840,11 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
     }
     case 'team:acceptInvite': {
       const { code } = input as { code: string };
-      const accepted = await teamApi('POST', `/api/teams/invite/${encodeURIComponent(code)}/accept`);
+      // Errors cross IPC as message text only, so carry the error code in it
+      // ("VOLT_ERR:<code>|<message>") for the renderer to map by code.
+      const accepted = await teamApi('POST', `/api/teams/invite/${encodeURIComponent(code)}/accept`).catch((e: Error & { code?: string }) => {
+        throw e.code ? new Error(`VOLT_ERR:${e.code}|${e.message}`) : e;
+      });
       // Pull in the team's workspaces right away instead of on the next tick.
       await refreshRemoteWorkspaces().catch((e) => console.warn('[sync] refresh after invite failed:', (e as Error).message));
       return accepted;
@@ -929,6 +991,8 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
         void forceSync(row.workspaceId);
         return { ok: true };
       } catch (e) {
+        // F1-02: viewers get the same read-only error/hint as other writes.
+        if (isReadOnlyError(e)) throw new WorkspaceReadOnlyError();
         return { ok: false, error: (e as Error).message };
       }
     }
@@ -1082,7 +1146,9 @@ async function teamApi(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', pathname: st
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;
   if (!res.ok) {
-    throw new Error(data?.error?.message ?? data?.message ?? `Request failed (${res.status})`);
+    const err = new Error(data?.error?.message ?? data?.message ?? `Request failed (${res.status})`);
+    (err as Error & { code?: string }).code = data?.error?.code;
+    throw err;
   }
   return data;
 }
@@ -1107,34 +1173,6 @@ function toScriptRequestView(req: ResolvedRequest): ScriptRequestView {
     // The renderer may still attach the unresolved auth block; scripts can read it.
     auth: (req as ResolvedRequest & { auth?: unknown }).auth,
   };
-}
-
-/**
- * Scripts only see `{key, value}` pairs. When writing their result back, keep
- * the per-variable flags (`enabled`, `secret`) the user set in the env editor
- * for keys that already existed; brand-new keys are enabled and not secret.
- */
-function mergeScriptEnvVars(
-  environmentId: string,
-  finalVars: Array<{ key: string; value: string }>,
-) {
-  const existing = new Map<string, Record<string, unknown>>();
-  const env = getEnvironment(environmentId);
-  for (const v of (env?.variables ?? []) as Array<Record<string, unknown>>) {
-    if (typeof v.key === 'string') existing.set(v.key, v);
-  }
-  return finalVars.map((v) => {
-    const prev = existing.get(v.key);
-    // Only a key the script actually wrote loses its keychain ref (its value
-    // now lives in plain text); untouched keys keep enabled/secret/secretRef.
-    const changed = !prev || prev.value !== v.value;
-    return {
-      ...(prev ?? { enabled: true }),
-      key: v.key,
-      value: v.value,
-      ...(changed ? { enabled: true, secretRef: null } : {}),
-    };
-  });
 }
 
 function applyScriptRequestView(req: ResolvedRequest, view: ScriptRequestView) {

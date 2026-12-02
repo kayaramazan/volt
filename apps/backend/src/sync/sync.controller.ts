@@ -39,7 +39,7 @@ export class SyncController {
     @CurrentUser() user: RequestUser,
     @Body(new ZodValidationPipe(SyncPushInput)) input: import('@volt/shared').SyncPushInput,
   ) {
-    await this.workspaces.assertAccess(user.id, input.workspaceId);
+    await this.workspaces.assertRole(user.id, input.workspaceId, 'EDITOR');
     return this.sync.push(user.id, input.workspaceId, input.baseRevision, input.changes);
   }
 
@@ -49,7 +49,7 @@ export class SyncController {
     @Query('workspaceId', ParseUUIDPipe) workspaceId: string,
     @Query('since') since: string,
   ) {
-    await this.workspaces.assertAccess(user.id, workspaceId);
+    await this.workspaces.assertRole(user.id, workspaceId, 'VIEWER');
     const parsed = SyncPullInput.parse({ workspaceId, since: since ?? '0' });
     return this.sync.pull(parsed.workspaceId, parsed.since);
   }
@@ -66,7 +66,7 @@ export class SyncController {
     @CurrentUser() user: RequestUser,
     @Query('workspaceId', ParseUUIDPipe) workspaceId: string,
   ): Promise<Observable<MessageEvent>> {
-    await this.workspaces.assertAccess(user.id, workspaceId);
+    await this.workspaces.assertRole(user.id, workspaceId, 'VIEWER');
 
     return this.streams.subscribe(workspaceId).pipe(
       map((event) => ({
@@ -81,7 +81,7 @@ export class SyncController {
     @CurrentUser() user: RequestUser,
     @Query('workspaceId', ParseUUIDPipe) workspaceId: string,
   ) {
-    await this.workspaces.assertAccess(user.id, workspaceId);
+    await this.workspaces.assertRole(user.id, workspaceId, 'VIEWER');
     return this.sync.listConflicts(workspaceId);
   }
 
@@ -90,6 +90,10 @@ export class SyncController {
     @CurrentUser() user: RequestUser,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.sync.restoreConflict(user.id, id);
+    // Load first, then authorize against the conflict's own workspace. An
+    // unknown id and a workspace the caller can't see both answer 404.
+    const conflict = await this.sync.findConflict(id);
+    await this.workspaces.assertRole(user.id, conflict.workspaceId, 'EDITOR');
+    return this.sync.restoreConflict(user.id, conflict);
   }
 }

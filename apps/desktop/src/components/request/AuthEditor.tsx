@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
 
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Button } from '@/components/ui/Button';
 import { voltApi } from '@/lib/volt-api';
+import { literalAuthSecrets, sharedSecretWarning } from '@/lib/auth-shared-secrets';
 
 type Auth =
   | { type: 'inherit' }
@@ -41,6 +43,11 @@ interface Props {
   inherited?: InheritedAuthInfo;
   /** Noun used in help text ("request" / "folder"). */
   subject?: string;
+  /**
+   * The row syncs to other team members: warn when a credential is typed in
+   * instead of referenced through a variable.
+   */
+  shared?: boolean;
 }
 
 export const AUTH_TYPE_LABELS: Record<string, string> = {
@@ -52,8 +59,15 @@ export const AUTH_TYPE_LABELS: Record<string, string> = {
   oauth2: 'OAuth 2.0',
 };
 
-export function AuthEditor({ auth, onChange, inherited, subject = 'request' }: Props) {
+export function AuthEditor({
+  auth,
+  onChange,
+  inherited,
+  subject = 'request',
+  shared = false,
+}: Props) {
   const allowInherit = inherited !== undefined;
+  const sharedWarning = shared ? sharedSecretWarning(literalAuthSecrets(auth)) : null;
   function setType(t: Auth['type']) {
     switch (t) {
       case 'inherit':
@@ -186,6 +200,13 @@ export function AuthEditor({ auth, onChange, inherited, subject = 'request' }: P
               />
             </Field>
           </>
+        )}
+
+        {sharedWarning && (
+          <p role="status" className="mt-1 flex items-start gap-1 text-[11px] text-warning">
+            <AlertTriangle size={12} className="mt-px shrink-0" />
+            <span>{sharedWarning}</span>
+          </p>
         )}
       </div>
     </div>

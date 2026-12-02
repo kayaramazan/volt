@@ -48,6 +48,7 @@ import { exportPostman } from '../export/postman';
 import { exportInsomnia } from '../export/insomnia';
 import { exportOpenAPI } from '../export/openapi';
 import { exportDocs } from '../export/docs';
+import { SECRET_MASK } from '../db/variable-local';
 import { beginCapture, endCapture } from './capture';
 import { callChainOp } from './chain-bridge';
 
@@ -264,13 +265,19 @@ function requestSummary(r: { id: string; name: string; method: string; url: stri
   return { id: r.id, name: r.name, method: r.method, url: r.url, collectionId: r.collectionId };
 }
 
+// F1-04: secrets are shown as SECRET_MASK plus whether this device has a
+// value; other variables show their effective value (local ?? shared).
 function maskVariables(vars: z.infer<typeof Variable>[]) {
-  return vars.map((v) => ({
-    key: v.key,
-    value: v.secret || v.secretRef ? '••••••' : v.value,
-    enabled: v.enabled !== false,
-    ...(v.secret || v.secretRef ? { secret: true } : {}),
-  }));
+  return vars.map((v) => {
+    const value = v.localValue ?? v.value;
+    const secret = v.secret === true || !!v.secretRef;
+    return {
+      key: v.key,
+      value: secret ? SECRET_MASK : value,
+      enabled: v.enabled !== false,
+      ...(secret ? { secret: true, hasValue: value !== '' } : {}),
+    };
+  });
 }
 
 const BODY_PREVIEW_BYTES = 100_000;
@@ -971,7 +978,8 @@ export const MCP_TOOLS: ToolDef[] = [
     name: 'update_environment',
     title: 'Update environment variables',
     description:
-      'Rename an environment and/or upsert variables (set) and remove variables (unset). Other variables are kept as-is.',
+      'Rename an environment and/or upsert variables (set) and remove variables (unset). Other variables are kept as-is. ' +
+      'Setting a secret variable stores the value on this device only (never synced).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -997,8 +1005,14 @@ export const MCP_TOOLS: ToolDef[] = [
       const vars = (env.variables as Array<Record<string, unknown>>).filter((v) => !drop.has(String(v.key)));
       for (const [key, value] of Object.entries(a.set ?? {})) {
         const i = vars.findIndex((v) => v.key === key);
-        // A plain value replaces any keychain-backed secret for that key.
-        const row = { ...(i >= 0 ? vars[i] : { enabled: true }), key, value, secretRef: null };
+        const prev: Record<string, unknown> = i >= 0 ? vars[i]! : { enabled: true };
+        // F1-04: a secret's value goes to this device's local table only (the
+        // synced row is not touched); a plain value is shared and replaces
+        // any local override.
+        const row =
+          prev.secret === true
+            ? { ...prev, key, localValue: value }
+            : { ...prev, key, value, localValue: null, secretRef: null };
         if (i >= 0) vars[i] = row;
         else vars.push(row);
       }

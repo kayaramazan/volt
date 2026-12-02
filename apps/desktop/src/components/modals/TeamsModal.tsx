@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { lazy, Suspense, useRef, useState, type FormEvent } from 'react';
 import { Plus, Mail, Check, Copy, CreditCard, ExternalLink, History, Loader2 } from 'lucide-react';
 
 import { Dialog } from '@/components/ui/Dialog';
@@ -9,7 +9,7 @@ import {
   useAcceptInvite,
   useAuthStatus,
   useCreateTeam,
-  useInviteToTeam,
+  useTeamAdmin,
   useOpenBillingPortal,
   useStartBillingCheckout,
   useTeamAuditLog,
@@ -17,13 +17,30 @@ import {
   useTeams,
 } from '@/hooks/useData';
 import { cn } from '@/lib/util';
+import { inviteErrorMessage } from '@/lib/invite-errors';
+import { Select } from '@/components/ui/Select';
+import { toast } from '@/stores/toasts';
+import { inviteResultView, inviteSendError, isValidEmail, type InviteResultView } from '@/lib/auth-flow';
+import { viewerRole } from '@/lib/team-permissions';
+import type { InviteResult } from '@/lib/team-admin-types';
+
+// F2-01/02: member panel lives in its own lazy chunk.
+const TeamMembersPanel = lazy(() => import('./TeamMembersPanel'));
 
 type TeamRow = {
   id: string;
   name: string;
   members?: Array<{ userId: string; role: string; user: { email: string; name: string } }>;
+  role?: string;
   _count?: { members: number };
 };
+
+/** "Owner" / "Editor" / "Viewer" for the signed-in user, from the team's member list. */
+function roleLabel(t: TeamRow, email: string | null | undefined): string | null {
+  const mine = email ? t.members?.find((m) => m.user.email.toLowerCase() === email.toLowerCase()) : undefined;
+  const role = mine?.role ?? t.role;
+  return role ? role.charAt(0).toUpperCase() + role.slice(1).toLowerCase() : null;
+}
 
 export function TeamsModal() {
   const { current, close } = useModals();
@@ -33,15 +50,18 @@ export function TeamsModal() {
 
   const { data: teams } = useTeams(isOpen && loggedIn);
   const create = useCreateTeam();
-  const invite = useInviteToTeam();
+  const teamAdmin = useTeamAdmin();
   const accept = useAcceptInvite();
 
   const [newTeamName, setNewTeamName] = useState('');
   const [inviteEmail, setInviteEmail] = useState<Record<string, string>>({});
-  const [inviteCode, setInviteCode] = useState<Record<string, string>>({});
+  const [inviteRole, setInviteRole] = useState<Record<string, 'EDITOR' | 'VIEWER'>>({});
+  const [inviteResult, setInviteResult] = useState<Record<string, InviteResultView>>({});
+  const [inviteError, setInviteError] = useState<Record<string, string>>({});
   const [acceptCode, setAcceptCode] = useState('');
   const [acceptResult, setAcceptResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const acceptInputRef = useRef<HTMLInputElement>(null);
 
   async function submitCreate(e: FormEvent) {
     e.preventDefault();
@@ -60,14 +80,27 @@ export function TeamsModal() {
     setError(null);
     const email = (inviteEmail[teamId] ?? '').trim();
     if (!email) return;
+    if (!isValidEmail(email)) {
+      setInviteError((prev) => ({ ...prev, [teamId]: 'Enter a valid email address.' }));
+      return;
+    }
+    setInviteError((prev) => ({ ...prev, [teamId]: '' }));
     try {
-      const result = (await invite.mutateAsync({ teamId, email })) as { code?: string };
-      if (result?.code) {
-        setInviteCode((prev) => ({ ...prev, [teamId]: result.code! }));
-      }
+      const result = (await teamAdmin.mutateAsync({
+        op: 'invite',
+        teamId,
+        email,
+        role: inviteRole[teamId] ?? 'EDITOR',
+      })) as InviteResult;
+      setInviteResult((prev) => ({ ...prev, [teamId]: inviteResultView(email, result) }));
       setInviteEmail((prev) => ({ ...prev, [teamId]: '' }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      const raw = err instanceof Error ? err.message : String(err);
+      const code = /VOLT_ERR:([A-Z_]+)/.exec(raw)?.[1];
+      setInviteError((prev) => ({
+        ...prev,
+        [teamId]: inviteSendError(code, raw.replace(/^.*VOLT_ERR:[A-Z_]+\|/, '')),
+      }));
     }
   }
 
@@ -78,11 +111,14 @@ export function TeamsModal() {
     const code = acceptCode.trim();
     if (!code) return;
     try {
-      await accept.mutateAsync({ code });
-      setAcceptResult('Joined team. Refresh to see it below.');
+      const joined = (await accept.mutateAsync({ code })) as { team?: { name?: string }; name?: string } | null;
+      const teamName = joined?.team?.name ?? joined?.name;
+      setAcceptResult(teamName ? `Joined ${teamName}.` : 'Joined team.');
       setAcceptCode('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      // Keep the pasted code so it can be fixed without re-pasting.
+      setError(inviteErrorMessage(err));
+      acceptInputRef.current?.focus();
     }
   }
 
@@ -138,7 +174,14 @@ export function TeamsModal() {
                 <li key={t.id} className="rounded-md border border-border bg-bg p-3">
                   <div className="mb-2 flex items-center justify-between">
                     <div>
-                      <div className="text-13 font-medium text-text">{t.name}</div>
+                      <div className="text-13 font-medium text-text">
+                        {t.name}
+                        {roleLabel(t, authStatus?.email) && (
+                          <span className="ml-2 text-[11px] font-normal text-text-muted">
+                            {roleLabel(t, authStatus?.email)}
+                          </span>
+                        )}
+                      </div>
                       <div className="text-[10px] text-text-muted">
                         {(t._count?.members ?? t.members?.length ?? 0)} member
                         {((t._count?.members ?? t.members?.length ?? 0) === 1) ? '' : 's'}
@@ -146,41 +189,52 @@ export function TeamsModal() {
                     </div>
                   </div>
 
-                  <div className="flex gap-2">
-                    <Input
-                      value={inviteEmail[t.id] ?? ''}
-                      onChange={(e) =>
-                        setInviteEmail((prev) => ({ ...prev, [t.id]: e.target.value }))
-                      }
-                      type="email"
-                      placeholder="Invite by email"
-                      className="flex-1"
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => submitInvite(t.id)}
-                      disabled={invite.isPending || !(inviteEmail[t.id] ?? '').trim()}
-                    >
-                      <Mail size={12} />
-                      Invite
-                    </Button>
-                  </div>
-
-                  {inviteCode[t.id] && (
-                    <div className="mt-2 flex items-center gap-2 rounded border border-border bg-bg-elevated px-2 py-1.5 text-[11px]">
-                      <span className="text-text-muted">Invite code:</span>
-                      <code className="flex-1 font-mono text-text">{inviteCode[t.id]}</code>
-                      <button
-                        type="button"
-                        onClick={() => navigator.clipboard.writeText(inviteCode[t.id]!)}
-                        className="rounded p-1 text-text-muted hover:bg-bg hover:text-text"
-                        title="Copy"
-                      >
-                        <Copy size={11} />
-                      </button>
-                    </div>
+                  {viewerRole(t, authStatus?.email) === 'OWNER' && (
+                    <>
+                      <div className="flex gap-2">
+                        <Input
+                          value={inviteEmail[t.id] ?? ''}
+                          onChange={(e) => setInviteEmail((prev) => ({ ...prev, [t.id]: e.target.value }))}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              void submitInvite(t.id);
+                            }
+                          }}
+                          type="email"
+                          placeholder="Invite by email"
+                          className="flex-1"
+                        />
+                        <Select
+                          value={inviteRole[t.id] ?? 'EDITOR'}
+                          onChange={(e) =>
+                            setInviteRole((prev) => ({ ...prev, [t.id]: e.target.value as 'EDITOR' | 'VIEWER' }))
+                          }
+                          options={[
+                            { value: 'EDITOR', label: 'Editor' },
+                            { value: 'VIEWER', label: 'Viewer' },
+                          ]}
+                          aria-label="Invite role"
+                          className="w-24"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => submitInvite(t.id)}
+                          disabled={teamAdmin.isPending || !(inviteEmail[t.id] ?? '').trim()}
+                        >
+                          <Mail size={12} />
+                          Invite
+                        </Button>
+                      </div>
+                      {inviteError[t.id] && <p className="mt-1 text-[11px] text-error">{inviteError[t.id]}</p>}
+                      {inviteResult[t.id] && <InviteResultBox view={inviteResult[t.id]!} />}
+                    </>
                   )}
+
+                  <Suspense fallback={null}>
+                    <TeamMembersPanel team={t} email={authStatus?.email} />
+                  </Suspense>
 
                   {/* Billing + audit are owner-visible details for the team. */}
                   <TeamBillingPanel teamId={t.id} />
@@ -198,8 +252,12 @@ export function TeamsModal() {
           </h3>
           <form onSubmit={submitAccept} className="flex gap-2">
             <Input
+              ref={acceptInputRef}
               value={acceptCode}
-              onChange={(e) => setAcceptCode(e.target.value)}
+              onChange={(e) => {
+                setAcceptCode(e.target.value);
+                setError(null);
+              }}
               placeholder="Paste invite code"
               className="flex-1"
             />
@@ -214,6 +272,48 @@ export function TeamsModal() {
         </section>
       </div>
     </Dialog>
+  );
+}
+
+function InviteResultBox({ view }: { view: InviteResultView }) {
+  return (
+    <div className="mt-2 space-y-1.5">
+      {view.kind === 'sent' ? (
+        <p className="text-[11px] text-success">{view.text}</p>
+      ) : (
+        <div className="flex items-center gap-2 rounded border border-border bg-bg-elevated px-2 py-1.5 text-[11px] text-text-muted">
+          <span className="flex-1">{view.text}</span>
+          {view.link && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                void navigator.clipboard.writeText(view.link!);
+                toast.success('Invite link copied.');
+              }}
+            >
+              <Copy size={11} />
+              Copy invite link
+            </Button>
+          )}
+        </div>
+      )}
+      {view.code && (
+        <div className="flex items-center gap-2 rounded border border-border bg-bg-elevated px-2 py-1.5 text-[11px]">
+          <span className="text-text-muted">Invite code:</span>
+          <code className="flex-1 font-mono text-text">{view.code}</code>
+          <button
+            type="button"
+            onClick={() => void navigator.clipboard.writeText(view.code!)}
+            className="rounded p-1 text-text-muted hover:bg-bg hover:text-text"
+            title="Copy"
+          >
+            <Copy size={11} />
+          </button>
+        </div>
+      )}
+      <p className="text-[11px] text-text-muted">Only the invited email address can use this code.</p>
+    </div>
   );
 }
 

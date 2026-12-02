@@ -14,6 +14,7 @@ import {
   CreateTeamInput,
   InviteTeamMemberInput,
   UpdateMemberRoleInput,
+  type InviteRole,
 } from '@volt/shared';
 import { TeamRole } from '@volt/db';
 import { z } from 'zod';
@@ -55,10 +56,38 @@ export class TeamController {
   invite(
     @CurrentUser() user: RequestUser,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body(new ZodValidationPipe(InviteTeamMemberInput.pick({ email: true })))
-    input: { email: string },
+    @Body(new ZodValidationPipe(InviteTeamMemberInput.pick({ email: true, role: true })))
+    input: { email: string; role: InviteRole },
   ) {
-    return this.teams.invite(user.id, id, input.email);
+    return this.teams.invite(user.id, id, input.email, input.role);
+  }
+
+  @Delete(':id/invites/:inviteId')
+  @HttpCode(204)
+  cancelInvite(
+    @CurrentUser() user: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('inviteId', ParseUUIDPipe) inviteId: string,
+  ) {
+    return this.teams.cancelInvite(user.id, id, inviteId);
+  }
+
+  @Post(':id/invites/:inviteId/resend')
+  @HttpCode(200)
+  resendInvite(
+    @CurrentUser() user: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('inviteId', ParseUUIDPipe) inviteId: string,
+  ) {
+    return this.teams.resendInvite(user.id, id, inviteId);
+  }
+
+  @Get('invite/:code')
+  previewInvite(
+    @CurrentUser() user: RequestUser,
+    @Param('code') code: string,
+  ) {
+    return this.teams.previewInvite(user.id, code, user.email);
   }
 
   @Post('invite/:code/accept')
@@ -66,7 +95,7 @@ export class TeamController {
     @CurrentUser() user: RequestUser,
     @Param('code') code: string,
   ) {
-    return this.teams.acceptInvite(user.id, code);
+    return this.teams.acceptInvite(user.id, code, user.email);
   }
 
   @Patch(':id/members/:userId')

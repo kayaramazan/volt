@@ -158,7 +158,8 @@ export function exportInsomnia(
 
   for (const e of environments) {
     const data: Record<string, string> = {};
-    for (const v of e.variables ?? []) data[v.key] = v.value;
+    // F1-04: secret values are not exported.
+    for (const v of e.variables ?? []) data[v.key] = (v as { secret?: boolean }).secret === true ? '' : v.value;
     resources.push({
       _id: envId(e.id),
       _type: 'environment',

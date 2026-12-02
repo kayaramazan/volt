@@ -46,6 +46,12 @@ ipcRenderer.on('volt:event', (_event, payload: unknown) => {
 
 const volt = {
   ...api,
+  // F1-02: desktop-only channel, not in the shared contract.
+  discardLocalChanges: (workspaceId: string) => ipcRenderer.invoke('sync:discardLocal', { workspaceId }),
+  // F2-01..03: desktop-only team admin channel.
+  teamAdmin: (input: unknown) => ipcRenderer.invoke('team:admin', input),
+  // F2-04/05: desktop-only account channel (reset, verify, deep-link invite).
+  authExt: (input: unknown) => ipcRenderer.invoke('auth:ext', input),
   on(listener: EventListener): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);

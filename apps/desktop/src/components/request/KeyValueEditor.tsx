@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { HeaderKeyInput } from '@/components/ui/HeaderKeyInput';
 import { HighlightedInput } from '@/components/ui/HighlightedInput';
 import { cn, rowId } from '@/lib/util';
+import { useReadOnlyContext } from '@/lib/readonly';
 
 export interface KeyValueRow {
   id: string;
@@ -22,7 +23,7 @@ interface Props {
   onChange: (rows: KeyValueRow[]) => void;
   keyPlaceholder?: string;
   valuePlaceholder?: string;
-  /** Disable adding/removing rows. */
+  /** View only: no add/delete/enable; values stay selectable and copyable. */
   readOnly?: boolean;
   /** When set, the key column autocompletes from common HTTP headers. */
   suggest?: 'headers';
@@ -42,12 +43,15 @@ export function KeyValueEditor({
   onChange,
   keyPlaceholder = 'Key',
   valuePlaceholder = 'Value',
-  readOnly = false,
+  readOnly: readOnlyProp = false,
   suggest,
   renderValue,
   renderRowExtra,
 }: Props) {
-  const KeyComponent = suggest === 'headers' ? HeaderKeyInput : HighlightedInput;
+  // F1-02: also read-only inside a view-only workspace editor.
+  const ctxReadOnly = useReadOnlyContext();
+  const readOnly = readOnlyProp || ctxReadOnly;
+  const KeyComponent = suggest === 'headers' && !readOnly ? HeaderKeyInput : HighlightedInput;
   // Ensure there's always a trailing empty row to type into.
   const [internalRows, setInternalRows] = useState<KeyValueRow[]>(() => withEmptyTail(rows));
 
@@ -71,10 +75,13 @@ export function KeyValueEditor({
     setRows(internalRows.filter((r) => r.id !== id));
   }
 
+  // Read-only: no trailing "add" row.
+  const shownRows = readOnly ? rows : internalRows;
+
   return (
     <div className="flex flex-col">
-      {internalRows.map((row, i) => {
-        const isLast = i === internalRows.length - 1;
+      {shownRows.map((row, i) => {
+        const isLast = i === shownRows.length - 1;
         const isEmpty = !row.key && !row.value;
         const rowPatch: RowPatch = (p) => patch(row.id, p);
         const customValue = renderValue ? renderValue(row, rowPatch) : null;
@@ -99,7 +106,7 @@ export function KeyValueEditor({
               onChange={(e) => patch(row.id, { key: e.target.value })}
               placeholder={keyPlaceholder}
               className="flex-1"
-              disabled={readOnly}
+              {...(readOnly ? { readOnly: true } : {})}
             />
             {customValue ?? (
               <HighlightedInput
@@ -108,7 +115,7 @@ export function KeyValueEditor({
                 onChange={(e) => patch(row.id, { value: e.target.value })}
                 placeholder={valuePlaceholder}
                 className="flex-1"
-                disabled={readOnly}
+                readOnly={readOnly}
               />
             )}
             {renderRowExtra?.(row, rowPatch)}

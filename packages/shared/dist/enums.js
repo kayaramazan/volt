@@ -23,12 +23,21 @@ exports.ERROR_CODES = {
     ACCOUNT_LOCKED: 'ACCOUNT_LOCKED',
     EMAIL_TAKEN: 'EMAIL_TAKEN',
     SESSION_EXPIRED: 'SESSION_EXPIRED',
+    // Generic per-IP / per-user throttle (F2-05). Says nothing about accounts.
+    RATE_LIMITED: 'RATE_LIMITED',
+    // Reset or verification token unknown, used or expired (F2-05).
+    TOKEN_INVALID: 'TOKEN_INVALID',
+    // Sending or accepting an invite needs a verified email when mail is set up.
+    EMAIL_NOT_VERIFIED: 'EMAIL_NOT_VERIFIED',
     // Teams
     NOT_TEAM_MEMBER: 'NOT_TEAM_MEMBER',
     NOT_TEAM_OWNER: 'NOT_TEAM_OWNER',
     CANNOT_REMOVE_LAST_OWNER: 'CANNOT_REMOVE_LAST_OWNER',
     INVITE_EXPIRED: 'INVITE_EXPIRED',
     INVITE_ALREADY_ACCEPTED: 'INVITE_ALREADY_ACCEPTED',
+    // The invite was addressed to a different email than the signed-in account.
+    INVITE_EMAIL_MISMATCH: 'INVITE_EMAIL_MISMATCH',
+    INVITE_NOT_FOUND: 'INVITE_NOT_FOUND',
     // Sync
     REVISION_CONFLICT: 'REVISION_CONFLICT',
     WORKSPACE_NOT_FOUND: 'WORKSPACE_NOT_FOUND',
@@ -54,11 +63,16 @@ exports.ERROR_MESSAGES_EN = {
     ACCOUNT_LOCKED: 'Too many failed attempts. Try again later.',
     EMAIL_TAKEN: 'An account with this email already exists.',
     SESSION_EXPIRED: 'Your session has expired. Please sign in again.',
+    RATE_LIMITED: 'Please wait a moment before trying again.',
+    TOKEN_INVALID: 'This link is invalid or has expired.',
+    EMAIL_NOT_VERIFIED: 'Verify your email address first.',
     NOT_TEAM_MEMBER: 'You are not a member of this team.',
     NOT_TEAM_OWNER: 'Only the team owner can perform this action.',
     CANNOT_REMOVE_LAST_OWNER: 'A team must have at least one owner.',
     INVITE_EXPIRED: 'This invitation has expired.',
     INVITE_ALREADY_ACCEPTED: 'This invitation has already been used.',
+    INVITE_EMAIL_MISMATCH: 'This invitation was sent to a different email address.',
+    INVITE_NOT_FOUND: 'This invitation code is not valid.',
     REVISION_CONFLICT: 'Your workspace is out of date. Pulling latest changes...',
     WORKSPACE_NOT_FOUND: 'Workspace not found or you do not have access.',
     INVALID_URL: 'The URL is not valid.',

@@ -21,6 +21,16 @@ import { useSelection } from '@/stores/selection';
 import { useModals } from '@/stores/modals';
 import { voltApi } from '@/lib/volt-api';
 import { useMcpInfo } from '@/components/modals/McpModal';
+import { lazy, Suspense } from 'react';
+import { isWorkspaceReadOnly } from '@/lib/readonly';
+
+// F1-02: viewer-only UI, loaded only when a viewer workspace is shown.
+const ViewerBadge = lazy(() => import('@/components/readonly/ReadOnlyUi').then((m) => ({ default: m.ViewerBadge })));
+const ViewOnlyPending = lazy(() =>
+  import('@/components/readonly/ReadOnlyUi').then((m) => ({ default: m.ViewOnlyPending })),
+);
+/** Desktop-only sync status field (F1-02), not in the shared contract. */
+type ViewOnlyStatus = { viewOnlyPending?: { count: number; workspaceIds: string[] } };
 
 /**
  * Top navigation bar.
@@ -56,6 +66,9 @@ export function TopBar() {
       label: `${w.name} · Team`,
     })),
   ];
+  // Only once the list is loaded: personal workspaces never show the badge.
+  const isViewer = !!workspaces && isWorkspaceReadOnly(workspaces, workspaceId);
+  const viewOnlyPending = (syncStatus as ViewOnlyStatus | undefined)?.viewOnlyPending;
 
   const envOptions = [
     { value: '', label: 'No environment' },
@@ -87,6 +100,11 @@ export function TopBar() {
           >
             New workspace
           </Button>
+        )}
+        {isViewer && (
+          <Suspense fallback={null}>
+            <ViewerBadge />
+          </Suspense>
         )}
 
         <Button
@@ -146,7 +164,15 @@ export function TopBar() {
           <span className="text-xs">Chain</span>
         </Button>
 
-        <SyncIndicator status={syncStatus} loggedIn={authStatus?.loggedIn ?? false} />
+        {/* View-only pending changes replace the "Synced" pill; real errors still show. */}
+        {!(authStatus?.loggedIn && (viewOnlyPending?.count ?? 0) > 0 && syncStatus?.state === 'synced') && (
+          <SyncIndicator status={syncStatus} loggedIn={authStatus?.loggedIn ?? false} />
+        )}
+        {authStatus?.loggedIn && viewOnlyPending && viewOnlyPending.count > 0 && (
+          <Suspense fallback={null}>
+            <ViewOnlyPending count={viewOnlyPending.count} workspaceIds={viewOnlyPending.workspaceIds} />
+          </Suspense>
+        )}
         <MockIndicator />
         <McpIndicator />
 

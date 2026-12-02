@@ -10,6 +10,7 @@ import type {
 
 import { AppError } from '../common/app.error';
 import { SyncStreamService } from './sync-stream.service';
+import { scrubVariables } from './scrub-variables';
 
 /**
  * Sync engine — implements last-write-wins with monotonic per-workspace revision.
@@ -171,15 +172,26 @@ export class SyncService {
   }
 
   /**
+   * Load a conflict entry. Unknown id → 404 WORKSPACE_NOT_FOUND (same answer
+   * as a workspace the caller can't access). Callers must then authorize
+   * against `conflict.workspaceId` before restoring.
+   */
+  async findConflict(conflictId: string) {
+    const conflict = await prisma.conflictLog.findUnique({ where: { id: conflictId } });
+    if (!conflict) throw new AppError('WORKSPACE_NOT_FOUND', 404);
+    return conflict;
+  }
+
+  /**
    * Restore an overwritten row by reapplying its previous state as a new change.
    * The "winner" of the original conflict is overwritten in turn — recorded
-   * as a fresh conflict entry.
+   * as a fresh conflict entry. The caller must have authorized EDITOR on
+   * `conflict.workspaceId` (see findConflict).
    */
-  async restoreConflict(userId: string, conflictId: string) {
-    const conflict = await prisma.conflictLog.findUniqueOrThrow({
-      where: { id: conflictId },
-    });
-
+  async restoreConflict(
+    userId: string,
+    conflict: { workspaceId: string; table: string; rowId: string; previousState: unknown },
+  ) {
     // Build a synthetic upsert change from the previous state.
     const change: SyncChange = {
       op: 'upsert',
@@ -251,7 +263,7 @@ export class SyncService {
             name: (data.name as string) ?? 'Untitled',
             description: (data.description as string) ?? '',
             sortOrder: (data.sortOrder as number) ?? 0,
-            variables: (data.variables as object) ?? [],
+            variables: scrubVariables(data.variables ?? []) as object,
             auth: (data.auth as object) ?? { type: 'inherit' },
             headers: (data.headers as object) ?? [],
             revision: newRevision,
@@ -262,7 +274,7 @@ export class SyncService {
             description:
               (data.description as string) ?? existing?.description ?? '',
             sortOrder: (data.sortOrder as number) ?? existing?.sortOrder ?? 0,
-            variables: (data.variables as object) ?? existing?.variables ?? [],
+            variables: scrubVariables(data.variables ?? existing?.variables ?? []) as object,
             auth: (data.auth as object) ?? existing?.auth ?? { type: 'inherit' },
             headers: (data.headers as object) ?? existing?.headers ?? [],
             revision: newRevision,
@@ -340,13 +352,13 @@ export class SyncService {
             workspaceId,
             name: (data.name as string) ?? 'Environment',
             sortOrder: (data.sortOrder as number) ?? 0,
-            variables: (data.variables as object) ?? [],
+            variables: scrubVariables(data.variables ?? []) as object,
             revision: newRevision,
           },
           update: {
             name: (data.name as string) ?? existing?.name ?? 'Environment',
             sortOrder: (data.sortOrder as number) ?? existing?.sortOrder ?? 0,
-            variables: (data.variables as object) ?? existing?.variables ?? [],
+            variables: scrubVariables(data.variables ?? existing?.variables ?? []) as object,
             revision: newRevision,
             deletedAt: null,
           },

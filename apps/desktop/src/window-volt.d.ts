@@ -9,6 +9,12 @@ declare global {
       [K in IpcChannel]: (input: IpcInput<K>) => Promise<IpcOutput<K>>;
     } & {
       on(listener: (event: MainEvent) => void): () => void;
+      /** F1-02: drop a viewer workspace's unpushed changes and re-pull it. */
+      discardLocalChanges(workspaceId: string): Promise<{ discarded: number }>;
+      /** F2-01..03: team admin (members, ownership, delete, move workspace). */
+      teamAdmin(input: import('@/lib/team-admin-types').TeamAdminCall): Promise<unknown>;
+      /** F2-04/05: forgot/reset password, verification, deep-link invite. */
+      authExt(input: import('@/lib/auth-ext-types').AuthExtCall): Promise<import('@/lib/auth-ext-types').AuthExtResponse>;
     };
     voltMeta: {
       channels: string[];

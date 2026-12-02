@@ -11,8 +11,15 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import type { Response } from 'express';
-import { ChangePasswordInput, LoginInput, RegisterInput } from '@volt/shared';
+import type { Request, Response } from 'express';
+import {
+  ChangePasswordInput,
+  ForgotPasswordInput,
+  LoginInput,
+  RegisterInput,
+  ResetPasswordInput,
+  VerifyEmailInput,
+} from '@volt/shared';
 
 import { AuthService } from './auth.service';
 import { SessionGuard } from './session.guard';
@@ -76,6 +83,42 @@ export class AuthController {
     await this.auth.changePassword(user.id, input);
   }
 
+  // ── F2-05: password reset and email verification ──────────
+
+  @Post('forgot-password')
+  @HttpCode(200)
+  forgotPassword(
+    @Body(new ZodValidationPipe(ForgotPasswordInput)) input: ForgotPasswordInput,
+    @Req() req: Request,
+  ) {
+    return this.auth.forgotPassword(input.email, clientIp(req));
+  }
+
+  @Post('reset-password')
+  @HttpCode(200)
+  resetPassword(
+    @Body(new ZodValidationPipe(ResetPasswordInput)) input: ResetPasswordInput,
+    @Req() req: Request,
+  ) {
+    return this.auth.resetPassword(input, clientIp(req));
+  }
+
+  @Post('verify-email')
+  @HttpCode(204)
+  async verifyEmail(
+    @Body(new ZodValidationPipe(VerifyEmailInput)) input: VerifyEmailInput,
+    @Req() req: Request,
+  ) {
+    await this.auth.verifyEmail(input.token, clientIp(req));
+  }
+
+  @Post('resend-verification')
+  @HttpCode(204)
+  @UseGuards(SessionGuard)
+  async resendVerification(@CurrentUser() user: RequestUser, @Req() req: Request) {
+    await this.auth.resendVerification(user.id, clientIp(req));
+  }
+
   @Delete('devices/:id')
   @HttpCode(204)
   @UseGuards(SessionGuard)
@@ -85,4 +128,9 @@ export class AuthController {
   ) {
     await this.auth.revokeDevice(user.id, id);
   }
+}
+
+/** Client IP as resolved by express (`trust proxy` is set in main.ts). */
+export function clientIp(req: Pick<Request, 'ip' | 'socket'>): string {
+  return req.ip ?? req.socket?.remoteAddress ?? 'unknown';
 }

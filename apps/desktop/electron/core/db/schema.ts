@@ -12,6 +12,7 @@ import {
   blob,
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
 } from 'drizzle-orm/sqlite-core';
@@ -50,6 +51,9 @@ export const workspaces = sqliteTable(
     dirty: integer('dirty', { mode: 'boolean' }).notNull().default(false),
     // Currently selected environment (local-only, never synced).
     activeEnvironmentId: text('active_environment_id'),
+    // F1-02: caller's role from GET /api/workspaces. Local-only and personal
+    // workspaces stay OWNER. VIEWER makes trg_readonly_<table> reject dirty writes.
+    role: text('role').$type<'OWNER' | 'EDITOR' | 'VIEWER'>().notNull().default('OWNER'),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },
@@ -221,6 +225,27 @@ export const conflictLog = sqliteTable(
   }),
 );
 
+// ─────────────────────────────────────────────────────────
+// Per-user variable values (F1-04, local only — never synced)
+// ─────────────────────────────────────────────────────────
+
+// This device's "current value" of an environment/collection variable: every
+// secret value and script writes. Effective value = local ?? shared. Created
+// by VARIABLE_LOCAL_DDL in variable-local.ts; no FK, cleared on workspace delete.
+export const variableLocalValues = sqliteTable(
+  'variable_local_values',
+  {
+    scope: text('scope').$type<'environment' | 'collection'>().notNull(),
+    scopeId: text('scope_id').notNull(),
+    key: text('key').notNull(),
+    value: text('value').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.scope, t.scopeId, t.key] }),
+  }),
+);
+
 // Re-export the schema for use in migrations and queries
 export const schema = {
   appState,
@@ -230,4 +255,5 @@ export const schema = {
   environments,
   historyEntries,
   conflictLog,
+  variableLocalValues,
 };

@@ -6,6 +6,7 @@ import { CollectionTree } from './CollectionTree';
 import { HistoryPane } from './HistoryPane';
 import { useModals } from '@/stores/modals';
 import { useSelection } from '@/stores/selection';
+import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
 
 interface Props {
   workspaceId: string;
@@ -20,10 +21,13 @@ export function Sidebar({ workspaceId }: Props) {
   // Controlled + persisted so the pane survives workspace switches / restarts.
   const sidebarTab = useSelection((s) => s.sidebarTab);
   const setSidebarTab = useSelection((s) => s.setSidebarTab);
+  // F1-02: viewers get no create/import actions.
+  const readOnly = useWorkspaceReadOnly(workspaceId);
 
   return (
     <div className="flex h-full flex-col border-r border-border bg-bg">
       {/* Quick actions */}
+      {!readOnly && (
       <div className="flex gap-1 border-b border-border p-2">
         <Button
           size="sm"
@@ -52,6 +56,7 @@ export function Sidebar({ workspaceId }: Props) {
           <Upload size={13} />
         </Button>
       </div>
+      )}
 
       {/* Tabs */}
       <Tabs
