@@ -1,0 +1,10 @@
+import { connect, text, shot, sleep, deepLink } from './f2-lib';
+(async () => { const { page, browser } = await connect('A'); await page.reload(); await sleep(3500); const th = process.argv[2] ?? 'light';
+  await deepLink('A', 'volt://reset/' + 'C'.repeat(43)); await sleep(800);
+  console.log('dialog:', await page.evaluate(() => [...document.querySelectorAll('[role=dialog]')].pop()?.textContent)); await shot(page, `R2-reset-signedin-${th}`);
+  console.log('focus', await page.evaluate(() => document.activeElement?.textContent));
+  await page.keyboard.press('Escape'); await sleep(600); console.log('after Cancel/Esc: dialogs', await page.locator('[role=dialog]').count(), 'still logged in:', !(await page.locator('input[type=password]').count()));
+  await deepLink('A', 'volt://reset/' + 'C'.repeat(43)); await sleep(800);
+  await page.locator('[role=dialog]').last().getByRole('button', { name: /Sign out|Reset/ }).first().click(); await sleep(2000);
+  console.log('after confirm:', (await text(page)).slice(0, 250).replace(/\n/g, ' | ')); await shot(page, `R2-reset-signedin-after-${th}`);
+  await browser.close(); })();

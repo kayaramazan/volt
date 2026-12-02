@@ -20,6 +20,8 @@ import { showReadOnlyHint } from '@/stores/readonly';
 import { isReadOnlyError } from '@/lib/readonly';
 import { useSelection } from '@/stores/selection';
 import { useDrafts } from '@/stores/drafts';
+import { teamAdminInvalidations } from '@/lib/team-permissions';
+import type { TeamAdminCall, TeamInviteRow, TeamMember } from '@/lib/team-admin-types';
 
 /** Shared onError for mutations: surface the failure instead of swallowing it. */
 const reportError = (title: string) => (err: unknown) => {
@@ -637,6 +639,28 @@ export function useAcceptInvite() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['teams'] });
       qc.invalidateQueries({ queryKey: ['workspaces'] });
+    },
+  });
+}
+
+// F2-01..03: team administration (desktop-only IPC channel `teamAdmin`).
+
+/** Team detail (members). Only enabled while a Members section is expanded; gc'd shortly after. */
+export function useTeamDetail(teamId: string | null) {
+  return useQuery({
+    queryKey: ['team-detail', teamId],
+    queryFn: () => voltApi.teamAdmin({ op: 'detail', teamId: teamId! }) as Promise<{ members: TeamMember[]; invites?: TeamInviteRow[] }>,
+    enabled: !!teamId,
+    gcTime: 30_000,
+  });
+}
+
+export function useTeamAdmin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (call: TeamAdminCall) => voltApi.teamAdmin(call),
+    onSuccess: (_d, call) => {
+      for (const queryKey of teamAdminInvalidations(call)) qc.invalidateQueries({ queryKey });
     },
   });
 }

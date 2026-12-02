@@ -8730,15 +8730,15 @@ export declare const OAuthEnsureTokenContract: {
     }, "strip", z.ZodTypeAny, {
         ok: boolean;
         error?: string | undefined;
+        expiresAt?: number | undefined;
         accessToken?: string | undefined;
         tokenType?: string | undefined;
-        expiresAt?: number | undefined;
     }, {
         ok: boolean;
         error?: string | undefined;
+        expiresAt?: number | undefined;
         accessToken?: string | undefined;
         tokenType?: string | undefined;
-        expiresAt?: number | undefined;
     }>;
 };
 export declare const OAuthGetAuthUrlContract: {
@@ -17161,15 +17161,15 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             ok: boolean;
             error?: string | undefined;
+            expiresAt?: number | undefined;
             accessToken?: string | undefined;
             tokenType?: string | undefined;
-            expiresAt?: number | undefined;
         }, {
             ok: boolean;
             error?: string | undefined;
+            expiresAt?: number | undefined;
             accessToken?: string | undefined;
             tokenType?: string | undefined;
-            expiresAt?: number | undefined;
         }>;
     };
     readonly 'oauth:getAuthUrl': {

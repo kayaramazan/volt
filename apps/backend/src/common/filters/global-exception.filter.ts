@@ -19,6 +19,14 @@ interface ErrorBody {
   };
 }
 
+/** instanceof fails when two zod copies are loaded (e.g. shared's zod vs the
+ *  backend's under vitest), so match on shape too. */
+function isZodError(e: unknown): e is ZodError {
+  if (e instanceof ZodError) return true;
+  const z = e as { name?: unknown; issues?: unknown } | null;
+  return !!z && z.name === 'ZodError' && Array.isArray(z.issues);
+}
+
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(GlobalExceptionFilter.name);
@@ -49,7 +57,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
   private toResponse(
     exception: unknown,
   ): { status: number; body: ErrorBody; extra?: Record<string, unknown> } {
-    if (exception instanceof ZodError) {
+    if (isZodError(exception)) {
       return {
         status: 400,
         body: {

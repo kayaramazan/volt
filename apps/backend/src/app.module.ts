@@ -9,9 +9,12 @@ import { TrpcModule } from './trpc/trpc.module';
 import { AuditModule } from './audit/audit.module';
 import { BillingModule } from './billing/billing.module';
 import { HealthController } from './common/health.controller';
+import { LinkPageController } from './common/link-page.controller';
+import { MailModule } from './mail/mail.module';
 
 @Module({
   imports: [
+    MailModule,
     AuthModule,
     UserModule,
     TeamModule,
@@ -21,6 +24,6 @@ import { HealthController } from './common/health.controller';
     AuditModule,
     BillingModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, LinkPageController],
 })
 export class AppModule {}

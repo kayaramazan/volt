@@ -8,6 +8,7 @@ const MESSAGES: Record<string, string> = {
   INVITE_EXPIRED: 'This invite has expired. Ask a team admin to send a new one.',
   INVITE_ALREADY_ACCEPTED:
     'This invite has already been used. If you are not a member yet, ask a team admin for a new invite.',
+  EMAIL_NOT_VERIFIED: 'Verify your email address to join this team.',
   INVITE_NOT_FOUND: 'Invite code not found. Check the code and try again.',
 };
 

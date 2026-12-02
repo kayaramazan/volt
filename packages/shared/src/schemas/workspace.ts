@@ -30,10 +30,45 @@ export const CreateTeamInput = z.object({
   name: z.string().min(1).max(120),
 });
 
+/** Roles an invite may grant. OWNER is never granted by invite (F2-04b). */
+export const InviteRole = z.enum(['EDITOR', 'VIEWER']);
+export type InviteRole = z.infer<typeof InviteRole>;
+
 export const InviteTeamMemberInput = z.object({
   teamId: uuid,
   email: z.string().email(),
+  role: InviteRole.default('EDITOR'),
 });
+
+/** `sent`: SMTP accepted it. `failed`: SMTP error or timeout, the invite still
+ *  exists. `disabled`: no SMTP on this server, share `link` yourself. */
+export const InviteMailResult = z.enum(['sent', 'failed', 'disabled']);
+export type InviteMailResult = z.infer<typeof InviteMailResult>;
+
+/** POST /teams/:id/invite and POST /teams/:id/invites/:inviteId/resend. */
+export const InviteOutput = z.object({
+  id: uuid,
+  teamId: uuid,
+  email: z.string(),
+  code: z.string(),
+  role: InviteRole,
+  expiresAt: z.string(),
+  createdAt: z.string(),
+  mail: InviteMailResult,
+  mailConfigured: z.boolean(),
+  /** `${PUBLIC_URL}/l#invite/<code>` — HTTPS, clickable in chat and mail. */
+  link: z.string(),
+});
+export type InviteOutput = z.infer<typeof InviteOutput>;
+
+/** GET /teams/invite/:code — read-only, same checks as accept. */
+export const InvitePreviewOutput = z.object({
+  teamName: z.string(),
+  inviterName: z.string(),
+  role: InviteRole,
+  expiresAt: z.string(),
+});
+export type InvitePreviewOutput = z.infer<typeof InvitePreviewOutput>;
 
 export const AcceptInviteInput = z.object({
   code: z.string().min(8).max(64),

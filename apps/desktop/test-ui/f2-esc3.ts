@@ -1,0 +1,12 @@
+import { connect, sleep, shot } from './f2-lib';
+(async () => { const { page, browser } = await connect('A'); await page.reload(); await sleep(3500);
+  const st = () => page.evaluate(() => ({ pe: document.body.style.pointerEvents, dialogs: document.querySelectorAll('[role=dialog]').length, listbox: document.querySelectorAll('[role=listbox]').length, active: (document.activeElement as HTMLElement)?.getAttribute('role') || (document.activeElement as HTMLElement)?.getAttribute('aria-label') }));
+  await page.locator('button[title="New workspace"]').click(); await sleep(600);
+  const tr = page.locator('[role=dialog] [role=combobox]'); await tr.focus(); await tr.press('Enter'); await sleep(500); console.log('kbd open', await st());
+  await page.keyboard.press('Escape'); await sleep(800); console.log('esc1', await st());
+  await page.keyboard.press('Escape'); await sleep(800); console.log('esc2', await st());
+  await page.reload(); await sleep(3500);
+  await page.locator('button[title="New workspace"]').click(); await sleep(600);
+  await page.locator('[role=dialog] [role=combobox]').click(); await sleep(500); console.log('mouse open', await st());
+  await page.mouse.click(5, 5); await sleep(700); console.log('click outside', await st());
+  await browser.close(); })();

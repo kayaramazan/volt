@@ -71,7 +71,7 @@ export class TrpcRouter {
       'team.invite': protectedProcedure
         .input(InviteTeamMemberInput)
         .mutation(({ ctx, input }) =>
-          this.teams.invite(ctx.user.id, input.teamId, input.email),
+          this.teams.invite(ctx.user.id, input.teamId, input.email, input.role),
         ),
       'team.acceptInvite': protectedProcedure
         .input(z.object({ code: z.string() }))

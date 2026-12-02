@@ -181,6 +181,8 @@ export declare const MeOutput: z.ZodObject<{
         lastSeenAt: string;
         current: boolean;
     }>, "many">;
+    emailVerified: z.ZodOptional<z.ZodBoolean>;
+    mailConfigured: z.ZodOptional<z.ZodBoolean>;
 }, "strip", z.ZodTypeAny, {
     email: string;
     name: string;
@@ -198,6 +200,8 @@ export declare const MeOutput: z.ZodObject<{
         lastSeenAt: string;
         current: boolean;
     }[];
+    emailVerified?: boolean | undefined;
+    mailConfigured?: boolean | undefined;
 }, {
     email: string;
     name: string;
@@ -215,5 +219,56 @@ export declare const MeOutput: z.ZodObject<{
         lastSeenAt: string;
         current: boolean;
     }[];
+    emailVerified?: boolean | undefined;
+    mailConfigured?: boolean | undefined;
 }>;
 export type MeOutput = z.infer<typeof MeOutput>;
+/** Raw reset / verification token: 32 random bytes, base64url (43 chars). */
+export declare const AUTH_TOKEN_PATTERN: RegExp;
+export declare const AuthToken: z.ZodString;
+export declare const ForgotPasswordInput: z.ZodObject<{
+    email: z.ZodString;
+}, "strip", z.ZodTypeAny, {
+    email: string;
+}, {
+    email: string;
+}>;
+export type ForgotPasswordInput = z.infer<typeof ForgotPasswordInput>;
+/** Always returned, whether or not the account exists. */
+export declare const ForgotPasswordOutput: z.ZodObject<{
+    mailConfigured: z.ZodBoolean;
+}, "strip", z.ZodTypeAny, {
+    mailConfigured: boolean;
+}, {
+    mailConfigured: boolean;
+}>;
+export type ForgotPasswordOutput = z.infer<typeof ForgotPasswordOutput>;
+export declare const ResetPasswordInput: z.ZodObject<{
+    token: z.ZodString;
+    password: z.ZodString;
+}, "strip", z.ZodTypeAny, {
+    password: string;
+    token: string;
+}, {
+    password: string;
+    token: string;
+}>;
+export type ResetPasswordInput = z.infer<typeof ResetPasswordInput>;
+/** The account's email, so the client can prefill sign-in and drop its own
+ *  session when it belongs to the same user. */
+export declare const ResetPasswordOutput: z.ZodObject<{
+    email: z.ZodString;
+}, "strip", z.ZodTypeAny, {
+    email: string;
+}, {
+    email: string;
+}>;
+export type ResetPasswordOutput = z.infer<typeof ResetPasswordOutput>;
+export declare const VerifyEmailInput: z.ZodObject<{
+    token: z.ZodString;
+}, "strip", z.ZodTypeAny, {
+    token: string;
+}, {
+    token: string;
+}>;
+export type VerifyEmailInput = z.infer<typeof VerifyEmailInput>;

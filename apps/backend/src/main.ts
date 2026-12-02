@@ -7,6 +7,7 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
 import { configureBodyParsers } from './common/body-limit';
+import { publicUrlFromEnv } from './mail/mail.service';
 
 // Prisma BigInt columns (currentRevision, revision, etc.) can't be JSON.stringify'd
 // by default — Express's res.json() throws "Do not know how to serialize a BigInt".
@@ -28,6 +29,10 @@ async function bootstrap() {
   });
   // JSON body limit for chunked sync pushes (express default is 100 kB).
   configureBodyParsers(app);
+  // One reverse-proxy hop in production (nginx/conf.d/volt.conf sets
+  // X-Forwarded-For). Needed so per-IP rate limits see the client, not nginx.
+  // Change the hop count if another proxy (CDN, load balancer) is added.
+  app.set('trust proxy', 1);
 
   app.use(
     helmet({
@@ -38,6 +43,9 @@ async function bootstrap() {
   const corsOrigins = (process.env.CORS_ORIGINS ?? 'http://localhost:5173')
     .split(',')
     .map((s) => s.trim());
+  // The /l link page posts reset / verify forms to its own origin.
+  const publicOrigin = originOf(publicUrlFromEnv(process.env));
+  if (publicOrigin && !corsOrigins.includes(publicOrigin)) corsOrigins.push(publicOrigin);
 
   app.enableCors({
     origin: (origin, callback) => {
@@ -63,12 +71,20 @@ async function bootstrap() {
 
   app.useGlobalFilters(new GlobalExceptionFilter());
 
-  app.setGlobalPrefix('api', { exclude: ['health'] });
+  app.setGlobalPrefix('api', { exclude: ['health', 'l', 'l/app.js', 'l/app.css'] });
 
   const port = Number(process.env.PORT ?? 4000);
   await app.listen(port, '0.0.0.0');
   logger.log(`🚀 Volt backend on :${port}`);
   logger.log(`   CORS origins: ${corsOrigins.join(', ')}`);
+}
+
+function originOf(url: string): string | null {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
 }
 
 function matchesWildcard(pattern: string, value: string): boolean {

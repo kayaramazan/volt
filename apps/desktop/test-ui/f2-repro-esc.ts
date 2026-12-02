@@ -1,0 +1,11 @@
+import { connect, sleep } from './f2-lib';
+(async () => { const { page, browser } = await connect('A');
+  await page.reload(); await sleep(2500);
+  const st = () => page.evaluate(() => ({ pe: document.body.style.pointerEvents, dialogs: document.querySelectorAll('[role=dialog]').length }));
+  await page.locator('button[title="New workspace"]').click(); await sleep(500);
+  await page.locator('[role=dialog] [role=combobox]').click(); await sleep(300);
+  await page.keyboard.press('Escape'); await sleep(800); console.log('after Esc in open Select (NewWorkspace):', await st());
+  await page.reload(); await sleep(2500);
+  await page.locator('button[title="New workspace"]').click(); await sleep(500);
+  await page.keyboard.press('Escape'); await sleep(800); console.log('after Esc plain dialog:', await st());
+  await browser.close(); })();

@@ -37,6 +37,12 @@ export const ERROR_CODES = {
   ACCOUNT_LOCKED: 'ACCOUNT_LOCKED',
   EMAIL_TAKEN: 'EMAIL_TAKEN',
   SESSION_EXPIRED: 'SESSION_EXPIRED',
+  // Generic per-IP / per-user throttle (F2-05). Says nothing about accounts.
+  RATE_LIMITED: 'RATE_LIMITED',
+  // Reset or verification token unknown, used or expired (F2-05).
+  TOKEN_INVALID: 'TOKEN_INVALID',
+  // Sending or accepting an invite needs a verified email when mail is set up.
+  EMAIL_NOT_VERIFIED: 'EMAIL_NOT_VERIFIED',
   // Teams
   NOT_TEAM_MEMBER: 'NOT_TEAM_MEMBER',
   NOT_TEAM_OWNER: 'NOT_TEAM_OWNER',
@@ -73,6 +79,9 @@ export const ERROR_MESSAGES_EN: Record<ErrorCode, string> = {
   ACCOUNT_LOCKED: 'Too many failed attempts. Try again later.',
   EMAIL_TAKEN: 'An account with this email already exists.',
   SESSION_EXPIRED: 'Your session has expired. Please sign in again.',
+  RATE_LIMITED: 'Please wait a moment before trying again.',
+  TOKEN_INVALID: 'This link is invalid or has expired.',
+  EMAIL_NOT_VERIFIED: 'Verify your email address first.',
   NOT_TEAM_MEMBER: 'You are not a member of this team.',
   NOT_TEAM_OWNER: 'Only the team owner can perform this action.',
   CANNOT_REMOVE_LAST_OWNER: 'A team must have at least one owner.',

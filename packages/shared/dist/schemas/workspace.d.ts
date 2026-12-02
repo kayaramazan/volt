@@ -30,16 +30,81 @@ export declare const CreateTeamInput: z.ZodObject<{
 }, {
     name: string;
 }>;
+/** Roles an invite may grant. OWNER is never granted by invite (F2-04b). */
+export declare const InviteRole: z.ZodEnum<["EDITOR", "VIEWER"]>;
+export type InviteRole = z.infer<typeof InviteRole>;
 export declare const InviteTeamMemberInput: z.ZodObject<{
     teamId: z.ZodString;
     email: z.ZodString;
+    role: z.ZodDefault<z.ZodEnum<["EDITOR", "VIEWER"]>>;
 }, "strip", z.ZodTypeAny, {
     email: string;
+    role: "EDITOR" | "VIEWER";
     teamId: string;
 }, {
     email: string;
     teamId: string;
+    role?: "EDITOR" | "VIEWER" | undefined;
 }>;
+/** `sent`: SMTP accepted it. `failed`: SMTP error or timeout, the invite still
+ *  exists. `disabled`: no SMTP on this server, share `link` yourself. */
+export declare const InviteMailResult: z.ZodEnum<["sent", "failed", "disabled"]>;
+export type InviteMailResult = z.infer<typeof InviteMailResult>;
+/** POST /teams/:id/invite and POST /teams/:id/invites/:inviteId/resend. */
+export declare const InviteOutput: z.ZodObject<{
+    id: z.ZodString;
+    teamId: z.ZodString;
+    email: z.ZodString;
+    code: z.ZodString;
+    role: z.ZodEnum<["EDITOR", "VIEWER"]>;
+    expiresAt: z.ZodString;
+    createdAt: z.ZodString;
+    mail: z.ZodEnum<["sent", "failed", "disabled"]>;
+    mailConfigured: z.ZodBoolean;
+    /** `${PUBLIC_URL}/l#invite/<code>` — HTTPS, clickable in chat and mail. */
+    link: z.ZodString;
+}, "strip", z.ZodTypeAny, {
+    email: string;
+    code: string;
+    id: string;
+    role: "EDITOR" | "VIEWER";
+    mailConfigured: boolean;
+    createdAt: string;
+    teamId: string;
+    expiresAt: string;
+    mail: "sent" | "failed" | "disabled";
+    link: string;
+}, {
+    email: string;
+    code: string;
+    id: string;
+    role: "EDITOR" | "VIEWER";
+    mailConfigured: boolean;
+    createdAt: string;
+    teamId: string;
+    expiresAt: string;
+    mail: "sent" | "failed" | "disabled";
+    link: string;
+}>;
+export type InviteOutput = z.infer<typeof InviteOutput>;
+/** GET /teams/invite/:code — read-only, same checks as accept. */
+export declare const InvitePreviewOutput: z.ZodObject<{
+    teamName: z.ZodString;
+    inviterName: z.ZodString;
+    role: z.ZodEnum<["EDITOR", "VIEWER"]>;
+    expiresAt: z.ZodString;
+}, "strip", z.ZodTypeAny, {
+    role: "EDITOR" | "VIEWER";
+    expiresAt: string;
+    teamName: string;
+    inviterName: string;
+}, {
+    role: "EDITOR" | "VIEWER";
+    expiresAt: string;
+    teamName: string;
+    inviterName: string;
+}>;
+export type InvitePreviewOutput = z.infer<typeof InvitePreviewOutput>;
 export declare const AcceptInviteInput: z.ZodObject<{
     code: z.ZodString;
 }, "strip", z.ZodTypeAny, {

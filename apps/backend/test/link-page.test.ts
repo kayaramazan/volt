@@ -1,0 +1,49 @@
+import { describe, it, expect, afterAll, beforeAll } from 'vitest';
+import { Test } from '@nestjs/testing';
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { LinkPageController, LINK_PAGE_CSP } from '../src/common/link-page.controller';
+
+describe('GET /l link page', () => {
+  let app: INestApplication;
+  beforeAll(async () => {
+    const mod = await Test.createTestingModule({ controllers: [LinkPageController] }).compile();
+    app = mod.createNestApplication({ logger: false });
+    await app.init();
+  });
+  afterAll(() => app.close());
+
+  it('serves HTML with a strict CSP and no inline script or style', async () => {
+    const res = await request(app.getHttpServer()).get('/l');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('text/html');
+    expect(res.headers['content-security-policy']).toBe(LINK_PAGE_CSP);
+    expect(LINK_PAGE_CSP).toContain("default-src 'none'");
+    expect(LINK_PAGE_CSP).toContain("script-src 'self'");
+    expect(res.headers['referrer-policy']).toBe('no-referrer');
+    expect(res.text).toMatch(/<script src="\/l\/app.js" defer><\/script>/);
+    expect(res.text).not.toMatch(/<script>[^<]/);
+    expect(res.text).not.toMatch(/<style|style="/);
+    expect(res.text).not.toMatch(/\son[a-z]+="/);
+    expect(Buffer.byteLength(res.text)).toBeLessThan(4096);
+  });
+
+  it('script reads the fragment only, validates it, and never writes HTML', async () => {
+    const res = await request(app.getHttpServer()).get('/l/app.js');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('javascript');
+    expect(res.text).toContain('location.hash');
+    expect(res.text).not.toContain('location.search');
+    expect(res.text).not.toContain('innerHTML');
+    expect(res.text).toContain('[A-Za-z0-9_-]{43}');
+    // POSTs only on explicit user action (submit / click), nothing on load.
+    expect(res.text).toMatch(/addEventListener\("submit"[\s\S]*reset-password/);
+    expect(res.text).toMatch(/addEventListener\("click"[\s\S]*verify-email/);
+  });
+
+  it('serves the stylesheet', async () => {
+    const res = await request(app.getHttpServer()).get('/l/app.css');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('text/css');
+  });
+});

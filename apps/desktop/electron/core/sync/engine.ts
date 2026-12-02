@@ -272,6 +272,7 @@ export function stopSync() {
   pushRetry.clear();
   queuedPulls.clear();
   viewerRejected.clear();
+  accessLostRefreshed.clear();
   setState('offline');
 }
 
@@ -619,6 +620,12 @@ async function pushWorkspaceLocked(workspaceId: string): Promise<void> {
           // F1-02: our stored role is stale. One workspace-list refresh stores
           // the new role; the error itself parks the workspace (no loop).
           if (res.status === 403 && err.serverCode === VIEWER_READ_ONLY_CODE) onViewerRejected(workspaceId);
+          // F2: removed from the team (or team deleted) by someone else. The
+          // server answers 404/403 WORKSPACE_NOT_FOUND; one refresh drops the
+          // workspace or turns it into an offline copy (same as the leave path).
+          if ((res.status === 404 || res.status === 403) && err.serverCode === 'WORKSPACE_NOT_FOUND') {
+            onAccessLost(workspaceId);
+          }
           throw err;
         }
         const result = (await res.json()) as SyncPushOutput;
@@ -682,6 +689,24 @@ const VIEWER_READ_ONLY_CODE = 'TEAM_VIEWER_READ_ONLY';
 // Workspaces whose push got TEAM_VIEWER_READ_ONLY: one refresh each until
 // stopSync. Bounded by the workspace count.
 const viewerRejected = new Set<string>();
+
+// F2: workspaces whose push got WORKSPACE_NOT_FOUND; one refresh each until
+// stopSync (bounded by workspace count, cannot loop).
+const accessLostRefreshed = new Set<string>();
+
+function onAccessLost(workspaceId: string) {
+  if (accessLostRefreshed.has(workspaceId)) return;
+  accessLostRefreshed.add(workspaceId);
+  void refreshRemoteWorkspaces()
+    .then(() => {
+      // Gone or now a local-only copy: clear the error state for it.
+      pushRetry.delete(workspaceId);
+      // Only clear the error when no other workspace still has a push error.
+      if (currentState === 'error' && !outstandingPushError()) settleState('synced');
+      else emitStateChanged();
+    })
+    .catch((err) => console.warn('[sync] workspace refresh after access loss failed:', (err as Error).message));
+}
 
 function viewerWorkspaceIds(): Set<string> {
   return new Set(listWorkspaces().filter((w) => w.role === 'VIEWER').map((w) => w.id));

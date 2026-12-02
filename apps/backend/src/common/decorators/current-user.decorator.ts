@@ -5,6 +5,8 @@ export interface RequestUser {
   id: string;
   email: string;
   name: string;
+  /** Set by SessionGuard (F2-05). */
+  emailVerified?: boolean;
 }
 
 export interface RequestWithUser extends Request {
