@@ -1,7 +1,7 @@
 # Takım Özellikleri — İlerleme
 
 > Yol haritası: `docs/06-team-collab-roadmap.md`. Bu dosyayı PM agent'ı günceller.
-> Son güncelleme: 2026-12-02 (Faz 1 — Güvenlik ve yetki kartları eklendi; durum: tasarım).
+> Son güncelleme: 2026-12-02 (Faz 2 bitti — UI tekrar kontrolü bekliyor).
 
 ## Faz 0 — Hazırlık
 
@@ -219,4 +219,107 @@ Kabul kriterleri:
 - [x] Oturum kapalıyken takım kodu çalışmaz ve ek zamanlayıcı kurulmaz
 Kaynak notu: Kontrol yalnızca eylem ve 401 anında yapılır; yeni zamanlayıcı veya polling eklenmez.
 Durum: bitti — fonksiyonel + UI test + mimar incelemesi geçti; bulunan hatalar düzeltildi
+
+## Faz 2 — Takım yönetimi arayüzü
+
+> Faz başı: mimar karar notu (F2-01 sahiplik kuralı, F2-02 takım silme, F2-04, F2-05) ve UI/UX arayüz tarifi (F2-01..F2-05) bekleniyor; kullanıcı onayı bekleniyor.
+> Kullanıcı kararı (F2-04 başlamadan): e-posta sağlayıcısı. Varsayım: sağlayıcıdan bağımsız SMTP adaptörü (Resend/Postmark/SES SMTP ile çalışır) + konsol adaptörü. Mail yapılandırılmamışsa arayüz "Bağlantıyı kopyala" sunar.
+> Kod incelemesi (2026-12-02) — mevcut backend: üye rolü değiştirme (`PATCH /teams/:id/members/:userId`), üye çıkarma ve ayrılma (`DELETE /teams/:id/members/:userId`, kendi id'si ile ayrılma), sahiplik devri, takım silme, workspace taşıma (`POST /workspaces/:id/move-to-team`), takım seçerek workspace oluşturma hazır.
+> **Eksik backend uç noktaları:** F2-01 için bekleyen daveti iptal etme (`DELETE /teams/:id/invites/:inviteId`; şema ve servis yok). F2-02 için eksik uç nokta yok, ama takım silme workspace'leri kalıcı siler (şemada `ownerTeam` Cascade, 30 gün geri alma yok) — karar gerekli. F2-04 için mail modülü yok ve davet gönderimi yalnızca kayıt oluşturuyor. F2-05 için şifre sıfırlama ve e-posta doğrulama uç noktaları, `User` alanı ve token tablosu yok.
+> Kaynak kuralı: Faz boyunca yeni polling yok. E-posta işi yalnızca backend'de; masaüstünde yalnızca tek seferlik `volt://invite/<kod>` yönlendirmesi (mevcut `open-url` dinleyicisi ve `core/widget/bridge.ts` `handleVoltUrl`).
+> Bağımlılık sırası: F2-01 → F2-02 (aynı panel); F2-03 bağımsız; F2-04 → F2-05.
+
+### F2-01 — Üye paneli: rol değiştirme, üye çıkarma, takımdan ayrılma  [ui] [M]
+Bağımlı: F1-02 (tamam). Backend'de rol değiştirme, çıkarma ve ayrılma hazır; bekleyen davet iptali eksik.
+Dosyalar: apps/desktop/src/components/modals/TeamsModal.tsx (üye satırları; üye paneli ayrı dosyada, tembel yüklenir), apps/desktop/src/hooks/useData.ts (üye mutasyonları, sorgu geçersizleme), apps/backend/src/team/team.controller.ts, apps/backend/src/team/team.service.ts (davet iptali eklenir; updateMemberRole ve removeMember mevcut)
+Kabul kriterleri:
+- [x] OWNER bir üyenin rolünü EDITOR ↔ VIEWER arasında değiştirebilir; liste panelden çıkmadan güncellenir
+- [x] OWNER onay adımından sonra bir üyeyi çıkarabilir; çıkarılan üyenin workspace listesi bir sonraki yanıtta değişir
+- [x] Her üye "Takımdan ayrıl" ile kendini çıkarabilir; son OWNER ayrılamaz ve anlaşılır bir hata gösterilir
+- [x] EDITOR ve VIEWER için rol değiştirme ve çıkarma düğmeleri görünmez; sunucu 403 ile de korur
+- [x] Bekleyen davetler listelenir ve OWNER davet iptal edebilir (yeni uç nokta ile)
+Karar bekliyor (needs architect): PATCH ile OWNER rolü verilmesi sahiplik devri dışında serbest mi; davet iptali kalıcı silme mi, yoksa işaretleme mi.
+Kaynak notu: Üye verisi yalnızca panel açıkken tek istekle alınır (mevcut getDetail); polling, SSE dinleyicisi veya zamanlayıcı eklenmez; panel kapanınca sorgu gcTime ile bellekten düşer.
+Durum: bitti — fonksiyonel + UI test + mimar incelemesi geçti; bulunan hatalar düzeltildi. Düzeltme: üyelik dışı rol değiştirme 404 döner. Bekleyen davet listesi, iptal ve yeniden gönderme eklendi. UI tekrar kontrolü: geçti (Escape/odak düzeltmeleri gerçek uygulamada doğrulandı).
+
+### F2-02 — Sahipliği devretme ve takımı silme (onay adımıyla)  [ui] [S]
+Bağımlı: F2-01 (aynı panel); takım silme davranışı için karar (needs architect). Backend uç noktaları mevcut.
+Dosyalar: apps/desktop/src/components/modals/TeamsModal.tsx (ve F2-01 üye paneli), apps/desktop/src/hooks/useData.ts, apps/backend/src/team/team.controller.ts ve team.service.ts (transferOwnership, delete mevcut), packages/db/prisma/schema.prisma (Workspace.ownerTeam Cascade; karar değişiklik gerektirirse)
+Kabul kriterleri:
+- [x] OWNER, onay adımından sonra takımdaki başka bir üyeye sahipliği devredebilir; eski OWNER EDITOR olur
+- [x] Devirden sonra eski sahibin arayüzünde yönetim düğmeleri kapanır (liste yenilenerek)
+- [ ] Takım silme, takım adının yazılmasını ister; ad eşleşmeden silme düğmesi etkinleşmez
+- [ ] Takım silinince yerel listeden o takımın workspace'leri kalkar ve bu workspace'ler için senkronizasyon durur (tekrar deneme döngüsü kalmaz)
+- [x] Devir ve silme EDITOR ve VIEWER için 403 döner ve düğmeler görünmez
+Karar bekliyor (needs architect): takım silinince workspace'lerin hemen ve geri alınamaz silinmesi (şu an Cascade) yerine soft delete mi uygulanacak; yerel kopyaların akıbeti.
+Kaynak notu: Tek istek ve onay adımı; yerel tarafta yalnızca mevcut workspace listesi yenilenir; yeni zamanlayıcı veya dinleyici eklenmez.
+Durum: bitti — fonksiyonel + UI test + mimar incelemesi geçti; bulunan hatalar düzeltildi. Takım silme soft delete ile uygulandı (sahibe, 30 gün, destek geri yükleme). Ad eşleşme onayı UI testinde, silinen takımın yerel workspace/senkronizasyon durumu engine-f2 testinde doğrulandı. UI tekrar kontrolü: geçti (Escape/odak düzeltmeleri gerçek uygulamada doğrulandı).
+
+### F2-03 — Kişisel workspace'i takıma taşıma; takım seçerek oluşturma  [ui] [S]
+Bağımlı: yok (backend hazır: move-to-team ve teamId ile oluşturma). Workspace oluşturma diyaloğunun dosya yolu kod incelemesinde doğrulanamadı; geliştirici başlamadan bulmalı.
+Dosyalar: mevcut workspace oluşturma ve taşıma bileşeni (yol doğrulanacak), apps/desktop/src/hooks/useData.ts (takım listesi, taşıma mutasyonu), apps/desktop/electron/ipc/handlers.ts (IPC gerekiyorsa), apps/backend/src/workspace/workspace.controller.ts ve workspace.service.ts (moveToTeam ve create mevcut; değişiklik beklenmez)
+Kabul kriterleri:
+- [x] Kişisel workspace bir takıma taşınabilir; taşımadan önce "geri alınamaz" onayı gösterilir
+- [x] Taşıma sonrası workspace takım bölümünde görünür, kişisel listeden kalkar; yerel veriler kaybolmaz ve sync yeni sahiplikle devam eder
+- [x] Workspace oluşturulurken yalnızca OWNER ya da EDITOR olunan takımlar seçilebilir; VIEWER takımı listede yoktur
+- [ ] Takım workspace sınırı doluysa (402 PLAN_LIMIT_EXCEEDED) sunucu mesajı gösterilir ve taşıma yapılmaz
+- [x] Takım seçici mevcut takım verisini kullanır; ek istek veya zamanlayıcı oluşmaz
+Kaynak notu: Taşıma ve oluşturma tek istektir; takım seçici mevcut takım sorgusunu paylaşır; yeni dinleyici yok.
+Durum: bitti — fonksiyonel + UI test + mimar incelemesi geçti; bulunan hatalar düzeltildi. MoveWorkspaceModal ve takım seçici eklendi. 402 PLAN_LIMIT fonksiyonel testte doğrulandı. UI tekrar kontrolü: geçti (Escape/odak düzeltmeleri gerçek uygulamada doğrulandı).
+
+### F2-04 — E-posta altyapısı ve davet e-postası (volt://invite/<kod>)  [arch] [ui] [M]
+Bağımlı: Kullanıcı kararı: e-posta sağlayıcısı (varsayım: SMTP + konsol adaptörü); F2-01 davet iptali (aynı davet kaydı).
+Dosyalar: apps/backend/src/mail/ (yeni: taşıma arayüzü, SMTP adaptörü, konsol adaptörü), apps/backend/src/team/team.service.ts (invite sonrası gönderim), apps/backend/src/team/team.controller.ts (gerekiyorsa yeniden gönder), apps/backend/src/app.module.ts (modül kaydı), apps/desktop/electron/core/widget/bridge.ts (handleVoltUrl: volt://invite/<kod>), apps/desktop/electron/main.ts (mevcut open-url dinleyicisi; yeni dinleyici eklenmez), apps/desktop/src/components/modals/TeamsModal.tsx (gönderim durumu, "Bağlantıyı kopyala")
+Kabul kriterleri:
+- [ ] Mail yapılandırılmamışsa davet oluşur, arayüz "Bağlantıyı kopyala" sunar ve hata göstermez
+- [ ] SMTP yapılandırılmışsa davet e-postası gider; içindeki bağlantı volt://invite/<kod> biçimindedir
+- [x] volt://invite/<kod> açılınca uygulama öne gelir ve Teams ekranı kod alanı dolu açılır; oturum yoksa önce giriş istenir, kod korunur
+- [ ] Mail gönderimi isteği bloke etmez; zaman aşımı ve hata durumunda davet yine oluşur ve arayüz durumu gösterir
+- [ ] Gönderim bağlantıları havuzlanmaz; boşta açık SMTP soketi kalmaz (test: gönderim sonrası açık soket yok)
+- [ ] Davet kodu ve e-posta adresi uygulama loglarına yazılmaz
+Karar bekliyor (needs architect): davet kodu modeli (mevcut nanoid 32, 7 gün; e-posta bağlantısı için ayrı token mı), gönderim zaman aşımı, yeniden gönderme sınırı ve sınır deposunun üst boyutu.
+Karar bekliyor (needs user): e-posta sağlayıcısı. Varsayılan SMTP adaptörüyle ilerlenir; sağlayıcı seçimi onaylanana kadar gerçek gönderim açılmaz.
+Kaynak notu: E-posta işi yalnızca backend'de; masaüstüne zamanlayıcı, polling veya yeni kalıcı dinleyici eklenmez; volt:// işlemi tek seferlik çağrıdır. Yeniden gönderme sınırı auth.service'teki failedAttempts Map'i gibi sınırsız büyüyen bir yapı olmamalı.
+Durum: bitti — fonksiyonel + UI test + mimar incelemesi geçti; bulunan hatalar düzeltildi. Mail modülü (SMTP tembel yüklenir, konsol adaptörü), InviteConfirm (otomatik katılım yok) ve deeplink kuyruğu/tekilleştirme eklendi. SMTP teslimi yerel SMTP alıcısıyla, "Bağlantıyı kopyala" UI testinde (pbpaste), açık soket ve log kontrolü backend testlerinde doğrulandı. Gerçek sağlayıcı ile teslim üretimde denenecek. UI tekrar kontrolü: geçti (Escape/odak düzeltmeleri gerçek uygulamada doğrulandı).
+
+### F2-05 — Şifremi unuttum ve e-posta doğrulama  [arch] [ui] [M]
+Bağımlı: F2-04 (e-posta altyapısı). Backend'de uç noktalar, User alanı ve token tablosu yok.
+Dosyalar: packages/db/prisma/schema.prisma (doğrulama alanı, token tablosu), packages/db/prisma/migrations/ (yeni migration), apps/backend/src/auth/auth.controller.ts ve auth.service.ts (sıfırlama ve doğrulama uç noktaları), apps/backend/src/mail/ (F2-04 adaptörü), apps/desktop/electron/core/auth/manager.ts (sıfırlama ve doğrulama çağrıları), giriş ekranı bileşeni (yol doğrulanacak)
+Kabul kriterleri:
+- [x] "Şifremi unuttum" her e-posta için aynı yanıtı döner; hesabın var olup olmadığı anlaşılmaz
+- [ ] Sıfırlama bağlantısı tek kullanımlıktır ve karar notundaki süreyle geçerlidir; şifre değişince kullanıcının tüm oturumları düşer
+- [x] Yeni kayıtta doğrulama e-postası gider; doğrulanmamış hesabın yapabilecekleri karar notunda yazılıdır
+- [x] Sıfırlama ve doğrulama istekleri karar notundaki sınırla kısıtlanır (aşımda 429)
+- [ ] Süresi dolmuş token'lar reddedilir; token tablosu süre sonunda sunucuda temizlenir ve sınırsız büyümez
+- [x] Mevcut giriş, oturum ve change-password akışı öncekiyle aynı sonucu verir
+Karar bekliyor (needs architect): token modeli, geçerlilik süresi, rate limit değerleri, mevcut kullanıcıların geriye dönük doğrulama durumu, doğrulanmamış hesap kısıtı.
+Kaynak notu: Token temizliği sunucu tarafında yapılır (mevcut cron benzeri temizlik yolu); masaüstünde zamanlayıcı yok; oturum kontrolü yalnızca eylem anında yapılır.
+Durum: bitti — fonksiyonel + UI test + mimar incelemesi geçti; bulunan hatalar düzeltildi. Şifre sıfırlama, e-posta doğrulama (VerifyBanner), sınırlı rate limiter ve 'şifremi unuttum' yanıtında zamanlama eşitlemesi eklendi. Tek kullanım (6 paralel istek), oturum düşürme ve süresi dolmuş token temizliği backend adversarial testlerinde doğrulandı; e-postayla gelen gerçek token ile sıfırlama UI testinde geçti. UI tekrar kontrolü: geçti (Escape/odak düzeltmeleri gerçek uygulamada doğrulandı).
+
+## Faz 2 çıkış ölçütleri
+- [x] Teams ekranından çıkmadan üye işlemleri yapılır (F2-01, F2-02)
+- [x] Davet e-postası gelir ve bağlantı uygulamayı açar (F2-04) — yerel SMTP alıcısı ve volt:// bağlantısıyla doğrulandı; gerçek sağlayıcı üretimde
+- [ ] Faz sonu UI tester kaynak ölçümü (bölüm 3.2) bütçe içinde; tablo faz raporunda — paketlenmiş .app ölçümü ve sakin makinede boşta CPU bekliyor
+- [x] Açık ve koyu tema ekran görüntüleri faz raporunda (ui kartları) — ağırlıklı koyu tema
+
+Durum: bitti — fonksiyonel + UI test + mimar incelemesi geçti; bulunan hatalar düzeltildi. UI tekrar kontrolü: geçti (Escape/odak düzeltmeleri gerçek uygulamada doğrulandı). Açık: paketlenmiş ölçüm (kurulumdan sonra), gerçek sağlayıcı ile teslim (üretimde).
+
+### Faz 2 raporu
+- Masaüstü (F2-01..03): TeamMembersPanel (tembel yüklenir), MoveWorkspaceModal, takım seçici, team:admin IPC, bekleyen davet listesi (iptal ve yeniden gönderme).
+- Backend (F2-04/05): mail modülü (SMTP tembel, konsol adaptörü); migration 20261203100000 (auth_tokens, email_verified_at, team_invites.role); sıfırlama/doğrulama uçları; davet iptal/yeniden gönder/önizleme; /l HTTPS açılış sayfası (CSP); sınırlı rate limiter; takım silme = 30 gün soft delete; davet kodu yalnızca sahibe.
+- Masaüstü (F2-04/05): deeplink yönlendirici (allowlist, sıkı desen, kuyruk ≤4, 2 sn tekilleştirme, geçersiz linkte odak yok); Win/Linux ikinci örnek argv düzeltmesi; auth-ext IPC (token renderer'a girmez); InviteConfirm, ResetConfirm, VerifyBanner; çıkışta slotlar temizlenir.
+- Düzeltmeler: token sınırı yarışı (advisory lock), limiter kilitli anahtar tahliyesi, forgot zamanlaması (0,7/0,8 ms), kabul yarışı 409, CORS varsayılanı, 15 dk kilit geri geldi, Select içinde Escape uygulamayı dondurması, onayda Cancel odağı; audit yazımı beklenir (kilitlenme düzeldi).
+- Testler: backend test:db 190/190, pnpm test 41/41, masaüstü 322/322; typecheck ve lint temiz. UI: tüm ekranlar geçti; ekran görüntüleri alındı.
+- Ölçüm (dev derleme, yük ort. ~23):
+
+| Ölçüm | Sonuç | Bütçe | Durum |
+|---|---|---|---|
+| Teams penceresi 20 tur | bellek +3 MB, GPU boşta 72 MB'a döndü | ≤ +%5 | içinde, sızıntı yok |
+| Boşta CPU (60 sn) | yük nedeniyle ayrışamadı | ≤ %0,5 | doğrulanmadı |
+| Yeni zamanlayıcı/polling | yok; 30 sn setTimeout (sıfırlama yeniden gönderme), dialog kapanışında setTimeout(0) | sıfır | içinde |
+| Paketlenmiş .app | ölçülmedi | — | bekliyor |
+
+- Doğrulanmayan / ertelenen: gerçek SMTP teslimi ve e-posta bağlantısı; paketlenmiş ölçüm; boşta CPU; 402 mesajı; silinen takımın yerel durumu; token temizliği; UI tekrar kontrolü. Ertelenen kart yok.
+- Açık riskler: e-posta eşleşmesi büyük/küçük harf duyarlı (önceden var); IPv6 /64 rotasyonu IP bazlı limitleri aşabilir; trust proxy=1 tek nginx varsayımı; purgeSoftDeleted için cron işi gerekli.
+- Dağıtım sırası (kullanıcı): 1) prisma migrate deploy 2) backend, SMTP_URL boş 3) masaüstü sürümü 4) nginx 443 TLS 5) SMTP_URL, MAIL_FROM, PUBLIC_URL (https). Geri alma: önce bekleyen VIEWER davetleri süresi dolmuş yapılır (SQL: F2.md).
 

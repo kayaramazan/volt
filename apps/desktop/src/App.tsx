@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 
 import { TopBar } from '@/components/layout/TopBar';
 import { Toaster } from '@/components/layout/Toaster';
@@ -6,6 +6,7 @@ import { Workspace } from '@/pages/Workspace';
 import { AuthScreen } from '@/pages/AuthScreen';
 import { WelcomePage } from '@/pages/WelcomePage';
 import { useAuthStatus, useWorkspaces } from '@/hooks/useData';
+import { voltApi } from '@/lib/volt-api';
 import { useSelection } from '@/stores/selection';
 import { useModals } from '@/stores/modals';
 import { useDrafts } from '@/stores/drafts';
@@ -14,8 +15,15 @@ import { useSyncEvents } from '@/hooks/useSyncEvents';
 import { useMenuEvents } from '@/hooks/useMenuEvents';
 import { useWidgetBridge } from '@/hooks/useWidgetBridge';
 import { useMcpChainBridge } from '@/hooks/useMcpChainBridge';
+import { useDeepLinkEvents } from '@/hooks/useDeepLinks';
+import { useDeepLinks } from '@/stores/deeplink';
+import { VerifyBanner } from '@/components/layout/VerifyBanner';
+
+const InviteConfirm = lazy(() => import('@/components/modals/InviteConfirm'));
+const ResetConfirm = lazy(() => import('@/components/modals/ResetConfirm'));
 
 // Modals
+import { MoveWorkspaceModal } from '@/components/modals/MoveWorkspaceModal';
 import { NewWorkspaceModal } from '@/components/modals/NewWorkspaceModal';
 import { NewRequestModal } from '@/components/modals/NewRequestModal';
 import { NewCollectionModal } from '@/components/modals/NewCollectionModal';
@@ -85,6 +93,9 @@ export function App() {
   useMenuEvents();
   useMcpChainBridge();
   useWidgetBridge();
+  useDeepLinkEvents();
+  const pendingInvite = useDeepLinks((d) => d.invite);
+  const pendingReset = useDeepLinks((d) => d.reset);
 
   // Global keyboard shortcuts
   useHotkey('mod+k', () => openModal({ kind: 'command-palette' }));
@@ -125,9 +136,11 @@ export function App() {
   // fresh / sign in / skip) we set ONBOARDED_KEY and never show it again.
   const hasAnyWorkspace =
     (workspaces?.personal.length ?? 0) + (workspaces?.team.length ?? 0) > 0;
-  const showWelcome = !authStatus?.loggedIn && !onboarded && !hasAnyWorkspace;
+  const showWelcome =
+    !authStatus?.loggedIn && !onboarded && !hasAnyWorkspace && !pendingInvite && !pendingReset;
   if (showWelcome) {
     return (
+      <>
       <WelcomePage
         onImport={() => {
           // Mark onboarded immediately — the auth gate would otherwise jump
@@ -158,25 +171,36 @@ export function App() {
           selectRequest(requestId);
         }}
       />
+      <Toaster />
+      </>
     );
   }
 
   // First-run gate: prompt for sign in or offline mode
-  const showAuthGate = !authStatus?.loggedIn && !offlineSkip;
+  // A pending reset link or invite also opens the gate (even in offline mode).
+  const showAuthGate = !authStatus?.loggedIn && (!offlineSkip || pendingReset || pendingInvite);
   if (showAuthGate) {
     return (
+      <>
       <AuthScreen
         onSkip={() => {
           localStorage.setItem(OFFLINE_SKIP_KEY, 'true');
           setOfflineSkip(true);
+          // Skipping also drops a held invite/reset link so the gate can close.
+          void voltApi.authExt({ op: 'inviteDismiss' });
+          void voltApi.authExt({ op: 'resetDismiss' });
+          useDeepLinks.setState({ invite: false, reset: false });
         }}
       />
+      <Toaster />
+      </>
     );
   }
 
   return (
     <div className="flex h-full flex-col">
       <TopBar />
+      <VerifyBanner loggedIn={!!authStatus?.loggedIn} email={authStatus?.email} />
       <main className="flex-1 overflow-hidden">
         {workspaceId ? (
           <Workspace workspaceId={workspaceId} />
@@ -189,6 +213,7 @@ export function App() {
 
       {/* Modal stack — only one renders at a time but kept declared for animation */}
       <NewWorkspaceModal />
+      <MoveWorkspaceModal />
       <NewRequestModal />
       <NewCollectionModal />
       <ImportModal />
@@ -210,6 +235,16 @@ export function App() {
       <PluginsModal />
       <McpModal />
       <ConflictsModal />
+      {authStatus?.loggedIn && pendingInvite && (
+        <Suspense fallback={null}>
+          <InviteConfirm />
+        </Suspense>
+      )}
+      {authStatus?.loggedIn && pendingReset && (
+        <Suspense fallback={null}>
+          <ResetConfirm />
+        </Suspense>
+      )}
       <Toaster />
     </div>
   );

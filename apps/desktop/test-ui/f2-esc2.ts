@@ -1,0 +1,11 @@
+import { connect, sleep, shot } from './f2-lib';
+(async () => { const { page, browser } = await connect('A'); await page.reload(); await sleep(3500);
+  const st = () => page.evaluate(() => ({ pe: document.body.style.pointerEvents, dialogs: document.querySelectorAll('[role=dialog]').length, popper: document.querySelectorAll('[role=listbox]').length, active: (document.activeElement as HTMLElement)?.getAttribute('aria-label') || document.activeElement?.textContent?.slice(0, 20) }));
+  await page.locator('button[title="New workspace"]').click(); await sleep(600);
+  console.log('plain open', await st()); await page.keyboard.press('Escape'); await sleep(700); console.log('plain esc', await st());
+  await page.locator('button[title="New workspace"]').click(); await sleep(600);
+  await page.locator('[role=dialog] [role=combobox]').click(); await sleep(400); console.log('select open', await st());
+  await page.keyboard.press('Escape'); await sleep(700); console.log('esc1', await st());
+  await page.keyboard.press('Escape'); await sleep(900); console.log('esc2', await st());
+  await page.keyboard.press('Escape'); await sleep(900); console.log('esc3', await st());
+  await browser.close(); })();

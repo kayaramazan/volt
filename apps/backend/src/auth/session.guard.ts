@@ -32,6 +32,7 @@ export class SessionGuard implements CanActivate {
       id: user.id,
       email: user.email,
       name: user.name,
+      emailVerified: user.emailVerifiedAt != null,
     };
 
     // Bump device lastSeen — best-effort, no await

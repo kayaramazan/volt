@@ -12,6 +12,7 @@ import { SyncController } from '../src/sync/sync.controller';
 import { WorkspaceService } from '../src/workspace/workspace.service';
 import { WorkspaceController } from '../src/workspace/workspace.controller';
 import { TeamService } from '../src/team/team.service';
+import { MailService } from '../src/mail/mail.service';
 import { AppError } from '../src/common/app.error';
 import type { RequestUser } from '../src/common/decorators/current-user.decorator';
 import { dbTestsEnabled } from './db-guard';
@@ -43,7 +44,7 @@ describe.skipIf(!dbTestsEnabled())('F1 roles, invites, secrets', () => {
   // metadata, so Nest's DI can't wire these.
   const streams = new SyncStreamService();
   const sync = new SyncService(streams);
-  const teams = new TeamService();
+  const teams = new TeamService(MailService.disabled());
   const workspaces = new WorkspaceService(teams);
   const syncCtl = new SyncController(sync, streams, workspaces);
   const wsCtl = new WorkspaceController(workspaces);

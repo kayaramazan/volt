@@ -1,0 +1,13 @@
+import { connect, text, shot, sleep, openSettings } from './f2-lib';
+(async () => { const { page, browser } = await connect('A'); await page.reload(); await sleep(2500); const th = process.argv[2] ?? 'light';
+  await page.locator('button[title="New workspace"]').click(); await sleep(500);
+  const d = page.locator('[role=dialog]').last();
+  await d.locator('input').first().fill('Personal One'); await sleep(200);
+  await d.locator('[role=combobox]').click(); await sleep(300); await shot(page, `A-newws-select-${th}`); await page.getByRole('option', { name: 'Personal (only me)' }).click(); await sleep(200);
+  console.log('dialog still open', await page.locator('[role=dialog]').count());
+  await d.getByRole('button', { name: 'Create' }).click(); await sleep(2000);
+  console.log((await text(page)).slice(0, 60));
+  await openSettings(page); const t = await text(page); console.log(t.slice(t.indexOf('Rename') - 200, t.indexOf('Rename') + 300)); await shot(page, `A-settings-ws-${th}`);
+  await page.getByRole('button', { name: /Move to team/ }).click(); await sleep(600);
+  console.log(await page.evaluate(() => [...document.querySelectorAll('[role=dialog]')].pop()?.textContent)); await shot(page, `A-move-dialog-${th}`);
+  await browser.close(); })();

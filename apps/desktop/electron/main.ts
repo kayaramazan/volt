@@ -19,7 +19,9 @@ import { bootMockServer } from './core/mock/server';
 import { startMcpServer, stopMcpServer } from './core/mcp/server';
 import { loadAllPlugins } from './core/plugins/runtime';
 import { startSync, stopSync } from './core/sync/engine';
-import { handleVoltUrl, initWidgetBridge } from './core/widget/bridge';
+import { initWidgetBridge, whenRendererReady } from './core/widget/bridge';
+import { deepLinks } from './core/deeplink-main';
+import { voltUrlsFromArgv } from './core/deeplink';
 
 const isDev = !app.isPackaged;
 const VITE_DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL;
@@ -43,25 +45,25 @@ if (!gotTheLock) {
 
 let mainWindow: BrowserWindow | null = null;
 
-// volt:// deep links (desktop widget). macOS delivers them via open-url, which
-// can fire before the app is ready (when the link launched Volt), so queue
-// them until the widget bridge is up.
-let widgetBridgeReady = false;
-const pendingUrls: string[] = [];
+// volt:// deep links (widget run/open, invite, reset, verify). macOS delivers
+// them via open-url, which can fire before the app is ready (when the link
+// launched Volt); Windows/Linux pass them in argv (first launch and
+// second-instance). The router queues up to 4 until the renderer is ready.
 app.on('open-url', (event, url) => {
   event.preventDefault();
-  if (widgetBridgeReady) handleVoltUrl(url);
-  else pendingUrls.push(url);
+  deepLinks.handle(url);
 });
+for (const url of voltUrlsFromArgv(process.argv)) deepLinks.handle(url);
 if (app.isPackaged && !app.isDefaultProtocolClient('volt')) {
   app.setAsDefaultProtocolClient('volt');
 }
 
-app.on('second-instance', () => {
+app.on('second-instance', (_event, argv) => {
   if (mainWindow) {
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
   }
+  for (const url of voltUrlsFromArgv(argv)) deepLinks.handle(url);
 });
 
 // Dev builds run the stock Electron binary, so the dock/taskbar shows the
@@ -130,10 +132,10 @@ app.whenReady().then(async () => {
 
   void initWidgetBridge({
     getWindow: () => mainWindow ?? createMainWindow(),
-  }).then(() => {
-    widgetBridgeReady = true;
-    for (const url of pendingUrls.splice(0)) handleVoltUrl(url);
-  });
+  }).catch((e) => console.warn('[widget] bridge init failed:', (e as Error).message));
+  // Independent of the widget bridge: links are processed once the renderer
+  // has announced itself (widget:ready), even if the bridge failed to start.
+  void whenRendererReady().then(() => deepLinks.setReady());
 
   // Sync starts 2s after window so UI is responsive first.
   setTimeout(() => {

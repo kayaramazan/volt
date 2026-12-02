@@ -19,6 +19,7 @@ export const lucia = new Lucia(adapter, {
     email: attrs.email,
     name: attrs.name,
     active: attrs.active,
+    emailVerifiedAt: attrs.emailVerifiedAt,
   }),
   getSessionAttributes: (attrs) => ({
     deviceId: attrs.deviceId,
@@ -32,6 +33,7 @@ declare module 'lucia' {
       email: string;
       name: string;
       active: boolean;
+      emailVerifiedAt: Date | null;
     };
     DatabaseSessionAttributes: {
       deviceId: string | null;

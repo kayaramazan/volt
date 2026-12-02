@@ -11,6 +11,7 @@ import { SyncController } from '../src/sync/sync.controller';
 import { WorkspaceService } from '../src/workspace/workspace.service';
 import { WorkspaceController } from '../src/workspace/workspace.controller';
 import { TeamService } from '../src/team/team.service';
+import { MailService } from '../src/mail/mail.service';
 import { TeamController } from '../src/team/team.controller';
 import { AuditController } from '../src/audit/audit.controller';
 import { AuditService } from '../src/audit/audit.service';
@@ -39,7 +40,7 @@ async function errOf(p: Promise<unknown> | (() => Promise<unknown>)): Promise<{ 
 describe.skipIf(!dbTestsEnabled())('F1 backend hole hunt', () => {
   const streams = new SyncStreamService();
   const sync = new SyncService(streams);
-  const teams = new TeamService();
+  const teams = new TeamService(MailService.disabled());
   const workspaces = new WorkspaceService(teams);
   const syncCtl = new SyncController(sync, streams, workspaces);
   const wsCtl = new WorkspaceController(workspaces);

@@ -57,8 +57,11 @@ import {
   dismissConflict,
   getConflictById,
 } from '../core/db/queries';
+import { AuthExtInput, runAuthExt } from '../core/auth-ext';
+import { deepLinks, publicFetch } from '../core/deeplink-main';
+import { TeamAdminInput, buildTeamAdminRequest } from '../core/team-admin';
 import { getDbPath } from '../core/db/connection';
-import { authedFetch, currentUser, login as authLogin, logout as authLogout, register as authRegister } from '../core/auth/manager';
+import { authedFetch, currentUser, expireSession, login as authLogin, logout as authLogout, register as authRegister } from '../core/auth/manager';
 import { executeRequest, cancelRequest, isTempResponsePath, type EngineOutput } from '../core/http/engine';
 import { bodyCache } from '../core/http/body-cache';
 import { bodyText, resolveBody, toPayload } from '../core/http/body-view';
@@ -163,6 +166,41 @@ function registerReadOnlyHandlers() {
     const { workspaceId } = z.object({ workspaceId: z.string().uuid() }).parse(rawInput ?? {});
     console.log('[ipc] <- sync:discardLocal');
     return discardWorkspaceChanges(workspaceId);
+  });
+
+  // F2-04/05: forgot/reset password, verification, deep-link invite. Results
+  // are plain objects; the reset token and invite code stay in main.
+  ipcMain.handle('auth:ext', async (_event, rawInput) => {
+    const input = AuthExtInput.parse(rawInput ?? {});
+    console.log(`[ipc] <- auth:ext ${input.op}`);
+    return runAuthExt(input, {
+      router: deepLinks,
+      publicFetch,
+      authedFetch,
+      currentUser,
+      expireSession,
+      refreshWorkspaces: () => refreshRemoteWorkspaces(),
+    });
+  });
+
+  // F2-01..03: member admin, ownership, team delete, move workspace. One
+  // request per call; the workspace list is re-read once when ownership or
+  // membership changed (stops sync for workspaces that disappeared).
+  ipcMain.handle('team:admin', async (_event, rawInput) => {
+    const input = TeamAdminInput.parse(rawInput ?? {});
+    console.log(`[ipc] <- team:admin ${input.op}`);
+    const user = currentUser();
+    if (!user) throw new Error('Sign in to manage teams.');
+    const req = buildTeamAdminRequest(input, user.id);
+    const result = await teamApi(req.method, req.path, req.body).catch((e: Error & { code?: string }) => {
+      throw e.code ? new Error(`VOLT_ERR:${e.code}|${e.message}`) : e;
+    });
+    if (req.refreshWorkspaces) {
+      await refreshRemoteWorkspaces().catch((e) =>
+        console.warn('[sync] refresh after team admin failed:', (e as Error).message),
+      );
+    }
+    return result;
   });
 }
 
@@ -772,6 +810,7 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
     case 'auth:logout': {
       bodyCache.clear();
       stopSync();
+      deepLinks.onLogout();
       await authLogout();
       return { ok: true as const };
     }

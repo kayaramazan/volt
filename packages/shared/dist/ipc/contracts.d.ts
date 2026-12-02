@@ -1712,18 +1712,18 @@ export declare const WorkspaceListContract: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string;
-            createdAt: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }, {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
-            createdAt: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }>, "many">;
         team: z.ZodArray<z.ZodObject<{
@@ -1737,56 +1737,56 @@ export declare const WorkspaceListContract: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string;
-            createdAt: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }, {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
-            createdAt: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }>, "many">;
     }, "strip", z.ZodTypeAny, {
         personal: {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string;
-            createdAt: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }[];
         team: {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string;
-            createdAt: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }[];
     }, {
         personal: {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
-            createdAt: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }[];
         team: {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
-            createdAt: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }[];
     }>;
@@ -1813,18 +1813,18 @@ export declare const WorkspaceCreateContract: {
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
+        createdAt: string;
         ownerUserId: string | null;
         ownerTeamId: string | null;
         currentRevision: string;
-        createdAt: string;
         role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
     }, {
         name: string;
         id: string;
+        createdAt: string;
         ownerUserId: string | null;
         ownerTeamId: string | null;
         currentRevision: string | number | bigint;
-        createdAt: string;
         role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
     }>;
 };
@@ -1940,18 +1940,18 @@ export declare const WorkspaceRenameContract: {
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
+        createdAt: string;
         ownerUserId: string | null;
         ownerTeamId: string | null;
         currentRevision: string;
-        createdAt: string;
         role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
     }, {
         name: string;
         id: string;
+        createdAt: string;
         ownerUserId: string | null;
         ownerTeamId: string | null;
         currentRevision: string | number | bigint;
-        createdAt: string;
         role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
     }>;
 };
@@ -7126,16 +7126,16 @@ export declare const OAuthEnsureTokenContract: {
         error: z.ZodOptional<z.ZodString>;
     }, "strip", z.ZodTypeAny, {
         ok: boolean;
+        expiresAt?: number | undefined;
         error?: string | undefined;
         accessToken?: string | undefined;
         tokenType?: string | undefined;
-        expiresAt?: number | undefined;
     }, {
         ok: boolean;
+        expiresAt?: number | undefined;
         error?: string | undefined;
         accessToken?: string | undefined;
         tokenType?: string | undefined;
-        expiresAt?: number | undefined;
     }>;
 };
 export declare const OAuthGetAuthUrlContract: {
@@ -9020,18 +9020,18 @@ export declare const IPC: {
             }, "strip", z.ZodTypeAny, {
                 name: string;
                 id: string;
+                createdAt: string;
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string;
-                createdAt: string;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             }, {
                 name: string;
                 id: string;
+                createdAt: string;
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string | number | bigint;
-                createdAt: string;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             }>, "many">;
             team: z.ZodArray<z.ZodObject<{
@@ -9045,56 +9045,56 @@ export declare const IPC: {
             }, "strip", z.ZodTypeAny, {
                 name: string;
                 id: string;
+                createdAt: string;
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string;
-                createdAt: string;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             }, {
                 name: string;
                 id: string;
+                createdAt: string;
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string | number | bigint;
-                createdAt: string;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             }>, "many">;
         }, "strip", z.ZodTypeAny, {
             personal: {
                 name: string;
                 id: string;
+                createdAt: string;
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string;
-                createdAt: string;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             }[];
             team: {
                 name: string;
                 id: string;
+                createdAt: string;
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string;
-                createdAt: string;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             }[];
         }, {
             personal: {
                 name: string;
                 id: string;
+                createdAt: string;
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string | number | bigint;
-                createdAt: string;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             }[];
             team: {
                 name: string;
                 id: string;
+                createdAt: string;
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string | number | bigint;
-                createdAt: string;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             }[];
         }>;
@@ -9121,18 +9121,18 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string;
-            createdAt: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }, {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
-            createdAt: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }>;
     };
@@ -9158,18 +9158,18 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string;
-            createdAt: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }, {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
-            createdAt: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         }>;
     };
@@ -14168,16 +14168,16 @@ export declare const IPC: {
             error: z.ZodOptional<z.ZodString>;
         }, "strip", z.ZodTypeAny, {
             ok: boolean;
+            expiresAt?: number | undefined;
             error?: string | undefined;
             accessToken?: string | undefined;
             tokenType?: string | undefined;
-            expiresAt?: number | undefined;
         }, {
             ok: boolean;
+            expiresAt?: number | undefined;
             error?: string | undefined;
             accessToken?: string | undefined;
             tokenType?: string | undefined;
-            expiresAt?: number | undefined;
         }>;
     };
     readonly 'oauth:getAuthUrl': {

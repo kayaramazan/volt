@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.Environment = exports.Collection = exports.MockDefinition = exports.Workspace = exports.WorkspaceRole = exports.RenameWorkspaceInput = exports.CreateWorkspaceInput = exports.UpdateMemberRoleInput = exports.AcceptInviteInput = exports.InviteTeamMemberInput = exports.CreateTeamInput = exports.Variable = void 0;
+exports.Environment = exports.Collection = exports.MockDefinition = exports.Workspace = exports.WorkspaceRole = exports.RenameWorkspaceInput = exports.CreateWorkspaceInput = exports.UpdateMemberRoleInput = exports.AcceptInviteInput = exports.InvitePreviewOutput = exports.InviteOutput = exports.InviteMailResult = exports.InviteTeamMemberInput = exports.InviteRole = exports.CreateTeamInput = exports.Variable = void 0;
 const zod_1 = require("zod");
 const uuid = zod_1.z.string().uuid();
 // Variable: key-value. For `secret: true` the shared `value` is always ""
@@ -25,9 +25,36 @@ exports.Variable = zod_1.z.object({
 exports.CreateTeamInput = zod_1.z.object({
     name: zod_1.z.string().min(1).max(120),
 });
+/** Roles an invite may grant. OWNER is never granted by invite (F2-04b). */
+exports.InviteRole = zod_1.z.enum(['EDITOR', 'VIEWER']);
 exports.InviteTeamMemberInput = zod_1.z.object({
     teamId: uuid,
     email: zod_1.z.string().email(),
+    role: exports.InviteRole.default('EDITOR'),
+});
+/** `sent`: SMTP accepted it. `failed`: SMTP error or timeout, the invite still
+ *  exists. `disabled`: no SMTP on this server, share `link` yourself. */
+exports.InviteMailResult = zod_1.z.enum(['sent', 'failed', 'disabled']);
+/** POST /teams/:id/invite and POST /teams/:id/invites/:inviteId/resend. */
+exports.InviteOutput = zod_1.z.object({
+    id: uuid,
+    teamId: uuid,
+    email: zod_1.z.string(),
+    code: zod_1.z.string(),
+    role: exports.InviteRole,
+    expiresAt: zod_1.z.string(),
+    createdAt: zod_1.z.string(),
+    mail: exports.InviteMailResult,
+    mailConfigured: zod_1.z.boolean(),
+    /** `${PUBLIC_URL}/l#invite/<code>` — HTTPS, clickable in chat and mail. */
+    link: zod_1.z.string(),
+});
+/** GET /teams/invite/:code — read-only, same checks as accept. */
+exports.InvitePreviewOutput = zod_1.z.object({
+    teamName: zod_1.z.string(),
+    inviterName: zod_1.z.string(),
+    role: exports.InviteRole,
+    expiresAt: zod_1.z.string(),
 });
 exports.AcceptInviteInput = zod_1.z.object({
     code: zod_1.z.string().min(8).max(64),

@@ -1,7 +1,8 @@
-import { forwardRef } from 'react';
+import { forwardRef, useEffect, useState } from 'react';
 import * as SelectPrimitive from '@radix-ui/react-select';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/util';
+import { restoreBodyPointerEvents } from './Dialog';
 
 export interface SelectOption {
   value: string;
@@ -58,12 +59,30 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(
     ref,
   ) => {
     const selected = options.find((o) => o.value === (value ?? ''));
+    const [open, setOpen] = useState(false);
+
+    // Escape closes only this popover. Inside a Dialog both layers would
+    // otherwise react to the same keydown (the dialog closes and leaves
+    // body pointer-events locked). The listener exists only while open.
+    useEffect(() => {
+      if (!open) return;
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key !== 'Escape') return;
+        e.stopPropagation();
+        e.preventDefault();
+        setOpen(false);
+      };
+      window.addEventListener('keydown', onKey, true);
+      return () => window.removeEventListener('keydown', onKey, true);
+    }, [open]);
 
     return (
       <SelectPrimitive.Root
         value={value === undefined ? undefined : toRadix(value)}
         onValueChange={(v) => onChange?.({ target: { value: fromRadix(v) } })}
         disabled={disabled}
+        open={open}
+        onOpenChange={setOpen}
       >
         <SelectPrimitive.Trigger
           ref={ref}
@@ -103,6 +122,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(
         <SelectPrimitive.Portal>
           <SelectPrimitive.Content
             position="popper"
+            onCloseAutoFocus={() => setTimeout(restoreBodyPointerEvents, 0)}
             sideOffset={4}
             collisionPadding={8}
             className={cn(
