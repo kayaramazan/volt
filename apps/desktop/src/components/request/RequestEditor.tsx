@@ -23,6 +23,7 @@ import {
   type ScopeCollection,
 } from '@/lib/variables';
 import { holdSendFor } from '@/lib/unset-secrets';
+import { isTeamWorkspace } from '@/lib/auth-shared-secrets';
 import {
   collectInheritedHeaders,
   resolveEffectiveAuth,
@@ -35,6 +36,7 @@ import {
   useGlobals,
   useRequest,
   useUpdateRequest,
+  useWorkspaces,
 } from '@/hooks/useData';
 import { useDrafts, draftBaselines, isDraftDirty } from '@/stores/drafts';
 import { useModals } from '@/stores/modals';
@@ -83,6 +85,8 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
   const [sendSettings, patchSendSettings] = useSendSettings();
   // F1-02: view-only workspace. Edits are no-ops that re-show the hint.
   const readOnly = useWorkspaceReadOnly(workspaceId);
+  // Request auth syncs with the row: warn editors about typed-in credentials.
+  const sharedAuth = isTeamWorkspace(useWorkspaces().data, workspaceId) && !readOnly;
 
   // Active editor tab. Controlled so we can jump to "examples" automatically
   // when the user clicks an example row in the sidebar.
@@ -899,6 +903,7 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
             auth={activeRequest.auth as never}
             onChange={(auth) => patchActive({ auth: auth as never })}
             inherited={inheritedAuth}
+            shared={sharedAuth}
           />
         </TabsContent>
 

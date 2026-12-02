@@ -42,6 +42,10 @@ describe('readOnlyMenu', () => {
     expect(readOnlyMenu(actions, true).map((a) => a.label)).toEqual(['Export…']);
     expect(readOnlyMenu(actions, false)).toBe(actions);
   });
+  it('lets a viewer open folder auth & headers (the modal renders view-only)', () => {
+    const folder = [{ label: 'Rename' }, { label: 'Auth & headers…' }, { label: 'Delete' }];
+    expect(readOnlyMenu(folder, true).map((a) => a.label)).toEqual(['Auth & headers…']);
+  });
 });
 
 describe('read-only hint store', () => {

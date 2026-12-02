@@ -42,8 +42,19 @@ export function isWorkspaceReadOnly(
   return !!ws && ws.role === 'VIEWER';
 }
 
-/** Sidebar context-menu entries a viewer keeps (UI spec). */
-const READ_ONLY_MENU = new Set(['Open', 'Copy URL', 'Copy as cURL', 'Export…', 'Export']);
+/**
+ * Sidebar context-menu entries a viewer keeps (UI spec). "Auth & headers…"
+ * opens CollectionAuthModal, which renders view-only for a viewer: folder
+ * auth and headers affect every request the viewer sends, so they can see them.
+ */
+const READ_ONLY_MENU = new Set([
+  'Open',
+  'Copy URL',
+  'Copy as cURL',
+  'Export…',
+  'Export',
+  'Auth & headers…',
+]);
 
 export function readOnlyMenu<T extends { label: string }>(actions: T[], readOnly: boolean): T[] {
   return readOnly ? actions.filter((a) => READ_ONLY_MENU.has(a.label)) : actions;

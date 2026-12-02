@@ -12,7 +12,11 @@ import { AuthEditor } from '@/components/request/AuthEditor';
 import { InheritedHeaders } from '@/components/request/InheritedHeaders';
 import { KeyValueEditor, type KeyValueRow } from '@/components/request/KeyValueEditor';
 import { collectColChain } from '@/components/request/RequestEditor';
-import { useCollections, useUpdateCollection } from '@/hooks/useData';
+import { useCollections, useUpdateCollection, useWorkspaces } from '@/hooks/useData';
+import { isTeamWorkspace } from '@/lib/auth-shared-secrets';
+import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
+import { ReadOnlyContext, VIEWER_TOOLTIP } from '@/lib/readonly';
+import { showReadOnlyHint } from '@/stores/readonly';
 import { useModals } from '@/stores/modals';
 import { useSelection } from '@/stores/selection';
 
@@ -26,6 +30,11 @@ export function CollectionAuthModal() {
   const { workspaceId } = useSelection();
   const { data: collections } = useCollections(workspaceId);
   const update = useUpdateCollection();
+  // F1-02: a viewer sees the folder's auth and headers but cannot change them
+  // (the trg_readonly_collections trigger would reject the save anyway).
+  const readOnly = useWorkspaceReadOnly(workspaceId);
+  // Folder auth syncs with the row: warn editors about typed-in credentials.
+  const shared = isTeamWorkspace(useWorkspaces().data, workspaceId) && !readOnly;
 
   const collection = useMemo(
     () => (collections ?? []).find((c) => c.id === collectionId) as
@@ -73,6 +82,7 @@ export function CollectionAuthModal() {
     }));
 
   const dirty =
+    !readOnly &&
     !!collection &&
     (JSON.stringify(auth) !== JSON.stringify(collection.auth ?? { type: 'inherit' }) ||
       JSON.stringify(cleanHeaders) !==
@@ -88,6 +98,10 @@ export function CollectionAuthModal() {
 
   async function save() {
     if (!collection) return;
+    if (readOnly) {
+      showReadOnlyHint();
+      return;
+    }
     await update.mutateAsync({ id: collection.id, auth, headers: cleanHeaders });
     close();
   }
@@ -135,9 +149,10 @@ export function CollectionAuthModal() {
             >
               <AuthEditor
                 auth={auth as never}
-                onChange={(a) => setAuth(a as AuthValue)}
+                onChange={readOnly ? showReadOnlyHint : (a) => setAuth(a as AuthValue)}
                 inherited={inheritedAuth}
                 subject="folder"
+                shared={shared}
               />
             </TabsContent>
             <TabsContent
@@ -145,23 +160,28 @@ export function CollectionAuthModal() {
               className="min-h-0 flex-1 overflow-y-auto rounded border border-border"
             >
               <InheritedHeaders chain={parentChain} ownHeaders={headers} subject="folder" />
-              <KeyValueEditor
-                rows={headers}
-                onChange={setHeaders}
-                keyPlaceholder="Header"
-                valuePlaceholder="Value"
-                suggest="headers"
-              />
+              <ReadOnlyContext.Provider value={readOnly}>
+                <KeyValueEditor
+                  rows={headers}
+                  onChange={readOnly ? showReadOnlyHint : setHeaders}
+                  keyPlaceholder="Header"
+                  valuePlaceholder="Value"
+                  suggest="headers"
+                />
+              </ReadOnlyContext.Provider>
             </TabsContent>
           </Tabs>
 
           <div className="mt-3 flex items-center justify-end gap-2 border-t border-border pt-3">
+            {readOnly && <span className="mr-auto text-xs text-text-muted">{VIEWER_TOOLTIP}</span>}
             <Button variant="ghost" onClick={close}>
-              Cancel
+              {readOnly ? 'Close' : 'Cancel'}
             </Button>
-            <Button onClick={save} disabled={!dirty || update.isPending}>
-              Save
-            </Button>
+            {!readOnly && (
+              <Button onClick={save} disabled={!dirty || update.isPending}>
+                Save
+              </Button>
+            )}
           </div>
         </div>
       )}
