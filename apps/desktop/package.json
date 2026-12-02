@@ -14,7 +14,8 @@
     "lint": "eslint \"src/**/*.{ts,tsx}\" \"electron/**/*.ts\"",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "postinstall": "electron-rebuild -f -w better-sqlite3,keytar"
+    "postinstall": "electron-rebuild -f -w better-sqlite3,keytar",
+    "release:mac": "bash scripts/release-mac.sh"
   },
   "dependencies": {
     "@codemirror/lang-html": "^6.4.9",
@@ -89,6 +90,12 @@
       "target": [
         {
           "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
           "arch": [
             "universal"
           ]

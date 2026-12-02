@@ -105,6 +105,13 @@ import { exportPostman } from '../core/export/postman';
 import { exportInsomnia } from '../core/export/insomnia';
 import { exportOpenAPI } from '../core/export/openapi';
 import { exportDocs } from '../core/export/docs';
+import {
+  checkForUpdates,
+  downloadUpdate,
+  getUpdateStatus,
+  installAndRestart,
+  setAutoUpdate,
+} from '../core/update/updater';
 
 const WIDGET_SNAPSHOT_CHANNELS =
   /^(apiRequest:(update|delete)|collection:(update|delete)|workspace:(rename|delete)|env:(setActive|update|delete))$/;
@@ -859,6 +866,20 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
         content?: string;
       };
       return runImport(args);
+    }
+
+    // ──── Updates
+    case 'update:status':
+      return getUpdateStatus();
+    case 'update:check':
+      return checkForUpdates();
+    case 'update:download':
+      return downloadUpdate();
+    case 'update:install':
+      return { ok: installAndRestart() };
+    case 'update:setAuto': {
+      const { enabled } = input as { enabled: boolean };
+      return setAutoUpdate(enabled);
     }
 
     // ──── Misc

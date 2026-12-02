@@ -64,6 +64,54 @@ After running the backend seed:
 | `pnpm --filter @volt/desktop build:mac` | Build macOS .dmg (includes the Quick Run widget when signed) |
 | `pnpm --filter @volt/desktop build:win` | Build Windows .exe |
 | `pnpm --filter @volt/desktop build:linux` | Build AppImage + .deb |
+| `pnpm --filter @volt/desktop release:mac <x.y.z>` | Build the macOS app and publish it as a GitHub Release (picked up by auto-update) |
+
+## Auto-update
+
+The desktop app updates itself from **GitHub Releases** of `kayaramazan/volt` — no installer, no manual drag-to-Applications. Code: `apps/desktop/electron/core/update/updater.ts`.
+
+### What the user sees
+
+- ~15 s after launch, then every 4 hours, Volt checks for a newer release.
+- With **auto-update on** (default) the update downloads silently. When it's ready a card appears bottom-left: **Restart now** installs it immediately; otherwise it installs the next time Volt quits.
+- With auto-update off, the card offers **Download & install** instead.
+- Manual check: **Volt → Check for Updates…** (menu), or **Settings → Updates** (status, *Check now*, auto-update toggle, release notes).
+
+### How it works
+
+1. **Check** — `GET api.github.com/repos/kayaramazan/volt/releases`, skipping drafts and pre-releases. The version is the semver found in the tag (`desktop-0.2.0`, `v0.2.0`, `0.2.0` all work) and must be higher than the running `app.getVersion()`.
+2. **Pick asset** — a `.zip` whose name contains `mac` (universal preferred, else the matching arch).
+3. **Download** to `~/Library/Application Support/@volt/desktop/updates/`, unpack with `ditto`.
+4. **Verify** before it's offered for install:
+   - `codesign --verify --deep --strict` passes,
+   - `CFBundleIdentifier` is `dev.volt.app`,
+   - `CFBundleShortVersionString` equals the release version.
+5. **Install** — a detached shell script waits for Volt to exit, moves the old bundle aside, copies the new one into place (restoring the old one if the copy fails), clears quarantine and relaunches (unless it was install-on-quit).
+
+Why not `electron-updater`? On macOS it relies on Squirrel.Mac, which only accepts updates signed to the running app's designated requirement — effectively a Developer ID + notarization pipeline. Volt is built on developers' machines with development certificates, so the macOS flow is done by hand.
+
+**Limits**
+
+- In-app install needs the packaged **macOS** app in a writable folder (e.g. `/Applications`). Dev builds never update; an app run from a DMG or App Translocation only checks.
+- **Windows / Linux**: check only — *Download* opens the release page.
+- The release zip must contain a **validly signed** app. The CI workflow (`.github/workflows/release.yml`) has no signing secrets today, so its builds fail verification — publish macOS releases with the script below.
+
+### Publishing a release
+
+```bash
+pnpm --filter @volt/desktop release:mac 0.2.0 --notes "Folder auth & headers"
+# --draft          create as draft (not visible to the updater until published)
+# VOLT_RELEASE_REPO=owner/repo   publish somewhere else (testing)
+```
+
+The script (`apps/desktop/scripts/release-mac.sh`):
+
+1. sets `apps/desktop/package.json` → `version`,
+2. builds `@volt/shared`, the widget, the renderer and a **universal** `Volt.app` signed with your local identity,
+3. checks the built version and signature, zips it with `ditto` as `Volt-<v>-mac-universal.zip`,
+4. creates release `desktop-<v>` on GitHub with the zip attached (needs `gh auth login`).
+
+Commit the version bump afterwards. Every installed Volt picks the release up on its next check.
 
 ## Architecture overview
 
