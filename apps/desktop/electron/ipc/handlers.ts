@@ -283,7 +283,12 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
       }
 
       recordWidgetResult(requestId, output);
-      const final = { ...output, preScript: preScriptOutput, postScript: postScriptOutput };
+      const final = {
+        ...output,
+        preScript: preScriptOutput,
+        postScript: postScriptOutput,
+        sentRequest: request,
+      };
       deliverSendOutput(requestId, final);
       return final;
     }

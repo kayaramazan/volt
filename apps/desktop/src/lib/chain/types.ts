@@ -6,6 +6,8 @@
 // response into a global, which later nodes reference as {{name}} (their
 // scripts can of course write variables too).
 
+import type { ResolvedRequest } from '@volt/shared';
+
 export interface ExtractRule {
   id: string;
   /** Dot/bracket JSON path into the response body, e.g. `data.token`. */
@@ -14,12 +16,49 @@ export interface ExtractRule {
   variable: string;
 }
 
+/** A params / headers row, same shape the request editor stores. */
+export interface OverrideRow {
+  id: string;
+  key: string;
+  value: string;
+  enabled?: boolean;
+  description?: string;
+  kind?: 'text' | 'file';
+}
+
+/**
+ * Chain-only data for one node. Each field replaces the saved request's
+ * value for this board only; a missing field falls back to the saved request
+ * (so later edits to the request still flow in).
+ */
+export interface NodeOverrides {
+  queryParams?: OverrideRow[];
+  headers?: OverrideRow[];
+  /** Same shape as the saved request's body (see BodyEditor's `Body`). */
+  body?: { type: string } & Record<string, unknown>;
+}
+
+export type OverrideField = keyof NodeOverrides;
+
+export const OVERRIDE_FIELDS: Array<{ key: OverrideField; label: string }> = [
+  { key: 'queryParams', label: 'Params' },
+  { key: 'headers', label: 'Headers' },
+  { key: 'body', label: 'Body' },
+];
+
+/** Labels of the fields a node customizes, e.g. ["Headers", "Body"]. */
+export function overriddenFields(o: NodeOverrides | undefined): string[] {
+  return OVERRIDE_FIELDS.filter((f) => o?.[f.key] !== undefined).map((f) => f.label);
+}
+
 export interface ChainNode {
   id: string;
   requestId: string;
   x: number;
   y: number;
   extracts: ExtractRule[];
+  /** Chain-only params / headers / body; absent = use the saved request. */
+  overrides?: NodeOverrides;
 }
 
 export interface ChainEdge {
@@ -96,7 +135,21 @@ export interface NodeRun {
   };
   /** Resolved method + URL that was actually sent. */
   sent?: { method: string; url: string };
+  /**
+   * Full request as dispatched: variables resolved, auth applied, and the
+   * pre-request script's changes included once the request reached the wire.
+   */
+  sentRequest?: SentRequest;
   startedAt?: number;
+}
+
+export interface SentRequest {
+  method: string;
+  url: string;
+  headers: Array<[string, string]>;
+  body: ResolvedRequest['body'];
+  /** False when only resolved locally (the run stopped before dispatch). */
+  dispatched: boolean;
 }
 
 export interface RunSummary {
