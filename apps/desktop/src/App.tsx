@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 
 import { TopBar } from '@/components/layout/TopBar';
 import { Toaster } from '@/components/layout/Toaster';
+import { UpdateBanner } from '@/components/layout/UpdateBanner';
 import { Workspace } from '@/pages/Workspace';
 import { AuthScreen } from '@/pages/AuthScreen';
 import { WelcomePage } from '@/pages/WelcomePage';
@@ -26,6 +27,7 @@ import { EditEnvironmentModal } from '@/components/modals/EditEnvironmentModal';
 import { GlobalsModal } from '@/components/modals/GlobalsModal';
 import { TeamsModal } from '@/components/modals/TeamsModal';
 import { CollectionDocsModal } from '@/components/modals/CollectionDocsModal';
+import { CollectionAuthModal } from '@/components/modals/CollectionAuthModal';
 import { RequestDocsModal } from '@/components/modals/RequestDocsModal';
 import { AddExampleModal } from '@/components/modals/AddExampleModal';
 import { CodeGenModal } from '@/components/modals/CodeGenModal';
@@ -198,6 +200,7 @@ export function App() {
       <GlobalsModal />
       <TeamsModal />
       <CollectionDocsModal />
+      <CollectionAuthModal />
       <RequestDocsModal />
       <AddExampleModal />
       <CodeGenModal />
@@ -211,6 +214,7 @@ export function App() {
       <McpModal />
       <ConflictsModal />
       <Toaster />
+      <UpdateBanner />
     </div>
   );
 }

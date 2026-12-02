@@ -10,9 +10,11 @@ import {
   ApiRequest,
   Collection,
   Environment,
+  HeaderRow,
   HistoryEntry,
   MockDefinition,
   ResponseBodyPayload,
+  RequestAuth,
   SendRequestInput,
   SendRequestOutput,
   Workspace,
@@ -437,6 +439,8 @@ export const CollectionUpdateContract = {
     sortOrder: z.number().int().optional(),
     variables: z.array(Variable).optional(),
     mocks: z.array(MockDefinition).optional(),
+    auth: RequestAuth.optional(),
+    headers: z.array(HeaderRow).optional(),
   }),
   output: Collection,
 } as const;
@@ -695,6 +699,35 @@ export const ImportSourceContract = {
 // ─────────────────────────────────────────────────────────
 // Misc
 // ─────────────────────────────────────────────────────────
+
+// Self-update from GitHub Releases (electron/core/update/updater.ts). Status
+// changes are also pushed as `{ kind: 'update:status', status }` events.
+export const UpdateStatusSchema = z.object({
+  state: z.enum(['idle', 'checking', 'up-to-date', 'available', 'downloading', 'ready', 'error']),
+  currentVersion: z.string(),
+  latestVersion: z.string().optional(),
+  releaseName: z.string().optional(),
+  releaseUrl: z.string().optional(),
+  releaseNotes: z.string().optional(),
+  progress: z.number().optional(),
+  error: z.string().optional(),
+  lastCheckedAt: z.number().optional(),
+  autoUpdate: z.boolean(),
+  canInstall: z.boolean(),
+});
+export type UpdateStatus = z.infer<typeof UpdateStatusSchema>;
+
+export const UpdateGetStatusContract = { input: z.object({}), output: UpdateStatusSchema } as const;
+export const UpdateCheckContract = { input: z.object({}), output: UpdateStatusSchema } as const;
+export const UpdateDownloadContract = { input: z.object({}), output: UpdateStatusSchema } as const;
+export const UpdateInstallContract = {
+  input: z.object({}),
+  output: z.object({ ok: z.boolean() }),
+} as const;
+export const UpdateSetAutoContract = {
+  input: z.object({ enabled: z.boolean() }),
+  output: UpdateStatusSchema,
+} as const;
 
 export const AppInfoContract = {
   input: z.object({}),
@@ -969,6 +1002,11 @@ export const IPC = {
   'import:source': ImportSourceContract,
 
   'app:info': AppInfoContract,
+  'update:status': UpdateGetStatusContract,
+  'update:check': UpdateCheckContract,
+  'update:download': UpdateDownloadContract,
+  'update:install': UpdateInstallContract,
+  'update:setAuto': UpdateSetAutoContract,
   'app:openExternal': OpenExternalContract,
   'app:showFilePicker': ShowFilePickerContract,
   'app:readFileText': ReadFileTextContract,

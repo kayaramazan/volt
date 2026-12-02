@@ -3,7 +3,14 @@ import { selectPath } from '@/lib/jsonpath-mini';
 import { voltApi } from '@/lib/volt-api';
 
 import { executionOrder } from './graph';
-import type { ChainBoard, NodeRun, RunSummary, StageKey, StageState } from './types';
+import type {
+  ChainBoard,
+  NodeRun,
+  RunSummary,
+  SentRequest,
+  StageKey,
+  StageState,
+} from './types';
 
 const MAX_BODY_CHARS = 200_000;
 
@@ -37,6 +44,19 @@ function skipRest(stages: Record<StageKey, StageState>) {
   for (const k of Object.keys(stages) as StageKey[]) {
     if (stages[k] === 'pending' || stages[k] === 'running') stages[k] = 'skipped';
   }
+}
+
+function toSentRequest(
+  req: { method: string; url: string; headers: Record<string, string>; body: SentRequest['body'] },
+  dispatched: boolean,
+): SentRequest {
+  return {
+    method: req.method,
+    url: req.url,
+    headers: Object.entries(req.headers ?? {}),
+    body: req.body ?? { type: 'none' },
+    dispatched,
+  };
 }
 
 type SendOutput = Awaited<ReturnType<(typeof voltApi)['request:send']>>;
@@ -125,7 +145,7 @@ export async function runChain(
     // 1. Resolve the saved request against current variables.
     let prepared: Awaited<ReturnType<typeof prepareSavedSend>>;
     try {
-      prepared = await prepareSavedSend(node.requestId, 'chain-send');
+      prepared = await prepareSavedSend(node.requestId, 'chain-send', node.overrides);
     } catch (err) {
       fail('prepare', err instanceof Error ? err.message : String(err));
       continue;
@@ -135,8 +155,14 @@ export async function runChain(
       continue;
     }
     const { input } = prepared;
-    const req = input.request as { method: string; url: string };
+    const req = input.request as {
+      method: string;
+      url: string;
+      headers: Record<string, string>;
+      body: SentRequest['body'];
+    };
     run.sent = { method: req.method, url: req.url };
+    run.sentRequest = toSentRequest(req, false);
     run.stages.prepare = 'ok';
     const hasPre = !!input.preRequestScript?.trim();
     const hasPost = !!input.postResponseScript?.trim();
@@ -156,6 +182,11 @@ export async function runChain(
       handle.inFlightId = null;
     }
 
+    if (r.sentRequest) {
+      // The pre-request script may have changed URL, headers or body.
+      run.sentRequest = toSentRequest(r.sentRequest, true);
+      run.sent = { method: r.sentRequest.method, url: r.sentRequest.url };
+    }
     run.preLogs = r.preScript?.logs ?? [];
     run.postLogs = r.postScript?.logs ?? [];
     run.durationMs = r.timing?.totalMs ?? Date.now() - run.startedAt;

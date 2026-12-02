@@ -131,14 +131,14 @@ export declare const SyncPushConflict: z.ZodObject<{
     baseRevision: z.ZodString;
     currentRevision: z.ZodString;
 }, "strip", z.ZodTypeAny, {
-    currentRevision: string;
     workspaceId: string;
     error: "REVISION_CONFLICT";
+    currentRevision: string;
     baseRevision: string;
 }, {
-    currentRevision: string;
     workspaceId: string;
     error: "REVISION_CONFLICT";
+    currentRevision: string;
     baseRevision: string;
 }>;
 export type SyncPushConflict = z.infer<typeof SyncPushConflict>;

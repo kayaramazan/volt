@@ -515,6 +515,8 @@ function* dirtyChanges(workspaceId: string, sent: Map<string, number>): Generato
               description: c.description ?? '',
               sortOrder: c.sortOrder,
               variables: sharedVariables(c.variables),
+              auth: JSON.parse(c.auth),
+              headers: JSON.parse(c.headers),
             },
           },
       c.name,

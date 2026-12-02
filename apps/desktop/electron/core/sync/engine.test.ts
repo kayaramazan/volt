@@ -94,7 +94,7 @@ function request(i: number, extra: Record<string, unknown> = {}) {
   };
 }
 function collection(id: string, parentId: string | null) {
-  return { id, dirty: true, parentId, name: id, description: '', sortOrder: 0, variables: '[]', deletedAt: null, updatedAt: 1 };
+  return { id, dirty: true, parentId, name: id, description: '', sortOrder: 0, variables: '[]', auth: '{"type":"inherit"}', headers: '[]', deletedAt: null, updatedAt: 1 };
 }
 
 interface PushCall {

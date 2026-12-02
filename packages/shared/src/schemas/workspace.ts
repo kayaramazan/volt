@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { HeaderRow, RequestAuth } from './request';
+
 const uuid = z.string().uuid();
 
 // Variable: key-value. For `secret: true` the shared `value` is always ""
@@ -115,6 +117,14 @@ export const Collection = z.object({
   sortOrder: z.number().int().default(0),
   variables: z.array(Variable).default([]),
   mocks: z.array(MockDefinition).default([]),
+  // Folder-level auth. Requests (and sub-folders) whose auth is `inherit`
+  // resolve to the nearest ancestor's auth. Defaults to `inherit` so a fresh
+  // folder is transparent.
+  auth: RequestAuth.default({ type: 'inherit' }),
+  // Folder-level headers. Every request below this folder sends them; a
+  // deeper folder or the request itself overrides a header with the same
+  // name (case-insensitive).
+  headers: z.array(HeaderRow).default([]),
   // Only set when the row was loaded from server (not for local-only).
   revision: z.string().optional(),
 });

@@ -24,6 +24,10 @@ export interface Collection {
   parentId: string | null;
   name: string;
   variables: Array<{ key: string; value: string; secretRef?: string; enabled?: boolean }>;
+  /** Folder auth; `{ type: 'inherit' }` = take the parent folder's. */
+  auth: { type?: string; [k: string]: unknown };
+  /** Folder headers, sent with every request below this folder. */
+  headers: Array<{ key: string; value: string; enabled?: boolean }>;
 }
 
 export interface Environment {
@@ -112,25 +116,33 @@ export function listCollections(workspaceId: string): Collection[] {
   const db = openDb();
   const rows = db
     .prepare(
-      `SELECT id, workspace_id AS workspaceId, parent_id AS parentId, name, variables
-       FROM collections
+      // SELECT * — auth/headers only exist once the desktop app has migrated
+      // the DB (v7); older DBs simply lack them.
+      `SELECT * FROM collections
        WHERE workspace_id = ? AND deleted_at IS NULL
        ORDER BY sort_order, name`,
     )
     .all(workspaceId) as Array<{
     id: string;
-    workspaceId: string;
-    parentId: string | null;
+    workspace_id: string;
+    parent_id: string | null;
     name: string;
     variables: string;
+    auth?: string;
+    headers?: string;
   }>;
   // F1-04: this device's values (secrets, script writes) override the shared ones.
   return applyLocalValues(
     db,
     'collection',
     rows.map((r) => ({
-      ...r,
+      id: r.id,
+      workspaceId: r.workspace_id,
+      parentId: r.parent_id,
+      name: r.name,
       variables: safeJson(r.variables, [] as Collection['variables']),
+      auth: safeJson(r.auth ?? '', { type: 'inherit' } as Collection['auth']),
+      headers: safeJson(r.headers ?? '', [] as Collection['headers']),
     })),
   );
 }

@@ -7,7 +7,12 @@
 //   - Collection name + description + variables → top-level info + variable[]
 //   - Sub-collections → items with `item[]` (folders)
 //   - Requests → items with `request: {...}`
-//   - Auth: none/bearer/basic/apiKey ↔ Postman auth types
+//   - Auth: none/bearer/basic/apiKey ↔ Postman auth types. Folder auth maps
+//     to Postman folder auth; `inherit` requests omit `auth` (Postman's own
+//     inherit-from-parent). Exporting a sub-folder resolves its effective auth
+//     onto the exported root.
+//   - Folder headers (no Postman equivalent) are flattened into each request
+//     below the folder, unless the request overrides the header by name.
 //   - Bodies: raw/form/urlencoded/binary ↔ Postman body modes
 //
 // What we drop (intentional or unsupported by Postman 2.1):
@@ -16,6 +21,7 @@
 //     bodies so the user can port them manually.)
 //   - Examples — Postman supports them; we serialize as `response[]`.
 
+import { collectInheritedHeaders, resolveEffectiveAuth, type InheritScope } from '@volt/shared';
 import {
   listCollections,
   listEnvironments,
@@ -28,6 +34,8 @@ interface CollectionRow {
   name: string;
   description?: string;
   variables?: Array<{ key: string; value: string }>;
+  auth?: Record<string, unknown>;
+  headers?: Array<{ key: string; value: string; enabled?: boolean }>;
 }
 
 interface RequestRow {
@@ -83,15 +91,39 @@ export function exportPostman(
   const requestsIn = (collectionId: string | null): RequestRow[] =>
     filteredRequests.filter((r) => (r.collectionId ?? null) === collectionId);
 
+  // Folder chain (direct parent first) over ALL collections, so headers from
+  // ancestors above an exported sub-folder still reach its requests.
+  const byId = new Map(collections.map((c) => [c.id, c]));
+  const chainOf = (collectionId: string | null): InheritScope[] => {
+    const chain: InheritScope[] = [];
+    let cur = collectionId ? byId.get(collectionId) : undefined;
+    while (cur && chain.length < 100) {
+      chain.push(cur);
+      cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+    }
+    return chain;
+  };
+  const exportRequest = (r: RequestRow) => {
+    // Flatten folder headers (Postman has none) ahead of the request's own.
+    const own = new Set(
+      (r.headers ?? []).filter((h) => h.enabled !== false && h.key).map((h) => h.key.toLowerCase()),
+    );
+    const inherited = collectInheritedHeaders(chainOf(r.collectionId))
+      .filter((h) => !own.has(h.key.toLowerCase()))
+      .map((h) => ({ key: h.key, value: h.value, enabled: true }));
+    return buildRequest({ ...r, headers: [...inherited, ...(r.headers ?? [])] });
+  };
+
   function buildFolder(coll: CollectionRow): unknown {
     const items: unknown[] = [];
     for (const child of directChildrenOf(coll.id)) items.push(buildFolder(child));
-    for (const req of requestsIn(coll.id)) items.push(buildRequest(req));
+    for (const req of requestsIn(coll.id)) items.push(exportRequest(req));
     return {
       name: coll.name,
       description: coll.description || undefined,
       item: items,
       variable: postmanVars(coll.variables ?? []),
+      auth: buildAuth(coll.auth),
     };
   }
 
@@ -100,11 +132,14 @@ export function exportPostman(
   const topItems: unknown[] = [];
   if (rootRow) {
     for (const child of directChildrenOf(rootRow.id)) topItems.push(buildFolder(child));
-    for (const req of requestsIn(rootRow.id)) topItems.push(buildRequest(req));
+    for (const req of requestsIn(rootRow.id)) topItems.push(exportRequest(req));
   } else {
     for (const child of directChildrenOf(null)) topItems.push(buildFolder(child));
-    for (const req of requestsIn(null)) topItems.push(buildRequest(req));
+    for (const req of requestsIn(null)) topItems.push(exportRequest(req));
   }
+  // The exported root carries its effective auth (incl. what it inherits from
+  // folders above it, which aren't part of the export).
+  const rootAuth = rootRow ? resolveEffectiveAuth(rootRow.auth, chainOf(rootRow.parentId)).auth : null;
 
   const out = {
     info: {
@@ -115,6 +150,7 @@ export function exportPostman(
     },
     item: topItems,
     variable: postmanVars(rootVariables),
+    auth: rootAuth ? buildAuth(rootAuth) : undefined,
   };
 
   // Postman environment exports are a separate file format; we don't combine.
@@ -311,7 +347,9 @@ function buildBody(r: RequestRow): unknown {
 }
 
 function buildAuth(auth: Record<string, unknown> | undefined): unknown {
-  if (!auth || !auth.type || auth.type === 'none') return undefined;
+  // Absent auth in Postman means "inherit from parent".
+  if (!auth || !auth.type || auth.type === 'inherit') return undefined;
+  if (auth.type === 'none') return { type: 'noauth' };
   switch (auth.type) {
     case 'bearer':
       return {

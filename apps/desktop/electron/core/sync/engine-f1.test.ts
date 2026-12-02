@@ -78,7 +78,7 @@ const { state } = h;
 let engine: typeof import('./engine');
 
 const col = (id: string, extra: Record<string, unknown> = {}) => ({
-  id, dirty: true, parentId: null, name: id, description: '', sortOrder: 0, variables: '[]', deletedAt: null, updatedAt: 1, remoteRevision: '5', ...extra,
+  id, dirty: true, parentId: null, name: id, description: '', sortOrder: 0, variables: '[]', auth: '{"type":"inherit"}', headers: '[]', deletedAt: null, updatedAt: 1, remoteRevision: '5', ...extra,
 });
 const env = (id: string, variables: unknown[]) => ({
   id, dirty: true, name: id, sortOrder: 0, variables: JSON.stringify(variables), deletedAt: null, updatedAt: 1, remoteRevision: '5',
