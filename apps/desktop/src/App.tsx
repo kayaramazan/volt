@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 
 import { TopBar } from '@/components/layout/TopBar';
 import { Toaster } from '@/components/layout/Toaster';
+import { UpdateBanner } from '@/components/layout/UpdateBanner';
 import { Workspace } from '@/pages/Workspace';
 import { AuthScreen } from '@/pages/AuthScreen';
 import { WelcomePage } from '@/pages/WelcomePage';
@@ -213,6 +214,7 @@ export function App() {
       <McpModal />
       <ConflictsModal />
       <Toaster />
+      <UpdateBanner />
     </div>
   );
 }
