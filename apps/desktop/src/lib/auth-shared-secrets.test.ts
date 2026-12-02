@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isTeamWorkspace, literalAuthSecrets, sharedSecretWarning } from './auth-shared-secrets';
+import { isTeamWorkspace, literalAuthSecrets, literalHeaderSecrets, sharedSecretWarning } from './auth-shared-secrets';
 
 describe('literalAuthSecrets', () => {
   it('flags typed-in credentials per auth type', () => {
@@ -41,5 +41,24 @@ describe('sharedSecretWarning', () => {
     expect(sharedSecretWarning([])).toBeNull();
     expect(sharedSecretWarning(['Token'])).toMatch(/^Token is typed in here/);
     expect(sharedSecretWarning(['Client secret', 'Password'])).toMatch(/^Client secret and Password are/);
+  });
+});
+
+describe('literalHeaderSecrets (F3-02 chain request overrides)', () => {
+  it('names enabled credential headers with a typed-in value, not variables or ordinary headers', () => {
+    expect(
+      literalHeaderSecrets([
+        { key: 'Authorization', value: 'Bearer abc', enabled: true },
+        { key: 'X-Api-Key', value: '{{apiKey}}' },
+        { key: 'Cookie', value: 'sid=1', enabled: false },
+        { key: 'X-Auth-Token', value: 't0k' },
+        { key: 'Content-Type', value: 'application/json' },
+        { key: 'api-key', value: '  ' },
+      ]),
+    ).toEqual(['Authorization', 'X-Auth-Token']);
+    expect(literalHeaderSecrets(undefined)).toEqual([]);
+    expect(sharedSecretWarning(literalHeaderSecrets([{ key: 'Authorization', value: 'x' }]))).toMatch(
+      /^Authorization is typed in here/,
+    );
   });
 });

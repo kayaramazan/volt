@@ -30,7 +30,10 @@ vi.mock('@/lib/volt-api', () => ({
   },
 }));
 vi.mock('@/stores/toasts', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
-vi.mock('@/stores/selection', () => ({ useSelection: {} }));
+// F3-01: useGlobals reads the selected workspace through the hook.
+vi.mock('@/stores/selection', () => ({
+  useSelection: Object.assign((sel: (s: { workspaceId: string }) => unknown) => sel({ workspaceId: 'w' }), {}),
+}));
 vi.mock('@/stores/drafts', () => ({ useDrafts: {} }));
 
 import { useSyncEvents } from './useSyncEvents';

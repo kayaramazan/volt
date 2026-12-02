@@ -1,11 +1,51 @@
 import { z } from 'zod';
 
+import { Variable } from './workspace';
+
 const uuid = z.string().uuid();
 
 // Each syncable table is identified by a small enum. Keeps the sync engine
 // table-agnostic and the wire format compact.
-export const SyncTable = z.enum(['collection', 'request', 'environment', 'history']);
+// F3-00: `globals` and `chain_board` sync through the descriptor registry on
+// both sides (docs/decisions/F3.md); the first four keep hand-written code.
+export const SyncTable = z.enum(['collection', 'request', 'environment', 'history', 'globals', 'chain_board']);
 export type SyncTable = z.infer<typeof SyncTable>;
+
+/** What a pull without `tables` returns (exactly what pre-F3 desktops get). */
+export const LEGACY_SYNC_TABLES = ['collection', 'request', 'environment'] as const;
+
+/**
+ * Sync protocol version this backend speaks (pull `syncVersion`). A backend
+ * that omits it counts as 1; the desktop sends registry tables only at >= 3.
+ */
+export const SYNC_VERSION = 3;
+
+/** F3-03: the desktop sends a collection's `mocks` only to a backend at this version or newer. */
+export const MOCKS_MIN_SERVER = 3;
+
+// ─────────────────────────────────────────────────────────
+// F3-01: per-workspace globals (one row per workspace, rowId = workspaceId)
+// ─────────────────────────────────────────────────────────
+
+export const GLOBALS_MAX_VARIABLES = 500;
+export const GLOBALS_MAX_BYTES = 256 * 1024;
+
+const jsonBytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
+
+/**
+ * Wire payload of a `globals` upsert. `variables` may be absent (keep the
+ * stored list); secret values are blanked by the server scrub.
+ */
+export const WorkspaceGlobalsData = z
+  .object({
+    id: uuid.optional(),
+    variables: z.array(Variable).max(GLOBALS_MAX_VARIABLES).optional(),
+  })
+  .refine((d) => d.variables === undefined || jsonBytes(d.variables) <= GLOBALS_MAX_BYTES, {
+    message: `Globals are larger than ${GLOBALS_MAX_BYTES / 1024} KB.`,
+    path: ['variables'],
+  });
+export type WorkspaceGlobalsData = z.infer<typeof WorkspaceGlobalsData>;
 
 // A change is either an upsert (with full row payload) or a delete (just the id).
 // The shape of `data` depends on the table; we validate it on the server
@@ -80,6 +120,13 @@ export const SyncPullInput = z.object({
   workspaceId: uuid,
   // Return changes with revision > since.
   since: z.string(),
+  // F3-00: comma-separated SyncTable list. Omitted = the legacy three only.
+  tables: z
+    .string()
+    .max(200)
+    .optional()
+    .transform((s) => (s === undefined ? undefined : s.split(',').map((t) => t.trim()).filter(Boolean)))
+    .pipe(z.array(SyncTable).max(10).optional()),
 });
 export type SyncPullInput = z.infer<typeof SyncPullInput>;
 
@@ -104,6 +151,8 @@ export type FetchedChange = z.infer<typeof FetchedChange>;
 export const SyncPullOutput = z.object({
   currentRevision: z.string(),
   changes: z.array(FetchedChange),
+  // F3-00: protocol version (SYNC_VERSION). Absent from older backends = 1.
+  syncVersion: z.number().int().optional(),
 });
 export type SyncPullOutput = z.infer<typeof SyncPullOutput>;
 

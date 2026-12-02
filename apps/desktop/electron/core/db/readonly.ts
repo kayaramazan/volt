@@ -13,8 +13,19 @@
 
 export const READ_ONLY_ERROR = 'WORKSPACE_READ_ONLY';
 
-/** Tables whose dirty rows are pushed to the team. */
-export const READ_ONLY_TABLES = ['collections', 'api_requests', 'environments'] as const;
+/**
+ * Tables whose dirty rows are pushed to the team: the legacy three plus the
+ * local table of every sync registry descriptor (F3-00, sync/registry.ts;
+ * registry.test.ts checks the two lists agree). Listed here rather than
+ * imported, so this module stays free of an import cycle.
+ */
+export const READ_ONLY_TABLES = [
+  'collections',
+  'api_requests',
+  'environments',
+  'workspace_globals',
+  'chain_boards',
+] as const;
 
 export type WorkspaceRoleValue = 'OWNER' | 'EDITOR' | 'VIEWER';
 
@@ -37,7 +48,8 @@ function triggerSql(table: string, event: 'INSERT' | 'UPDATE'): string {
 
 /**
  * Local migration: `workspaces.role` (default OWNER; local-only workspaces
- * stay OWNER) plus the 6 read-only triggers. Idempotent.
+ * stay OWNER) plus two read-only triggers per READ_ONLY_TABLES entry (the
+ * tables must exist already). Idempotent.
  * Down: DROP TRIGGER trg_readonly_* (the column can stay).
  */
 export function migrateWorkspaceRole(db: ReadOnlyDb): void {

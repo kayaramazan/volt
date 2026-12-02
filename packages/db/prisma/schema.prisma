@@ -186,6 +186,8 @@ model Workspace {
   environments Environment[]
   history      HistoryEntry[]
   conflicts    ConflictLog[]
+  globals      WorkspaceGlobals?
+  chainBoards  ChainBoard[]
 
   @@index([ownerUserId])
   @@index([ownerTeamId])
@@ -211,6 +213,7 @@ model Collection {
   variables    Json      @default("[]") // [{ key, value, secretRef? }]
   auth         Json      @default("{\"type\":\"inherit\"}") // folder auth; requests may inherit it
   headers      Json      @default("[]") // folder headers sent with every request below
+  mocks        Json      @default("[]") // F3-03: MockDefinition[]; absent in a push = keep
   revision     BigInt
   deletedAt    DateTime? @map("deleted_at")
   createdAt    DateTime  @default(now()) @map("created_at")
@@ -269,6 +272,46 @@ model Environment {
 
   @@index([workspaceId, revision])
   @@map("environments")
+}
+
+// F3-01: the workspace's shared global variables. One row per workspace and
+// rowId = workspaceId, so two devices creating it at once hit the same row.
+// Secret values are always "" (scrubVariables); each user's value is local.
+model WorkspaceGlobals {
+  id          String    @id @db.Uuid
+  workspaceId String    @unique @map("workspace_id") @db.Uuid
+  variables   Json      @default("[]") // Variable[], max 500 / 256 KB
+  revision    BigInt
+  /// R3: last writer; a push by the same user is not a conflict (no conflict_log row).
+  updatedBy   String?   @map("updated_by") @db.Uuid
+  deletedAt   DateTime? @map("deleted_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("workspace_globals")
+}
+
+// F3-02: request-chain boards, one row per board, whole-board
+// last-write-wins. `board` = { nodes, edges, stopOnFailure, failOnHttpError }
+// (max 512 KB / 300 nodes, zod in @volt/shared). Pan/zoom stays on devices.
+model ChainBoard {
+  id          String    @id @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  name        String
+  board       Json
+  revision    BigInt
+  /// R3: last writer; a push by the same user is not a conflict (no conflict_log row).
+  updatedBy   String?   @map("updated_by") @db.Uuid
+  deletedAt   DateTime? @map("deleted_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, revision])
+  @@map("chain_boards")
 }
 
 // ─────────────────────────────────────────────────────────

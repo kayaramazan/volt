@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { applyLocalValues, type LocalValuesDb } from './local-values';
+import { applyLocalValues, readWorkspaceGlobals, type LocalValuesDb } from './local-values';
 import { buildVarMap } from './resolve';
 
 type Builtin = <T>(id: string) => T;
@@ -86,4 +86,39 @@ test('CLI: deeper collection beats its parent, collection beats globals', () => 
   assert.equal(vars.get('k'), 'child');
   assert.equal(vars.get('g'), 'root-g');
   assert.equal(vars.get('only'), 'global-only');
+});
+
+// F3-01: globals are per workspace: shared row (enabled) overlaid by this
+// device's values; a pre-F3 database (no workspace_globals) returns null so
+// the caller reads the legacy app_state globals.
+test('CLI: workspace globals = shared (enabled) + local values, per workspace', () => {
+  const d = db();
+  d.exec(`CREATE TABLE workspace_globals (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, variables TEXT NOT NULL DEFAULT '[]',
+      dirty INTEGER NOT NULL DEFAULT 0, remote_revision TEXT NOT NULL DEFAULT '0', deleted_at INTEGER,
+      created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+    INSERT INTO workspace_globals VALUES ('w1', 'w1',
+      '[{"key":"host","value":"shared"},{"key":"token","value":"","secret":true},{"key":"off","value":"x","enabled":false}]',
+      0, '3', NULL, 1, 1);
+    INSERT INTO variable_local_values VALUES ('global', 'w1', 'token', 'mine', 1);
+    INSERT INTO variable_local_values VALUES ('global', 'w1', 'legacy', 'migrated', 1);
+    INSERT INTO variable_local_values VALUES ('global', 'w2', 'legacy', 'other-ws', 1);`);
+  assert.deepEqual(readWorkspaceGlobals(d, 'w1'), { host: 'shared', token: 'mine', legacy: 'migrated' });
+  assert.deepEqual(readWorkspaceGlobals(d, 'w2'), { legacy: 'other-ws' });
+  assert.deepEqual(readWorkspaceGlobals(d, 'none'), {});
+});
+
+test('CLI: a disabled shared global does not resolve, even with a local value', () => {
+  const d = db();
+  d.exec(`CREATE TABLE workspace_globals (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, variables TEXT NOT NULL DEFAULT '[]',
+      dirty INTEGER NOT NULL DEFAULT 0, remote_revision TEXT NOT NULL DEFAULT '0', deleted_at INTEGER,
+      created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+    INSERT INTO workspace_globals VALUES ('w1', 'w1',
+      '[{"key":"token","value":"shared","enabled":false},{"key":"host","value":"h"}]', 0, '3', NULL, 1, 1);
+    INSERT INTO variable_local_values VALUES ('global', 'w1', 'token', 'mine', 1);
+    INSERT INTO variable_local_values VALUES ('global', 'w1', 'scratch', '1', 1);`);
+  assert.deepEqual(readWorkspaceGlobals(d, 'w1'), { host: 'h', scratch: '1' });
+});
+
+test('CLI: a database without workspace_globals (older desktop) falls back', () => {
+  assert.equal(readWorkspaceGlobals(db(), 'w1'), null);
 });

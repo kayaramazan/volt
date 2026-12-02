@@ -1,11 +1,42 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.RestoreConflictInput = exports.ListConflictsOutput = exports.ListConflictsInput = exports.ConflictLogEntry = exports.SseEvent = exports.SseHeartbeatEvent = exports.SseChangeEvent = exports.SyncPullOutput = exports.FetchedChange = exports.SyncPullInput = exports.SyncPushConflict = exports.SyncPushOutput = exports.SyncPushInput = exports.PUSH_MAX_CHANGES = exports.PUSH_SINGLE_CHANGE_MAX_BYTES = exports.SYNC_PUSH_BODY_LIMIT_BYTES = exports.PUSH_CHUNK_MAX_BYTES = exports.PUSH_CHUNK_MAX_CHANGES = exports.SyncChange = exports.SyncTable = void 0;
+exports.RestoreConflictInput = exports.ListConflictsOutput = exports.ListConflictsInput = exports.ConflictLogEntry = exports.SseEvent = exports.SseHeartbeatEvent = exports.SseChangeEvent = exports.SyncPullOutput = exports.FetchedChange = exports.SyncPullInput = exports.SyncPushConflict = exports.SyncPushOutput = exports.SyncPushInput = exports.PUSH_MAX_CHANGES = exports.PUSH_SINGLE_CHANGE_MAX_BYTES = exports.SYNC_PUSH_BODY_LIMIT_BYTES = exports.PUSH_CHUNK_MAX_BYTES = exports.PUSH_CHUNK_MAX_CHANGES = exports.SyncChange = exports.WorkspaceGlobalsData = exports.GLOBALS_MAX_BYTES = exports.GLOBALS_MAX_VARIABLES = exports.MOCKS_MIN_SERVER = exports.SYNC_VERSION = exports.LEGACY_SYNC_TABLES = exports.SyncTable = void 0;
 const zod_1 = require("zod");
+const workspace_1 = require("./workspace");
 const uuid = zod_1.z.string().uuid();
 // Each syncable table is identified by a small enum. Keeps the sync engine
 // table-agnostic and the wire format compact.
-exports.SyncTable = zod_1.z.enum(['collection', 'request', 'environment', 'history']);
+// F3-00: `globals` and `chain_board` sync through the descriptor registry on
+// both sides (docs/decisions/F3.md); the first four keep hand-written code.
+exports.SyncTable = zod_1.z.enum(['collection', 'request', 'environment', 'history', 'globals', 'chain_board']);
+/** What a pull without `tables` returns (exactly what pre-F3 desktops get). */
+exports.LEGACY_SYNC_TABLES = ['collection', 'request', 'environment'];
+/**
+ * Sync protocol version this backend speaks (pull `syncVersion`). A backend
+ * that omits it counts as 1; the desktop sends registry tables only at >= 3.
+ */
+exports.SYNC_VERSION = 3;
+/** F3-03: the desktop sends a collection's `mocks` only to a backend at this version or newer. */
+exports.MOCKS_MIN_SERVER = 3;
+// ─────────────────────────────────────────────────────────
+// F3-01: per-workspace globals (one row per workspace, rowId = workspaceId)
+// ─────────────────────────────────────────────────────────
+exports.GLOBALS_MAX_VARIABLES = 500;
+exports.GLOBALS_MAX_BYTES = 256 * 1024;
+const jsonBytes = (v) => new TextEncoder().encode(JSON.stringify(v)).length;
+/**
+ * Wire payload of a `globals` upsert. `variables` may be absent (keep the
+ * stored list); secret values are blanked by the server scrub.
+ */
+exports.WorkspaceGlobalsData = zod_1.z
+    .object({
+    id: uuid.optional(),
+    variables: zod_1.z.array(workspace_1.Variable).max(exports.GLOBALS_MAX_VARIABLES).optional(),
+})
+    .refine((d) => d.variables === undefined || jsonBytes(d.variables) <= exports.GLOBALS_MAX_BYTES, {
+    message: `Globals are larger than ${exports.GLOBALS_MAX_BYTES / 1024} KB.`,
+    path: ['variables'],
+});
 // A change is either an upsert (with full row payload) or a delete (just the id).
 // The shape of `data` depends on the table; we validate it on the server
 // after dispatching by table.
@@ -66,6 +97,13 @@ exports.SyncPullInput = zod_1.z.object({
     workspaceId: uuid,
     // Return changes with revision > since.
     since: zod_1.z.string(),
+    // F3-00: comma-separated SyncTable list. Omitted = the legacy three only.
+    tables: zod_1.z
+        .string()
+        .max(200)
+        .optional()
+        .transform((s) => (s === undefined ? undefined : s.split(',').map((t) => t.trim()).filter(Boolean)))
+        .pipe(zod_1.z.array(exports.SyncTable).max(10).optional()),
 });
 // A "fetched" change includes the new revision and full row state.
 exports.FetchedChange = zod_1.z.discriminatedUnion('op', [
@@ -86,6 +124,8 @@ exports.FetchedChange = zod_1.z.discriminatedUnion('op', [
 exports.SyncPullOutput = zod_1.z.object({
     currentRevision: zod_1.z.string(),
     changes: zod_1.z.array(exports.FetchedChange),
+    // F3-00: protocol version (SYNC_VERSION). Absent from older backends = 1.
+    syncVersion: zod_1.z.number().int().optional(),
 });
 // ─────────────────────────────────────────────────────────
 // SSE event payloads

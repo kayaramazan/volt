@@ -235,7 +235,7 @@ export const conflictLog = sqliteTable(
 export const variableLocalValues = sqliteTable(
   'variable_local_values',
   {
-    scope: text('scope').$type<'environment' | 'collection'>().notNull(),
+    scope: text('scope').$type<'environment' | 'collection' | 'global'>().notNull(),
     scopeId: text('scope_id').notNull(),
     key: text('key').notNull(),
     value: text('value').notNull(),
@@ -243,6 +243,30 @@ export const variableLocalValues = sqliteTable(
   },
   (t) => ({
     pk: primaryKey({ columns: [t.scope, t.scopeId, t.key] }),
+  }),
+);
+
+// ─────────────────────────────────────────────────────────
+// Workspace globals (F3-01, synced through the registry: sync/registry.ts)
+// ─────────────────────────────────────────────────────────
+
+// One row per workspace, id = workspace id. `variables` is the shared list
+// (secret values ""); this device's values live in variable_local_values
+// with scope 'global'. Created by WORKSPACE_GLOBALS_DDL in globals.ts.
+export const workspaceGlobals = sqliteTable(
+  'workspace_globals',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id').notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+    variables: text('variables').notNull().default('[]'),
+    dirty: integer('dirty', { mode: 'boolean' }).notNull().default(false),
+    remoteRevision: text('remote_revision').notNull().default('0'),
+    deletedAt: integer('deleted_at'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => ({
+    dirtyIdx: index('workspace_globals_dirty_idx').on(t.workspaceId, t.dirty),
   }),
 );
 
@@ -256,4 +280,5 @@ export const schema = {
   historyEntries,
   conflictLog,
   variableLocalValues,
+  workspaceGlobals,
 };

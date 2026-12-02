@@ -1,32 +1,113 @@
 import { z } from 'zod';
-export declare const SyncTable: z.ZodEnum<["collection", "request", "environment", "history"]>;
+export declare const SyncTable: z.ZodEnum<["collection", "request", "environment", "history", "globals", "chain_board"]>;
 export type SyncTable = z.infer<typeof SyncTable>;
+/** What a pull without `tables` returns (exactly what pre-F3 desktops get). */
+export declare const LEGACY_SYNC_TABLES: readonly ["collection", "request", "environment"];
+/**
+ * Sync protocol version this backend speaks (pull `syncVersion`). A backend
+ * that omits it counts as 1; the desktop sends registry tables only at >= 3.
+ */
+export declare const SYNC_VERSION = 3;
+/** F3-03: the desktop sends a collection's `mocks` only to a backend at this version or newer. */
+export declare const MOCKS_MIN_SERVER = 3;
+export declare const GLOBALS_MAX_VARIABLES = 500;
+export declare const GLOBALS_MAX_BYTES: number;
+/**
+ * Wire payload of a `globals` upsert. `variables` may be absent (keep the
+ * stored list); secret values are blanked by the server scrub.
+ */
+export declare const WorkspaceGlobalsData: z.ZodEffects<z.ZodObject<{
+    id: z.ZodOptional<z.ZodString>;
+    variables: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        key: z.ZodString;
+        value: z.ZodString;
+        secretRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        localValue: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        enabled: z.ZodOptional<z.ZodBoolean>;
+        secret: z.ZodOptional<z.ZodBoolean>;
+    }, "strip", z.ZodTypeAny, {
+        value: string;
+        key: string;
+        enabled?: boolean | undefined;
+        secretRef?: string | null | undefined;
+        localValue?: string | null | undefined;
+        secret?: boolean | undefined;
+    }, {
+        value: string;
+        key: string;
+        enabled?: boolean | undefined;
+        secretRef?: string | null | undefined;
+        localValue?: string | null | undefined;
+        secret?: boolean | undefined;
+    }>, "many">>;
+}, "strip", z.ZodTypeAny, {
+    id?: string | undefined;
+    variables?: {
+        value: string;
+        key: string;
+        enabled?: boolean | undefined;
+        secretRef?: string | null | undefined;
+        localValue?: string | null | undefined;
+        secret?: boolean | undefined;
+    }[] | undefined;
+}, {
+    id?: string | undefined;
+    variables?: {
+        value: string;
+        key: string;
+        enabled?: boolean | undefined;
+        secretRef?: string | null | undefined;
+        localValue?: string | null | undefined;
+        secret?: boolean | undefined;
+    }[] | undefined;
+}>, {
+    id?: string | undefined;
+    variables?: {
+        value: string;
+        key: string;
+        enabled?: boolean | undefined;
+        secretRef?: string | null | undefined;
+        localValue?: string | null | undefined;
+        secret?: boolean | undefined;
+    }[] | undefined;
+}, {
+    id?: string | undefined;
+    variables?: {
+        value: string;
+        key: string;
+        enabled?: boolean | undefined;
+        secretRef?: string | null | undefined;
+        localValue?: string | null | undefined;
+        secret?: boolean | undefined;
+    }[] | undefined;
+}>;
+export type WorkspaceGlobalsData = z.infer<typeof WorkspaceGlobalsData>;
 export declare const SyncChange: z.ZodDiscriminatedUnion<"op", [z.ZodObject<{
     op: z.ZodLiteral<"upsert">;
-    table: z.ZodEnum<["collection", "request", "environment", "history"]>;
+    table: z.ZodEnum<["collection", "request", "environment", "history", "globals", "chain_board"]>;
     rowId: z.ZodString;
     data: z.ZodRecord<z.ZodString, z.ZodUnknown>;
 }, "strip", z.ZodTypeAny, {
     op: "upsert";
-    table: "request" | "collection" | "environment" | "history";
+    table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
     rowId: string;
     data: Record<string, unknown>;
 }, {
     op: "upsert";
-    table: "request" | "collection" | "environment" | "history";
+    table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
     rowId: string;
     data: Record<string, unknown>;
 }>, z.ZodObject<{
     op: z.ZodLiteral<"delete">;
-    table: z.ZodEnum<["collection", "request", "environment", "history"]>;
+    table: z.ZodEnum<["collection", "request", "environment", "history", "globals", "chain_board"]>;
     rowId: z.ZodString;
 }, "strip", z.ZodTypeAny, {
     op: "delete";
-    table: "request" | "collection" | "environment" | "history";
+    table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
     rowId: string;
 }, {
     op: "delete";
-    table: "request" | "collection" | "environment" | "history";
+    table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
     rowId: string;
 }>]>;
 export type SyncChange = z.infer<typeof SyncChange>;
@@ -40,30 +121,30 @@ export declare const SyncPushInput: z.ZodObject<{
     baseRevision: z.ZodString;
     changes: z.ZodArray<z.ZodDiscriminatedUnion<"op", [z.ZodObject<{
         op: z.ZodLiteral<"upsert">;
-        table: z.ZodEnum<["collection", "request", "environment", "history"]>;
+        table: z.ZodEnum<["collection", "request", "environment", "history", "globals", "chain_board"]>;
         rowId: z.ZodString;
         data: z.ZodRecord<z.ZodString, z.ZodUnknown>;
     }, "strip", z.ZodTypeAny, {
         op: "upsert";
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
         data: Record<string, unknown>;
     }, {
         op: "upsert";
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
         data: Record<string, unknown>;
     }>, z.ZodObject<{
         op: z.ZodLiteral<"delete">;
-        table: z.ZodEnum<["collection", "request", "environment", "history"]>;
+        table: z.ZodEnum<["collection", "request", "environment", "history", "globals", "chain_board"]>;
         rowId: z.ZodString;
     }, "strip", z.ZodTypeAny, {
         op: "delete";
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
     }, {
         op: "delete";
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
     }>]>, "many">;
 }, "strip", z.ZodTypeAny, {
@@ -71,12 +152,12 @@ export declare const SyncPushInput: z.ZodObject<{
     baseRevision: string;
     changes: ({
         op: "upsert";
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
         data: Record<string, unknown>;
     } | {
         op: "delete";
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
     })[];
 }, {
@@ -84,12 +165,12 @@ export declare const SyncPushInput: z.ZodObject<{
     baseRevision: string;
     changes: ({
         op: "upsert";
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
         data: Record<string, unknown>;
     } | {
         op: "delete";
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
     })[];
 }>;
@@ -97,30 +178,30 @@ export type SyncPushInput = z.infer<typeof SyncPushInput>;
 export declare const SyncPushOutput: z.ZodObject<{
     newRevision: z.ZodString;
     applied: z.ZodArray<z.ZodObject<{
-        table: z.ZodEnum<["collection", "request", "environment", "history"]>;
+        table: z.ZodEnum<["collection", "request", "environment", "history", "globals", "chain_board"]>;
         rowId: z.ZodString;
         revision: z.ZodString;
     }, "strip", z.ZodTypeAny, {
         revision: string;
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
     }, {
         revision: string;
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
     }>, "many">;
 }, "strip", z.ZodTypeAny, {
     newRevision: string;
     applied: {
         revision: string;
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
     }[];
 }, {
     newRevision: string;
     applied: {
         revision: string;
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
     }[];
 }>;
@@ -145,46 +226,49 @@ export type SyncPushConflict = z.infer<typeof SyncPushConflict>;
 export declare const SyncPullInput: z.ZodObject<{
     workspaceId: z.ZodString;
     since: z.ZodString;
+    tables: z.ZodPipeline<z.ZodEffects<z.ZodOptional<z.ZodString>, string[] | undefined, string | undefined>, z.ZodOptional<z.ZodArray<z.ZodEnum<["collection", "request", "environment", "history", "globals", "chain_board"]>, "many">>>;
 }, "strip", z.ZodTypeAny, {
     workspaceId: string;
     since: string;
+    tables?: ("request" | "collection" | "environment" | "history" | "globals" | "chain_board")[] | undefined;
 }, {
     workspaceId: string;
     since: string;
+    tables?: string | undefined;
 }>;
 export type SyncPullInput = z.infer<typeof SyncPullInput>;
 export declare const FetchedChange: z.ZodDiscriminatedUnion<"op", [z.ZodObject<{
     op: z.ZodLiteral<"upsert">;
-    table: z.ZodEnum<["collection", "request", "environment", "history"]>;
+    table: z.ZodEnum<["collection", "request", "environment", "history", "globals", "chain_board"]>;
     rowId: z.ZodString;
     revision: z.ZodString;
     data: z.ZodRecord<z.ZodString, z.ZodUnknown>;
 }, "strip", z.ZodTypeAny, {
     revision: string;
     op: "upsert";
-    table: "request" | "collection" | "environment" | "history";
+    table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
     rowId: string;
     data: Record<string, unknown>;
 }, {
     revision: string;
     op: "upsert";
-    table: "request" | "collection" | "environment" | "history";
+    table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
     rowId: string;
     data: Record<string, unknown>;
 }>, z.ZodObject<{
     op: z.ZodLiteral<"delete">;
-    table: z.ZodEnum<["collection", "request", "environment", "history"]>;
+    table: z.ZodEnum<["collection", "request", "environment", "history", "globals", "chain_board"]>;
     rowId: z.ZodString;
     revision: z.ZodString;
 }, "strip", z.ZodTypeAny, {
     revision: string;
     op: "delete";
-    table: "request" | "collection" | "environment" | "history";
+    table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
     rowId: string;
 }, {
     revision: string;
     op: "delete";
-    table: "request" | "collection" | "environment" | "history";
+    table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
     rowId: string;
 }>]>;
 export type FetchedChange = z.infer<typeof FetchedChange>;
@@ -192,66 +276,69 @@ export declare const SyncPullOutput: z.ZodObject<{
     currentRevision: z.ZodString;
     changes: z.ZodArray<z.ZodDiscriminatedUnion<"op", [z.ZodObject<{
         op: z.ZodLiteral<"upsert">;
-        table: z.ZodEnum<["collection", "request", "environment", "history"]>;
+        table: z.ZodEnum<["collection", "request", "environment", "history", "globals", "chain_board"]>;
         rowId: z.ZodString;
         revision: z.ZodString;
         data: z.ZodRecord<z.ZodString, z.ZodUnknown>;
     }, "strip", z.ZodTypeAny, {
         revision: string;
         op: "upsert";
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
         data: Record<string, unknown>;
     }, {
         revision: string;
         op: "upsert";
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
         data: Record<string, unknown>;
     }>, z.ZodObject<{
         op: z.ZodLiteral<"delete">;
-        table: z.ZodEnum<["collection", "request", "environment", "history"]>;
+        table: z.ZodEnum<["collection", "request", "environment", "history", "globals", "chain_board"]>;
         rowId: z.ZodString;
         revision: z.ZodString;
     }, "strip", z.ZodTypeAny, {
         revision: string;
         op: "delete";
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
     }, {
         revision: string;
         op: "delete";
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
     }>]>, "many">;
+    syncVersion: z.ZodOptional<z.ZodNumber>;
 }, "strip", z.ZodTypeAny, {
     currentRevision: string;
     changes: ({
         revision: string;
         op: "upsert";
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
         data: Record<string, unknown>;
     } | {
         revision: string;
         op: "delete";
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
     })[];
+    syncVersion?: number | undefined;
 }, {
     currentRevision: string;
     changes: ({
         revision: string;
         op: "upsert";
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
         data: Record<string, unknown>;
     } | {
         revision: string;
         op: "delete";
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
     })[];
+    syncVersion?: number | undefined;
 }>;
 export type SyncPullOutput = z.infer<typeof SyncPullOutput>;
 export declare const SseChangeEvent: z.ZodObject<{
@@ -303,7 +390,7 @@ export type SseEvent = z.infer<typeof SseEvent>;
 export declare const ConflictLogEntry: z.ZodObject<{
     id: z.ZodString;
     workspaceId: z.ZodString;
-    table: z.ZodEnum<["collection", "request", "environment", "history"]>;
+    table: z.ZodEnum<["collection", "request", "environment", "history", "globals", "chain_board"]>;
     rowId: z.ZodString;
     previousState: z.ZodRecord<z.ZodString, z.ZodUnknown>;
     overwrittenBy: z.ZodObject<{
@@ -320,7 +407,7 @@ export declare const ConflictLogEntry: z.ZodObject<{
 }, "strip", z.ZodTypeAny, {
     id: string;
     workspaceId: string;
-    table: "request" | "collection" | "environment" | "history";
+    table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
     rowId: string;
     previousState: Record<string, unknown>;
     overwrittenBy: {
@@ -331,7 +418,7 @@ export declare const ConflictLogEntry: z.ZodObject<{
 }, {
     id: string;
     workspaceId: string;
-    table: "request" | "collection" | "environment" | "history";
+    table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
     rowId: string;
     previousState: Record<string, unknown>;
     overwrittenBy: {
@@ -352,7 +439,7 @@ export declare const ListConflictsOutput: z.ZodObject<{
     conflicts: z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         workspaceId: z.ZodString;
-        table: z.ZodEnum<["collection", "request", "environment", "history"]>;
+        table: z.ZodEnum<["collection", "request", "environment", "history", "globals", "chain_board"]>;
         rowId: z.ZodString;
         previousState: z.ZodRecord<z.ZodString, z.ZodUnknown>;
         overwrittenBy: z.ZodObject<{
@@ -369,7 +456,7 @@ export declare const ListConflictsOutput: z.ZodObject<{
     }, "strip", z.ZodTypeAny, {
         id: string;
         workspaceId: string;
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
         previousState: Record<string, unknown>;
         overwrittenBy: {
@@ -380,7 +467,7 @@ export declare const ListConflictsOutput: z.ZodObject<{
     }, {
         id: string;
         workspaceId: string;
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
         previousState: Record<string, unknown>;
         overwrittenBy: {
@@ -393,7 +480,7 @@ export declare const ListConflictsOutput: z.ZodObject<{
     conflicts: {
         id: string;
         workspaceId: string;
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
         previousState: Record<string, unknown>;
         overwrittenBy: {
@@ -406,7 +493,7 @@ export declare const ListConflictsOutput: z.ZodObject<{
     conflicts: {
         id: string;
         workspaceId: string;
-        table: "request" | "collection" | "environment" | "history";
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
         previousState: Record<string, unknown>;
         overwrittenBy: {

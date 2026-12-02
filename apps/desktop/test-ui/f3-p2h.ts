@@ -1,0 +1,12 @@
+import { launch } from './launcher';
+import fs from 'node:fs';
+import { SCRATCH, sleep, env, shot, text, openChain, nodeCount } from './f3-lib';
+import { selectBoard, boardHeader } from './f3-mlib';
+const e = env(); const FD = `${SCRATCH}/flags`; fs.rmSync(FD, { recursive: true, force: true }); fs.mkdirSync(FD, { recursive: true });
+(async () => { const app = await launch({ userDataDir: `${SCRATCH}/ud-L`, port: 9468, env: { VOLT_API_URL: e.plain, F3_FLAG_DIR: FD, NODE_OPTIONS: `--require ${__dirname}/f3-ipc-hook.js`, F3_IPC_LOG: `${SCRATCH}/ipc-L.log` } }); const p = app.page; await p.evaluate('window.__name=(f)=>f'); await sleep(4000);
+  await openChain(p); await sleep(800); console.log('header', await boardHeader(p));
+  fs.writeFileSync(`${FD}/fail-chain-get`, '1'); await selectBoard(p, 'Legacy NoFlags'); await sleep(1200);
+  const t = await text(p); console.log('error box', /Couldn.t open this chain/.test(t), 'switcher present', await p.evaluate(() => !!document.querySelector('button[title^="Switch chain"]')), 'panel close X present', await p.evaluate(() => !!document.querySelector('button[title="Close chain board"], button[aria-label="Close chain board"]')));
+  fs.rmSync(`${FD}/fail-chain-get`); await p.evaluate(() => (([...document.querySelectorAll('button')].find((b: any) => b.innerText.trim() === 'Retry')) as HTMLElement).click()); await sleep(1200);
+  console.log('after Retry: error?', /Couldn.t open/.test(await text(p)), 'header', await boardHeader(p), 'nodes', await nodeCount(p)); await shot(p, 'p2h-after-retry');
+  await app.close(); })();

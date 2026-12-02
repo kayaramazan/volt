@@ -7,7 +7,7 @@
 // saved request; "Reset" drops it.
 
 import { useMemo, useState } from 'react';
-import { Loader2, PenLine } from 'lucide-react';
+import { AlertTriangle, Loader2, PenLine } from 'lucide-react';
 
 import { BodyEditor, type Body } from '@/components/request/BodyEditor';
 import { CodeEditor } from '@/components/request/CodeEditor';
@@ -25,7 +25,10 @@ import {
   useGlobals,
   useRequest,
   useUpdateRequest,
+  useWorkspaces,
 } from '@/hooks/useData';
+import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
+import { isTeamWorkspace, literalHeaderSecrets, sharedSecretWarning } from '@/lib/auth-shared-secrets';
 import { VariablesProvider } from '@/lib/variables-context';
 import { buildVariableMap, type ScopeCollection } from '@/lib/variables';
 import { cn, methodColorClass } from '@/lib/util';
@@ -98,6 +101,14 @@ export function RequestDataSection({
   const activeTab: Tab = tab === 'sent' && !sent ? 'params' : tab;
 
   const savedValues = useMemo(() => (saved ? fromSaved(saved as SavedRow) : null), [saved]);
+  // F3-02: chain boards sync in team workspaces, so typed-in credentials in a
+  // header override reach every member: same warning as the auth editor.
+  const { data: workspaces } = useWorkspaces();
+  const readOnly = useWorkspaceReadOnly(workspaceId);
+  const sharedWarning =
+    !readOnly && isTeamWorkspace(workspaces, workspaceId)
+      ? sharedSecretWarning(literalHeaderSecrets(overrides?.headers))
+      : null;
   const values: Values | null = savedValues && {
     queryParams: (overrides?.queryParams as KeyValueRow[] | undefined) ?? savedValues.queryParams,
     headers: (overrides?.headers as KeyValueRow[] | undefined) ?? savedValues.headers,
@@ -225,6 +236,12 @@ export function RequestDataSection({
                   readOnly={disabled}
                 />
               </div>
+            )}
+            {activeTab === 'headers' && sharedWarning && (
+              <p role="status" className="mt-1 flex items-start gap-1 text-[11px] text-warning">
+                <AlertTriangle size={12} className="mt-px shrink-0" />
+                <span>{sharedWarning}</span>
+              </p>
             )}
             {activeTab === 'body' && (
               <div

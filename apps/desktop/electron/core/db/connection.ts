@@ -14,6 +14,8 @@ import fs from 'node:fs';
 import { schema } from './schema';
 import { migrateWorkspaceRole } from './readonly';
 import { VARIABLE_LOCAL_DDL, migrateSecretsToLocal } from './variable-local';
+import { WORKSPACE_GLOBALS_DDL, migrateLegacyGlobals } from './globals';
+import { migrateChainBoards } from './chain-boards';
 
 let _db: BetterSQLite3Database<typeof schema> | null = null;
 let _raw: Database.Database | null = null;
@@ -261,6 +263,13 @@ function runMigrations(raw: Database.Database) {
     raw.exec(`ALTER TABLE collections ADD COLUMN headers TEXT NOT NULL DEFAULT '[]'`);
   }
 
+  // F3-01: per-workspace shared globals (sync registry table). Created before
+  // migrateWorkspaceRole so it gets its trg_readonly_<table> triggers.
+  raw.exec(WORKSPACE_GLOBALS_DDL);
+  // F3-02: chain boards (sync registry table; the localStorage hand-over is
+  // driven by the renderer through chain:importLegacy).
+  migrateChainBoards(raw);
+
   // F1-02: workspaces.role + trg_readonly_<table> triggers (viewer read-only).
   migrateWorkspaceRole(raw);
 
@@ -268,6 +277,10 @@ function runMigrations(raw: Database.Database) {
   // of existing secret values into it (flag secrets.local.v1, batches of 200).
   raw.exec(VARIABLE_LOCAL_DDL);
   migrateSecretsToLocal(raw);
+
+  // F3-01: legacy app-wide globals become device-local values of every
+  // workspace (one transaction, nothing uploaded, app_state left in place).
+  migrateLegacyGlobals(raw);
 }
 
 export function closeDb() {

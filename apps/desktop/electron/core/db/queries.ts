@@ -6,6 +6,7 @@
 // Reads return rows with JSON fields already parsed.
 
 import { and, asc, desc, eq, gt, isNull, like, or, sql } from 'drizzle-orm';
+import type { MockDefinition, SyncTable } from '@volt/shared';
 
 import { getDb } from './connection';
 import {
@@ -15,7 +16,38 @@ import {
   pruneHistoryBodies,
   runHistoryBodyCleanup,
 } from './history-body';
-import { discardLocalChangesTx, type WorkspaceRoleValue } from './readonly';
+import { discardLocalChangesTx, ignoreReadOnly, type WorkspaceRoleValue } from './readonly';
+import {
+  effectiveGlobals,
+  globalsView,
+  readWorkspaceGlobals,
+  saveWorkspaceGlobals,
+  setLocalGlobal,
+} from './globals';
+import { ackDoc, applyPulledDoc, countDeviceOnlyDocs, countDirtyDocs, listDirtyDocs, parkDoc } from '../sync/registry';
+import {
+  ackMocksPending,
+  applyMocksBackfill as applyMocksBackfillRaw,
+  assertMocksEdit,
+  countDeviceOnlyMocks,
+  listEnabledMocks as listEnabledMocksRaw,
+  planPulledMocks,
+  invalidateMockRoutes,
+  readMocksPending as readMocksPendingRaw,
+  seedMocksPending as seedMocksPendingRaw,
+  writeMocksPending,
+  type MocksPending,
+} from './mocks-sync';
+import {
+  createChainBoard,
+  deleteChainBoard,
+  getChainBoard,
+  importLegacyChainsChunked,
+  listChainBoards,
+  restoreChainBoard,
+  saveChainBoard,
+  setChainViewport,
+} from './chain-boards';
 import {
   applyLocalPlan,
   applyScriptEnvWrites,
@@ -123,9 +155,16 @@ export function deleteWorkspaceLocal(id: string) {
         (r) => r.id,
       );
     deleteLocalValuesFor(raw, 'environment', ids('environments'));
-    deleteLocalValuesFor(raw, 'collection', ids('collections'));
+    const collectionIds = ids('collections');
+    deleteLocalValuesFor(raw, 'collection', collectionIds);
+    // F3-03: this workspace's ids in the pending mocks merge.
+    ackMocksPending(raw, collectionIds);
+    // F3-01: this device's globals of the workspace (the shared row cascades).
+    deleteLocalValuesFor(raw, 'global', [id]);
+    raw.prepare('DELETE FROM app_state WHERE key = ?').run(`sync.backfill.${id}`);
     getDb().delete(workspaces).where(eq(workspaces.id, id)).run();
   });
+  invalidateMockRoutes();
 }
 
 export function setActiveEnvironment(workspaceId: string, environmentId: string | null) {
@@ -222,6 +261,8 @@ export function updateCollection(
 ) {
   const existing = getDb().select().from(collections).where(eq(collections.id, id)).get();
   if (!existing) return null;
+  // F3-03: refuse an edit that would grow mocks past the sync caps.
+  if (patch.mocks !== undefined) assertMocksEdit(patch.mocks, existing.mocks);
 
   const next = {
     name: patch.name ?? existing.name,
@@ -256,7 +297,10 @@ export function updateCollection(
       .where(eq(collections.id, id))
       .run();
   });
-  if (!unchanged) markWorkspaceDirty(existing.workspaceId);
+  if (!unchanged) {
+    markWorkspaceDirty(existing.workspaceId);
+    invalidateMockRoutes(); // F3-03: mocks (or the row) may have changed
+  }
   return getCollection(id);
 }
 
@@ -281,6 +325,7 @@ export function softDeleteCollection(id: string) {
     }
   });
   markWorkspaceDirty(existing.workspaceId);
+  invalidateMockRoutes();
 }
 
 /** `rootId` plus every live collection nested under it, depth-first. */
@@ -561,6 +606,7 @@ export function duplicateCollection(sourceId: string) {
   });
 
   markWorkspaceDirty(source.workspaceId);
+  invalidateMockRoutes(); // the copies carry the source's mocks
   return getCollection(newRootId);
 }
 
@@ -838,7 +884,7 @@ export function clearHistory(workspaceId: string) {
 
 export function recordConflict(input: {
   workspaceId: string;
-  table: 'collection' | 'request' | 'environment';
+  table: Exclude<SyncTable, 'history'>;
   rowId: string;
   previousState: object;
   overwrittenByName: string;
@@ -915,7 +961,9 @@ export function listDirtyRows(workspaceId: string) {
       .where(and(eq(historyEntries.workspaceId, workspaceId), eq(historyEntries.dirty, true)))
       .all(),
   ];
-  return { collections: colls, requests: reqs, environments: envs, history: hist };
+  // F3-00: registry tables (globals, …), raw rows with their descriptor.
+  const docs = listDirtyDocs(getRawDb(), workspaceId);
+  return { collections: colls, requests: reqs, environments: envs, history: hist, docs };
 }
 
 /**
@@ -929,7 +977,7 @@ function isCloudWorkspace(workspaceId: string): boolean {
 
 export function clearDirtyFlags(
   workspaceId: string,
-  applied: Array<{ table: string; rowId: string; revision: string; updatedAt?: number }>,
+  applied: Array<{ table: string; rowId: string; revision: string; updatedAt?: number; mocks?: boolean }>,
 ) {
   // After server confirms push, write remoteRevision on the applied rows and
   // clear dirty=0 only where updatedAt still equals the value that was sent:
@@ -946,7 +994,10 @@ export function clearDirtyFlags(
             : a.table === 'environment'
               ? environments
               : null;
-      if (!table) continue;
+      if (!table) {
+        ackDoc(getRawDb(), a); // F3-00: registry tables
+        continue;
+      }
       tx.update(table).set({ remoteRevision: a.revision }).where(eq(table.id, a.rowId)).run();
       if (a.updatedAt === undefined) continue; // unknown sent version: keep dirty
       tx
@@ -955,6 +1006,11 @@ export function clearDirtyFlags(
         .where(and(eq(table.id, a.rowId), eq(table.updatedAt, a.updatedAt)))
         .run();
     }
+    // F3-03: a collection whose push carried its mocks leaves the pending merge.
+    ackMocksPending(
+      getRawDb(),
+      applied.filter((a) => a.table === 'collection' && a.mocks).map((a) => a.rowId),
+    );
     // Workspace dirty flag stays on if any other tables still have dirty=1.
     const stillDirty = countDirtyTx(tx, workspaceId);
     if (stillDirty === 0) {
@@ -986,18 +1042,21 @@ function countDirtyTx(tx: DbTx, workspaceId: string): number {
     .from(historyEntries)
     .where(and(eq(historyEntries.workspaceId, workspaceId), eq(historyEntries.dirty, true)))
     .get();
-  return (c1?.count ?? 0) + (c2?.count ?? 0) + (c3?.count ?? 0) + (c4?.count ?? 0);
+  const c5 = countDirtyDocs(getRawDb(), workspaceId);
+  return (c1?.count ?? 0) + (c2?.count ?? 0) + (c3?.count ?? 0) + (c4?.count ?? 0) + c5;
 }
 
 export function applyPulledChange(
   workspaceId: string,
   change: {
     op: 'upsert' | 'delete';
-    table: 'collection' | 'request' | 'environment' | 'history';
+    table: SyncTable;
     rowId: string;
     revision: string;
     data?: Record<string, unknown>;
   },
+  /** F3-03: pending mocks merge (engine loads it once per pull); mutated and persisted here. */
+  mocksPending?: MocksPending | null,
 ): { conflict: { previousState: object } | null } {
   // Apply a change received from server pull.
   // If local row has dirty=1 and revision < incoming, this is an overwrite
@@ -1008,22 +1067,44 @@ export function applyPulledChange(
     let conflict: { previousState: object } | null = null;
 
     if (change.table === 'collection') {
+      // F3-03: a pulled collection may carry new or changed mocks.
+      invalidateMockRoutes();
       const existing = tx
         .select()
         .from(collections)
         .where(eq(collections.id, change.rowId))
         .get();
-      if (existing?.dirty) {
+      const ts = now();
+      const d = change.data ?? {};
+      // F3-03: mocks of a pulled upsert (keep ours when the field is absent;
+      // union with ours while the row is in the pending merge).
+      const mocksPlan =
+        existing && change.op !== 'delete'
+          ? planPulledMocks(
+              { id: existing.id, mocks: existing.mocks, dirty: existing.dirty, updatedAt: existing.updatedAt },
+              d.mocks,
+              mocksPending,
+              ts,
+            )
+          : null;
+      const mergeOnlyDirty =
+        mocksPlan?.mergeOnlyDirty ??
+        (!!existing?.dirty && !!mocksPending?.[change.rowId] && mocksPending[change.rowId] === existing.updatedAt);
+      if (existing?.dirty && !mergeOnlyDirty) {
         conflict = { previousState: parseCollection(existing) };
       }
+      if (mocksPlan?.pendingChanged && mocksPending) writeMocksPending(getRawDb(), mocksPending);
       if (change.op === 'delete') {
+        if (mocksPending?.[change.rowId] !== undefined) {
+          delete mocksPending[change.rowId];
+          writeMocksPending(getRawDb(), mocksPending);
+        }
         tx
           .update(collections)
           .set({ deletedAt: now(), dirty: false, remoteRevision: change.revision })
           .where(eq(collections.id, change.rowId))
           .run();
       } else {
-        const d = change.data ?? {};
         if (existing) {
           // F1-04: keep this device's secret values before the overwrite.
           preserveLocalOnPull(getRawDb(), 'collection', change.rowId, existing.variables, d.variables);
@@ -1038,13 +1119,17 @@ export function applyPulledChange(
               // Older backends don't send folder auth/headers; keep ours then.
               auth: d.auth !== undefined ? JSON.stringify(d.auth) : existing.auth,
               headers: d.headers !== undefined ? JSON.stringify(d.headers) : existing.headers,
-              dirty: false,
+              mocks: mocksPlan?.mocks ?? existing.mocks,
+              dirty: mocksPlan?.dirty ?? false,
               remoteRevision: change.revision,
               deletedAt: null,
-              updatedAt: now(),
+              updatedAt: ts,
             })
             .where(eq(collections.id, change.rowId))
             .run();
+          if (mocksPlan?.dirty) {
+            tx.update(workspaces).set({ dirty: true }).where(eq(workspaces.id, workspaceId)).run();
+          }
         } else {
           tx
             .insert(collections)
@@ -1058,11 +1143,12 @@ export function applyPulledChange(
               variables: JSON.stringify(d.variables ?? []),
               auth: JSON.stringify(d.auth ?? { type: 'inherit' }),
               headers: JSON.stringify(d.headers ?? []),
+              mocks: Array.isArray(d.mocks) ? JSON.stringify(d.mocks) : '[]',
               dirty: false,
               remoteRevision: change.revision,
               deletedAt: null,
-              createdAt: now(),
-              updatedAt: now(),
+              createdAt: ts,
+              updatedAt: ts,
             })
             .run();
         }
@@ -1254,11 +1340,40 @@ export function applyPulledChange(
             .run();
         }
       }
+    } else {
+      // F3-00: registry tables (globals, …), same transaction.
+      conflict = applyPulledDoc(getRawDb(), workspaceId, change).conflict;
     }
 
     return { conflict };
   });
 }
+
+// ─────────────────────────────────────────────────────────
+// F3-03: one-off mocks merge (electron/core/db/mocks-sync.ts)
+// ─────────────────────────────────────────────────────────
+
+export function readMocksPending(): MocksPending {
+  return readMocksPendingRaw(getRawDb());
+}
+
+export function seedMocksPending(workspaceId: string): number {
+  return seedMocksPendingRaw(getRawDb(), workspaceId);
+}
+
+export function applyMocksBackfill(
+  workspaceId: string,
+  changes: ReadonlyArray<{ op: string; table: string; rowId: string; data?: Record<string, unknown> }>,
+) {
+  return applyMocksBackfillRaw(getRawDb(), workspaceId, changes, now());
+}
+
+/** Enabled mocks of a workspace's live collections, in sidebar order (mock server route table). */
+export function listEnabledMocks(workspaceId: string): MockDefinition[] {
+  return listEnabledMocksRaw(getRawDb(), workspaceId);
+}
+
+export { invalidateMockRoutes, mockRoutesVersion } from './mocks-sync';
 
 export function setWorkspaceRemoteRevision(workspaceId: string, revision: string) {
   getDb()
@@ -1289,45 +1404,108 @@ export function deleteState(key: string) {
 }
 
 // ─────────────────────────────────────────────────────────
-// Globals — per-device key/value scratch space settable from pre/post scripts.
-// Stored in app_state under a 'globals.' prefix so they survive restarts.
-// Values are JSON-encoded so they round-trip non-string types correctly.
+// Globals — per workspace (F3-01, docs/decisions/F3.md; logic in globals.ts).
+// The shared list syncs; script writes and chain extracts stay on this
+// device. The legacy app_state `globals.*` keys are read only by the one-off
+// migration (and by a downgraded build).
 // ─────────────────────────────────────────────────────────
 
-const GLOBAL_PREFIX = 'globals.';
-
-export function listGlobals(): Record<string, unknown> {
-  const rows = getRawDb()
-    .prepare(`SELECT key, value FROM app_state WHERE key LIKE ?`)
-    .all(`${GLOBAL_PREFIX}%`) as Array<{ key: string; value: string }>;
-  const out: Record<string, unknown> = {};
-  for (const row of rows) {
-    const name = row.key.slice(GLOBAL_PREFIX.length);
-    try {
-      out[name] = JSON.parse(row.value);
-    } catch {
-      out[name] = row.value;
-    }
-  }
-  return out;
+/** Effective globals of a workspace: shared (enabled) overlaid by local values. */
+export function listGlobals(workspaceId: string): Record<string, string> {
+  return effectiveGlobals(readWorkspaceGlobals(getRawDb(), workspaceId));
 }
 
-export function getGlobal(key: string): unknown {
-  const raw = getState(GLOBAL_PREFIX + key);
-  if (raw == null) return undefined;
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return raw;
-  }
+export function getGlobal(workspaceId: string, key: string): string | undefined {
+  return listGlobals(workspaceId)[key];
 }
 
-export function setGlobal(key: string, value: unknown): void {
-  setState(GLOBAL_PREFIX + key, JSON.stringify(value ?? null));
+/** GlobalsModal: the shared list (with this device's values) and the device-only keys. */
+export function getGlobalsView(workspaceId: string) {
+  return globalsView(readWorkspaceGlobals(getRawDb(), workspaceId));
 }
 
-export function deleteGlobal(key: string): void {
-  deleteState(GLOBAL_PREFIX + key);
+/**
+ * Explicit edit of the shared list. Returns true when the synced row changed
+ * (the caller notifies the sync engine). Viewers: WORKSPACE_READ_ONLY unless
+ * only this device's values changed.
+ */
+export function saveGlobals(workspaceId: string, variables: unknown): boolean {
+  const changed = saveWorkspaceGlobals(getRawDb(), workspaceId, variables, now()) === 'shared';
+  if (changed) markWorkspaceDirty(workspaceId);
+  return changed;
+}
+
+/** Script / chain-extract write: this device only, never dirty. null = unset. */
+export function setGlobal(workspaceId: string, key: string, value: string | null): void {
+  setLocalGlobal(getRawDb(), workspaceId, key, value, now());
+}
+
+export function deleteGlobal(workspaceId: string, key: string): void {
+  setLocalGlobal(getRawDb(), workspaceId, key, null);
+}
+
+// ─────────────────────────────────────────────────────────
+// Chain boards — F3-02 (logic in chain-boards.ts). Writes mark the workspace
+// dirty; viewport writes are local-only and never do.
+// ─────────────────────────────────────────────────────────
+
+export function listChains(workspaceId: string) {
+  return listChainBoards(getRawDb(), workspaceId);
+}
+
+export function getChain(id: string) {
+  return getChainBoard(getRawDb(), id);
+}
+
+/** Returns `changed: true` when the synced row changed (caller notifies the engine). */
+export function saveChain(input: { id: string; name?: string; board?: unknown; baseUpdatedAt: number }) {
+  const r = saveChainBoard(getRawDb(), input, now());
+  if (r.changed) markWorkspaceDirty(r.workspaceId);
+  return { updatedAt: r.updatedAt, changed: r.changed, localOnly: r.localOnly };
+}
+
+export function createChain(input: { workspaceId: string; name: string; board?: unknown; id?: string }) {
+  const r = createChainBoard(getRawDb(), input, now());
+  markWorkspaceDirty(input.workspaceId);
+  return r;
+}
+
+export function deleteChain(id: string): boolean {
+  const ws = deleteChainBoard(getRawDb(), id, now());
+  if (ws) markWorkspaceDirty(ws);
+  return ws !== null;
+}
+
+/**
+ * Pan/zoom: no dirty flag, no updated_at. A row left dirty in a workspace
+ * that has since become view-only trips the read-only trigger; the viewport
+ * is then simply not kept.
+ */
+export function setChainViewportLocal(id: string, viewport: unknown): void {
+  ignoreReadOnly(() => setChainViewport(getRawDb(), id, viewport));
+}
+
+/** Chunked (no synchronous block over ~100 ms); the flag is set after the last chunk. */
+export async function importLegacyChainBoards(chains: unknown[]) {
+  const r = await importLegacyChainsChunked(getRawDb(), chains, now());
+  for (const ws of r.dirtyWorkspaces) markWorkspaceDirty(ws);
+  return { imported: r.imported, updated: r.updated, skipped: r.skipped, localOnly: r.localOnly, incomplete: r.incomplete, idMap: r.idMap };
+}
+
+/** Rows that exist only on this device (not dirty, never pushed): device-only boards and mock lists. */
+export function countDeviceOnlyRows(workspaceId: string): number {
+  return countDeviceOnlyDocs(getRawDb(), workspaceId) + countDeviceOnlyMocks(getRawDb(), workspaceId);
+}
+
+/** Push refused a registry row for a per-workspace cap: keep it on this device (see parkDoc). */
+export function parkRefusedRow(workspaceId: string, table: string, rowId: string): boolean {
+  return parkDoc(getRawDb(), workspaceId, table, rowId);
+}
+
+/** Conflict "Restore mine" for a chain board (dirty, pushed on the next sync). */
+export function restoreChain(workspaceId: string, rowId: string, prev: { name?: unknown; board?: unknown }) {
+  restoreChainBoard(getRawDb(), workspaceId, rowId, prev, now());
+  markWorkspaceDirty(workspaceId);
 }
 
 // ─────────────────────────────────────────────────────────
@@ -1541,5 +1719,6 @@ export function setWorkspaceRole(id: string, role: WorkspaceRoleValue) {
  * sync engine runs this under the workspace lock, then pulls with since=0.
  */
 export function discardLocalChanges(workspaceId: string): number {
+  invalidateMockRoutes(); // never-synced collections may be hard-deleted
   return discardLocalChangesTx(getRawDb(), workspaceId);
 }

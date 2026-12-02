@@ -7,8 +7,10 @@ import { Server, Power } from 'lucide-react';
 import { Dialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { useMockStatus, useStartMockServer, useStopMockServer } from '@/hooks/useData';
+import { useMockStatus, useStartMockServer, useStopMockServer, useWorkspaces } from '@/hooks/useData';
+import { isTeamWorkspace } from '@/lib/auth-shared-secrets';
 import { useModals } from '@/stores/modals';
+import { useSelection } from '@/stores/selection';
 import { cn } from '@/lib/util';
 
 export function MockSettingsModal() {
@@ -17,6 +19,9 @@ export function MockSettingsModal() {
   const { data: status } = useMockStatus();
   const startMock = useStartMockServer();
   const stopMock = useStopMockServer();
+  const { workspaceId } = useSelection();
+  // F3-03: routes sync with the team, the server's state does not.
+  const isTeam = isTeamWorkspace(useWorkspaces().data, workspaceId);
 
   const [port, setPort] = useState('3001');
 
@@ -80,11 +85,16 @@ export function MockSettingsModal() {
             Stop the server to change the port.
           </p>
         )}
+        {isTeam && (
+          <p className="text-[11px] text-text-muted">
+            Server status, port and autostart are local to this device. Mock routes are shared with your team.
+          </p>
+        )}
 
         <p className="rounded border border-border bg-bg-elevated p-2 text-[11px] text-text-muted">
           Mocks are configured per-collection — right-click a collection in the sidebar →
-          <span className="text-text"> Mocks…</span> to add or edit entries. The server walks
-          every collection’s mocks on each incoming request, so you can toggle entries on/off
+          <span className="text-text"> Mocks…</span> to add or edit entries. The server answers
+          with the enabled mocks of the current workspace, so you can toggle entries on/off
           without restarting.
         </p>
 

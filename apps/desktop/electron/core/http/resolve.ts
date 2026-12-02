@@ -6,7 +6,9 @@
 // Resolution priority (highest wins, Postman parity):
 //   1. Environment variables
 //   2. Collection variables (and parent collections, bottom-up)
-//   3. Globals (per-device key/value store)
+//   3. Globals of the request's workspace (F3-01: the shared workspace row
+//      overlaid by this device's values; built by queries.listGlobals from
+//      one PK read plus one indexed local select)
 //   4. Dynamic variables ({{$guid}}, {{$timestamp}}, …)
 // Disabled variables (enabled === false) are skipped.
 // Unknown variables become empty strings (we'd warn in UI but not fail).
@@ -34,7 +36,11 @@ interface ResolveContext {
    * direct parent. Variables defined closer to the request take priority.
    */
   collectionChain: Collection[];
-  /** Per-device globals (lowest priority). Non-string values are JSON-encoded. */
+  /**
+   * Effective globals of the request's workspace (lowest priority), as
+   * returned by queries.listGlobals(workspaceId). Non-string values are
+   * JSON-encoded.
+   */
   globals?: Record<string, unknown> | null;
   /**
    * Secret resolver — used to fetch values for variables flagged secretRef.

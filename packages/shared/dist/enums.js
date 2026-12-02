@@ -41,6 +41,12 @@ exports.ERROR_CODES = {
     // Sync
     REVISION_CONFLICT: 'REVISION_CONFLICT',
     WORKSPACE_NOT_FOUND: 'WORKSPACE_NOT_FOUND',
+    // F3: a push would add a row past a per-workspace cap (e.g. 200 chain
+    // boards). The response carries `table` and `rowId` at the top level so the
+    // desktop parks that one row and resends the rest.
+    SYNC_ROW_LIMIT: 'SYNC_ROW_LIMIT',
+    // Invalid payload (same code the global filter uses for zod errors).
+    VALIDATION_ERROR: 'VALIDATION_ERROR',
     // Request
     INVALID_URL: 'INVALID_URL',
     REQUEST_FAILED: 'REQUEST_FAILED',
@@ -75,6 +81,8 @@ exports.ERROR_MESSAGES_EN = {
     INVITE_NOT_FOUND: 'This invitation code is not valid.',
     REVISION_CONFLICT: 'Your workspace is out of date. Pulling latest changes...',
     WORKSPACE_NOT_FOUND: 'Workspace not found or you do not have access.',
+    SYNC_ROW_LIMIT: 'This workspace holds the maximum number of these items.',
+    VALIDATION_ERROR: 'Invalid input.',
     INVALID_URL: 'The URL is not valid.',
     REQUEST_FAILED: 'The request failed.',
     REQUEST_TIMEOUT: 'The request timed out.',

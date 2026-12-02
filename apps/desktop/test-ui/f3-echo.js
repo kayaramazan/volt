@@ -1,0 +1,2 @@
+// local echo server for F3 UI tests: /slow waits 15 s, /fail returns 500, else json
+require('http').createServer((q, s) => { const d = () => { s.setHeader('content-type', 'application/json'); s.statusCode = q.url.startsWith('/fail') ? 500 : 200; s.end(JSON.stringify({ ok: true, url: q.url, token: 'tok-' + Date.now() })); }; q.url.startsWith('/slow') ? setTimeout(d, 15000) : d(); }).listen(9477, '127.0.0.1');

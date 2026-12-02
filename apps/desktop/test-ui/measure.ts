@@ -384,17 +384,36 @@ async function runSyncLarge(target: string, requests: number): Promise<SyncLarge
       { ws, file },
     );
     if (!res.success) throw new Error(`seed import failed: ${res.errorMessage}`);
+    // F3 phase-end: F3_EXTRA=1 adds 50 chain boards and 300 mocks (10 collections x 30) so the new tables are exercised.
+    let extraRows = 0;
+    if (process.env.F3_EXTRA) {
+      const reqIds = execFileSync('sqlite3', ['-readonly', path.join(dirA, 'volt.db'), `select id from api_requests where workspace_id='${ws}' limit 6`], { encoding: 'utf8' }).trim().split('\n');
+      await a.page.evaluate(async (args) => {
+        const v = (window as any).volt;
+        for (let i = 0; i < 50; i++) {
+          const nodes = Array.from({ length: 6 }, (_, k) => ({ id: 'n' + k, requestId: args.reqIds[k], x: k * 300, y: 0, extracts: [] }));
+          const edges = nodes.slice(1).map((n: any, k: number) => ({ id: 'e' + k, source: 'n' + k, target: n.id }));
+          await v['chain:create']({ workspaceId: args.ws, name: 'Board ' + (i + 1), board: { nodes, edges, stopOnFailure: true, failOnHttpError: true } });
+        }
+        const cols = (await v['collection:list']({ workspaceId: args.ws })).slice(0, 10);
+        for (const c of cols) {
+          const mocks = Array.from({ length: 30 }, (_, k) => ({ id: crypto.randomUUID(), name: 'M' + k, method: 'GET', pathPattern: '/' + c.id.slice(0, 4) + '/' + k, enabled: k % 2 === 0, status: 200, headers: [], contentType: 'application/json', body: JSON.stringify({ k, pad: 'x'.repeat(400) }), delayMs: 0 }));
+          await v['collection:update']({ id: c.id, mocks });
+        }
+      }, { ws, reqIds });
+      extraRows = 50;
+    }
     const pushStart = Date.now();
     await resetFrameObserver(a.page); // freezes from here on belong to the push
     await resetFrameObserver(b.page);
     const seedMs = pushStart - seedStart;
     fs.rmSync(file, { force: true });
-    const rows =
+    const rows = extraRows +
       sqlCount(dirA, `select count(*) from collections where workspace_id='${ws}'`) +
       sqlCount(dirA, `select count(*) from api_requests where workspace_id='${ws}'`) +
       sqlCount(dirA, `select count(*) from environments where workspace_id='${ws}'`);
     const reqRows = sqlCount(dirA, `select count(*) from api_requests where workspace_id='${ws}'`);
-    const collRows = rows - reqRows - sqlCount(dirA, `select count(*) from environments where workspace_id='${ws}'`);
+    const collRows = rows - extraRows - reqRows - sqlCount(dirA, `select count(*) from environments where workspace_id='${ws}'`);
 
     let serverRev = 0n;
     const deadline = Date.now() + 10 * 60_000;
@@ -462,7 +481,8 @@ async function runSyncLarge(target: string, requests: number): Promise<SyncLarge
     for (;;) {
       const n = sqlCount(dirC, `select count(*) from api_requests where workspace_id='${ws}'`);
       const c = sqlCount(dirC, `select count(*) from collections where workspace_id='${ws}'`);
-      if (n >= reqRows && n + c >= rows) break;
+      const bd = process.env.F3_EXTRA ? sqlCount(dirC, `select count(*) from chain_boards where workspace_id='${ws}'`) : 0;
+      if (n >= reqRows && n + c + bd >= rows) break;
       if (Date.now() > pdeadline) throw new Error(`pull timeout: C has ${n} requests, ${c} collections`);
       await sleep(250);
     }

@@ -4,17 +4,22 @@
 // Main validates inputs and request ids, then forwards one operation here;
 // these handlers apply it to the chain store, so an open board updates live.
 // Results are plain JSON. Main adds request names / methods / URLs.
+// F3-02: the store is a cache of main's boards. A chain that is not open is
+// loaded on demand, and edits persist through the store's save queue. In a
+// view-only workspace every editing operation is refused before it writes.
 
 import type { QueryClient } from '@tanstack/react-query';
 
 import { rowId } from '@/lib/util';
 import { useChain, chainsOf, type SavedChain } from '@/stores/chain';
+import { HINT_TEXT, isWorkspaceReadOnly } from '@/lib/readonly';
 import { useSelection } from '@/stores/selection';
 
 import { startChainRun, stopChainRun } from './execute';
 import { NODE_HEIGHT, NODE_WIDTH, executionOrder, tidyLayout, wouldCreateCycle } from './graph';
 import {
   STAGES,
+  emptyBoard,
   overriddenFields,
   type ChainBoard,
   type ChainNode,
@@ -32,10 +37,23 @@ const ROW_GAP = 36;
 
 // ─── Helpers ────────────────────────────────────────────────
 
-function requireChain(chainId: unknown): SavedChain {
-  const c = useChain.getState().chains[String(chainId)];
+async function requireChain(chainId: unknown): Promise<SavedChain> {
+  const c = await useChain.getState().openChain(String(chainId));
   if (!c) throw new ChainOpError(`Chain not found: ${String(chainId)}`);
   return c;
+}
+
+/** The current copy of a chain that is known to be open (after an edit). */
+function current(chainId: string): SavedChain {
+  const c = useChain.getState().chains[chainId];
+  if (!c) throw new ChainOpError(`Chain not found: ${chainId}`);
+  return c;
+}
+
+/** F1-02: viewers can list, inspect, open and run chains, never change them. */
+function requireWritable(workspaceId: string, qc: QueryClient) {
+  const list = qc.getQueryData<Parameters<typeof isWorkspaceReadOnly>[0]>(['workspaces']);
+  if (isWorkspaceReadOnly(list, workspaceId)) throw new ChainOpError(HINT_TEXT.blocked);
 }
 
 function requireIdle(c: SavedChain) {
@@ -73,10 +91,10 @@ function placeNode(board: ChainBoard, parents: ChainNode[]): { x: number; y: num
 }
 
 /** Keep the user's board on the chain they were looking at. */
-function keepActive(workspaceId: string, fn: () => string | null): string | null {
+async function keepActive(workspaceId: string, fn: () => Promise<string | null>): Promise<string | null> {
   const before = useChain.getState().activeChain[workspaceId];
-  const id = fn();
-  if (before && useChain.getState().chains[before]) {
+  const id = await fn();
+  if (before && useChain.getState().lists[workspaceId]?.some((c) => c.id === before)) {
     useChain.getState().setActiveChain(workspaceId, before);
   }
   return id;
@@ -161,13 +179,15 @@ export async function runChainOp(op: string, a: Args, qc: QueryClient): Promise<
   switch (op) {
     case 'list': {
       const workspaceId = String(a.workspaceId);
-      const { running, summaries, activeChain } = store;
+      await store.loadList(workspaceId);
+      const { running, summaries, activeChain, lists } = useChain.getState();
       return {
-        chains: chainsOf(store.chains, workspaceId).map((c) => ({
+        // Summaries only: no board is loaded to list them.
+        chains: chainsOf(lists, workspaceId).map((c) => ({
           id: c.id,
           name: c.name,
-          stepCount: c.board.nodes.length,
-          connectionCount: c.board.edges.length,
+          stepCount: c.nodeCount,
+          connectionCount: c.edgeCount,
           isActive: activeChain[workspaceId] === c.id,
           running: !!running[c.id],
           lastRunSummary: summaries[c.id] ?? null,
@@ -177,10 +197,11 @@ export async function runChainOp(op: string, a: Args, qc: QueryClient): Promise<
     }
 
     case 'get':
-      return describeChain(requireChain(a.chainId), { bodyMaxChars: Number(a.bodyMaxChars ?? 0) });
+      return describeChain(await requireChain(a.chainId), { bodyMaxChars: Number(a.bodyMaxChars ?? 0) });
 
     case 'create': {
       const workspaceId = String(a.workspaceId);
+      requireWritable(workspaceId, qc);
       const steps = (a.steps as StepInput[] | undefined) ?? [];
       const nodes: ChainNode[] = steps.map((s) => ({
         id: rowId('node'),
@@ -206,22 +227,25 @@ export async function runChainOp(op: string, a: Args, qc: QueryClient): Promise<
           )
         : nodes.slice(1).map((n, i) => ({ id: rowId('edge'), source: nodes[i]!.id, target: n.id }));
       // Create only after the input is known to be valid (no stray empty chains).
-      const id = keepActive(workspaceId, () =>
-        store.createChain(workspaceId, a.name as string | undefined),
-      )!;
-      useChain.getState().updateBoard(id, (b) => ({
-        ...b,
+      const board: ChainBoard = {
+        ...emptyBoard(),
         nodes: tidyLayout(nodes, edges),
         edges,
         ...(typeof a.stopOnFailure === 'boolean' && { stopOnFailure: a.stopOnFailure }),
         ...(typeof a.failOnHttpError === 'boolean' && { failOnHttpError: a.failOnHttpError }),
-      }));
-      if (a.open) openChain(requireChain(id));
-      return describeChain(requireChain(id));
+      };
+      const id = (await keepActive(workspaceId, () =>
+        store.createChain(workspaceId, a.name as string | undefined, board).catch((e: unknown) => {
+          throw new ChainOpError(e instanceof Error ? e.message : String(e));
+        }),
+      ))!;
+      if (a.open) openChain(current(id));
+      return describeChain(current(id));
     }
 
     case 'update': {
-      const c = requireChain(a.chainId);
+      const c = await requireChain(a.chainId);
+      requireWritable(c.workspaceId, qc);
       requireIdle(c);
       if (typeof a.name === 'string') store.renameChain(c.id, a.name);
       if (typeof a.stopOnFailure === 'boolean' || typeof a.failOnHttpError === 'boolean') {
@@ -232,26 +256,33 @@ export async function runChainOp(op: string, a: Args, qc: QueryClient): Promise<
         }));
       }
       if (a.tidy) store.updateBoard(c.id, (b) => ({ ...b, nodes: tidyLayout(b.nodes, b.edges) }));
-      return describeChain(requireChain(c.id));
+      return describeChain(current(c.id));
     }
 
     case 'delete': {
-      const c = requireChain(a.chainId);
+      const c = await requireChain(a.chainId);
+      requireWritable(c.workspaceId, qc);
       requireIdle(c);
-      store.deleteChain(c.id);
+      await store.deleteChain(c.id);
       return { deleted: true, id: c.id, name: c.name };
     }
 
     case 'duplicate': {
-      const c = requireChain(a.chainId);
-      const id = keepActive(c.workspaceId, () => store.duplicateChain(c.id));
+      const c = await requireChain(a.chainId);
+      requireWritable(c.workspaceId, qc);
+      const id = await keepActive(c.workspaceId, () =>
+        store.duplicateChain(c.id).catch((e: unknown) => {
+          throw new ChainOpError(e instanceof Error ? e.message : String(e));
+        }),
+      );
       if (!id) throw new ChainOpError(`Could not duplicate chain ${c.id}`);
       if (typeof a.name === 'string') useChain.getState().renameChain(id, a.name);
-      return describeChain(requireChain(id));
+      return describeChain(current(id));
     }
 
     case 'addStep': {
-      const c = requireChain(a.chainId);
+      const c = await requireChain(a.chainId);
+      requireWritable(c.workspaceId, qc);
       requireIdle(c);
       const order = executionOrder(c.board.nodes, c.board.edges);
       // Omitted → after the current last step; [] → unconnected.
@@ -272,11 +303,12 @@ export async function runChainOp(op: string, a: Args, qc: QueryClient): Promise<
           ...parents.map((p) => ({ id: rowId('edge'), source: p.id, target: node.id })),
         ],
       }));
-      return { stepId: node.id, chain: describeChain(requireChain(c.id)) };
+      return { stepId: node.id, chain: describeChain(current(c.id)) };
     }
 
     case 'updateStep': {
-      const c = requireChain(a.chainId);
+      const c = await requireChain(a.chainId);
+      requireWritable(c.workspaceId, qc);
       requireIdle(c);
       const n = requireStep(c, a.stepId);
       store.updateBoard(c.id, (b) => ({
@@ -293,11 +325,12 @@ export async function runChainOp(op: string, a: Args, qc: QueryClient): Promise<
               },
         ),
       }));
-      return describeChain(requireChain(c.id));
+      return describeChain(current(c.id));
     }
 
     case 'removeStep': {
-      const c = requireChain(a.chainId);
+      const c = await requireChain(a.chainId);
+      requireWritable(c.workspaceId, qc);
       requireIdle(c);
       const n = requireStep(c, a.stepId);
       // Optionally keep the flow intact: parents → children.
@@ -315,11 +348,12 @@ export async function runChainOp(op: string, a: Args, qc: QueryClient): Promise<
         }
         return { ...b, nodes: b.nodes.filter((x) => x.id !== n.id), edges };
       });
-      return describeChain(requireChain(c.id));
+      return describeChain(current(c.id));
     }
 
     case 'connect': {
-      const c = requireChain(a.chainId);
+      const c = await requireChain(a.chainId);
+      requireWritable(c.workspaceId, qc);
       requireIdle(c);
       const from = requireStep(c, a.from);
       const to = requireStep(c, a.to);
@@ -336,21 +370,22 @@ export async function runChainOp(op: string, a: Args, qc: QueryClient): Promise<
         ...b,
         edges: [...b.edges, { id: rowId('edge'), source: from.id, target: to.id }],
       }));
-      return describeChain(requireChain(c.id));
+      return describeChain(current(c.id));
     }
 
     case 'disconnect': {
-      const c = requireChain(a.chainId);
+      const c = await requireChain(a.chainId);
+      requireWritable(c.workspaceId, qc);
       requireIdle(c);
       const match = (e: { id: string; source: string; target: string }) =>
         a.connectionId ? e.id === a.connectionId : e.source === a.from && e.target === a.to;
       if (!c.board.edges.some(match)) throw new ChainOpError('No such connection in this chain');
       store.updateBoard(c.id, (b) => ({ ...b, edges: b.edges.filter((e) => !match(e)) }));
-      return describeChain(requireChain(c.id));
+      return describeChain(current(c.id));
     }
 
     case 'run': {
-      const c = requireChain(a.chainId);
+      const c = await requireChain(a.chainId);
       requireIdle(c);
       if (!c.board.nodes.length) throw new ChainOpError(`Chain "${c.name}" has no steps`);
       if (a.open) openChain(c);
@@ -358,17 +393,17 @@ export async function runChainOp(op: string, a: Args, qc: QueryClient): Promise<
       if (!summary) throw new ChainOpError(`Chain "${c.name}" could not be started`);
       return {
         summary,
-        chain: describeChain(requireChain(c.id), { bodyMaxChars: Number(a.bodyMaxChars ?? 2000) }),
+        chain: describeChain(current(c.id), { bodyMaxChars: Number(a.bodyMaxChars ?? 2000) }),
       };
     }
 
     case 'stop': {
-      const c = requireChain(a.chainId);
+      const c = await requireChain(a.chainId);
       return { stopped: stopChainRun(c.id), id: c.id };
     }
 
     case 'open': {
-      const c = requireChain(a.chainId);
+      const c = await requireChain(a.chainId);
       openChain(c);
       return { opened: true, id: c.id, name: c.name };
     }

@@ -5,7 +5,7 @@ import { Bot, Globe, Plug, Puzzle, Search, FileText, FolderPlus, Link2, Upload, 
 import { useRequests, useCollections, useSignOut } from '@/hooks/useData';
 import { useSelection } from '@/stores/selection';
 import { useModals } from '@/stores/modals';
-import { chainsOf, useChain } from '@/stores/chain';
+import { chainsOf, reportChainError, useChain } from '@/stores/chain';
 import { methodColorClass, cn } from '@/lib/util';
 
 import './command-palette.css';
@@ -16,10 +16,10 @@ export function CommandPalette() {
   const { workspaceId, selectRequest, setMainView } = useSelection();
   const { data: requests } = useRequests(workspaceId);
   const { data: collections } = useCollections(workspaceId);
-  const allChains = useChain((s) => s.chains);
+  const lists = useChain((s) => s.lists);
   const chains = useMemo(
-    () => (workspaceId ? chainsOf(allChains, workspaceId) : []),
-    [allChains, workspaceId],
+    () => (workspaceId ? chainsOf(lists, workspaceId) : []),
+    [lists, workspaceId],
   );
   const [query, setQuery] = useState('');
   const signOut = useSignOut();
@@ -28,6 +28,10 @@ export function CommandPalette() {
   useEffect(() => {
     if (isOpen) setQuery('');
   }, [isOpen]);
+  // F3-02: chain names come from main's summaries, read when the palette opens.
+  useEffect(() => {
+    if (isOpen && workspaceId) void useChain.getState().loadList(workspaceId).catch(() => undefined);
+  }, [isOpen, workspaceId]);
 
   // Build collection name lookup for breadcrumb
   const collectionNames = useMemo(() => {
@@ -180,7 +184,12 @@ export function CommandPalette() {
             value="new request chain create board"
             onSelect={() => {
               close();
-              if (workspaceId) useChain.getState().createChain(workspaceId);
+              if (workspaceId) {
+                useChain
+                  .getState()
+                  .createChain(workspaceId)
+                  .catch((e: unknown) => reportChainError(e, 'Could not create the chain'));
+              }
               setMainView('chain');
             }}
             className="cmd-item"
@@ -204,7 +213,7 @@ export function CommandPalette() {
                 Open chain: <span className="font-medium">{c.name}</span>
               </span>
               <span className="ml-auto text-[10px] text-text-muted">
-                {c.board.nodes.length} request{c.board.nodes.length === 1 ? '' : 's'}
+                {c.nodeCount} request{c.nodeCount === 1 ? '' : 's'}
               </span>
             </Command.Item>
           ))}

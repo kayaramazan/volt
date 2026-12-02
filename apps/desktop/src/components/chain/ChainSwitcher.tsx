@@ -12,7 +12,12 @@ import {
   Workflow,
 } from 'lucide-react';
 
-import { chainsOf, useChain, type SavedChain } from '@/stores/chain';
+import { CHAIN_BOARDS_MAX_PER_WORKSPACE, type ChainSummary } from '@volt/shared';
+
+import { ChainLimitError, chainsOf, reportChainError, useChain } from '@/stores/chain';
+import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
+import { showReadOnlyHint } from '@/stores/readonly';
+import { toast } from '@/stores/toasts';
 import { cn } from '@/lib/util';
 
 interface Props {
@@ -29,16 +34,49 @@ let pendingRename: string | null = null;
  * pencil or double-click to rename) and opens a list of the workspace's saved
  * chains to switch, create, duplicate or delete.
  */
+/** Above this many chains the list shows PAGE_SIZE rows plus "Show more". */
+const PAGE_THRESHOLD = 100;
+const PAGE_SIZE = 50;
+
 export function ChainSwitcher({ workspaceId, chainId }: Props) {
   const chain = useChain((s) => s.chains[chainId]);
-  const allChains = useChain((s) => s.chains);
+  const lists = useChain((s) => s.lists);
   const running = useChain((s) => s.running);
-  const { setActiveChain, createChain, duplicateChain, renameChain, deleteChain } =
-    useChain.getState();
+  const { setActiveChain, renameChain } = useChain.getState();
+  // F1-02: viewers switch, search and run; they cannot create, rename,
+  // duplicate or delete.
+  const readOnly = useWorkspaceReadOnly(workspaceId);
 
-  const chains = useMemo(() => chainsOf(allChains, workspaceId), [allChains, workspaceId]);
+  const chains = useMemo(() => chainsOf(lists, workspaceId), [lists, workspaceId]);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [shown, setShown] = useState(PAGE_SIZE);
+
+  const createChain = () => {
+    useChain
+      .getState()
+      .createChain(workspaceId)
+      .then((id) => {
+        pendingRename = id;
+      })
+      .catch((e: unknown) => reportChainError(e, 'Could not create the chain'));
+  };
+  const duplicateChain = (id: string) => {
+    void useChain
+      .getState()
+      .duplicateChain(id)
+      .catch((e: unknown) => reportChainError(e, 'Could not duplicate the chain'));
+  };
+  const deleteChain = (id: string) => {
+    const last = chains.length === 1;
+    void useChain
+      .getState()
+      .deleteChain(id)
+      // Never leave the board without a chain (the board's own effect asks
+      // too; ensureActiveChain creates at most one).
+      .then(() => (last ? useChain.getState().ensureActiveChain(workspaceId) : undefined))
+      .catch((e: unknown) => reportChainError(e, 'Could not delete the chain'));
+  };
   const [renaming, setRenaming] = useState<string | null>(() => {
     if (pendingRename !== chainId) return null;
     pendingRename = null;
@@ -49,23 +87,30 @@ export function ChainSwitcher({ workspaceId, chainId }: Props) {
   useEffect(() => {
     if (!open) {
       setQuery('');
+      setShown(PAGE_SIZE);
       setConfirmDelete(null);
       setRenaming((r) => (r === chainId ? r : null));
     }
   }, [open, chainId]);
 
+  // In-memory filter of the summaries: no IPC per keystroke.
   const filtered = query.trim()
     ? chains.filter((c) => c.name.toLowerCase().includes(query.trim().toLowerCase()))
     : chains;
+  const paged = filtered.length > PAGE_THRESHOLD;
+  const visible = paged ? filtered.slice(0, shown) : filtered;
 
-  if (!chain) return null;
+  // While a board is loading or failed to open, the summary names it, so the
+  // switcher stays usable (F3-ui: switch to another chain from the error state).
+  const name = chain?.name ?? chains.find((c) => c.id === chainId)?.name;
+  if (name === undefined) return null;
 
   return (
     <div className="flex min-w-0 items-center gap-1">
       <Workflow size={15} className="flex-shrink-0 text-accent" />
-      {renaming === chainId ? (
+      {renaming === chainId && !readOnly ? (
         <RenameInput
-          initial={chain.name}
+          initial={name}
           className="w-52 text-13 font-semibold"
           onDone={(name) => {
             if (name != null) renameChain(chainId, name);
@@ -79,6 +124,7 @@ export function ChainSwitcher({ workspaceId, chainId }: Props) {
               type="button"
               onDoubleClick={(e) => {
                 e.preventDefault();
+                if (readOnly) return;
                 setOpen(false);
                 setRenaming(chainId);
               }}
@@ -87,9 +133,9 @@ export function ChainSwitcher({ workspaceId, chainId }: Props) {
                 'hover:bg-bg-elevated focus-visible:ring-1 focus-visible:ring-accent',
                 open && 'bg-bg-elevated',
               )}
-              title="Switch chain (double-click to rename)"
+              title={readOnly ? 'Switch chain' : 'Switch chain (double-click to rename)'}
             >
-              <span className="truncate text-13 font-semibold text-text">{chain.name}</span>
+              <span className="truncate text-13 font-semibold text-text">{name}</span>
               <ChevronDown
                 size={13}
                 className={cn(
@@ -123,12 +169,13 @@ export function ChainSwitcher({ workspaceId, chainId }: Props) {
                     No chains match “{query}”
                   </li>
                 )}
-                {filtered.map((c) => (
+                {visible.map((c) => (
                   <ChainRow
                     key={c.id}
                     chain={c}
                     active={c.id === chainId}
                     running={!!running[c.id]}
+                    readOnly={readOnly}
                     renaming={renaming === c.id}
                     confirmingDelete={confirmDelete === c.id}
                     onSelect={() => {
@@ -149,21 +196,36 @@ export function ChainSwitcher({ workspaceId, chainId }: Props) {
                     onDelete={() => {
                       deleteChain(c.id);
                       setConfirmDelete(null);
-                      // Never leave the board without a chain.
-                      if (chains.length === 1) createChain(workspaceId);
                     }}
                   />
                 ))}
+                {paged && visible.length < filtered.length && (
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setShown((n) => n + PAGE_SIZE)}
+                      className="w-full rounded-md px-2.5 py-1.5 text-center text-xs text-text-muted hover:bg-bg hover:text-text"
+                    >
+                      Show more
+                    </button>
+                  </li>
+                )}
               </ul>
 
               <div className="border-t border-border p-1">
                 <button
                   type="button"
+                  disabled={readOnly}
                   onClick={() => {
-                    pendingRename = createChain(workspaceId);
+                    if (readOnly) return showReadOnlyHint();
+                    if (chains.length >= CHAIN_BOARDS_MAX_PER_WORKSPACE) {
+                      toast.info(new ChainLimitError().message);
+                    } else {
+                      createChain();
+                    }
                     setOpen(false);
                   }}
-                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-13 text-text hover:bg-accent/15"
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-13 text-text hover:bg-accent/15 disabled:opacity-40 disabled:hover:bg-transparent"
                 >
                   <Plus size={14} className="text-accent" />
                   New chain
@@ -173,7 +235,7 @@ export function ChainSwitcher({ workspaceId, chainId }: Props) {
           </Popover.Portal>
         </Popover.Root>
       )}
-      {renaming !== chainId && (
+      {renaming !== chainId && !readOnly && (
         <button
           type="button"
           onClick={() => setRenaming(chainId)}
@@ -192,6 +254,7 @@ function ChainRow({
   chain,
   active,
   running,
+  readOnly,
   renaming,
   confirmingDelete,
   onSelect,
@@ -202,9 +265,10 @@ function ChainRow({
   onCancelDelete,
   onDelete,
 }: {
-  chain: SavedChain;
+  chain: ChainSummary;
   active: boolean;
   running: boolean;
+  readOnly: boolean;
   renaming: boolean;
   confirmingDelete: boolean;
   onSelect: () => void;
@@ -215,7 +279,7 @@ function ChainRow({
   onCancelDelete: () => void;
   onDelete: () => void;
 }) {
-  const count = chain.board.nodes.length;
+  const count = chain.nodeCount;
 
   if (confirmingDelete) {
     return (
@@ -254,7 +318,7 @@ function ChainRow({
           <Check size={13} strokeWidth={2.5} className="text-accent" />
         ) : null}
       </span>
-      {renaming ? (
+      {renaming && !readOnly ? (
         <RenameInput initial={chain.name} className="flex-1 text-13" onDone={onRenameDone} />
       ) : (
         <button type="button" onClick={onSelect} className="min-w-0 flex-1 text-left outline-none">
@@ -270,15 +334,19 @@ function ChainRow({
       )}
       {!renaming && (
         <span className="flex flex-shrink-0 items-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-          <IconButton label="Rename" onClick={onRename}>
-            <Pencil size={12} />
-          </IconButton>
-          <IconButton label="Duplicate" onClick={onDuplicate}>
+          {!readOnly && (
+            <IconButton label="Rename" onClick={onRename}>
+              <Pencil size={12} />
+            </IconButton>
+          )}
+          <IconButton label="Duplicate" onClick={onDuplicate} disabled={readOnly}>
             <Copy size={12} />
           </IconButton>
-          <IconButton label="Delete" onClick={onAskDelete} disabled={running} danger>
-            <Trash2 size={12} />
-          </IconButton>
+          {!readOnly && (
+            <IconButton label="Delete" onClick={onAskDelete} disabled={running} danger>
+              <Trash2 size={12} />
+            </IconButton>
+          )}
         </span>
       )}
     </li>

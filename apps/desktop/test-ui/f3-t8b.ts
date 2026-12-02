@@ -1,0 +1,10 @@
+import { connect, sleep, shot, text, openChain, dropRequest, seed, setTheme, logMark, logSince } from './f3-lib';
+(async () => { const sd = seed(); const a = await connect('A'); const p = a.page; await openChain(p); await sleep(500);
+  await p.locator('button[aria-haspopup="dialog"]').first().evaluate((e: any) => e.click()); await sleep(400); await p.locator('[role=dialog] input').first().fill('Big'); await sleep(300);
+  await p.locator('[role=dialog] li').filter({ has: p.locator('span.block', { hasText: /^Big$/ }) }).locator('button').first().evaluate((e: any) => e.click()); await sleep(1500);
+  console.log('nodes', await p.locator('.react-flow__node').count()); const m = logMark('A');
+  await dropRequest(p, sd.ids[1], 10, 10); await dropRequest(p, sd.ids[2], 20, 20); await sleep(1500);
+  console.log('ipc', JSON.stringify(logSince('A', m, /^chain:(save|get)/).map((l) => l.ch)), 'err box:', (await text(p)).match(/[^\n]*too large[^\n]*/g), 'tb', (await text(p)).match(/Sync[^\n]*/g)?.slice(0,2));
+  await shot(p, 't8-oversize-light'); await setTheme(p, 'dark'); await openChain(p); await sleep(500); await shot(p, 't8-oversize-after-reload-dark');
+  console.log('after reload err:', (await text(p)).match(/[^\n]*too large[^\n]*/g));
+  await a.browser.close(); })();

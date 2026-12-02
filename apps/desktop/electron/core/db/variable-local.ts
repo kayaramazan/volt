@@ -10,7 +10,12 @@
 
 import { isReadOnlyError } from './readonly';
 
-export type LocalScope = 'environment' | 'collection';
+/**
+ * `global` (F3-01): scope_id = workspace id. Unlike the other scopes, local
+ * keys that are not in the shared list are kept: they are this device's own
+ * globals (script writes, chain extracts, migrated legacy globals).
+ */
+export type LocalScope = 'environment' | 'collection' | 'global';
 
 /** What MCP tools return instead of a secret value. */
 export const SECRET_MASK = '********';
@@ -219,7 +224,8 @@ function parseVars(json: string | null | undefined): VariableRow[] {
  * device's secret values. An incoming secret with "" whose local JSON value is
  * non-empty and that has no local entry yet gets that value copied into the
  * table (a teammate flipped it to secret, or the server scrub blanked it).
- * Local entries whose key no longer exists are dropped. Runs inside the
+ * Local entries whose key no longer exists are dropped, except for scope
+ * `global`, where they are this device's own globals. Runs inside the
  * caller's transaction.
  */
 export function preserveLocalOnPull(
@@ -241,7 +247,7 @@ export function preserveLocalOnPull(
     const prev = before.get(v.key)?.value;
     if (typeof prev === 'string' && prev !== '') upserts.push([v.key, prev]);
   }
-  const deletes = [...local.keys()].filter((k) => !keys.has(k));
+  const deletes = scope === 'global' ? [] : [...local.keys()].filter((k) => !keys.has(k));
   applyLocalPlan(db, scope, scopeId, { upserts, deletes });
 }
 

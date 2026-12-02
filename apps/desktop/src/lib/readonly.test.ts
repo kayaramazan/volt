@@ -46,6 +46,10 @@ describe('readOnlyMenu', () => {
     const folder = [{ label: 'Rename' }, { label: 'Auth & headers…' }, { label: 'Delete' }];
     expect(readOnlyMenu(folder, true).map((a) => a.label)).toEqual(['Auth & headers…']);
   });
+  it('lets a viewer open a collection’s mocks (F3-03: the list renders read-only)', () => {
+    const folder = [{ label: 'Rename' }, { label: 'Mocks…' }, { label: 'Delete' }];
+    expect(readOnlyMenu(folder, true).map((a) => a.label)).toEqual(['Mocks…']);
+  });
 });
 
 describe('read-only hint store', () => {

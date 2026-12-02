@@ -9,6 +9,8 @@ import {
   normalizeRole,
   type ReadOnlyDb,
 } from './readonly';
+import { WORKSPACE_GLOBALS_DDL } from './globals';
+import { CHAIN_BOARDS_DDL } from './chain-boards';
 
 // better-sqlite3 is built for Electron's ABI, so tests use Node's built-in
 // SQLite with the same columns the triggers read (see history-body.test.ts).
@@ -49,6 +51,8 @@ beforeEach(() => {
       dirty INTEGER NOT NULL DEFAULT 0);
     INSERT INTO workspaces (id, name) VALUES ('${VIEWER}', 'V'), ('${EDITOR}', 'E');
   `);
+  db.exec(WORKSPACE_GLOBALS_DDL); // F3-00: registry tables get triggers too
+  db.exec(CHAIN_BOARDS_DDL); // F3-02: registry table
   migrateWorkspaceRole(asDb(db));
   db.prepare(`UPDATE workspaces SET role = 'VIEWER' WHERE id = ?`).run(VIEWER);
   db.prepare(`UPDATE workspaces SET role = 'EDITOR' WHERE id = ?`).run(EDITOR);
@@ -65,7 +69,7 @@ const count = (table: string, ws: string) =>
   (db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE workspace_id = ?`).get(ws) as { n: number }).n;
 
 describe('migrateWorkspaceRole', () => {
-  it('adds role (default OWNER) and the 6 trg_readonly triggers, idempotently', () => {
+  it('adds role (default OWNER) and the trg_readonly triggers (legacy three + registry), idempotently', () => {
     migrateWorkspaceRole(asDb(db)); // second run is a no-op
     const triggers = db
       .prepare(`SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'trg_readonly_%' ORDER BY name`)
@@ -73,10 +77,14 @@ describe('migrateWorkspaceRole', () => {
     expect(triggers.map((t) => t.name)).toEqual([
       'trg_readonly_api_requests_insert',
       'trg_readonly_api_requests_update',
+      'trg_readonly_chain_boards_insert',
+      'trg_readonly_chain_boards_update',
       'trg_readonly_collections_insert',
       'trg_readonly_collections_update',
       'trg_readonly_environments_insert',
       'trg_readonly_environments_update',
+      'trg_readonly_workspace_globals_insert',
+      'trg_readonly_workspace_globals_update',
     ]);
     db.prepare(`INSERT INTO workspaces (id, name) VALUES ('w3', 'local')`).run();
     expect((db.prepare(`SELECT role FROM workspaces WHERE id = 'w3'`).get() as { role: string }).role).toBe('OWNER');

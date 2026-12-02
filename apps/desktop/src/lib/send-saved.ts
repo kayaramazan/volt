@@ -60,7 +60,7 @@ export async function prepareSavedSend(
     voltApi['collection:list']({ workspaceId }) as Promise<
       Array<{ id: string; parentId: string | null; variables?: unknown }>
     >,
-    voltApi['globals:list']({}) as Promise<Record<string, unknown>>,
+    voltApi['globals:list']({ workspaceId }) as Promise<Record<string, unknown>>,
   ]);
   const environmentId = activeEnv?.environmentId ?? null;
   const env = environments?.find((x) => x.id === environmentId) ?? null;

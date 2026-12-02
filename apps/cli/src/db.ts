@@ -8,7 +8,8 @@ import fs from 'node:fs';
 import Database from 'better-sqlite3';
 
 import { dbPath } from './paths';
-import { applyLocalValues } from './local-values';
+import { applyLocalValues, readWorkspaceGlobals } from './local-values';
+import { queryWorkspaceByName, queryWorkspaces } from './workspaces';
 
 export type Json = unknown;
 
@@ -87,29 +88,11 @@ function safeJson<T>(s: string | null | undefined, fallback: T): T {
 }
 
 export function listWorkspaces(): Workspace[] {
-  const db = openDb();
-  const rows = db
-    .prepare(
-      `SELECT id, name, active_environment_id AS activeEnvironmentId
-       FROM workspaces
-       WHERE deleted_at IS NULL
-       ORDER BY name`,
-    )
-    .all() as Array<{ id: string; name: string; activeEnvironmentId: string | null }>;
-  return rows;
+  return queryWorkspaces(openDb());
 }
 
 export function findWorkspaceByName(name: string): Workspace | null {
-  const db = openDb();
-  const row = db
-    .prepare(
-      `SELECT id, name, active_environment_id AS activeEnvironmentId
-       FROM workspaces
-       WHERE deleted_at IS NULL AND LOWER(name) = LOWER(?)
-       LIMIT 1`,
-    )
-    .get(name) as Workspace | undefined;
-  return row ?? null;
+  return queryWorkspaceByName(openDb(), name);
 }
 
 export function listCollections(workspaceId: string): Collection[] {
@@ -250,9 +233,15 @@ export function listEnvironments(workspaceId: string): Environment[] {
   );
 }
 
-/** Read app_state.value JSON-decoded for all keys with the given prefix. */
-export function listGlobals(): Record<string, unknown> {
+/**
+ * Globals of a workspace (F3-01): its shared list plus this device's values.
+ * A database from a desktop build before F3-01 has no `workspace_globals`
+ * table; then the legacy app-wide `app_state` globals are read.
+ */
+export function listGlobals(workspaceId: string): Record<string, unknown> {
   const db = openDb();
+  const perWorkspace = readWorkspaceGlobals(db, workspaceId);
+  if (perWorkspace) return perWorkspace;
   const rows = db
     .prepare(`SELECT key, value FROM app_state WHERE key LIKE 'globals.%'`)
     .all() as Array<{ key: string; value: string }>;

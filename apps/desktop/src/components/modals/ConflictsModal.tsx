@@ -19,11 +19,16 @@ import {
 } from '@/hooks/useData';
 import { useModals } from '@/stores/modals';
 import { formatRelativeTime, cn } from '@/lib/util';
+import { conflictLabel } from '@/components/conflict/ConflictBanner';
+import { useChain } from '@/stores/chain';
+import { toast } from '@/stores/toasts';
+
+const LABELLED_TABLES = new Set(['chain_board', 'globals']);
 
 interface ConflictRow {
   id: string;
   workspaceId: string;
-  table: 'collection' | 'request' | 'environment';
+  table: 'collection' | 'request' | 'environment' | 'globals' | 'chain_board';
   rowId: string;
   previousState: unknown;
   overwrittenByName: string;
@@ -66,7 +71,19 @@ export function ConflictsModal() {
               conflict={c}
               restoring={restore.isPending}
               dismissing={dismiss.isPending}
-              onRestore={() => restore.mutate({ id: c.id })}
+              onRestore={() =>
+                restore.mutate(
+                  { id: c.id },
+                  {
+                    onSuccess: (r) => {
+                      if (!r.ok || c.table !== 'chain_board') return;
+                      // F3-02: toast, and an open board re-renders with the restored version.
+                      toast.success(`${conflictLabel(c)} restored.`);
+                      void useChain.getState().refreshList(c.workspaceId).catch(() => undefined);
+                    },
+                  },
+                )
+              }
               onDismiss={() => dismiss.mutate({ id: c.id })}
             />
           ))}
@@ -106,11 +123,14 @@ function ConflictRowView({
           <ChevronRight size={12} className="flex-shrink-0 text-text-muted" />
         )}
         <AlertTriangle size={12} className="flex-shrink-0 text-warning" />
-        <span className="font-mono text-[10px] uppercase text-text-muted">
-          {conflict.table}
-        </span>
+        {/* F3 tables carry their own label ("Chain '<name>'", "Globals"): no raw table name or row id. */}
+        {!LABELLED_TABLES.has(conflict.table) && (
+          <span className="font-mono text-[10px] uppercase text-text-muted">{conflict.table}</span>
+        )}
         <span className="flex-1 truncate text-text">
-          {prevName ?? <span className="font-mono">{conflict.rowId.slice(0, 8)}…</span>}
+          {LABELLED_TABLES.has(conflict.table)
+            ? conflictLabel(conflict)
+            : (prevName ?? <span className="font-mono">{conflict.rowId.slice(0, 8)}…</span>)}
         </span>
         <span className="text-[11px] text-text-muted">
           {conflict.overwrittenByName && (

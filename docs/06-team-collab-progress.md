@@ -1,7 +1,7 @@
 # Takım Özellikleri — İlerleme
 
 > Yol haritası: `docs/06-team-collab-roadmap.md`. Bu dosyayı PM agent'ı günceller.
-> Son güncelleme: 2026-12-02 (Faz 2 bitti — UI tekrar kontrolü bekliyor).
+> Son güncelleme: 2026-12-02 (Faz 3 geliştirme ve testler bitti; son doğrulama turunda bulunan 5 açık 3. turda düzeltildi; PR için kullanıcı onayı bekleniyor).
 
 ## Faz 0 — Hazırlık
 
@@ -248,8 +248,8 @@ Dosyalar: apps/desktop/src/components/modals/TeamsModal.tsx (ve F2-01 üye panel
 Kabul kriterleri:
 - [x] OWNER, onay adımından sonra takımdaki başka bir üyeye sahipliği devredebilir; eski OWNER EDITOR olur
 - [x] Devirden sonra eski sahibin arayüzünde yönetim düğmeleri kapanır (liste yenilenerek)
-- [ ] Takım silme, takım adının yazılmasını ister; ad eşleşmeden silme düğmesi etkinleşmez
-- [ ] Takım silinince yerel listeden o takımın workspace'leri kalkar ve bu workspace'ler için senkronizasyon durur (tekrar deneme döngüsü kalmaz)
+- [x] Takım silme, takım adının yazılmasını ister; ad eşleşmeden silme düğmesi etkinleşmez
+- [x] Takım silinince yerel listeden o takımın workspace'leri kalkar ve bu workspace'ler için senkronizasyon durur (tekrar deneme döngüsü kalmaz)
 - [x] Devir ve silme EDITOR ve VIEWER için 403 döner ve düğmeler görünmez
 Karar bekliyor (needs architect): takım silinince workspace'lerin hemen ve geri alınamaz silinmesi (şu an Cascade) yerine soft delete mi uygulanacak; yerel kopyaların akıbeti.
 Kaynak notu: Tek istek ve onay adımı; yerel tarafta yalnızca mevcut workspace listesi yenilenir; yeni zamanlayıcı veya dinleyici eklenmez.
@@ -262,7 +262,7 @@ Kabul kriterleri:
 - [x] Kişisel workspace bir takıma taşınabilir; taşımadan önce "geri alınamaz" onayı gösterilir
 - [x] Taşıma sonrası workspace takım bölümünde görünür, kişisel listeden kalkar; yerel veriler kaybolmaz ve sync yeni sahiplikle devam eder
 - [x] Workspace oluşturulurken yalnızca OWNER ya da EDITOR olunan takımlar seçilebilir; VIEWER takımı listede yoktur
-- [ ] Takım workspace sınırı doluysa (402 PLAN_LIMIT_EXCEEDED) sunucu mesajı gösterilir ve taşıma yapılmaz
+- [x] Takım workspace sınırı doluysa (402 PLAN_LIMIT_EXCEEDED) sunucu mesajı gösterilir ve taşıma yapılmaz
 - [x] Takım seçici mevcut takım verisini kullanır; ek istek veya zamanlayıcı oluşmaz
 Kaynak notu: Taşıma ve oluşturma tek istektir; takım seçici mevcut takım sorgusunu paylaşır; yeni dinleyici yok.
 Durum: bitti — fonksiyonel + UI test + mimar incelemesi geçti; bulunan hatalar düzeltildi. MoveWorkspaceModal ve takım seçici eklendi. 402 PLAN_LIMIT fonksiyonel testte doğrulandı. UI tekrar kontrolü: geçti (Escape/odak düzeltmeleri gerçek uygulamada doğrulandı).
@@ -271,12 +271,12 @@ Durum: bitti — fonksiyonel + UI test + mimar incelemesi geçti; bulunan hatala
 Bağımlı: Kullanıcı kararı: e-posta sağlayıcısı (varsayım: SMTP + konsol adaptörü); F2-01 davet iptali (aynı davet kaydı).
 Dosyalar: apps/backend/src/mail/ (yeni: taşıma arayüzü, SMTP adaptörü, konsol adaptörü), apps/backend/src/team/team.service.ts (invite sonrası gönderim), apps/backend/src/team/team.controller.ts (gerekiyorsa yeniden gönder), apps/backend/src/app.module.ts (modül kaydı), apps/desktop/electron/core/widget/bridge.ts (handleVoltUrl: volt://invite/<kod>), apps/desktop/electron/main.ts (mevcut open-url dinleyicisi; yeni dinleyici eklenmez), apps/desktop/src/components/modals/TeamsModal.tsx (gönderim durumu, "Bağlantıyı kopyala")
 Kabul kriterleri:
-- [ ] Mail yapılandırılmamışsa davet oluşur, arayüz "Bağlantıyı kopyala" sunar ve hata göstermez
-- [ ] SMTP yapılandırılmışsa davet e-postası gider; içindeki bağlantı volt://invite/<kod> biçimindedir
+- [x] Mail yapılandırılmamışsa davet oluşur, arayüz "Bağlantıyı kopyala" sunar ve hata göstermez
+- [x] SMTP yapılandırılmışsa davet e-postası gider; içindeki bağlantı volt://invite/<kod> biçimindedir
 - [x] volt://invite/<kod> açılınca uygulama öne gelir ve Teams ekranı kod alanı dolu açılır; oturum yoksa önce giriş istenir, kod korunur
-- [ ] Mail gönderimi isteği bloke etmez; zaman aşımı ve hata durumunda davet yine oluşur ve arayüz durumu gösterir
-- [ ] Gönderim bağlantıları havuzlanmaz; boşta açık SMTP soketi kalmaz (test: gönderim sonrası açık soket yok)
-- [ ] Davet kodu ve e-posta adresi uygulama loglarına yazılmaz
+- [x] Mail gönderimi isteği bloke etmez; zaman aşımı ve hata durumunda davet yine oluşur ve arayüz durumu gösterir
+- [x] Gönderim bağlantıları havuzlanmaz; boşta açık SMTP soketi kalmaz (test: gönderim sonrası açık soket yok)
+- [x] Davet kodu ve e-posta adresi uygulama loglarına yazılmaz
 Karar bekliyor (needs architect): davet kodu modeli (mevcut nanoid 32, 7 gün; e-posta bağlantısı için ayrı token mı), gönderim zaman aşımı, yeniden gönderme sınırı ve sınır deposunun üst boyutu.
 Karar bekliyor (needs user): e-posta sağlayıcısı. Varsayılan SMTP adaptörüyle ilerlenir; sağlayıcı seçimi onaylanana kadar gerçek gönderim açılmaz.
 Kaynak notu: E-posta işi yalnızca backend'de; masaüstüne zamanlayıcı, polling veya yeni kalıcı dinleyici eklenmez; volt:// işlemi tek seferlik çağrıdır. Yeniden gönderme sınırı auth.service'teki failedAttempts Map'i gibi sınırsız büyüyen bir yapı olmamalı.
@@ -287,10 +287,10 @@ Bağımlı: F2-04 (e-posta altyapısı). Backend'de uç noktalar, User alanı ve
 Dosyalar: packages/db/prisma/schema.prisma (doğrulama alanı, token tablosu), packages/db/prisma/migrations/ (yeni migration), apps/backend/src/auth/auth.controller.ts ve auth.service.ts (sıfırlama ve doğrulama uç noktaları), apps/backend/src/mail/ (F2-04 adaptörü), apps/desktop/electron/core/auth/manager.ts (sıfırlama ve doğrulama çağrıları), giriş ekranı bileşeni (yol doğrulanacak)
 Kabul kriterleri:
 - [x] "Şifremi unuttum" her e-posta için aynı yanıtı döner; hesabın var olup olmadığı anlaşılmaz
-- [ ] Sıfırlama bağlantısı tek kullanımlıktır ve karar notundaki süreyle geçerlidir; şifre değişince kullanıcının tüm oturumları düşer
+- [x] Sıfırlama bağlantısı tek kullanımlıktır ve karar notundaki süreyle geçerlidir; şifre değişince kullanıcının tüm oturumları düşer
 - [x] Yeni kayıtta doğrulama e-postası gider; doğrulanmamış hesabın yapabilecekleri karar notunda yazılıdır
 - [x] Sıfırlama ve doğrulama istekleri karar notundaki sınırla kısıtlanır (aşımda 429)
-- [ ] Süresi dolmuş token'lar reddedilir; token tablosu süre sonunda sunucuda temizlenir ve sınırsız büyümez
+- [x] Süresi dolmuş token'lar reddedilir; token tablosu süre sonunda sunucuda temizlenir ve sınırsız büyümez
 - [x] Mevcut giriş, oturum ve change-password akışı öncekiyle aynı sonucu verir
 Karar bekliyor (needs architect): token modeli, geçerlilik süresi, rate limit değerleri, mevcut kullanıcıların geriye dönük doğrulama durumu, doğrulanmamış hesap kısıtı.
 Kaynak notu: Token temizliği sunucu tarafında yapılır (mevcut cron benzeri temizlik yolu); masaüstünde zamanlayıcı yok; oturum kontrolü yalnızca eylem anında yapılır.
@@ -322,4 +322,121 @@ Durum: bitti — fonksiyonel + UI test + mimar incelemesi geçti; bulunan hatala
 - Doğrulanmayan / ertelenen: gerçek SMTP teslimi ve e-posta bağlantısı; paketlenmiş ölçüm; boşta CPU; 402 mesajı; silinen takımın yerel durumu; token temizliği; UI tekrar kontrolü. Ertelenen kart yok.
 - Açık riskler: e-posta eşleşmesi büyük/küçük harf duyarlı (önceden var); IPv6 /64 rotasyonu IP bazlı limitleri aşabilir; trust proxy=1 tek nginx varsayımı; purgeSoftDeleted için cron işi gerekli.
 - Dağıtım sırası (kullanıcı): 1) prisma migrate deploy 2) backend, SMTP_URL boş 3) masaüstü sürümü 4) nginx 443 TLS 5) SMTP_URL, MAIL_FROM, PUBLIC_URL (https). Geri alma: önce bekleyen VIEWER davetleri süresi dolmuş yapılır (SQL: F2.md).
+- Faz 2 sonrası (PR #17): viewer klasör 'Auth & headers…' penceresini salt görüntüleme olarak açar; takım workspace'inde auth alanına düz yazılan gizli değer için uyarı gösterilir (senkronizasyon değişmedi).
+
+## Faz 3 — Senkronizasyon kapsamı
+
+> Faz başı: mimar karar notu (`docs/decisions/F3.md`), UI/UX arayüz tarifi (`docs/decisions/F3-ui.md`) ve mimar incelemesi (`docs/decisions/F3-review.md`, zorunlu düzeltmelerle onay) yazıldı. Kullanıcı 2026-12-02'de onayladı. Kullanıcı kararları:
+> - Globals workspace bazında; mevcut global'ler her workspace'e cihaz-yerel değer olarak kopyalanır, paylaşılmaz.
+> - Script ve chain extract yazımları yalnızca cihazda kalır; paylaşılan global yalnızca Globals penceresinden eklenir.
+> - Chain board: tüm board için son yazan kazanır; ezilen hal Conflicts'ten geri alınır. Düğüm konumları senkronize olur; kaydırma ve yakınlaştırma olmaz.
+> - Mock: `enabled` dahil tanım senkronize; mock sunucusu yalnızca aktif workspace'i sunar (mimarın önerisinden farklı).
+> - Sınırlar: board 512 KB / 300 düğüm / workspace başına 200; koleksiyon başına 100 mock, gövde başına 128 KB; 500 global.
+> Mevcut durum (kod incelemesi, 2026-12-02): senkronize edilen türler şu an collection, request, environment, history (`packages/shared/src/schemas/sync.ts`, `SyncTable`). Sunucu şemasında (`packages/db/prisma/schema.prisma`) globals, chain board ve mock için model veya alan yok.
+> - Globals: yerelde `app_state` tablosunda, uygulama genelinde tutulur (workspace bazında değil). IPC `globals:list`, `globals:set`, `globals:delete` (`apps/desktop/electron/ipc/handlers.ts`); sorgular `apps/desktop/electron/core/db/queries.ts`; çözümleme `apps/desktop/electron/core/http/resolve.ts`; arayüz `apps/desktop/src/components/modals/GlobalsModal.tsx`. CLI aynı SQLite dosyasını okur (`apps/cli/src/db.ts`); taşıma sonrası CLI okumasının bozulmaması gerekir.
+> - Chain board: yalnızca renderer'da, zustand persist ile localStorage'da (`apps/desktop/src/stores/chain.ts`, debounce'lu yazıcı); SQLite tablosu yok.
+> - Mock: yerelde `collections.mocks` JSON kolonunda (`apps/desktop/electron/core/db/schema.ts`); push içeriğine (`engine.ts`, dirtyChanges) ve backend'e (`apps/backend/src/sync/sync.service.ts`) dahil değil.
+> Bağımlılık sırası: ortak senkronizasyon kalıbı önce gelir. F3-01 kalıbı kurar; F3-02 ve F3-03 ona bağlıdır. Üçü de `engine.ts` ve `sync.service.ts` dosyalarına dokunduğu için developer görevleri sırayla yapılır. F3-02 boyutu L olduğu için bölüm 5 kuralı gereği alt görevlere bölünmelidir; bölme mimar karar notunda yapılır (needs architect).
+> Kaynak kuralı: yeni polling yok; chain board sürükleme sırasında değil bırakınca ve debounce ile yazılır; senkronizasyon yalnızca değişen satırı gönderir; büyük push parçalanır (`push-policy.ts`).
+> Faz 1 kuralları yeni türler için de geçerlidir: viewer yazamaz (yerelde `trg_readonly_<tablo>` tetikleyicileri, sunucuda rol kontrolü); gizli değişken değeri sunucuya gitmez (`variable_local_values`, `scrubVariables`).
+> Testler: `pnpm --filter @volt/backend test:db` (iki istemcili) ve `apps/desktop/electron/core/sync/engine*.test.ts`.
+
+### F3-01 — Global değişkenlerin workspace bazında senkronizasyonu  [arch] [M]
+Bağımlı: F1-01, F1-04 (tamam). Ortak senkronizasyon kalıbını kurar; F3-02 ve F3-03 bunun üzerine kurulur.
+Dosyalar: packages/shared/src/schemas/sync.ts (SyncTable), packages/db/prisma/schema.prisma (globals modeli; karar bekliyor), apps/backend/src/sync/sync.service.ts, apps/desktop/electron/core/sync/engine.ts (dirtyChanges, pull), apps/desktop/electron/core/db/queries.ts, apps/desktop/electron/ipc/handlers.ts (globals:list, globals:set, globals:delete), apps/desktop/electron/core/http/resolve.ts, apps/desktop/src/components/modals/GlobalsModal.tsx, apps/cli/src/db.ts (okuma uyumu)
+Kabul kriterleri:
+- [x] A istemcisinde workspace'e eklenen global, iki istemcili testte B tarafında pull ile görünür; silme de B'ye ulaşır
+- [x] Aynı global adı iki workspace'te birbirinden bağımsız değer taşır
+- [x] VIEWER için global push'u 403 döner; VIEWER yerelde global ekleyemez, değiştiremez ve silemez; değişiklik kuyruğa girmez
+- [x] Gizli global değeri push gövdesinde ve sunucu satırında bulunmaz; değer sahibinin anahtar zincirinde kalır
+- [x] Mevcut app_state globals kayıtları kayıpsız taşınır; taşıma tekrar çalışınca kayıt sayısı ve değerler değişmez; CLI aynı listeyi okumaya devam eder
+- [x] Globals bilmeyen eski sürüm istemci senkronizasyonda hata almaz; collection, request, environment, history sonuçları öncekiyle aynıdır
+Karar (F3.md, kullanıcı onayı 2026-12-02): mevcut global'ler her workspace'e cihaz-yerel değer olarak kopyalanır (sunucuya gitmez); satır workspace başına bir kayıt (rowId = workspaceId); paylaşılan liste yalnızca Globals penceresinden değişir, script ve chain yazımları cihazda kalır; gizli değer F1-04 modelinin genişlemesi (`variable_local_values`, scope `global`); çakışma ortak kalıptaki kuralla.
+Kaynak notu: Globals tek sorguyla okunur ve yalnızca değişen satır gönderilir; yeni polling, dinleyici veya önbellek eklenmez; oturum kapalıyken senkronizasyon kodu başlamaz.
+Durum: bitti — fonksiyonel test geçti (hata bulunmadı); mimar incelemesi zorunlu düzeltmelerle onaylandı, düzeltmeler uygulandı; son doğrulama turunda bulunan açıklar düzeltildi.
+
+### F3-02 — Chain board'ların localStorage'dan SQLite'a taşınması ve senkronizasyonu (mevcut board'lar kaybolmadan)  [arch] [ui] [L]
+Bağımlı: F3-01 (ortak kalıp). Boyut L: karar notunda alt görev bölme planı yok; kart tek olarak yürütüldü. Arayüz tarifi: yazıldı (`docs/decisions/F3-ui.md`).
+Dosyalar: apps/desktop/src/stores/chain.ts (zustand persist, debounce'lu yazıcı), apps/desktop/src/lib/chain/types.ts, apps/desktop/src/lib/chain/mcp-ops.ts, apps/desktop/src/components/chain/, apps/desktop/electron/core/db/schema.ts (yeni yerel tablo), apps/desktop/electron/core/db/queries.ts, apps/desktop/electron/ipc/handlers.ts, apps/desktop/electron/core/sync/engine.ts, packages/shared/src/schemas/sync.ts, packages/db/prisma/schema.prisma (yeni model; karar bekliyor), apps/backend/src/sync/sync.service.ts
+Kabul kriterleri:
+- [x] Mevcut localStorage board'ları ilk açılışta SQLite'a taşınır; board adı, sayısı ve içeriği aynı kalır
+- [x] Taşıma tekrar çalışınca board çoğalmaz ve içerik değişmez; taşıma yarıda kesilirse localStorage verisi silinmez
+- [x] A istemcisinde board bırakıldığında (sürükleme bitince, debounce ile) yalnızca değişen satır gönderilir; B'de pull ile görünür; sürükleme sırasında ağ isteği yapılmaz
+- [x] VIEWER için board push'u 403 döner; yerelde board değiştirilemez ve MCP işlemleri yazma üretmez
+- [x] Eşzamanlı düzenlemede çakışma, karar notundaki kurala göre sonuçlanır ve iki istemcide aynı sonuç görünür
+- [x] Büyük board'da taşıma ve yükleme arayüzü 100 ms'den uzun dondurmaz (200 board × 300 düğüm uygulaması 58–67 ms, ölçüm tablosu)
+Karar (F3.md, kullanıcı onayı 2026-12-02): tablo board başına bir satır (`chain_boards`, JSON gövde; düğüm ve kenar sayısı yerelde türetilmiş kolonda); çakışma tüm board için son yazan kazanır, ezilen hal Conflicts'ten geri alınır, düğüm bazında birleştirme yok; taşıma eski localStorage anahtarını silmeden, parçalı ve tekrar çalıştırılabilir yapılır; sınırı aşan board cihazda kalan kopya olur; düğüm konumu senkronize, kaydırma ve yakınlaştırma yerel.
+Kaynak notu: Yazım bırakınca ve debounce ile yapılır, sürüklemede yazım yok; taşıma parçalı yapılır; zustand persist yazıcısı tek kalır, yeni dinleyici veya zamanlayıcı eklenmez; yalnızca değişen satır gönderilir.
+Durum: bitti — fonksiyonel + UI test + mimar incelemesi geçti; bulunan hatalar düzeltildi (1. turda 10, 2. turda 5 sorun); son doğrulama turunda bulunan açıklar düzeltildi.
+
+### F3-03 — Mock server tanımlarının senkronizasyonu (çalışma durumu yerel kalır)  [arch] [M]
+Bağımlı: F3-01 (ortak kalıp)
+Dosyalar: apps/desktop/electron/core/db/schema.ts (collections.mocks JSON kolonu), packages/shared/src/schemas/workspace.ts (MockDefinition), packages/shared/src/schemas/sync.ts, apps/desktop/electron/core/sync/engine.ts (dirtyChanges, push içeriği), apps/desktop/electron/core/mock/server.ts (çalışma durumu yerelde kalır), apps/backend/src/sync/sync.service.ts, packages/db/prisma/schema.prisma (karar bekliyor)
+Kabul kriterleri:
+- [x] A istemcisinde eklenen, değiştirilen veya silinen mock tanımı iki istemcili testte B tarafına ulaşır
+- [x] Mock sunucusunun açık/kapalı durumu ve port bilgisi senkronizasyon isteğinde yer almaz; B tarafında değişmez
+- [x] A'da açık mock sunucusu B'de kendiliğinden açılmaz
+- [x] VIEWER için mock push'u 403 döner; yerelde VIEWER mock ekleyemez veya değiştiremez
+- [x] Mevcut collections.mocks verisi kayıpsız taşınır; taşıma tekrar çalışınca veri değişmez; eski sürüm istemci etkilenmez
+- [ ] Yalnızca değişen mock tanımı gönderilir; koleksiyonun tüm mock verisi her değişiklikte yeniden gönderilmez
+  - Karşılanmadı, tasarım gereği (F3.md, madde 9): mock'lar koleksiyon satırının alanı; değişiklikte satırın tamamı (en fazla 512 KB mock) gider. Bu kriter için kabul ya da yeniden tasarım kararı kullanıcıdan gerekir.
+Karar (F3.md, kullanıcı onayı 2026-12-02): mock tanımları collection satırının alanı (ayrı tablo yok); çalışma durumu (açık/kapalı, port, otomatik başlatma) yerelde `app_state` içinde; çakışma: iki cihazın listeleri id'ye göre birleşir, kendi kirli düzenlemesi kazanır; mock sunucusu yalnızca aktif workspace'in rotalarını sunar (kullanıcı kararı, mimarın önerisinden farklı).
+Kaynak notu: Çalışma durumu sunucuya gönderilmez ve senkronizasyon yolunda yayımlanmaz; yeni polling, dinleyici veya zamanlayıcı eklenmez; yalnızca değişen tanım gönderilir.
+Durum: bitti — fonksiyonel ve UI test geçti (senkronizasyon ve sunum mantığında hata yok; 4 arayüz sorunu düzeltildi); mimar incelemesi zorunlu düzeltmeleriyle uygulandı; "yalnızca değişen tanım" kriteri karşılanmadı; son doğrulama turunda bulunan açıklar düzeltildi.
+
+## Faz 3 çıkış ölçütleri
+- [x] İki istemcili testte üç veri türü (globals, chain board, mock) karşı tarafa ulaşır
+- [x] Mevcut yerel veriler (globals, chain board, mock) kayıpsız taşınır ve taşıma tekrar çalıştığında bozulmaz (global ve board aktarımı benzetimle denendi; gerçek ilk açılış doğrulanmadı)
+- [x] VIEWER için üç türde yazma 403 döner ve yerelde değiştirilemez
+- [x] Gizli değerler ve çalışma durumu (mock açık/kapalı, port) sunucuya gitmez
+- [ ] Faz sonu UI tester kaynak ölçümü (bölüm 3.2) bütçe içinde; tablo faz raporunda — bütçe dışı: boşta CPU 60 sn ölçümünde %1,08–1,63 (hedef ≤ %0,5), sakin makinede doğrulanmadı; paketlenmiş .app ölçülmedi
+- [x] `pnpm typecheck`, `pnpm lint`, `pnpm test` ve iki istemcili test yeşil — 2026-12-02 son çalıştırma: masaüstü 625 (43 dosya), backend `test:db` 247 (18 dosya)
+- [ ] Kullanıcı PR'ı onaylamış — PR açılmadı; onay bekleniyor
+
+Durum: geliştirme ve testler bitti; son doğrulama turunda bulunan 5 düşük/orta önemde açık, kullanıcı onayıyla yapılan 3. turda düzeltildi. Hiçbir şey commit edilmedi, PR açılmadı; kullanıcı PR onayı bekleniyor.
+
+### Faz 3 raporu
+
+Ölçüm tablosu (geliştirme derlemesi; Faz 3 öncesi sürüm aynı makinede yeniden ölçüldü; makine yük ortalaması 2–10):
+
+| Ölçüm | Bütçe | Faz 3 öncesi | Faz 3 | Durum |
+|---|---|---|---|---|
+| Boşta bellek, oturum kapalı | +%5 | 191,3 MB | 195,3 MB (+%2,1) | içinde |
+| Boşta bellek, 5.000 istek | +%5 | 201,5 MB | 203,5 MB (+%1,0) | içinde |
+| Boşta bellek, oturum açık (takım workspace'i) | +%5 | 244 MB | 250 MB (+%2,5) | içinde |
+| Açılış süresi (ilk pencere) | +%5 | 584 ms | 597 ms (+%2,2) | içinde (yük nedeniyle gürültülü) |
+| İlk senkronizasyon: 5.000 istek + 50 board + 300 mock, soğuk çekme | 100 ms üstü donma yok | 1.416 ms, tepe 123 MB | 1.501 ms, tepe 123 MB, en uzun kare aralığı 10 ms | içinde |
+| Aynı kümenin push'u | — | — | 5.101 satır 12,0 sn, tepe 150 MB, kare aralığı 10 ms | içinde |
+| 200 board × 300 düğüm çekmenin uygulanması (ana süreç, tek blok) | 100 ms | 151–161 ms | 58–67 ms | içinde (düzeltmeden sonra) |
+| 200 board'luk eski veri aktarımı (ana süreç) | 100 ms | 230–930 ms tek blok | 50 parça, en uzunu ~20–30 ms | içinde |
+| 3 yoğun kullanım turu sonrası boşta bellek | tur başına ≤ %5 | — | 228 → 284 → 283 → 312 MB; 6 turda 278–315 MB | sabitleniyor, ±%10 gürültülü |
+| Panel aç/kapa, 200 döngü (arayüz süreci) | sızıntı yok | — | chain paneli 59 → 53 MB, Globals 52 → 60 MB; DOM öğesi ve dinleyici sayısı sabit | sızıntı yok |
+| Boşta CPU, 60 sn (oturum açık / chain paneli açık / mock sunucusu açık) | ≤ %0,5 | %1,86 | %1,63 / %1,08 / %1,25 | BÜTÇE DIŞI; öncekinden kötü değil; makine yüklüydü, doğrulanmadı |
+| Yeni zamanlayıcı / polling | sıfır | — | yok (kayıt debounce'u eski localStorage yazıcısının yerini aldı; aktarım parçaları arasında tek seferlik bekleme) | içinde |
+| Paketlenmiş .app | — | — | ölçülmedi | bekliyor |
+
+Not: ilk UI turunda 20 aç/kapa döngüsünde görülen +%16 artış ve "arayüz süreci 56 → 90 MB" bulgusu ölçüm betiğinden kaynaklanıyordu (test aracının öğe tutamaçları kapatılan pencerelerin DOM'unu canlı tutuyordu); tutamaçsız ölçümde birikme yok. İlk kullanımda GPU sürecinde bir kerelik ~50 MB sıçrama var, sonra sabit.
+
+Yapılanlar:
+1. F3-00 ortak kalıp: kayıt listesi (registry) masaüstünde ve backend'de; yeni tablolar tanım ekleyerek senkronize olur, üç eski tablonun kodu değişmedi. Sunucu `syncVersion 3` bildirir; `tables` olmayan çekme yalnızca eski üç tabloyu döndürür; yeni masaüstü eski sunucuya yeni veri göndermez.
+2. F3-01 global: `workspace_globals` (workspace başına bir satır); gizli değerler yerelde, script yazımları yalnızca cihazda; eski global'ler cihaz-yerel değer olarak her workspace'e kopyalandı; Globals penceresi "Globals · <workspace>" başlığıyla, ortam sekmesi aynı düzenleyiciyle; CLI aynı değerleri okur.
+3. F3-02 chain: `chain_boards` SQLite'ta ve senkronize; arayüz en fazla 8 açık board tutar; bırakınca ve 500 ms debounce ile yazılır; CHAIN_STALE koruması; localStorage aktarımı tek seferlik, parçalı, eski anahtarı silmez; sınırı aşan board cihazda kalan kopya olur.
+4. F3-03 mock: tanımlar collection satırının alanı; çalışma durumu ve port yerelde; mock sunucusu yalnızca aktif workspace'i sunar (`mock:setWorkspace`); iki cihazın listeleri workspace başına bir kez id'ye göre birleşir; viewer listeyi salt okunur görür.
+5. Migration `20261210100000_sync_scope_f3` (yalnızca ekleme). Faz dışı: Escape sonrası odağın açan öğeye dönmemesi (ortak Dialog); CLI `volt list workspaces` "no such column: deleted_at" hatası.
+
+Test ve inceleme:
+6. F3-01 fonksiyonel testte hata yok. F3-02: 1. turda 10, 2. turda 5 sorun düzeltildi (önbellek doluyken board kaybolması, art arda kayıtta yanlış CHAIN_STALE, eski board'ların sessizce atlanması). F3-03: UI'da 4 sorun düzeltildi. Mimar: zorunlu düzeltmelerle onay; 7 maddenin 6'sı düzeltildi (iki yüksek önemli sessiz veri kaybı dahil). Büyük çekmenin parçalanması uygulanmadı: 100 ms ölçütü ölçümle karşılandı; sınırlar yükselene ya da sayfalama gelene kadar ertelendi.
+7. Son sayılar (son doğrulama turundan sonra, ana oturum çalıştırdı): typecheck ve lint temiz; masaüstü 625 test (43 dosya); CLI 11; backend `test:db` 247 (18 dosya). Yeni: gerçek motor, sorgular ve migration'lar `node:sqlite` üzerinde çalışan `engine-real.test.ts` (41 test). Yük altında ara sıra kırılan iki test sağlamlaştırıldı (`mocks-sync` süre testi yeniden denemeli, `mock/server.test.ts` istek başına tek bağlantı).
+
+Doğrulanmayan / ertelenen:
+8. Son doğrulama turunda bulunan 5 açık, kullanıcı onayıyla yapılan 3. turda düzeltildi (testleri artık normal test; düzeltmeleri geliştiricinin kendi testleri ve ana oturumun tam çalıştırması doğruladı, ayrı bir tester turu yapılmadı): (1) orta-düşük — sunucu eski sürüme dönerse ya da başka sunucudaki ikinci hesapta ilk push 400 alır, workspace yeni bir düzenleme ya da elle senkronizasyona kadar bekler; (2) düşük-orta — ilk çekmeden önce mock'suz onaylanmış koleksiyonda erişim kaybedilirse bekleyen mock'lar workspace ile silinir; (3) düşük — ek çekme adımı ulaşılamazken çakışmasız değişiklikler uygulanır ama arayüz yenilenmez; (4) düşük — satır sınırı yanıtı başka workspace'in board'unu adlandırırsa o board yanlışlıkla temiz işaretlenir; (5) düşük — migration'daki iki yabancı anahtar ifadesi yeniden çalıştırmaya dayanıklı değil. Paketlenmiş .app ölçümü (kurulumdan sonra) ve sakin makinede boşta CPU (Faz 2'den beri açık). Gerçek ilk açılışla board ve global aktarımı benzetimle denendi.
+9. `queries.ts` ve Electron IPC işleyicileri birim testte çalışmıyor (kütüphane Electron için derlenmiş); UI testinde gerçek uygulamada ve kod okunarak doğrulandı. Teams penceresinin odak dönüşü yalnızca birim testle doğrulandı. F3-03 "yalnızca değişen tanım" kriteri karşılanmadı (tasarım gereği).
+
+Açık riskler:
+10. Çekme sayfalanmıyor; sınırların tamamı dolu bir workspace'te ilk çekme ~100 MB olabilir. Faz 4-01 ve 5-01'den önce ve herhangi bir sınır yükseltilmeden önce sayfalama gerekli. Sunucu `conflict_log` saklama süresi yok (F4-01); açık board önbelleği her workspace'in aktif board'unu tutuyor.
+11. Geri alma kılavuzu yok; eski sürüme dönüşte yükseltmeden sonraki global ve board değişiklikleri eski sürümde görünmez. `volt.globals.get` artık metin döner (sayı karşılaştırması yapan script'ler etkilenebilir). Otomatik başlatmada arayüz 2,5 sn içinde workspace bildirmezse mock sunucusu 404 döner.
+
+Dağıtım ve geri alma:
+12. Dağıtım sırası (kullanıcı): 1) `prisma migrate deploy` 2) backend 3) masaüstü sürümü. Geri alma: önce backend, sonra down SQL; sunucu kopyaları silinir, yerel kopyalar her istemcide kalır.
+13. Agent çalıştırmaları: 14 adlandırılmış agent (ana oturum, mimar ×2, geliştirici ×3, fonksiyonel ×4, UI ×2, UI/UX ×1, PM ×1); toplam çalıştırma sayısı ana oturumdan gelmedi.
 

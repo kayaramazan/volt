@@ -245,7 +245,7 @@ async function runSend(positional: string[], flags: Flags): Promise<number> {
   const { resolved, warnings } = resolveRequest(req, {
     collectionChain: chain,
     environment: env,
-    globals: listGlobals(),
+    globals: listGlobals(req.workspaceId),
   });
 
   if (!flags.json && !flags.bodyOnly) {

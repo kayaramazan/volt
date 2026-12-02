@@ -1,0 +1,11 @@
+import { connect, st, seed, sleep, shot, text, volt, logMark, logSince, openChain, clickText } from './f3-lib';
+(async () => { const s = st(), sd = seed(); const a = await connect('A'); const p = a.page;
+  const r = await volt(p, 'chain:create', { workspaceId: s.ws.id, id: crypto.randomUUID(), name: 'Runner', board: { nodes: [{ id: 'r1', requestId: sd.ids[2], x: 100, y: 100, extracts: [] }], edges: [], stopOnFailure: true, failOnHttpError: true } }); console.log('create', r.ok);
+  await p.reload(); await p.waitForFunction(() => (document.getElementById('root')?.childElementCount ?? 0) > 0); await sleep(1500); await p.evaluate('window.__name = (f) => f'); await openChain(p); await sleep(600);
+  const open = async (n: string) => { await p.locator('button[aria-haspopup="dialog"]').first().evaluate((e: any) => e.click()); await sleep(350); await p.locator('[role=dialog] li').filter({ has: p.locator('span.block', { hasText: new RegExp('^' + n + '$') }) }).locator('button').first().evaluate((e: any) => e.click()); await sleep(450); if (await p.locator('[role=dialog]').count()) { await p.keyboard.press('Escape'); await sleep(150); } };
+  await open('Runner'); const t0 = Date.now(); await clickText(p, /^Run chain/); await sleep(500);
+  for (let i = 1; i <= 9; i++) await open(`Board ${i}`);
+  const m = logMark('A'); await open('Runner'); const gets = logSince('A', m, /^chain:get$/).length; const tt = await text(p);
+  console.log('elapsed s', (Date.now() - t0) / 1000, 'Runner reopen chain:get', gets, 'Stop btn?', /Stop/.test(tt)); await shot(p, 't4-running-board');
+  await sleep(12000); console.log('after run:', (await text(p)).match(/[^\n]*(200|OK|Done|passed)[^\n]*/g)?.slice(0, 3));
+  await a.browser.close(); })();

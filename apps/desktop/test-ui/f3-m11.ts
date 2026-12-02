@@ -1,0 +1,15 @@
+import { connect, st, sleep, shot, volt, clickText, text } from './f3-lib';
+import { openMocks, dlgText } from './f3-mlib';
+const mk = (i: number) => ({ id: `33333333-3333-4333-8333-${String(i).padStart(12, '0')}`, name: `M${i}`, method: 'GET', pathPattern: `/m${i}`, enabled: false, status: 200, headers: [], contentType: 'text/plain', body: 'x', delayMs: 0 });
+(async () => { const s = st(); const a = await connect('A'); const p = a.page; await p.keyboard.press('Escape');
+  const c: any = (await volt(p, 'collection:create', { workspaceId: s.ws.id, name: 'CapCol', parentId: null })).v;
+  console.log('100 ok', JSON.stringify(await volt(p, 'collection:update', { id: c.id, mocks: Array.from({ length: 100 }, (_, i) => mk(i)) })).slice(0, 80));
+  console.log('101 ipc', JSON.stringify(await volt(p, 'collection:update', { id: c.id, mocks: Array.from({ length: 101 }, (_, i) => mk(i)) })).slice(0, 400));
+  await sleep(500); await openMocks(p, 'CapCol'); await sleep(500);
+  await clickText(p, /New mock/, '[role=dialog] button:not([title])'); await sleep(250); await shot(p, 'm11-A-overcap-250ms');
+  const t1 = await text(p); console.log('after click text hits:', t1.match(/[^\n]*(too large|MOCKS|max|limit|100)[^\n]*/gi));
+  await sleep(1500); await shot(p, 'm11-A-overcap');
+  console.log('dialog', (await dlgText(p)).replace(/\n+/g, ' / ').slice(0, 200));
+  console.log('toasts', await p.evaluate(() => [...document.querySelectorAll('[role=status],[role=alert],[data-sonner-toast],li[data-state]')].map((e: any) => e.innerText)));
+  console.log('db count', (await volt(p, 'collection:list', { workspaceId: s.ws.id })).v.find((x: any) => x.name === 'CapCol').mocks.length);
+  await p.keyboard.press('Escape'); await a.browser.close(); })();
