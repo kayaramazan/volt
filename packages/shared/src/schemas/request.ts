@@ -133,7 +133,13 @@ export const OAuth2Auth = z.object({
   tokenCacheKey: z.string().default(''),
 });
 
+// "Inherit auth from parent": the resolver walks up the folder chain and uses
+// the nearest ancestor collection whose auth is not `inherit`. A request (or a
+// top-level folder) with nothing to inherit sends no auth.
+export const InheritAuth = z.object({ type: z.literal('inherit') });
+
 export const RequestAuth = z.discriminatedUnion('type', [
+  InheritAuth,
   NoAuth,
   BearerAuth,
   BasicAuth,
@@ -313,6 +319,8 @@ export const SuccessResponse = z.object({
   // Output of pre/post-request scripts, if any ran.
   preScript: ScriptOutput.optional(),
   postScript: ScriptOutput.optional(),
+  // The request as dispatched (variables resolved, pre-request script applied).
+  sentRequest: ResolvedRequest.optional(),
 });
 
 export const ErrorResponse = z.object({
@@ -322,6 +330,8 @@ export const ErrorResponse = z.object({
   timing: ResponseTiming.nullable(),
   preScript: ScriptOutput.optional(),
   postScript: ScriptOutput.optional(),
+  // Set when the request got as far as dispatch (see SuccessResponse).
+  sentRequest: ResolvedRequest.optional(),
 });
 
 export const SendRequestOutput = z.discriminatedUnion('ok', [SuccessResponse, ErrorResponse]);

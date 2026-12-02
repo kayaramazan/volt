@@ -128,6 +128,8 @@ export function createCollection(input: {
   parentId: string | null;
   name: string;
   description?: string;
+  auth?: unknown;
+  headers?: unknown;
 }) {
   const id = uuid();
   const ts = now();
@@ -154,6 +156,8 @@ export function createCollection(input: {
       description: input.description ?? '',
       sortOrder: (maxSibling?.m ?? -1) + 1,
       variables: '[]',
+      auth: JSON.stringify(input.auth ?? { type: 'inherit' }),
+      headers: JSON.stringify(input.headers ?? []),
       dirty: true,
       remoteRevision: '0',
       deletedAt: null,
@@ -189,6 +193,8 @@ export function updateCollection(
     sortOrder?: number;
     variables?: unknown;
     mocks?: unknown;
+    auth?: unknown;
+    headers?: unknown;
   },
 ) {
   const existing = getDb().select().from(collections).where(eq(collections.id, id)).get();
@@ -203,6 +209,8 @@ export function updateCollection(
       sortOrder: patch.sortOrder ?? existing.sortOrder,
       variables: patch.variables !== undefined ? JSON.stringify(patch.variables) : existing.variables,
       mocks: patch.mocks !== undefined ? JSON.stringify(patch.mocks) : existing.mocks,
+      auth: patch.auth !== undefined ? JSON.stringify(patch.auth) : existing.auth,
+      headers: patch.headers !== undefined ? JSON.stringify(patch.headers) : existing.headers,
       dirty: true,
       updatedAt: now(),
     })
@@ -320,7 +328,7 @@ export function createRequest(input: {
       pathVariables: JSON.stringify(input.pathVariables ?? []),
       bodyType: input.bodyType ?? 'none',
       body: JSON.stringify(input.body ?? { type: 'none' }),
-      auth: JSON.stringify(input.auth ?? { type: 'none' }),
+      auth: JSON.stringify(input.auth ?? { type: 'inherit' }), // new requests follow their folder
       preRequestScript: input.preRequestScript ?? '',
       postResponseScript: input.postResponseScript ?? '',
       description: input.description ?? '',
@@ -467,6 +475,8 @@ export function duplicateCollection(sourceId: string) {
           sortOrder: fromId === sourceId ? row.sortOrder + 1 : row.sortOrder,
           variables: row.variables,
           mocks: row.mocks,
+          auth: row.auth,
+          headers: row.headers,
           dirty: true,
           remoteRevision: '0',
           deletedAt: null,
@@ -954,6 +964,9 @@ export function applyPulledChange(
               description: (d.description as string | undefined) ?? existing.description ?? '',
               sortOrder: (d.sortOrder as number) ?? existing.sortOrder,
               variables: JSON.stringify(d.variables ?? []),
+              // Older backends don't send folder auth/headers; keep ours then.
+              auth: d.auth !== undefined ? JSON.stringify(d.auth) : existing.auth,
+              headers: d.headers !== undefined ? JSON.stringify(d.headers) : existing.headers,
               dirty: false,
               remoteRevision: change.revision,
               deletedAt: null,
@@ -972,6 +985,8 @@ export function applyPulledChange(
               description: (d.description as string | undefined) ?? '',
               sortOrder: (d.sortOrder as number) ?? 0,
               variables: JSON.stringify(d.variables ?? []),
+              auth: JSON.stringify(d.auth ?? { type: 'inherit' }),
+              headers: JSON.stringify(d.headers ?? []),
               dirty: false,
               remoteRevision: change.revision,
               deletedAt: null,
@@ -1396,6 +1411,8 @@ function parseCollection(row: typeof collections.$inferSelect) {
     ...row,
     variables: safeJsonParse(row.variables, []),
     mocks: safeJsonParse(row.mocks, []),
+    auth: safeJsonParse(row.auth, { type: 'inherit' }),
+    headers: safeJsonParse(row.headers, []),
   };
 }
 

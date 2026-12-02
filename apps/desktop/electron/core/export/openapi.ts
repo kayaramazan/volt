@@ -17,6 +17,7 @@
 //   - Operation IDs are generated from `method + path + index` so they're
 //     unique even when the same request appears twice.
 
+import { bakeInheritance } from './inherit';
 import {
   listCollections,
   listRequests,
@@ -48,7 +49,10 @@ export function exportOpenAPI(
   rootCollectionId: string | null,
 ): { content: string; filename: string } {
   const collections = listCollections(workspaceId) as unknown as CollectionRow[];
-  const allRequests = listRequests(workspaceId) as unknown as RequestRow[];
+  const allRequests = bakeInheritance(
+    listRequests(workspaceId) as unknown as RequestRow[],
+    collections as never,
+  );
 
   const included = rootCollectionId
     ? collectDescendants(rootCollectionId, collections)

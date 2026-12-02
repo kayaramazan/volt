@@ -17,6 +17,7 @@ import {
 } from '@/components/request/RequestEditor';
 import { buildVariableMap, substituteVariables, type ScopeCollection } from '@/lib/variables';
 import { voltApi } from '@/lib/volt-api';
+import { resolveEffectiveAuth, type InheritScope } from '@volt/shared';
 import { rowId } from '@/lib/util';
 
 export type SavedRequestRow = Record<string, unknown> & {
@@ -35,9 +36,17 @@ export type PrepareResult =
   | { ok: true; saved: SavedRequestRow; input: SendInput }
   | { ok: false; saved: SavedRequestRow | null; error: string };
 
+/** Per-field replacements for the saved row (a request-chain node's overrides). */
+export interface SendOverrides {
+  queryParams?: unknown[];
+  headers?: unknown[];
+  body?: { type: string } & Record<string, unknown>;
+}
+
 export async function prepareSavedSend(
   requestId: string,
   inFlightPrefix = 'saved-send',
+  overrides?: SendOverrides,
 ): Promise<PrepareResult> {
   const saved = (await voltApi['apiRequest:get']({ id: requestId })) as SavedRequestRow | null;
   if (!saved) return { ok: false, saved: null, error: 'Request not found (was it deleted?)' };
@@ -60,26 +69,30 @@ export async function prepareSavedSend(
     : [];
 
   // Same shape RequestEditor builds from a saved row.
-  const qp = mergeUrlQueryIntoRows(saved.url, (saved.queryParams as never) ?? []);
+  // An overridden Params table fully replaces the URL's query string.
+  const qp = overrides?.queryParams
+    ? (overrides.queryParams as never[])
+    : mergeUrlQueryIntoRows(saved.url, (saved.queryParams as never) ?? []);
+  const body = overrides?.body ?? saved.body;
   const draft = {
     method: saved.method,
     url: buildUrlFromParams(saved.url, qp),
-    headers: saved.headers,
+    headers: overrides?.headers ?? saved.headers,
     queryParams: qp,
     pathVariables: (saved.pathVariables as unknown) ?? [],
-    bodyType:
-      (saved.bodyType as string | undefined) ??
-      (saved.body as { type?: string } | undefined)?.type ??
-      'none',
-    body: saved.body,
+    bodyType: overrides?.body
+      ? overrides.body.type
+      : ((saved.bodyType as string | undefined) ??
+        (saved.body as { type?: string } | undefined)?.type ??
+        'none'),
+    body,
     auth: saved.auth,
   };
 
   let oauthHeader: string | null = null;
-  const auth = (saved.auth ?? {}) as Record<string, unknown> & {
-    type?: string;
-    headerPrefix?: string;
-  };
+  // `inherit` → nearest ancestor folder's auth (OAuth config included).
+  const auth = resolveEffectiveAuth(saved.auth, collectionChain as InheritScope[])
+    .auth as Record<string, unknown> & { type?: string; headerPrefix?: string };
   if (auth.type === 'oauth2') {
     const vars = buildVariableMap(globals ?? {}, env, collectionChain as ScopeCollection[]);
     const cfg = Object.fromEntries(
@@ -126,4 +139,11 @@ export async function prepareSavedSend(
       environmentId,
     },
   };
+}
+
+/** URL a chain node will send to: the saved URL with its overridden query, if any. */
+export function nodeUrl(savedUrl: string, overrides?: SendOverrides): string {
+  return overrides?.queryParams
+    ? buildUrlFromParams(savedUrl, overrides.queryParams as never[])
+    : savedUrl;
 }

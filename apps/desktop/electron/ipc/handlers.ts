@@ -109,6 +109,13 @@ import { exportPostman } from '../core/export/postman';
 import { exportInsomnia } from '../core/export/insomnia';
 import { exportOpenAPI } from '../core/export/openapi';
 import { exportDocs } from '../core/export/docs';
+import {
+  checkForUpdates,
+  downloadUpdate,
+  getUpdateStatus,
+  installAndRestart,
+  setAutoUpdate,
+} from '../core/update/updater';
 
 const WIDGET_SNAPSHOT_CHANNELS =
   /^(apiRequest:(update|delete)|collection:(update|delete)|workspace:(rename|delete)|env:(setActive|update|delete))$/;
@@ -295,14 +302,19 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
       }
 
       recordWidgetResult(requestId, output);
+      // sentRequest: the resolved request, shown by the chain inspector.
+      const scripts = {
+        preScript: preScriptOutput,
+        postScript: postScriptOutput,
+        sentRequest: request,
+      };
       if (!output.ok) {
-        const failed = { ...output, preScript: preScriptOutput, postScript: postScriptOutput };
+        const failed = { ...output, ...scripts };
         deliverSendOutput(requestId, failed);
         return failed;
       }
       // The renderer gets metadata + the display payload, never the Buffer.
       const { body, ...meta } = output;
-      const scripts = { preScript: preScriptOutput, postScript: postScriptOutput };
       // MCP reads the raw bytes in main.
       deliverSendOutput(requestId, { ...meta, body, ...scripts });
       return { ...meta, responseId, body: display, ...scripts };
@@ -930,6 +942,20 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
         content?: string;
       };
       return runImport(args);
+    }
+
+    // ──── Updates
+    case 'update:status':
+      return getUpdateStatus();
+    case 'update:check':
+      return checkForUpdates();
+    case 'update:download':
+      return downloadUpdate();
+    case 'update:install':
+      return { ok: installAndRestart() };
+    case 'update:setAuto': {
+      const { enabled } = input as { enabled: boolean };
+      return setAutoUpdate(enabled);
     }
 
     // ──── Misc

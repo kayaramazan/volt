@@ -122,6 +122,8 @@ export function useUpdateCollection() {
       sortOrder?: number;
       variables?: unknown;
       mocks?: unknown;
+      auth?: unknown;
+      headers?: unknown;
     }) => voltApi['collection:update'](input as never),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['collections'] });

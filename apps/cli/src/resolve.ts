@@ -16,7 +16,7 @@ export interface ResolvedRequest {
 }
 
 export interface ResolveContext {
-  collectionChain: Collection[]; // root → deepest (deepest wins)
+  collectionChain: Collection[]; // direct parent first (deepest wins)
   environment: Environment | null;
   globals: Record<string, unknown>;
 }
@@ -64,12 +64,17 @@ export function resolveRequest(
   const vars = buildVarMap(ctx);
   const subst = substituteWith(vars, warnings);
 
-  // Headers (skip disabled, subst key + value)
+  // Headers: folder headers (root → deepest) first, then the request's own;
+  // a later header replaces an earlier one with the same name (any casing).
   const headers: Record<string, string> = {};
-  for (const h of req.headers ?? []) {
+  const rows = [
+    ...[...ctx.collectionChain].reverse().flatMap((c) => c.headers ?? []),
+    ...(req.headers ?? []),
+  ];
+  for (const h of rows) {
     if (h.enabled === false) continue;
     if (!h.key) continue;
-    headers[subst(h.key)] = subst(h.value);
+    setHeaderCI(headers, subst(h.key), subst(h.value));
   }
 
   // URL + query params
@@ -85,7 +90,7 @@ export function resolveRequest(
   const bodyOut = resolveBody(req, subst, warnings);
 
   // Auth — Bearer/Basic/API key map to headers (or to query for apiKey w/ placement=query).
-  applyAuth(req, headers, url, subst, warnings);
+  applyAuth(effectiveAuth(req.auth, ctx.collectionChain), headers, url, subst, warnings);
 
   // Pre/post scripts — explicitly unsupported in this build.
   if (req.preRequestScript?.trim() || req.postResponseScript?.trim()) {
@@ -154,14 +159,29 @@ function resolveBody(
   return { type: 'none' };
 }
 
+function setHeaderCI(headers: Record<string, string>, name: string, value: string) {
+  const lower = name.toLowerCase();
+  for (const k of Object.keys(headers)) if (k.toLowerCase() === lower) delete headers[k];
+  headers[name] = value;
+}
+
+/** `inherit` → nearest ancestor folder's auth (chain is direct parent first). */
+function effectiveAuth(auth: unknown, chain: Collection[]): unknown {
+  if ((auth as { type?: string } | null)?.type !== 'inherit') return auth;
+  for (const c of chain) {
+    if (c.auth?.type && c.auth.type !== 'inherit') return c.auth;
+  }
+  return { type: 'none' };
+}
+
 function applyAuth(
-  req: ApiRequest,
+  authIn: unknown,
   headers: Record<string, string>,
   _url: string,
   subst: (s: string) => string,
   warnings: ResolveWarning[],
 ) {
-  const auth = req.auth as { type?: string } | null;
+  const auth = authIn as { type?: string } | null;
   const t = auth?.type ?? 'none';
   if (t === 'none') return;
   if (t === 'bearer') {
