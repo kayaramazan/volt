@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Volt — Billing</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0A0A0A}
+a{color:#FAFAFA;text-decoration:none}a:hover{color:#FACC15}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0A0A0A; color: #FAFAFA; font-family: Inter, -apple-system, 'Segoe UI', sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-wrap: wrap">
+
+<aside style="flex: 1 1 240px; max-width: 100%; box-sizing: border-box; border-right: 1px solid #262626; background: #0F0F0F; padding: 20px 14px; display: flex; flex-direction: column; gap: 20px">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 19px; padding: 4px 10px; min-height: 36px">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="#FACC15"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+<span>Volt</span>
+</a>
+<div style="border: 1px solid #262626; background: #171717; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column">
+<span style="font-weight: 600">Northwind Labs</span>
+<span style="font-size: 13px; color: #A3A3A3">Business · 20 seats</span>
+</div>
+<nav aria-label="Account" style="display: flex; flex-direction: column; gap: 2px">
+<a href="Overview.dc.html" style="padding: 11px 12px; border-radius: 8px; color: #A3A3A3">Overview</a>
+<a href="Members.dc.html" style="padding: 11px 12px; border-radius: 8px; color: #A3A3A3">Members</a>
+<a href="Teams.dc.html" style="padding: 11px 12px; border-radius: 8px; color: #A3A3A3">Teams</a>
+<a href="Billing.dc.html" aria-current="page" style="padding: 11px 12px; border-radius: 8px; background: #262626; font-weight: 500">Billing</a>
+<a href="Settings.dc.html" style="padding: 11px 12px; border-radius: 8px; color: #A3A3A3">Settings</a>
+</nav>
+<div style="flex-grow: 1"></div>
+<div style="border-top: 1px solid #262626; padding: 14px 10px 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-weight: 500">Elif Arslan</span>
+<span style="font-size: 13px; color: #A3A3A3">Owner</span>
+<a href="SignIn.dc.html" style="font-size: 14px; color: #A3A3A3; padding: 10px 0 0">Sign out</a>
+</div>
+</aside>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 40px 64px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+<div>
+<h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em">Billing</h1>
+<div style="color: #A3A3A3">Plan, seats, payment method and invoices.</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px">
+
+<section style="border: 1px solid #FACC15; background: #1A1806; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="font-size: 13px; color: #D4D4D4">Current plan</div>
+<div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap">
+<h2 style="margin: 0; font-size: 26px; font-weight: 700">Business</h2>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #22C55E; border: 1px solid #14532D; background: #0B1F12; padding: 2px 8px; border-radius: 999px">Active</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; color: #E5E5E5">
+<div style="display: flex; justify-content: space-between; gap: 12px"><span>Billing period</span><span>Yearly</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px"><span>Price</span><span>$[PRICE] per seat / month</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px"><span>Next invoice</span><span>$[AMOUNT] on [RENEWAL DATE]</span></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto">
+<a href="Pricing.dc.html" style="background: #FACC15; color: #0A0A0A; font-weight: 600; padding: 11px 18px; border-radius: 8px">Change plan</a>
+<button type="button" style="font: inherit; font-weight: 500; background: transparent; color: #FAFAFA; border: 1px solid #5C5417; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer">Switch to monthly</button>
+</div>
+</section>
+
+<section style="border: 1px solid #262626; background: #171717; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="font-size: 13px; color: #A3A3A3">Seats</div>
+<div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+<div role="group" aria-label="Number of seats" style="display: flex; align-items: center; border: 1px solid #262626; border-radius: 8px; background: #0A0A0A">
+<button type="button" aria-label="Remove a seat" style="font: inherit; font-size: 20px; width: 44px; height: 44px; background: transparent; color: #FAFAFA; border: 0; cursor: pointer">−</button>
+<span style="min-width: 48px; text-align: center; font-size: 22px; font-weight: 700">20</span>
+<button type="button" aria-label="Add a seat" style="font: inherit; font-size: 20px; width: 44px; height: 44px; background: transparent; color: #FAFAFA; border: 0; cursor: pointer">+</button>
+</div>
+<span style="color: #A3A3A3">14 in use · 6 free</span>
+</div>
+<div role="img" aria-label="14 of 20 seats used" style="height: 8px; border-radius: 999px; background: #262626; overflow: hidden"><div style="width: 70%; height: 100%; background: #FACC15"></div></div>
+<div style="color: #A3A3A3; font-size: 14px">New seats are charged for the rest of the period. You can't go below the 14 seats in use; remove members first.</div>
+<button type="button" style="font: inherit; font-weight: 500; background: transparent; color: #FAFAFA; border: 1px solid #262626; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; align-self: flex-start; margin-top: auto">Update seats</button>
+</section>
+
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px">
+<section style="border: 1px solid #262626; background: #171717; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600">Payment method</h2>
+<div style="display: flex; align-items: center; gap: 14px">
+<div aria-hidden="true" style="width: 48px; height: 32px; border-radius: 6px; border: 1px solid #262626; background: #0A0A0A; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #A3A3A3">CARD</div>
+<div><div style="font-weight: 500">Card ending [LAST 4]</div><div style="font-size: 13px; color: #A3A3A3">Expires [MM/YY]</div></div>
+</div>
+<button type="button" style="font: inherit; font-weight: 500; background: transparent; color: #FAFAFA; border: 1px solid #262626; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; align-self: flex-start">Update card</button>
+<div style="font-size: 13px; color: #A3A3A3">Payments are handled by Stripe. Volt never stores card numbers.</div>
+</section>
+
+<section style="border: 1px solid #262626; background: #171717; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600">Billing details</h2>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; gap: 12px"><span style="color: #A3A3A3">Company</span><span>Northwind Labs</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px"><span style="color: #A3A3A3">Billing email</span><span>billing@northwind.example</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px"><span style="color: #A3A3A3">Tax ID</span><span>[TAX ID]</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px"><span style="color: #A3A3A3">Address</span><span>[BILLING ADDRESS]</span></div>
+</div>
+<button type="button" style="font: inherit; font-weight: 500; background: transparent; color: #FAFAFA; border: 1px solid #262626; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; align-self: flex-start">Edit details</button>
+</section>
+</div>
+
+<section style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600">Invoices</h2>
+<div style="overflow-x: auto; border: 1px solid #262626; border-radius: 12px; background: #171717">
+<table style="width: 100%; min-width: 640px; border-collapse: collapse; text-align: left">
+<thead>
+<tr style="color: #A3A3A3; font-size: 13px">
+<th scope="col" style="padding: 12px 20px; font-weight: 500">Date</th>
+<th scope="col" style="padding: 12px 20px; font-weight: 500">Description</th>
+<th scope="col" style="padding: 12px 20px; font-weight: 500">Amount</th>
+<th scope="col" style="padding: 12px 20px; font-weight: 500">Status</th>
+<th scope="col" style="padding: 12px 20px; font-weight: 500"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Download</span></th>
+</tr>
+</thead>
+<tbody>
+<tr style="border-top: 1px solid #262626"><td style="padding: 14px 20px">Nov 28, 2026</td><td style="padding: 14px 20px">5 additional seats, prorated</td><td style="padding: 14px 20px">$[AMOUNT]</td><td style="padding: 14px 20px; color: #22C55E">Paid</td><td style="padding: 14px 20px; text-align: right"><a href="#invoice" style="text-decoration: underline">PDF</a></td></tr>
+<tr style="border-top: 1px solid #262626"><td style="padding: 14px 20px">Sep 14, 2026</td><td style="padding: 14px 20px">Business, yearly · 15 seats</td><td style="padding: 14px 20px">$[AMOUNT]</td><td style="padding: 14px 20px; color: #22C55E">Paid</td><td style="padding: 14px 20px; text-align: right"><a href="#invoice" style="text-decoration: underline">PDF</a></td></tr>
+<tr style="border-top: 1px solid #262626"><td style="padding: 14px 20px">Sep 7, 2026</td><td style="padding: 14px 20px">7-day trial started</td><td style="padding: 14px 20px">$0</td><td style="padding: 14px 20px; color: #A3A3A3">—</td><td style="padding: 14px 20px"></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section style="border: 1px solid #262626; border-radius: 12px; padding: 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<div style="flex: 1 1 360px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600">Cancel subscription</h2>
+<div style="color: #A3A3A3; font-size: 14px">You keep Business until [RENEWAL DATE]. After that, workspaces over the Free limits become read-only. Nothing is deleted.</div>
+</div>
+<button type="button" style="font: inherit; font-weight: 500; background: transparent; color: #F87171; border: 1px solid #7F1D1D; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer">Cancel subscription</button>
+</section>
+</main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

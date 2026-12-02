@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Volt — Teams</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0A0A0A}
+a{color:#FAFAFA;text-decoration:none}a:hover{color:#FACC15}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0A0A0A; color: #FAFAFA; font-family: Inter, -apple-system, 'Segoe UI', sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-wrap: wrap">
+
+<aside style="flex: 1 1 240px; max-width: 100%; box-sizing: border-box; border-right: 1px solid #262626; background: #0F0F0F; padding: 20px 14px; display: flex; flex-direction: column; gap: 20px">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 19px; padding: 4px 10px; min-height: 36px">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="#FACC15"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+<span>Volt</span>
+</a>
+<div style="border: 1px solid #262626; background: #171717; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column">
+<span style="font-weight: 600">Northwind Labs</span>
+<span style="font-size: 13px; color: #A3A3A3">Business · 20 seats</span>
+</div>
+<nav aria-label="Account" style="display: flex; flex-direction: column; gap: 2px">
+<a href="Overview.dc.html" style="padding: 11px 12px; border-radius: 8px; color: #A3A3A3">Overview</a>
+<a href="Members.dc.html" style="padding: 11px 12px; border-radius: 8px; color: #A3A3A3">Members</a>
+<a href="Teams.dc.html" aria-current="page" style="padding: 11px 12px; border-radius: 8px; background: #262626; font-weight: 500">Teams</a>
+<a href="Billing.dc.html" style="padding: 11px 12px; border-radius: 8px; color: #A3A3A3">Billing</a>
+<a href="Settings.dc.html" style="padding: 11px 12px; border-radius: 8px; color: #A3A3A3">Settings</a>
+</nav>
+<div style="flex-grow: 1"></div>
+<div style="border-top: 1px solid #262626; padding: 14px 10px 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-weight: 500">Elif Arslan</span>
+<span style="font-size: 13px; color: #A3A3A3">Owner</span>
+<a href="SignIn.dc.html" style="font-size: 14px; color: #A3A3A3; padding: 10px 0 0">Sign out</a>
+</div>
+</aside>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 40px 64px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<div>
+<h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em">Teams</h1>
+<div style="color: #A3A3A3">4 of 10 teams. Each team has its own workspaces and members.</div>
+</div>
+<button type="button" style="font: inherit; font-weight: 600; background: #FACC15; color: #0A0A0A; border: 0; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer">New team</button>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px">
+
+<div style="border: 1px solid #262626; background: #171717; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+<h2 style="margin: 0; font-size: 19px; font-weight: 600">Backend</h2>
+<button type="button" style="font: inherit; font-size: 14px; background: transparent; color: #FAFAFA; border: 1px solid #262626; border-radius: 7px; padding: 0 14px; min-height: 36px; cursor: pointer">Manage</button>
+</div>
+<div style="display: flex; gap: 32px">
+<div><div style="font-size: 22px; font-weight: 700">6</div><div style="font-size: 13px; color: #A3A3A3">members</div></div>
+<div><div style="font-size: 22px; font-weight: 700">9</div><div style="font-size: 13px; color: #A3A3A3">workspaces</div></div>
+</div>
+<div style="font-size: 14px; color: #A3A3A3; border-top: 1px solid #262626; padding-top: 14px">Team owner: Deniz Kurt · 2 editors, 3 viewers</div>
+</div>
+
+<div style="border: 1px solid #262626; background: #171717; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+<h2 style="margin: 0; font-size: 19px; font-weight: 600">Payments</h2>
+<button type="button" style="font: inherit; font-size: 14px; background: transparent; color: #FAFAFA; border: 1px solid #262626; border-radius: 7px; padding: 0 14px; min-height: 36px; cursor: pointer">Manage</button>
+</div>
+<div style="display: flex; gap: 32px">
+<div><div style="font-size: 22px; font-weight: 700">4</div><div style="font-size: 13px; color: #A3A3A3">members</div></div>
+<div><div style="font-size: 22px; font-weight: 700">7</div><div style="font-size: 13px; color: #A3A3A3">workspaces</div></div>
+</div>
+<div style="font-size: 14px; color: #FB923C; border-top: 1px solid #262626; padding-top: 14px">Payments API is at 18,412 of 20,000 requests.</div>
+</div>
+
+<div style="border: 1px solid #262626; background: #171717; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+<h2 style="margin: 0; font-size: 19px; font-weight: 600">Mobile</h2>
+<button type="button" style="font: inherit; font-size: 14px; background: transparent; color: #FAFAFA; border: 1px solid #262626; border-radius: 7px; padding: 0 14px; min-height: 36px; cursor: pointer">Manage</button>
+</div>
+<div style="display: flex; gap: 32px">
+<div><div style="font-size: 22px; font-weight: 700">3</div><div style="font-size: 13px; color: #A3A3A3">members</div></div>
+<div><div style="font-size: 22px; font-weight: 700">4</div><div style="font-size: 13px; color: #A3A3A3">workspaces</div></div>
+</div>
+<div style="font-size: 14px; color: #A3A3A3; border-top: 1px solid #262626; padding-top: 14px">Team owner: Selin Aydın · 1 editor, 1 viewer</div>
+</div>
+
+<div style="border: 1px solid #262626; background: #171717; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+<h2 style="margin: 0; font-size: 19px; font-weight: 600">QA</h2>
+<button type="button" style="font: inherit; font-size: 14px; background: transparent; color: #FAFAFA; border: 1px solid #262626; border-radius: 7px; padding: 0 14px; min-height: 36px; cursor: pointer">Manage</button>
+</div>
+<div style="display: flex; gap: 32px">
+<div><div style="font-size: 22px; font-weight: 700">3</div><div style="font-size: 13px; color: #A3A3A3">members</div></div>
+<div><div style="font-size: 22px; font-weight: 700">3</div><div style="font-size: 13px; color: #A3A3A3">workspaces</div></div>
+</div>
+<div style="font-size: 14px; color: #A3A3A3; border-top: 1px solid #262626; padding-top: 14px">Team owner: Can Yıldız · 2 viewers</div>
+</div>
+
+</div>
+
+<div style="border: 1px dashed #404040; border-radius: 12px; padding: 20px 24px; color: #A3A3A3; font-size: 14px">Company owners and admins can open every team. Members see only the teams they belong to. Workspaces are created and edited in the Volt app.</div>
+</main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
