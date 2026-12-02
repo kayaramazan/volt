@@ -6,8 +6,8 @@
 //
 // Naming convention: <domain>:<verb>  (e.g., "request:send", "collection:list")
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.HistoryGetContract = exports.HistoryListContract = exports.EnvGetActiveContract = exports.EnvSetActiveContract = exports.EnvDeleteContract = exports.EnvUpdateContract = exports.EnvCreateContract = exports.EnvListContract = exports.RequestDeleteContract = exports.RequestUpdateContract = exports.RequestCreateContract = exports.RequestGetContract = exports.RequestListContract = exports.CollectionExportContract = exports.CollectionDuplicateContract = exports.CollectionDeleteContract = exports.CollectionUpdateContract = exports.CollectionCreateContract = exports.CollectionListContract = exports.WorkspaceDeleteContract = exports.WorkspaceRenameContract = exports.McpChainResultContract = exports.WidgetRunResultContract = exports.WidgetReadyContract = exports.WidgetSetFavoriteContract = exports.WidgetFavoritesContract = exports.WorkspaceCreateContract = exports.WorkspaceListContract = exports.WsCloseContract = exports.WsSendContract = exports.WsOpenContract = exports.MockStopContract = exports.MockStartContract = exports.MockStatusContract = exports.McpClearActivityContract = exports.McpInfoContract = exports.McpStatusContract = exports.PluginsApplyTransformerContract = exports.PluginsOpenFolderContract = exports.PluginsReloadContract = exports.PluginsListContract = exports.GrpcStreamCloseContract = exports.GrpcStreamHalfCloseContract = exports.GrpcStreamSendContract = exports.GrpcOpenStreamContract = exports.GrpcInvokeContract = exports.GrpcLoadProtoContract = exports.ResponseSaveBodyContract = exports.RequestCancelContract = exports.RequestSendContract = void 0;
-exports.MainEvent = exports.DataChangedEvent = exports.ConflictDetectedEvent = exports.SyncStateChangedEvent = exports.IPC = exports.AutoHeadersSetContract = exports.AutoHeadersGetContract = exports.OAuthExchangeCodeContract = exports.OAuthGetAuthUrlContract = exports.OAuthEnsureTokenContract = exports.GlobalsDeleteContract = exports.GlobalsSetContract = exports.GlobalsListContract = exports.TeamAuditLogContract = exports.TeamBillingPortalContract = exports.TeamBillingCheckoutContract = exports.TeamBillingContract = exports.TeamAcceptInviteContract = exports.TeamInviteContract = exports.TeamCreateContract = exports.TeamListContract = exports.ReadFileTextContract = exports.ShowFilePickerContract = exports.OpenExternalContract = exports.AppInfoContract = exports.ImportSourceContract = exports.ConflictRestoreContract = exports.ConflictDismissContract = exports.ConflictListContract = exports.SyncForceContract = exports.SyncStatusContract = exports.AuthLogoutContract = exports.AuthRegisterContract = exports.AuthLoginContract = exports.AuthStatusContract = exports.HistoryClearContract = void 0;
+exports.EnvDeleteContract = exports.EnvUpdateContract = exports.EnvCreateContract = exports.EnvListContract = exports.RequestDeleteContract = exports.RequestUpdateContract = exports.RequestCreateContract = exports.RequestGetContract = exports.RequestListContract = exports.CollectionExportContract = exports.CollectionDuplicateContract = exports.CollectionDeleteContract = exports.CollectionUpdateContract = exports.CollectionCreateContract = exports.CollectionListContract = exports.WorkspaceDeleteContract = exports.WorkspaceRenameContract = exports.McpChainResultContract = exports.WidgetRunResultContract = exports.WidgetReadyContract = exports.WidgetSetFavoriteContract = exports.WidgetFavoritesContract = exports.WorkspaceCreateContract = exports.WorkspaceListContract = exports.WsCloseContract = exports.WsSendContract = exports.WsOpenContract = exports.MockStopContract = exports.MockStartContract = exports.MockStatusContract = exports.McpClearActivityContract = exports.McpInfoContract = exports.McpStatusContract = exports.PluginsApplyTransformerContract = exports.PluginsOpenFolderContract = exports.PluginsReloadContract = exports.PluginsListContract = exports.GrpcStreamCloseContract = exports.GrpcStreamHalfCloseContract = exports.GrpcStreamSendContract = exports.GrpcOpenStreamContract = exports.GrpcInvokeContract = exports.GrpcLoadProtoContract = exports.ResponseCopyContract = exports.ResponseSaveContract = exports.ResponseReleaseContract = exports.ResponseGetBodyContract = exports.ResponseSaveBodyContract = exports.RequestCancelContract = exports.RequestSendContract = void 0;
+exports.MainEvent = exports.DataChangedEvent = exports.ConflictDetectedEvent = exports.SyncStateChangedEvent = exports.IPC = exports.AutoHeadersSetContract = exports.AutoHeadersGetContract = exports.OAuthExchangeCodeContract = exports.OAuthGetAuthUrlContract = exports.OAuthEnsureTokenContract = exports.GlobalsDeleteContract = exports.GlobalsSetContract = exports.GlobalsListContract = exports.TeamAuditLogContract = exports.TeamBillingPortalContract = exports.TeamBillingCheckoutContract = exports.TeamBillingContract = exports.TeamAcceptInviteContract = exports.TeamInviteContract = exports.TeamCreateContract = exports.TeamListContract = exports.ReadFileTextContract = exports.ShowFilePickerContract = exports.OpenExternalContract = exports.AppInfoContract = exports.UpdateSetAutoContract = exports.UpdateInstallContract = exports.UpdateDownloadContract = exports.UpdateCheckContract = exports.UpdateGetStatusContract = exports.UpdateStatusSchema = exports.ImportSourceContract = exports.ConflictRestoreContract = exports.ConflictDismissContract = exports.ConflictListContract = exports.SyncForceContract = exports.SyncStatusContract = exports.AuthLogoutContract = exports.AuthRegisterContract = exports.AuthLoginContract = exports.AuthStatusContract = exports.HistoryClearContract = exports.HistoryGetContract = exports.HistoryListContract = exports.EnvGetActiveContract = exports.EnvSetActiveContract = void 0;
 const zod_1 = require("zod");
 const index_1 = require("../index");
 const uuid = zod_1.z.string().uuid();
@@ -41,6 +41,29 @@ exports.ResponseSaveBodyContract = {
         path: zod_1.z.string().optional(),
         errorMessage: zod_1.z.string().optional(),
     }),
+};
+// Response bodies live in the main process (F0.5 P-02). The renderer asks for
+// the displayed tab's body by responseId; main answers from its LRU, then the
+// history row, else `evicted`. `format: true` returns a re-indented copy of a
+// large JSON/XML body (`formatted: false` + empty text when it can't).
+exports.ResponseGetBodyContract = {
+    input: zod_1.z.object({ responseId: zod_1.z.string().min(1), format: zod_1.z.boolean().optional() }),
+    output: index_1.ResponseBodyPayload,
+};
+// Drop a body from the main-process cache (tab closed / replaced), or all of
+// them (workspace switch).
+exports.ResponseReleaseContract = {
+    input: zod_1.z.object({ responseId: zod_1.z.string().min(1).optional(), all: zod_1.z.boolean().optional() }),
+    output: zod_1.z.object({ ok: zod_1.z.literal(true) }),
+};
+// Save / copy from the original bytes held in main.
+exports.ResponseSaveContract = {
+    input: zod_1.z.object({ responseId: zod_1.z.string().min(1), defaultName: zod_1.z.string() }),
+    output: exports.ResponseSaveBodyContract.output,
+};
+exports.ResponseCopyContract = {
+    input: zod_1.z.object({ responseId: zod_1.z.string().min(1) }),
+    output: zod_1.z.object({ ok: zod_1.z.boolean(), errorMessage: zod_1.z.string().optional() }),
 };
 // gRPC — proto loading + unary call. Streaming + reflection come in a
 // follow-up milestone. The proto file is referenced by absolute path on
@@ -356,6 +379,8 @@ exports.CollectionUpdateContract = {
         sortOrder: zod_1.z.number().int().optional(),
         variables: zod_1.z.array(index_1.Variable).optional(),
         mocks: zod_1.z.array(index_1.MockDefinition).optional(),
+        auth: index_1.RequestAuth.optional(),
+        headers: zod_1.z.array(index_1.HeaderRow).optional(),
     }),
     output: index_1.Collection,
 };
@@ -579,6 +604,32 @@ exports.ImportSourceContract = {
 // ─────────────────────────────────────────────────────────
 // Misc
 // ─────────────────────────────────────────────────────────
+// Self-update from GitHub Releases (electron/core/update/updater.ts). Status
+// changes are also pushed as `{ kind: 'update:status', status }` events.
+exports.UpdateStatusSchema = zod_1.z.object({
+    state: zod_1.z.enum(['idle', 'checking', 'up-to-date', 'available', 'downloading', 'ready', 'error']),
+    currentVersion: zod_1.z.string(),
+    latestVersion: zod_1.z.string().optional(),
+    releaseName: zod_1.z.string().optional(),
+    releaseUrl: zod_1.z.string().optional(),
+    releaseNotes: zod_1.z.string().optional(),
+    progress: zod_1.z.number().optional(),
+    error: zod_1.z.string().optional(),
+    lastCheckedAt: zod_1.z.number().optional(),
+    autoUpdate: zod_1.z.boolean(),
+    canInstall: zod_1.z.boolean(),
+});
+exports.UpdateGetStatusContract = { input: zod_1.z.object({}), output: exports.UpdateStatusSchema };
+exports.UpdateCheckContract = { input: zod_1.z.object({}), output: exports.UpdateStatusSchema };
+exports.UpdateDownloadContract = { input: zod_1.z.object({}), output: exports.UpdateStatusSchema };
+exports.UpdateInstallContract = {
+    input: zod_1.z.object({}),
+    output: zod_1.z.object({ ok: zod_1.z.boolean() }),
+};
+exports.UpdateSetAutoContract = {
+    input: zod_1.z.object({ enabled: zod_1.z.boolean() }),
+    output: exports.UpdateStatusSchema,
+};
 exports.AppInfoContract = {
     input: zod_1.z.object({}),
     output: zod_1.z.object({
@@ -732,6 +783,10 @@ exports.IPC = {
     'request:send': exports.RequestSendContract,
     'request:cancel': exports.RequestCancelContract,
     'response:saveBody': exports.ResponseSaveBodyContract,
+    'response:getBody': exports.ResponseGetBodyContract,
+    'response:release': exports.ResponseReleaseContract,
+    'response:save': exports.ResponseSaveContract,
+    'response:copy': exports.ResponseCopyContract,
     'ws:open': exports.WsOpenContract,
     'ws:send': exports.WsSendContract,
     'ws:close': exports.WsCloseContract,
@@ -807,6 +862,11 @@ exports.IPC = {
     'conflict:restore': exports.ConflictRestoreContract,
     'import:source': exports.ImportSourceContract,
     'app:info': exports.AppInfoContract,
+    'update:status': exports.UpdateGetStatusContract,
+    'update:check': exports.UpdateCheckContract,
+    'update:download': exports.UpdateDownloadContract,
+    'update:install': exports.UpdateInstallContract,
+    'update:setAuto': exports.UpdateSetAutoContract,
     'app:openExternal': exports.OpenExternalContract,
     'app:showFilePicker': exports.ShowFilePickerContract,
     'app:readFileText': exports.ReadFileTextContract,

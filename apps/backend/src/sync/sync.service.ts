@@ -38,6 +38,14 @@ import { SyncStreamService } from './sync-stream.service';
  * same baseRevision will be serialized; the second will see updated
  * currentRevision and get a 409.
  */
+/**
+ * Interactive transaction timeout for a push. A 200-change chunk is ~600
+ * queries; Prisma's 5 s default is too tight under advisory-lock contention
+ * (docs/decisions/F0.5.md P-01). A timeout surfaces as 5xx, which clients
+ * retry with backoff.
+ */
+export const SYNC_PUSH_TX_TIMEOUT_MS = 15_000;
+
 @Injectable()
 export class SyncService {
   private readonly logger = new Logger(SyncService.name);
@@ -96,7 +104,7 @@ export class SyncService {
       });
 
       return { newRevision: revisionCounter, applied };
-    });
+    }, { timeout: SYNC_PUSH_TX_TIMEOUT_MS });
 
     // Notify SSE subscribers (outside the transaction — after commit)
     this.streams.broadcastChange(workspaceId, result.newRevision);

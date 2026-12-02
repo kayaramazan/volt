@@ -13,6 +13,7 @@ import {
   HeaderRow,
   HistoryEntry,
   MockDefinition,
+  ResponseBodyPayload,
   RequestAuth,
   SendRequestInput,
   SendRequestOutput,
@@ -55,6 +56,33 @@ export const ResponseSaveBodyContract = {
     path: z.string().optional(),
     errorMessage: z.string().optional(),
   }),
+} as const;
+
+// Response bodies live in the main process (F0.5 P-02). The renderer asks for
+// the displayed tab's body by responseId; main answers from its LRU, then the
+// history row, else `evicted`. `format: true` returns a re-indented copy of a
+// large JSON/XML body (`formatted: false` + empty text when it can't).
+export const ResponseGetBodyContract = {
+  input: z.object({ responseId: z.string().min(1), format: z.boolean().optional() }),
+  output: ResponseBodyPayload,
+} as const;
+
+// Drop a body from the main-process cache (tab closed / replaced), or all of
+// them (workspace switch).
+export const ResponseReleaseContract = {
+  input: z.object({ responseId: z.string().min(1).optional(), all: z.boolean().optional() }),
+  output: z.object({ ok: z.literal(true) }),
+} as const;
+
+// Save / copy from the original bytes held in main.
+export const ResponseSaveContract = {
+  input: z.object({ responseId: z.string().min(1), defaultName: z.string() }),
+  output: ResponseSaveBodyContract.output,
+} as const;
+
+export const ResponseCopyContract = {
+  input: z.object({ responseId: z.string().min(1) }),
+  output: z.object({ ok: z.boolean(), errorMessage: z.string().optional() }),
 } as const;
 
 // gRPC — proto loading + unary call. Streaming + reflection come in a
@@ -876,6 +904,10 @@ export const IPC = {
   'request:send': RequestSendContract,
   'request:cancel': RequestCancelContract,
   'response:saveBody': ResponseSaveBodyContract,
+  'response:getBody': ResponseGetBodyContract,
+  'response:release': ResponseReleaseContract,
+  'response:save': ResponseSaveContract,
+  'response:copy': ResponseCopyContract,
 
   'ws:open': WsOpenContract,
   'ws:send': WsSendContract,

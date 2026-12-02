@@ -5,7 +5,10 @@
 // streaming, and honors AbortController for cancellation.
 //
 // Variable substitution happens BEFORE this layer (in send-request.ts).
-// This module just takes a ResolvedRequest and produces a SendRequestOutput.
+// This module just takes a ResolvedRequest and produces an EngineOutput: the
+// IPC SendRequestOutput shape, except the body stays a Buffer (F0.5 P-03: no
+// base64, the main process owns the bytes; the IPC handler decides what the
+// renderer gets).
 
 import { Agent, request as undiciRequest } from 'undici';
 import { RESPONSE_BODY_MAX_BYTES, type ResolvedRequest, type SendRequestOutput } from '@volt/shared';
@@ -19,6 +22,14 @@ import { pipeline } from 'node:stream/promises';
 import zlib from 'node:zlib';
 
 import { getAutoHeaders } from '../db/queries';
+
+type IpcSuccess = Extract<SendRequestOutput, { ok: true }>;
+export type EngineSuccess = Omit<IpcSuccess, 'responseId' | 'body' | 'preScript' | 'postScript'> & {
+  /** Decoded body bytes; null when spilled to `bodyTempFile` (>10 MB). */
+  body: Buffer | null;
+};
+export type EngineFailure = Omit<Extract<SendRequestOutput, { ok: false }>, 'preScript' | 'postScript'>;
+export type EngineOutput = EngineSuccess | EngineFailure;
 
 // In-flight requests, keyed by inFlightId. Cancellable via AbortController.
 const inFlight = new Map<string, AbortController>();
@@ -52,7 +63,7 @@ function getAgent(ignoreTlsErrors: boolean): Agent {
 export async function executeRequest(
   inFlightId: string,
   req: ResolvedRequest,
-): Promise<SendRequestOutput> {
+): Promise<EngineOutput> {
   const controller = new AbortController();
   inFlight.set(inFlightId, controller);
 
@@ -148,7 +159,7 @@ export async function executeRequest(
       // undici doesn't expose the wire reason phrase; use the standard one.
       statusText: STATUS_CODES[response.statusCode] ?? '',
       headers: responseHeaders,
-      bodyBase64: bodyBuffer ? bodyBuffer.toString('base64') : null,
+      body: bodyBuffer,
       bodyTempFile,
       bodyContentType: contentTypeHeader,
       bodySizeBytes: bodySize,
@@ -309,7 +320,8 @@ async function consumeBody(stream: Readable): Promise<{
     });
     return { bodyBuffer: null, bodyTempFile: tempFilePath, bodySize: total };
   }
-  return { bodyBuffer: Buffer.concat(chunks), bodyTempFile: null, bodySize: total };
+  // One copy into an exact-size Buffer; the chunk list is dropped right after.
+  return { bodyBuffer: Buffer.concat(chunks, total), bodyTempFile: null, bodySize: total };
 }
 
 type CapturedBody = {
@@ -413,7 +425,7 @@ async function decodeBody(raw: CapturedBody, contentEncoding: string | null): Pr
       let out = raw.bodyBuffer;
       for (const c of codings) out = decodeBufferSync(out, c);
       // Decompressed payload may exceed the in-memory cap; spill to disk so
-      // the renderer isn't asked to hold a huge base64 string.
+      // neither main's cache nor the renderer holds a huge body.
       if (out.length > RESPONSE_BODY_MAX_BYTES) {
         const tempFilePath = newTempResponsePath();
         fs.writeFileSync(tempFilePath, out);
@@ -445,8 +457,19 @@ async function decodeBody(raw: CapturedBody, contentEncoding: string | null): Pr
   return raw;
 }
 
+function tempResponsesDir(): string {
+  return path.join(app.getPath('userData'), 'temp-responses');
+}
+
+/** True only for files this engine spilled into its own temp-responses dir. */
+export function isTempResponsePath(p: string): boolean {
+  const dir = fs.realpathSync(tempResponsesDir());
+  const real = fs.realpathSync(p);
+  return path.dirname(real) === dir && /^response-[\w.-]+\.bin$/.test(path.basename(real));
+}
+
 function newTempResponsePath(): string {
-  const tempDir = path.join(app.getPath('userData'), 'temp-responses');
+  const tempDir = tempResponsesDir();
   fs.mkdirSync(tempDir, { recursive: true });
   return path.join(tempDir, `response-${Date.now()}-${Math.random().toString(36).slice(2)}.bin`);
 }

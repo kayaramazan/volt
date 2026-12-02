@@ -199,10 +199,10 @@ export declare const GrpcBody: z.ZodObject<{
 }, "strip", z.ZodTypeAny, {
     message: string;
     type: "grpc";
-    method: string;
     address: string;
     protoPath: string;
     service: string;
+    method: string;
     metadata: {
         value: string;
         id: string;
@@ -212,10 +212,10 @@ export declare const GrpcBody: z.ZodObject<{
 }, {
     type: "grpc";
     message?: string | undefined;
-    method?: string | undefined;
     address?: string | undefined;
     protoPath?: string | undefined;
     service?: string | undefined;
+    method?: string | undefined;
     metadata?: {
         value: string;
         id: string;
@@ -371,10 +371,10 @@ export declare const RequestBody: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
 }, "strip", z.ZodTypeAny, {
     message: string;
     type: "grpc";
-    method: string;
     address: string;
     protoPath: string;
     service: string;
+    method: string;
     metadata: {
         value: string;
         id: string;
@@ -384,10 +384,10 @@ export declare const RequestBody: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
 }, {
     type: "grpc";
     message?: string | undefined;
-    method?: string | undefined;
     address?: string | undefined;
     protoPath?: string | undefined;
     service?: string | undefined;
+    method?: string | undefined;
     metadata?: {
         value: string;
         id: string;
@@ -482,7 +482,20 @@ export declare const OAuth2Auth: z.ZodObject<{
     headerPrefix?: string | undefined;
     tokenCacheKey?: string | undefined;
 }>;
+export declare const InheritAuth: z.ZodObject<{
+    type: z.ZodLiteral<"inherit">;
+}, "strip", z.ZodTypeAny, {
+    type: "inherit";
+}, {
+    type: "inherit";
+}>;
 export declare const RequestAuth: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+    type: z.ZodLiteral<"inherit">;
+}, "strip", z.ZodTypeAny, {
+    type: "inherit";
+}, {
+    type: "inherit";
+}>, z.ZodObject<{
     type: z.ZodLiteral<"none">;
 }, "strip", z.ZodTypeAny, {
     type: "none";
@@ -790,10 +803,10 @@ export declare const ApiRequest: z.ZodObject<{
     }, "strip", z.ZodTypeAny, {
         message: string;
         type: "grpc";
-        method: string;
         address: string;
         protoPath: string;
         service: string;
+        method: string;
         metadata: {
             value: string;
             id: string;
@@ -803,10 +816,10 @@ export declare const ApiRequest: z.ZodObject<{
     }, {
         type: "grpc";
         message?: string | undefined;
-        method?: string | undefined;
         address?: string | undefined;
         protoPath?: string | undefined;
         service?: string | undefined;
+        method?: string | undefined;
         metadata?: {
             value: string;
             id: string;
@@ -815,6 +828,12 @@ export declare const ApiRequest: z.ZodObject<{
         }[] | undefined;
     }>]>>;
     auth: z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+        type: z.ZodLiteral<"inherit">;
+    }, "strip", z.ZodTypeAny, {
+        type: "inherit";
+    }, {
+        type: "inherit";
+    }>, z.ZodObject<{
         type: z.ZodLiteral<"none">;
     }, "strip", z.ZodTypeAny, {
         type: "none";
@@ -923,8 +942,26 @@ export declare const ApiRequest: z.ZodObject<{
 }, "strip", z.ZodTypeAny, {
     name: string;
     id: string;
+    description: string;
     method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+    workspaceId: string;
+    collectionId: string | null;
+    url: string;
     headers: {
+        value: string;
+        id: string;
+        key: string;
+        enabled: boolean;
+        description?: string | undefined;
+    }[];
+    queryParams: {
+        value: string;
+        id: string;
+        key: string;
+        enabled: boolean;
+        description?: string | undefined;
+    }[];
+    pathVariables: {
         value: string;
         id: string;
         key: string;
@@ -963,10 +1000,10 @@ export declare const ApiRequest: z.ZodObject<{
     } | {
         message: string;
         type: "grpc";
-        method: string;
         address: string;
         protoPath: string;
         service: string;
+        method: string;
         metadata: {
             value: string;
             id: string;
@@ -976,25 +1013,6 @@ export declare const ApiRequest: z.ZodObject<{
     } | {
         type: "none";
     };
-    workspaceId: string;
-    description: string;
-    sortOrder: number;
-    collectionId: string | null;
-    url: string;
-    queryParams: {
-        value: string;
-        id: string;
-        key: string;
-        enabled: boolean;
-        description?: string | undefined;
-    }[];
-    pathVariables: {
-        value: string;
-        id: string;
-        key: string;
-        enabled: boolean;
-        description?: string | undefined;
-    }[];
     auth: {
         type: "none";
     } | {
@@ -1022,6 +1040,8 @@ export declare const ApiRequest: z.ZodObject<{
         authUrl?: string | undefined;
         redirectUri?: string | undefined;
         scope?: string | undefined;
+    } | {
+        type: "inherit";
     };
     preRequestScript: string;
     postResponseScript: string;
@@ -1032,6 +1052,7 @@ export declare const ApiRequest: z.ZodObject<{
         request: z.ZodOptional<z.ZodUnknown>;
         response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
     }, z.ZodTypeAny, "passthrough">[];
+    sortOrder: number;
     revision?: string | undefined;
 }, {
     name: string;
@@ -1040,7 +1061,22 @@ export declare const ApiRequest: z.ZodObject<{
     workspaceId: string;
     collectionId: string | null;
     url: string;
+    description?: string | undefined;
     headers?: {
+        value: string;
+        id: string;
+        key: string;
+        enabled?: boolean | undefined;
+        description?: string | undefined;
+    }[] | undefined;
+    queryParams?: {
+        value: string;
+        id: string;
+        key: string;
+        enabled?: boolean | undefined;
+        description?: string | undefined;
+    }[] | undefined;
+    pathVariables?: {
         value: string;
         id: string;
         key: string;
@@ -1079,10 +1115,10 @@ export declare const ApiRequest: z.ZodObject<{
     } | {
         type: "grpc";
         message?: string | undefined;
-        method?: string | undefined;
         address?: string | undefined;
         protoPath?: string | undefined;
         service?: string | undefined;
+        method?: string | undefined;
         metadata?: {
             value: string;
             id: string;
@@ -1092,23 +1128,6 @@ export declare const ApiRequest: z.ZodObject<{
     } | {
         type: "none";
     } | undefined;
-    description?: string | undefined;
-    sortOrder?: number | undefined;
-    revision?: string | undefined;
-    queryParams?: {
-        value: string;
-        id: string;
-        key: string;
-        enabled?: boolean | undefined;
-        description?: string | undefined;
-    }[] | undefined;
-    pathVariables?: {
-        value: string;
-        id: string;
-        key: string;
-        enabled?: boolean | undefined;
-        description?: string | undefined;
-    }[] | undefined;
     auth?: {
         type: "none";
     } | {
@@ -1136,6 +1155,8 @@ export declare const ApiRequest: z.ZodObject<{
         scope?: string | undefined;
         headerPrefix?: string | undefined;
         tokenCacheKey?: string | undefined;
+    } | {
+        type: "inherit";
     } | undefined;
     preRequestScript?: string | undefined;
     postResponseScript?: string | undefined;
@@ -1146,6 +1167,8 @@ export declare const ApiRequest: z.ZodObject<{
         request: z.ZodOptional<z.ZodUnknown>;
         response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
     }, z.ZodTypeAny, "passthrough">[] | undefined;
+    sortOrder?: number | undefined;
+    revision?: string | undefined;
 }>;
 export type ApiRequest = z.infer<typeof ApiRequest>;
 export declare const ResolvedRequest: z.ZodObject<{
@@ -1235,6 +1258,7 @@ export declare const ResolvedRequest: z.ZodObject<{
     ignoreTlsErrors: z.ZodDefault<z.ZodBoolean>;
 }, "strip", z.ZodTypeAny, {
     method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+    url: string;
     headers: Record<string, string>;
     body: {
         type: "none";
@@ -1260,12 +1284,12 @@ export declare const ResolvedRequest: z.ZodObject<{
         variables: string;
         operationName?: string | undefined;
     };
-    url: string;
     timeoutMs: number;
     followRedirects: boolean;
     ignoreTlsErrors: boolean;
 }, {
     method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+    url: string;
     headers: Record<string, string>;
     body: {
         type: "none";
@@ -1291,7 +1315,6 @@ export declare const ResolvedRequest: z.ZodObject<{
         variables?: string | undefined;
         operationName?: string | undefined;
     };
-    url: string;
     timeoutMs?: number | undefined;
     followRedirects?: boolean | undefined;
     ignoreTlsErrors?: boolean | undefined;
@@ -1388,6 +1411,7 @@ export declare const SendRequestInput: z.ZodObject<{
         ignoreTlsErrors: z.ZodDefault<z.ZodBoolean>;
     }, "strip", z.ZodTypeAny, {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        url: string;
         headers: Record<string, string>;
         body: {
             type: "none";
@@ -1413,12 +1437,12 @@ export declare const SendRequestInput: z.ZodObject<{
             variables: string;
             operationName?: string | undefined;
         };
-        url: string;
         timeoutMs: number;
         followRedirects: boolean;
         ignoreTlsErrors: boolean;
     }, {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        url: string;
         headers: Record<string, string>;
         body: {
             type: "none";
@@ -1444,7 +1468,6 @@ export declare const SendRequestInput: z.ZodObject<{
             variables?: string | undefined;
             operationName?: string | undefined;
         };
-        url: string;
         timeoutMs?: number | undefined;
         followRedirects?: boolean | undefined;
         ignoreTlsErrors?: boolean | undefined;
@@ -1457,6 +1480,7 @@ export declare const SendRequestInput: z.ZodObject<{
 }, "strip", z.ZodTypeAny, {
     request: {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        url: string;
         headers: Record<string, string>;
         body: {
             type: "none";
@@ -1482,14 +1506,13 @@ export declare const SendRequestInput: z.ZodObject<{
             variables: string;
             operationName?: string | undefined;
         };
-        url: string;
         timeoutMs: number;
         followRedirects: boolean;
         ignoreTlsErrors: boolean;
     };
     inFlightId: string;
-    workspaceId?: string | undefined;
     variables?: Record<string, string> | undefined;
+    workspaceId?: string | undefined;
     preRequestScript?: string | undefined;
     postResponseScript?: string | undefined;
     requestId?: string | null | undefined;
@@ -1498,6 +1521,7 @@ export declare const SendRequestInput: z.ZodObject<{
 }, {
     request: {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        url: string;
         headers: Record<string, string>;
         body: {
             type: "none";
@@ -1523,14 +1547,13 @@ export declare const SendRequestInput: z.ZodObject<{
             variables?: string | undefined;
             operationName?: string | undefined;
         };
-        url: string;
         timeoutMs?: number | undefined;
         followRedirects?: boolean | undefined;
         ignoreTlsErrors?: boolean | undefined;
     };
     inFlightId: string;
-    workspaceId?: string | undefined;
     variables?: Record<string, string> | undefined;
+    workspaceId?: string | undefined;
     preRequestScript?: string | undefined;
     postResponseScript?: string | undefined;
     requestId?: string | null | undefined;
@@ -1616,12 +1639,117 @@ export declare const ScriptOutput: z.ZodObject<{
         skipped?: boolean | undefined;
     }[] | undefined;
 }>;
+export declare const ResponseBodyPayload: z.ZodDiscriminatedUnion<"kind", [z.ZodObject<{
+    kind: z.ZodLiteral<"text">;
+    text: z.ZodString;
+    large: z.ZodBoolean;
+    formatted: z.ZodOptional<z.ZodBoolean>;
+}, "strip", z.ZodTypeAny, {
+    text: string;
+    kind: "text";
+    large: boolean;
+    formatted?: boolean | undefined;
+}, {
+    text: string;
+    kind: "text";
+    large: boolean;
+    formatted?: boolean | undefined;
+}>, z.ZodObject<{
+    kind: z.ZodLiteral<"image">;
+    bytes: z.ZodType<Uint8Array<ArrayBufferLike>, z.ZodTypeDef, Uint8Array<ArrayBufferLike>>;
+}, "strip", z.ZodTypeAny, {
+    kind: "image";
+    bytes: Uint8Array<ArrayBufferLike>;
+}, {
+    kind: "image";
+    bytes: Uint8Array<ArrayBufferLike>;
+}>, z.ZodObject<{
+    kind: z.ZodLiteral<"binary">;
+    size: z.ZodNumber;
+}, "strip", z.ZodTypeAny, {
+    kind: "binary";
+    size: number;
+}, {
+    kind: "binary";
+    size: number;
+}>, z.ZodObject<{
+    kind: z.ZodLiteral<"tempfile">;
+    size: z.ZodNumber;
+}, "strip", z.ZodTypeAny, {
+    kind: "tempfile";
+    size: number;
+}, {
+    kind: "tempfile";
+    size: number;
+}>, z.ZodObject<{
+    kind: z.ZodLiteral<"evicted">;
+    size: z.ZodNullable<z.ZodNumber>;
+}, "strip", z.ZodTypeAny, {
+    kind: "evicted";
+    size: number | null;
+}, {
+    kind: "evicted";
+    size: number | null;
+}>]>;
+export type ResponseBodyPayload = z.infer<typeof ResponseBodyPayload>;
 export declare const SuccessResponse: z.ZodObject<{
     ok: z.ZodLiteral<true>;
     statusCode: z.ZodNumber;
     statusText: z.ZodString;
     headers: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>, "many">;
-    bodyBase64: z.ZodNullable<z.ZodString>;
+    responseId: z.ZodString;
+    body: z.ZodOptional<z.ZodNullable<z.ZodDiscriminatedUnion<"kind", [z.ZodObject<{
+        kind: z.ZodLiteral<"text">;
+        text: z.ZodString;
+        large: z.ZodBoolean;
+        formatted: z.ZodOptional<z.ZodBoolean>;
+    }, "strip", z.ZodTypeAny, {
+        text: string;
+        kind: "text";
+        large: boolean;
+        formatted?: boolean | undefined;
+    }, {
+        text: string;
+        kind: "text";
+        large: boolean;
+        formatted?: boolean | undefined;
+    }>, z.ZodObject<{
+        kind: z.ZodLiteral<"image">;
+        bytes: z.ZodType<Uint8Array<ArrayBufferLike>, z.ZodTypeDef, Uint8Array<ArrayBufferLike>>;
+    }, "strip", z.ZodTypeAny, {
+        kind: "image";
+        bytes: Uint8Array<ArrayBufferLike>;
+    }, {
+        kind: "image";
+        bytes: Uint8Array<ArrayBufferLike>;
+    }>, z.ZodObject<{
+        kind: z.ZodLiteral<"binary">;
+        size: z.ZodNumber;
+    }, "strip", z.ZodTypeAny, {
+        kind: "binary";
+        size: number;
+    }, {
+        kind: "binary";
+        size: number;
+    }>, z.ZodObject<{
+        kind: z.ZodLiteral<"tempfile">;
+        size: z.ZodNumber;
+    }, "strip", z.ZodTypeAny, {
+        kind: "tempfile";
+        size: number;
+    }, {
+        kind: "tempfile";
+        size: number;
+    }>, z.ZodObject<{
+        kind: z.ZodLiteral<"evicted">;
+        size: z.ZodNullable<z.ZodNumber>;
+    }, "strip", z.ZodTypeAny, {
+        kind: "evicted";
+        size: number | null;
+    }, {
+        kind: "evicted";
+        size: number | null;
+    }>]>>>;
     bodyTempFile: z.ZodNullable<z.ZodString>;
     bodyContentType: z.ZodNullable<z.ZodString>;
     bodySizeBytes: z.ZodNumber;
@@ -1810,6 +1938,7 @@ export declare const SuccessResponse: z.ZodObject<{
         ignoreTlsErrors: z.ZodDefault<z.ZodBoolean>;
     }, "strip", z.ZodTypeAny, {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        url: string;
         headers: Record<string, string>;
         body: {
             type: "none";
@@ -1835,12 +1964,12 @@ export declare const SuccessResponse: z.ZodObject<{
             variables: string;
             operationName?: string | undefined;
         };
-        url: string;
         timeoutMs: number;
         followRedirects: boolean;
         ignoreTlsErrors: boolean;
     }, {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        url: string;
         headers: Record<string, string>;
         body: {
             type: "none";
@@ -1866,7 +1995,6 @@ export declare const SuccessResponse: z.ZodObject<{
             variables?: string | undefined;
             operationName?: string | undefined;
         };
-        url: string;
         timeoutMs?: number | undefined;
         followRedirects?: boolean | undefined;
         ignoreTlsErrors?: boolean | undefined;
@@ -1876,7 +2004,7 @@ export declare const SuccessResponse: z.ZodObject<{
     ok: true;
     statusCode: number;
     statusText: string;
-    bodyBase64: string | null;
+    responseId: string;
     bodyTempFile: string | null;
     bodyContentType: string | null;
     bodySizeBytes: number;
@@ -1888,6 +2016,24 @@ export declare const SuccessResponse: z.ZodObject<{
         downloadMs: number | null;
         totalMs: number;
     };
+    body?: {
+        text: string;
+        kind: "text";
+        large: boolean;
+        formatted?: boolean | undefined;
+    } | {
+        kind: "image";
+        bytes: Uint8Array<ArrayBufferLike>;
+    } | {
+        kind: "binary";
+        size: number;
+    } | {
+        kind: "tempfile";
+        size: number;
+    } | {
+        kind: "evicted";
+        size: number | null;
+    } | null | undefined;
     preScript?: {
         error: string | null;
         logs: string[];
@@ -1910,6 +2056,7 @@ export declare const SuccessResponse: z.ZodObject<{
     } | undefined;
     sentRequest?: {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        url: string;
         headers: Record<string, string>;
         body: {
             type: "none";
@@ -1935,7 +2082,6 @@ export declare const SuccessResponse: z.ZodObject<{
             variables: string;
             operationName?: string | undefined;
         };
-        url: string;
         timeoutMs: number;
         followRedirects: boolean;
         ignoreTlsErrors: boolean;
@@ -1945,7 +2091,7 @@ export declare const SuccessResponse: z.ZodObject<{
     ok: true;
     statusCode: number;
     statusText: string;
-    bodyBase64: string | null;
+    responseId: string;
     bodyTempFile: string | null;
     bodyContentType: string | null;
     bodySizeBytes: number;
@@ -1957,6 +2103,24 @@ export declare const SuccessResponse: z.ZodObject<{
         downloadMs: number | null;
         totalMs: number;
     };
+    body?: {
+        text: string;
+        kind: "text";
+        large: boolean;
+        formatted?: boolean | undefined;
+    } | {
+        kind: "image";
+        bytes: Uint8Array<ArrayBufferLike>;
+    } | {
+        kind: "binary";
+        size: number;
+    } | {
+        kind: "tempfile";
+        size: number;
+    } | {
+        kind: "evicted";
+        size: number | null;
+    } | null | undefined;
     preScript?: {
         error: string | null;
         logs: string[];
@@ -1979,6 +2143,7 @@ export declare const SuccessResponse: z.ZodObject<{
     } | undefined;
     sentRequest?: {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        url: string;
         headers: Record<string, string>;
         body: {
             type: "none";
@@ -2004,7 +2169,6 @@ export declare const SuccessResponse: z.ZodObject<{
             variables?: string | undefined;
             operationName?: string | undefined;
         };
-        url: string;
         timeoutMs?: number | undefined;
         followRedirects?: boolean | undefined;
         ignoreTlsErrors?: boolean | undefined;
@@ -2199,6 +2363,7 @@ export declare const ErrorResponse: z.ZodObject<{
         ignoreTlsErrors: z.ZodDefault<z.ZodBoolean>;
     }, "strip", z.ZodTypeAny, {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        url: string;
         headers: Record<string, string>;
         body: {
             type: "none";
@@ -2224,12 +2389,12 @@ export declare const ErrorResponse: z.ZodObject<{
             variables: string;
             operationName?: string | undefined;
         };
-        url: string;
         timeoutMs: number;
         followRedirects: boolean;
         ignoreTlsErrors: boolean;
     }, {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        url: string;
         headers: Record<string, string>;
         body: {
             type: "none";
@@ -2255,7 +2420,6 @@ export declare const ErrorResponse: z.ZodObject<{
             variables?: string | undefined;
             operationName?: string | undefined;
         };
-        url: string;
         timeoutMs?: number | undefined;
         followRedirects?: boolean | undefined;
         ignoreTlsErrors?: boolean | undefined;
@@ -2294,6 +2458,7 @@ export declare const ErrorResponse: z.ZodObject<{
     } | undefined;
     sentRequest?: {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        url: string;
         headers: Record<string, string>;
         body: {
             type: "none";
@@ -2319,7 +2484,6 @@ export declare const ErrorResponse: z.ZodObject<{
             variables: string;
             operationName?: string | undefined;
         };
-        url: string;
         timeoutMs: number;
         followRedirects: boolean;
         ignoreTlsErrors: boolean;
@@ -2358,6 +2522,7 @@ export declare const ErrorResponse: z.ZodObject<{
     } | undefined;
     sentRequest?: {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        url: string;
         headers: Record<string, string>;
         body: {
             type: "none";
@@ -2383,7 +2548,6 @@ export declare const ErrorResponse: z.ZodObject<{
             variables?: string | undefined;
             operationName?: string | undefined;
         };
-        url: string;
         timeoutMs?: number | undefined;
         followRedirects?: boolean | undefined;
         ignoreTlsErrors?: boolean | undefined;
@@ -2394,7 +2558,59 @@ export declare const SendRequestOutput: z.ZodDiscriminatedUnion<"ok", [z.ZodObje
     statusCode: z.ZodNumber;
     statusText: z.ZodString;
     headers: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>, "many">;
-    bodyBase64: z.ZodNullable<z.ZodString>;
+    responseId: z.ZodString;
+    body: z.ZodOptional<z.ZodNullable<z.ZodDiscriminatedUnion<"kind", [z.ZodObject<{
+        kind: z.ZodLiteral<"text">;
+        text: z.ZodString;
+        large: z.ZodBoolean;
+        formatted: z.ZodOptional<z.ZodBoolean>;
+    }, "strip", z.ZodTypeAny, {
+        text: string;
+        kind: "text";
+        large: boolean;
+        formatted?: boolean | undefined;
+    }, {
+        text: string;
+        kind: "text";
+        large: boolean;
+        formatted?: boolean | undefined;
+    }>, z.ZodObject<{
+        kind: z.ZodLiteral<"image">;
+        bytes: z.ZodType<Uint8Array<ArrayBufferLike>, z.ZodTypeDef, Uint8Array<ArrayBufferLike>>;
+    }, "strip", z.ZodTypeAny, {
+        kind: "image";
+        bytes: Uint8Array<ArrayBufferLike>;
+    }, {
+        kind: "image";
+        bytes: Uint8Array<ArrayBufferLike>;
+    }>, z.ZodObject<{
+        kind: z.ZodLiteral<"binary">;
+        size: z.ZodNumber;
+    }, "strip", z.ZodTypeAny, {
+        kind: "binary";
+        size: number;
+    }, {
+        kind: "binary";
+        size: number;
+    }>, z.ZodObject<{
+        kind: z.ZodLiteral<"tempfile">;
+        size: z.ZodNumber;
+    }, "strip", z.ZodTypeAny, {
+        kind: "tempfile";
+        size: number;
+    }, {
+        kind: "tempfile";
+        size: number;
+    }>, z.ZodObject<{
+        kind: z.ZodLiteral<"evicted">;
+        size: z.ZodNullable<z.ZodNumber>;
+    }, "strip", z.ZodTypeAny, {
+        kind: "evicted";
+        size: number | null;
+    }, {
+        kind: "evicted";
+        size: number | null;
+    }>]>>>;
     bodyTempFile: z.ZodNullable<z.ZodString>;
     bodyContentType: z.ZodNullable<z.ZodString>;
     bodySizeBytes: z.ZodNumber;
@@ -2583,6 +2799,7 @@ export declare const SendRequestOutput: z.ZodDiscriminatedUnion<"ok", [z.ZodObje
         ignoreTlsErrors: z.ZodDefault<z.ZodBoolean>;
     }, "strip", z.ZodTypeAny, {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        url: string;
         headers: Record<string, string>;
         body: {
             type: "none";
@@ -2608,12 +2825,12 @@ export declare const SendRequestOutput: z.ZodDiscriminatedUnion<"ok", [z.ZodObje
             variables: string;
             operationName?: string | undefined;
         };
-        url: string;
         timeoutMs: number;
         followRedirects: boolean;
         ignoreTlsErrors: boolean;
     }, {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        url: string;
         headers: Record<string, string>;
         body: {
             type: "none";
@@ -2639,7 +2856,6 @@ export declare const SendRequestOutput: z.ZodDiscriminatedUnion<"ok", [z.ZodObje
             variables?: string | undefined;
             operationName?: string | undefined;
         };
-        url: string;
         timeoutMs?: number | undefined;
         followRedirects?: boolean | undefined;
         ignoreTlsErrors?: boolean | undefined;
@@ -2649,7 +2865,7 @@ export declare const SendRequestOutput: z.ZodDiscriminatedUnion<"ok", [z.ZodObje
     ok: true;
     statusCode: number;
     statusText: string;
-    bodyBase64: string | null;
+    responseId: string;
     bodyTempFile: string | null;
     bodyContentType: string | null;
     bodySizeBytes: number;
@@ -2661,6 +2877,24 @@ export declare const SendRequestOutput: z.ZodDiscriminatedUnion<"ok", [z.ZodObje
         downloadMs: number | null;
         totalMs: number;
     };
+    body?: {
+        text: string;
+        kind: "text";
+        large: boolean;
+        formatted?: boolean | undefined;
+    } | {
+        kind: "image";
+        bytes: Uint8Array<ArrayBufferLike>;
+    } | {
+        kind: "binary";
+        size: number;
+    } | {
+        kind: "tempfile";
+        size: number;
+    } | {
+        kind: "evicted";
+        size: number | null;
+    } | null | undefined;
     preScript?: {
         error: string | null;
         logs: string[];
@@ -2683,6 +2917,7 @@ export declare const SendRequestOutput: z.ZodDiscriminatedUnion<"ok", [z.ZodObje
     } | undefined;
     sentRequest?: {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        url: string;
         headers: Record<string, string>;
         body: {
             type: "none";
@@ -2708,7 +2943,6 @@ export declare const SendRequestOutput: z.ZodDiscriminatedUnion<"ok", [z.ZodObje
             variables: string;
             operationName?: string | undefined;
         };
-        url: string;
         timeoutMs: number;
         followRedirects: boolean;
         ignoreTlsErrors: boolean;
@@ -2718,7 +2952,7 @@ export declare const SendRequestOutput: z.ZodDiscriminatedUnion<"ok", [z.ZodObje
     ok: true;
     statusCode: number;
     statusText: string;
-    bodyBase64: string | null;
+    responseId: string;
     bodyTempFile: string | null;
     bodyContentType: string | null;
     bodySizeBytes: number;
@@ -2730,6 +2964,24 @@ export declare const SendRequestOutput: z.ZodDiscriminatedUnion<"ok", [z.ZodObje
         downloadMs: number | null;
         totalMs: number;
     };
+    body?: {
+        text: string;
+        kind: "text";
+        large: boolean;
+        formatted?: boolean | undefined;
+    } | {
+        kind: "image";
+        bytes: Uint8Array<ArrayBufferLike>;
+    } | {
+        kind: "binary";
+        size: number;
+    } | {
+        kind: "tempfile";
+        size: number;
+    } | {
+        kind: "evicted";
+        size: number | null;
+    } | null | undefined;
     preScript?: {
         error: string | null;
         logs: string[];
@@ -2752,6 +3004,7 @@ export declare const SendRequestOutput: z.ZodDiscriminatedUnion<"ok", [z.ZodObje
     } | undefined;
     sentRequest?: {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        url: string;
         headers: Record<string, string>;
         body: {
             type: "none";
@@ -2777,7 +3030,6 @@ export declare const SendRequestOutput: z.ZodDiscriminatedUnion<"ok", [z.ZodObje
             variables?: string | undefined;
             operationName?: string | undefined;
         };
-        url: string;
         timeoutMs?: number | undefined;
         followRedirects?: boolean | undefined;
         ignoreTlsErrors?: boolean | undefined;
@@ -2971,6 +3223,7 @@ export declare const SendRequestOutput: z.ZodDiscriminatedUnion<"ok", [z.ZodObje
         ignoreTlsErrors: z.ZodDefault<z.ZodBoolean>;
     }, "strip", z.ZodTypeAny, {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        url: string;
         headers: Record<string, string>;
         body: {
             type: "none";
@@ -2996,12 +3249,12 @@ export declare const SendRequestOutput: z.ZodDiscriminatedUnion<"ok", [z.ZodObje
             variables: string;
             operationName?: string | undefined;
         };
-        url: string;
         timeoutMs: number;
         followRedirects: boolean;
         ignoreTlsErrors: boolean;
     }, {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        url: string;
         headers: Record<string, string>;
         body: {
             type: "none";
@@ -3027,7 +3280,6 @@ export declare const SendRequestOutput: z.ZodDiscriminatedUnion<"ok", [z.ZodObje
             variables?: string | undefined;
             operationName?: string | undefined;
         };
-        url: string;
         timeoutMs?: number | undefined;
         followRedirects?: boolean | undefined;
         ignoreTlsErrors?: boolean | undefined;
@@ -3066,6 +3318,7 @@ export declare const SendRequestOutput: z.ZodDiscriminatedUnion<"ok", [z.ZodObje
     } | undefined;
     sentRequest?: {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        url: string;
         headers: Record<string, string>;
         body: {
             type: "none";
@@ -3091,7 +3344,6 @@ export declare const SendRequestOutput: z.ZodDiscriminatedUnion<"ok", [z.ZodObje
             variables: string;
             operationName?: string | undefined;
         };
-        url: string;
         timeoutMs: number;
         followRedirects: boolean;
         ignoreTlsErrors: boolean;
@@ -3130,6 +3382,7 @@ export declare const SendRequestOutput: z.ZodDiscriminatedUnion<"ok", [z.ZodObje
     } | undefined;
     sentRequest?: {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        url: string;
         headers: Record<string, string>;
         body: {
             type: "none";
@@ -3155,7 +3408,6 @@ export declare const SendRequestOutput: z.ZodDiscriminatedUnion<"ok", [z.ZodObje
             variables?: string | undefined;
             operationName?: string | undefined;
         };
-        url: string;
         timeoutMs?: number | undefined;
         followRedirects?: boolean | undefined;
         ignoreTlsErrors?: boolean | undefined;

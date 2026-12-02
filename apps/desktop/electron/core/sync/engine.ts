@@ -32,6 +32,20 @@ import {
 } from '../db/queries';
 import { authedFetch, currentSessionToken, currentUser, getApiBase } from '../auth/manager';
 import { scheduleSnapshot } from '../widget/bridge';
+import {
+  ERROR_AFTER_FAILURES,
+  PushHttpError,
+  buildPushBody,
+  formatOversize,
+  nextTransientState,
+  packChunks,
+  parseRetryAfter,
+  serializeChange,
+  sortParentsFirst,
+  type OversizeChange,
+  type PushRetryState,
+  type SerializedChange,
+} from './push-policy';
 
 type SyncState = 'offline' | 'syncing' | 'synced' | 'conflict' | 'error';
 
@@ -41,6 +55,14 @@ const sseControllers = new Map<string, AbortController>();
 let currentState: SyncState = 'offline';
 let lastSyncedAt: number | null = null;
 let lastError: string | undefined;
+
+// Per-workspace push retry state (P-01). Only holds workspaces whose last
+// push failed; bounded by the workspace count, cleared on success, stopSync,
+// lost access, a new local edit (parked only) and forceSync. No timer of its
+// own: the existing push tick checks `nextAttemptAt`.
+const pushRetry = new Map<string, PushRetryState>();
+// Workspaces with an SSE-triggered pull already queued behind the lock.
+const queuedPulls = new Set<string>();
 
 // ─────────────────────────────────────────────────────────
 // Lifecycle
@@ -191,6 +213,8 @@ export async function refreshRemoteWorkspaces(): Promise<{ added: string[]; remo
     const hasUnpushed = d.collections.length + d.requests.length + d.environments.length > 0;
     sseControllers.get(id)?.abort();
     sseControllers.delete(id);
+    pushRetry.delete(id);
+    queuedPulls.delete(id);
     if (hasUnpushed) {
       // Keep the user's unsynced work; it just stops syncing.
       updateWorkspaceFromRemote(id, { localOnly: true, name: `${lw.name} (offline copy)` });
@@ -223,6 +247,8 @@ export function stopSync() {
   pullTimer = null;
   for (const controller of sseControllers.values()) controller.abort();
   sseControllers.clear();
+  pushRetry.clear();
+  queuedPulls.clear();
   setState('offline');
 }
 
@@ -281,12 +307,19 @@ function recordReachable() {
  */
 export function notifyDirty() {
   if (!currentSessionToken()) return;
+  // A new local edit is the user's retry for workspaces parked on a
+  // permanent error (the edit may have fixed it). Backoff stays untouched.
+  for (const [id, st] of pushRetry) if (st.parked) pushRetry.delete(id);
   // Coalesce bursts of edits (typing, multi-row saves) into one push shortly
   // after the last change. runPushOnce() is re-entrancy safe, and the regular
   // interval still runs as a fallback.
   if (dirtyPushTimer) clearTimeout(dirtyPushTimer);
   dirtyPushTimer = setTimeout(() => {
     dirtyPushTimer = null;
+    // Every local write path calls notifyDirty, including ones without a
+    // renderer mutation (sidebar drag/rename, MCP tools), so refresh the
+    // pending-changes count here, once per burst, even if the push is parked.
+    emitStateChanged();
     void runPushOnce();
   }, 750);
 }
@@ -323,14 +356,19 @@ async function runPushOnce() {
     return;
   }
 
+  const now = Date.now();
   for (const ws of workspacesToSync) {
+    const retry = pushRetry.get(ws.id);
+    // Parked on a permanent error, or backing off after a transient one.
+    if (retry && (retry.parked || retry.nextAttemptAt > now)) continue;
+    if (pushesInFlight.has(ws.id)) continue; // a long chunked push is still running
     try {
       console.log(`[sync] pushing workspace ${ws.id} (${ws.name}) baseRev=${ws.remoteRevision}`);
       await pushWorkspace(ws.id, ws.remoteRevision);
       console.log(`[sync] push ok for ${ws.id}`);
+      pushRetry.delete(ws.id);
       recordReachable();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
       if (isBackendUnreachable(err)) {
         console.log(`[sync] push skipped (backend unreachable) for ${ws.id}`);
         settleState('offline');
@@ -338,29 +376,89 @@ async function runPushOnce() {
         // Once the breaker trips, no point trying other workspaces — same outcome.
         if (breakerTripped) return;
       } else {
-        console.error(`[sync] push FAILED for ${ws.id}:`, msg);
-        lastError = msg;
-        settleState('error');
+        recordPushFailure(ws.id, err);
       }
     }
   }
 }
 
-let lastIdleLogAt: number | null = null;
-
-function pushWorkspace(workspaceId: string, _baseRevision?: string): Promise<void> {
-  return withWorkspaceLock(workspaceId, () => pushWorkspaceLocked(workspaceId));
+/**
+ * Permanent (4xx other than 401/409/429, or a row too large to sync): park the
+ * workspace and show the error until a new local edit or forceSync.
+ * Anything else (5xx, 429, timeouts): back off, show the error after
+ * ERROR_AFTER_FAILURES consecutive failures.
+ */
+function recordPushFailure(workspaceId: string, err: unknown) {
+  const msg = err instanceof Error ? err.message : String(err);
+  const prev = pushRetry.get(workspaceId);
+  if (err instanceof PushHttpError && err.kind === 'permanent') {
+    console.error(`[sync] push FAILED for ${workspaceId} (not retrying until the next edit):`, msg);
+    pushRetry.set(workspaceId, {
+      failures: (prev?.failures ?? 0) + 1,
+      nextAttemptAt: Number.POSITIVE_INFINITY,
+      parked: true,
+      reason: msg,
+    });
+    lastError = msg;
+    settleState('error');
+    return;
+  }
+  const retryAfterMs = err instanceof PushHttpError ? err.retryAfterMs : null;
+  const next = nextTransientState(prev, Date.now(), retryAfterMs, msg);
+  pushRetry.set(workspaceId, next);
+  console.error(
+    `[sync] push FAILED for ${workspaceId} (attempt ${next.failures}, retry in ${Math.round((next.nextAttemptAt - Date.now()) / 1000)} s):`,
+    msg,
+  );
+  if (next.failures >= ERROR_AFTER_FAILURES) {
+    lastError = msg;
+    settleState('error');
+  }
 }
 
-async function pushWorkspaceLocked(workspaceId: string, attempt = 0): Promise<void> {
-  // Always read the CURRENT base revision under the lock; a pull that ran
-  // just before us may have advanced it.
-  const wsRow = listWorkspaces().find((w) => w.id === workspaceId);
-  if (!wsRow || wsRow.localOnly) return;
-  const baseRevision = wsRow.remoteRevision;
+/** The push error that should stay visible, if any workspace has one. */
+function outstandingPushError(): string | undefined {
+  for (const st of pushRetry.values()) {
+    if (st.parked || st.failures >= ERROR_AFTER_FAILURES) return st.reason;
+  }
+  return undefined;
+}
+
+let lastIdleLogAt: number | null = null;
+
+// One push per workspace queued or running at a time: a long chunked push
+// spans several 5 s ticks, which must not stack up behind it (and bypass the
+// backoff of the run in progress).
+const pushesInFlight = new Map<string, Promise<void>>();
+
+function pushWorkspace(workspaceId: string, _baseRevision?: string): Promise<void> {
+  const running = pushesInFlight.get(workspaceId);
+  if (running) return running;
+  const p = withWorkspaceLock(workspaceId, () => pushWorkspaceLocked(workspaceId)).finally(() => {
+    pushesInFlight.delete(workspaceId);
+  });
+  pushesInFlight.set(workspaceId, p);
+  return p;
+}
+
+/** Push request timeout; a timeout counts as a transient failure. */
+const PUSH_REQUEST_TIMEOUT_MS = 60_000;
+/** 409s tolerated in one push run before handing over to the next tick. */
+const MAX_CONFLICTS_PER_RUN = 3;
+
+/**
+ * Dirty rows of a workspace as serialized changes, in push order:
+ * collections parents-first, then requests, then environments. Lazy, so each
+ * change is stringified only when its chunk is packed.
+ *
+ * Records each yielded row's updatedAt in `sent` (keyed `table:rowId`) so the
+ * ack clears dirty only if the row was not edited while the run was in flight.
+ */
+function* dirtyChanges(workspaceId: string, sent: Map<string, number>): Generator<SerializedChange> {
   const dirty = listDirtyRows(workspaceId);
-  const changes: SyncChange[] = [
-    ...dirty.collections.map<SyncChange>((c) =>
+  for (const c of sortParentsFirst(dirty.collections)) {
+    sent.set(`collection:${c.id}`, c.updatedAt);
+    yield serializeChange<SyncChange>(
       c.deletedAt
         ? { op: 'delete', table: 'collection', rowId: c.id }
         : {
@@ -378,8 +476,12 @@ async function pushWorkspaceLocked(workspaceId: string, attempt = 0): Promise<vo
               headers: JSON.parse(c.headers),
             },
           },
-    ),
-    ...dirty.requests.map<SyncChange>((r) =>
+      c.name,
+    );
+  }
+  for (const r of dirty.requests) {
+    sent.set(`request:${r.id}`, r.updatedAt);
+    yield serializeChange<SyncChange>(
       r.deletedAt
         ? { op: 'delete', table: 'request', rowId: r.id }
         : {
@@ -405,8 +507,12 @@ async function pushWorkspaceLocked(workspaceId: string, attempt = 0): Promise<vo
               sortOrder: r.sortOrder,
             },
           },
-    ),
-    ...dirty.environments.map<SyncChange>((e) =>
+      r.name,
+    );
+  }
+  for (const e of dirty.environments) {
+    sent.set(`environment:${e.id}`, e.updatedAt);
+    yield serializeChange<SyncChange>(
       e.deletedAt
         ? { op: 'delete', table: 'environment', rowId: e.id }
         : {
@@ -420,41 +526,100 @@ async function pushWorkspaceLocked(workspaceId: string, attempt = 0): Promise<vo
               variables: JSON.parse(e.variables),
             },
           },
-    ),
-    // History never leaves the device: snapshots carry resolved auth headers
-    // and tokens, and teammates must not see each other's traffic.
-  ];
+      e.name,
+    );
+  }
+  // History never leaves the device: snapshots carry resolved auth headers
+  // and tokens, and teammates must not see each other's traffic.
+}
 
-  if (changes.length === 0) {
-    settleState('synced');
-    return;
+/**
+ * Pushes the workspace's dirty rows in chunks (docs/decisions/F0.5.md P-01),
+ * all under the one workspace lock the caller holds. Each 2xx clears that
+ * chunk's dirty flags and advances remoteRevision right away, so a 409 on a
+ * later chunk pulls from the revision after the last accepted chunk.
+ */
+async function pushWorkspaceLocked(workspaceId: string): Promise<void> {
+  let conflicts = 0;
+  let pushedAny = false;
+  const oversize: OversizeChange[] = [];
+  try {
+    for (;;) {
+      // Always read the CURRENT base revision under the lock; a pull that ran
+      // just before us may have advanced it.
+      const wsRow = listWorkspaces().find((w) => w.id === workspaceId);
+      if (!wsRow || wsRow.localOnly) return;
+      let baseRevision = wsRow.remoteRevision;
+      oversize.length = 0;
+      let outcome: 'done' | 'conflict' = 'done';
+      // Rebuilt on every pass (incl. after a 409) from a fresh dirty snapshot.
+      const sent = new Map<string, number>();
+
+      for (const chunk of packChunks(dirtyChanges(workspaceId, sent), (o) => oversize.push(o))) {
+        const res = await authedFetch('/api/sync/push', {
+          method: 'POST',
+          body: buildPushBody(workspaceId, baseRevision, chunk),
+          signal: AbortSignal.timeout(PUSH_REQUEST_TIMEOUT_MS),
+        });
+        if (res.status === 409) {
+          await res.json().catch(() => null);
+          outcome = 'conflict';
+          break;
+        }
+        if (res.status === 401) {
+          // Session expired — stop syncing (same as pull).
+          stopSync();
+          return;
+        }
+        if (!res.ok) throw await pushHttpError(res);
+        const result = (await res.json()) as SyncPushOutput;
+        clearDirtyFlags(
+          workspaceId,
+          result.applied.map((a) => ({ ...a, updatedAt: sent.get(`${a.table}:${a.rowId}`) })),
+        );
+        for (const c of chunk) sent.delete(`${c.table}:${c.rowId}`);
+        setWorkspaceRemoteRevision(workspaceId, result.newRevision);
+        baseRevision = result.newRevision;
+        pushedAny = true;
+      }
+
+      if (outcome === 'done') break;
+      // Stale baseRevision: someone pushed first. Pull what we missed (from OUR
+      // revision, never jump ahead or we'd skip their rows), then rebuild the
+      // still-dirty list and continue.
+      conflicts += 1;
+      await pullWorkspaceLocked(workspaceId);
+      if (conflicts >= MAX_CONFLICTS_PER_RUN) return; // busy teammate; the next tick retries
+    }
+  } finally {
+    if (pushedAny) {
+      lastSyncedAt = Date.now();
+      emitDataChanged(workspaceId); // once per run, not per chunk
+    }
   }
 
-  const res = await authedFetch('/api/sync/push', {
-    method: 'POST',
-    body: JSON.stringify({ workspaceId, baseRevision, changes }),
-  });
-
-  if (res.status === 409) {
-    // Stale baseRevision: someone pushed first. Pull what we missed (from OUR
-    // revision, never jump ahead or we'd skip their rows), then retry the
-    // push right away with the rows that are still dirty.
-    await res.json().catch(() => null);
-    await pullWorkspaceLocked(workspaceId);
-    if (attempt < 3) return pushWorkspaceLocked(workspaceId, attempt + 1);
-    return; // still racing a busy teammate; the next tick will retry
+  const [firstOversize] = oversize;
+  if (firstOversize) {
+    const more = oversize.length > 1 ? ` (+${oversize.length - 1} more)` : '';
+    // Permanent: the row stays dirty, the workspace is parked until a new edit.
+    throw new PushHttpError(413, null, formatOversize(firstOversize) + more);
   }
-
-  if (!res.ok) {
-    throw new Error(`Push failed: ${res.status}`);
-  }
-
-  const result = (await res.json()) as SyncPushOutput;
-  clearDirtyFlags(workspaceId, result.applied);
-  setWorkspaceRemoteRevision(workspaceId, result.newRevision);
-  lastSyncedAt = Date.now();
   settleState('synced');
-  emitDataChanged(workspaceId);
+}
+
+async function pushHttpError(res: Response): Promise<PushHttpError> {
+  let detail = '';
+  try {
+    const body = (await res.json()) as { error?: { code?: string; message?: string } };
+    detail = body?.error?.message ?? body?.error?.code ?? '';
+  } catch {
+    /* not JSON */
+  }
+  return new PushHttpError(
+    res.status,
+    parseRetryAfter(res.headers.get('retry-after')),
+    `Push failed: ${res.status}${detail ? ` (${detail})` : ''}`,
+  );
 }
 
 // ─────────────────────────────────────────────────────────
@@ -692,8 +857,8 @@ function handleSseEvent(workspaceId: string, rawEvent: string) {
   try {
     const parsed = JSON.parse(data);
     if (parsed.type === 'change') {
-      // Server says "new changes available" — trigger pull immediately
-      void pullWorkspace(workspaceId);
+      // Server says "new changes available" — pull soon.
+      requestPull(workspaceId);
     }
     // heartbeat: do nothing, keep connection alive
   } catch {
@@ -701,11 +866,38 @@ function handleSseEvent(workspaceId: string, rawEvent: string) {
   }
 }
 
+/**
+ * Coalesced pull for SSE `change` events: while a pull is queued (not yet
+ * started) for the workspace, further events are dropped, since that pull
+ * will see their revisions too. A chunked 5,000-row push broadcasts ~25
+ * events; teammates run 1-2 pulls instead of 25.
+ */
+function requestPull(workspaceId: string) {
+  if (queuedPulls.has(workspaceId)) return;
+  queuedPulls.add(workspaceId);
+  withWorkspaceLock(workspaceId, () => {
+    // Started: events from now on may carry revisions this pull misses.
+    queuedPulls.delete(workspaceId);
+    return pullWorkspaceLocked(workspaceId);
+  }).catch((err) => {
+    if (isBackendUnreachable(err)) recordUnreachable();
+    else console.warn(`[sync] pull after change event failed for ${workspaceId}:`, (err as Error).message);
+  });
+}
+
 // ─────────────────────────────────────────────────────────
 // State + event emission
 // ─────────────────────────────────────────────────────────
 
 function setState(next: SyncState) {
+  if (next === 'synced') {
+    // A success elsewhere must not hide a workspace that cannot push.
+    const pending = outstandingPushError();
+    if (pending) {
+      next = 'error';
+      lastError = pending;
+    }
+  }
   if (next === currentState) return;
   currentState = next;
   if (next !== 'error') lastError = undefined;
@@ -768,6 +960,9 @@ export async function forceSync(workspaceId?: string) {
   // if the backend stays reachable, and kick the SSE streams back up.
   const wasTripped = breakerTripped;
   resetCircuitBreaker();
+  // Explicit retry: forget backoff and parking.
+  if (workspaceId) pushRetry.delete(workspaceId);
+  else pushRetry.clear();
   if (wasTripped && currentSessionToken()) {
     schedulePush();
     schedulePull();
@@ -794,3 +989,13 @@ function safeParse<T>(s: string | null, fallback: T): T {
     return fallback;
   }
 }
+
+/** Test hooks; not used by the app. */
+export const __syncTest = {
+  pushWorkspace,
+  runPushOnce,
+  handleSseEvent,
+  pushRetry,
+  queuedPulls,
+  status: () => ({ state: currentState, lastError }),
+};

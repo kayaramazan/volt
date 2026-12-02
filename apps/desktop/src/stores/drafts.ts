@@ -6,6 +6,8 @@
 
 import { create } from 'zustand';
 
+import { releaseAllResponseBodies, releaseResponseBody } from '@/lib/response-body';
+
 export interface RequestDraft {
   name: string;
   method: string;
@@ -46,8 +48,15 @@ interface DraftState {
   drafts: Map<string, RequestDraft>;
   /** Maps requestId → in-flight send identifier (so we can cancel) */
   inFlight: Map<string, string>;
-  /** Most recent response per request, in-memory only (history persists). */
+  /**
+   * Most recent response per request, in-memory only (history persists).
+   * Metadata only (F0.5 P-02): the body stays in main, keyed by
+   * `responseId`. Mutated in place; select one entry
+   * (`s.lastResponses.get(id)`) or `responsesVersion` to re-render on change.
+   */
   lastResponses: Map<string, unknown>;
+  /** Bumped on every lastResponses change. */
+  responsesVersion: number;
 
   setDraft: (id: string, draft: RequestDraft) => void;
   patchDraft: (id: string, patch: Partial<RequestDraft>) => void;
@@ -64,6 +73,7 @@ export const useDrafts = create<DraftState>((set) => ({
   drafts: new Map(),
   inFlight: new Map(),
   lastResponses: new Map(),
+  responsesVersion: 0,
 
   setDraft: (id, draft) =>
     set((s) => {
@@ -89,11 +99,15 @@ export const useDrafts = create<DraftState>((set) => ({
     set((s) => {
       const drafts = new Map(s.drafts);
       drafts.delete(id);
-      const responses = new Map(s.lastResponses);
-      responses.delete(id);
-      return { drafts, lastResponses: responses };
+      const prev = s.lastResponses.get(id);
+      if (!s.lastResponses.delete(id)) return { drafts };
+      releaseResponseBody(responseIdOf(prev));
+      return { drafts, responsesVersion: s.responsesVersion + 1 };
     }),
-  clearAll: () => set({ drafts: new Map(), lastResponses: new Map() }),
+  clearAll: () => {
+    releaseAllResponseBodies();
+    set((s) => ({ drafts: new Map(), lastResponses: new Map(), responsesVersion: s.responsesVersion + 1 }));
+  },
   setInFlight: (id, sendId) =>
     set((s) => {
       const next = new Map(s.inFlight);
@@ -101,10 +115,18 @@ export const useDrafts = create<DraftState>((set) => ({
       else next.set(id, sendId);
       return { inFlight: next };
     }),
+  // No Map copy per response: set in place and bump the version. The
+  // replaced response's body is released in main (nothing can show it again).
   setLastResponse: (id, response) =>
     set((s) => {
-      const next = new Map(s.lastResponses);
-      next.set(id, response);
-      return { lastResponses: next };
+      const prevId = responseIdOf(s.lastResponses.get(id));
+      if (prevId && prevId !== responseIdOf(response)) releaseResponseBody(prevId);
+      s.lastResponses.set(id, response);
+      return { responsesVersion: s.responsesVersion + 1 };
     }),
 }));
+
+function responseIdOf(r: unknown): string | null {
+  const id = (r as { responseId?: unknown } | null | undefined)?.responseId;
+  return typeof id === 'string' ? id : null;
+}

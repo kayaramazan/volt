@@ -375,7 +375,9 @@ export function useAuthStatus() {
   return useQuery({
     queryKey: ['auth-status'],
     queryFn: () => voltApi['auth:status']({}),
-    refetchInterval: 60_000,  // refresh every minute in case session got revoked
+    // Re-check a signed-in session now and then in case it got revoked. A
+    // signed-out app has nothing to re-check, so it never wakes up for this.
+    refetchInterval: (query) => (query.state.data?.loggedIn ? 60_000 : false),
   });
 }
 
@@ -406,7 +408,7 @@ export function useSyncStatus() {
   return useQuery({
     queryKey: ['sync-status'],
     queryFn: () => voltApi['sync:status']({}),
-    refetchInterval: 3_000,
+    // No polling: refreshed by `sync:stateChanged` and after local edits (useSyncEvents).
   });
 }
 
@@ -450,7 +452,7 @@ export function useMockStatus() {
   return useQuery({
     queryKey: ['mock-status'],
     queryFn: () => voltApi['mock:status']({}),
-    refetchInterval: 5_000,
+    // No polling: main pushes a `mock:status` event on every change (useSyncEvents).
   });
 }
 
@@ -540,10 +542,9 @@ export function useAppInfo() {
 export function useGlobals() {
   return useQuery({
     queryKey: ['globals'],
-    // Refetch fairly often so pre/post scripts that write globals show up
-    // promptly in subsequent variable substitution.
+    // No polling: every send path (editor, chains, widget) invalidates this
+    // key after scripts ran in main.
     queryFn: () => voltApi['globals:list']({}),
-    refetchInterval: 5_000,
   });
 }
 

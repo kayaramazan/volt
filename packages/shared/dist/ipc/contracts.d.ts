@@ -91,6 +91,7 @@ export declare const RequestSendContract: {
             ignoreTlsErrors: z.ZodDefault<z.ZodBoolean>;
         }, "strip", z.ZodTypeAny, {
             method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            url: string;
             headers: Record<string, string>;
             body: {
                 type: "none";
@@ -116,12 +117,12 @@ export declare const RequestSendContract: {
                 variables: string;
                 operationName?: string | undefined;
             };
-            url: string;
             timeoutMs: number;
             followRedirects: boolean;
             ignoreTlsErrors: boolean;
         }, {
             method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            url: string;
             headers: Record<string, string>;
             body: {
                 type: "none";
@@ -147,7 +148,6 @@ export declare const RequestSendContract: {
                 variables?: string | undefined;
                 operationName?: string | undefined;
             };
-            url: string;
             timeoutMs?: number | undefined;
             followRedirects?: boolean | undefined;
             ignoreTlsErrors?: boolean | undefined;
@@ -160,6 +160,7 @@ export declare const RequestSendContract: {
     }, "strip", z.ZodTypeAny, {
         request: {
             method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            url: string;
             headers: Record<string, string>;
             body: {
                 type: "none";
@@ -185,14 +186,13 @@ export declare const RequestSendContract: {
                 variables: string;
                 operationName?: string | undefined;
             };
-            url: string;
             timeoutMs: number;
             followRedirects: boolean;
             ignoreTlsErrors: boolean;
         };
         inFlightId: string;
-        workspaceId?: string | undefined;
         variables?: Record<string, string> | undefined;
+        workspaceId?: string | undefined;
         preRequestScript?: string | undefined;
         postResponseScript?: string | undefined;
         requestId?: string | null | undefined;
@@ -201,6 +201,7 @@ export declare const RequestSendContract: {
     }, {
         request: {
             method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            url: string;
             headers: Record<string, string>;
             body: {
                 type: "none";
@@ -226,14 +227,13 @@ export declare const RequestSendContract: {
                 variables?: string | undefined;
                 operationName?: string | undefined;
             };
-            url: string;
             timeoutMs?: number | undefined;
             followRedirects?: boolean | undefined;
             ignoreTlsErrors?: boolean | undefined;
         };
         inFlightId: string;
-        workspaceId?: string | undefined;
         variables?: Record<string, string> | undefined;
+        workspaceId?: string | undefined;
         preRequestScript?: string | undefined;
         postResponseScript?: string | undefined;
         requestId?: string | null | undefined;
@@ -245,7 +245,59 @@ export declare const RequestSendContract: {
         statusCode: z.ZodNumber;
         statusText: z.ZodString;
         headers: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>, "many">;
-        bodyBase64: z.ZodNullable<z.ZodString>;
+        responseId: z.ZodString;
+        body: z.ZodOptional<z.ZodNullable<z.ZodDiscriminatedUnion<"kind", [z.ZodObject<{
+            kind: z.ZodLiteral<"text">;
+            text: z.ZodString;
+            large: z.ZodBoolean;
+            formatted: z.ZodOptional<z.ZodBoolean>;
+        }, "strip", z.ZodTypeAny, {
+            text: string;
+            kind: "text";
+            large: boolean;
+            formatted?: boolean | undefined;
+        }, {
+            text: string;
+            kind: "text";
+            large: boolean;
+            formatted?: boolean | undefined;
+        }>, z.ZodObject<{
+            kind: z.ZodLiteral<"image">;
+            bytes: z.ZodType<Uint8Array<ArrayBufferLike>, z.ZodTypeDef, Uint8Array<ArrayBufferLike>>;
+        }, "strip", z.ZodTypeAny, {
+            kind: "image";
+            bytes: Uint8Array<ArrayBufferLike>;
+        }, {
+            kind: "image";
+            bytes: Uint8Array<ArrayBufferLike>;
+        }>, z.ZodObject<{
+            kind: z.ZodLiteral<"binary">;
+            size: z.ZodNumber;
+        }, "strip", z.ZodTypeAny, {
+            kind: "binary";
+            size: number;
+        }, {
+            kind: "binary";
+            size: number;
+        }>, z.ZodObject<{
+            kind: z.ZodLiteral<"tempfile">;
+            size: z.ZodNumber;
+        }, "strip", z.ZodTypeAny, {
+            kind: "tempfile";
+            size: number;
+        }, {
+            kind: "tempfile";
+            size: number;
+        }>, z.ZodObject<{
+            kind: z.ZodLiteral<"evicted">;
+            size: z.ZodNullable<z.ZodNumber>;
+        }, "strip", z.ZodTypeAny, {
+            kind: "evicted";
+            size: number | null;
+        }, {
+            kind: "evicted";
+            size: number | null;
+        }>]>>>;
         bodyTempFile: z.ZodNullable<z.ZodString>;
         bodyContentType: z.ZodNullable<z.ZodString>;
         bodySizeBytes: z.ZodNumber;
@@ -434,6 +486,7 @@ export declare const RequestSendContract: {
             ignoreTlsErrors: z.ZodDefault<z.ZodBoolean>;
         }, "strip", z.ZodTypeAny, {
             method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            url: string;
             headers: Record<string, string>;
             body: {
                 type: "none";
@@ -459,12 +512,12 @@ export declare const RequestSendContract: {
                 variables: string;
                 operationName?: string | undefined;
             };
-            url: string;
             timeoutMs: number;
             followRedirects: boolean;
             ignoreTlsErrors: boolean;
         }, {
             method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            url: string;
             headers: Record<string, string>;
             body: {
                 type: "none";
@@ -490,7 +543,6 @@ export declare const RequestSendContract: {
                 variables?: string | undefined;
                 operationName?: string | undefined;
             };
-            url: string;
             timeoutMs?: number | undefined;
             followRedirects?: boolean | undefined;
             ignoreTlsErrors?: boolean | undefined;
@@ -500,7 +552,7 @@ export declare const RequestSendContract: {
         ok: true;
         statusCode: number;
         statusText: string;
-        bodyBase64: string | null;
+        responseId: string;
         bodyTempFile: string | null;
         bodyContentType: string | null;
         bodySizeBytes: number;
@@ -512,6 +564,24 @@ export declare const RequestSendContract: {
             downloadMs: number | null;
             totalMs: number;
         };
+        body?: {
+            text: string;
+            kind: "text";
+            large: boolean;
+            formatted?: boolean | undefined;
+        } | {
+            kind: "image";
+            bytes: Uint8Array<ArrayBufferLike>;
+        } | {
+            kind: "binary";
+            size: number;
+        } | {
+            kind: "tempfile";
+            size: number;
+        } | {
+            kind: "evicted";
+            size: number | null;
+        } | null | undefined;
         preScript?: {
             error: string | null;
             logs: string[];
@@ -534,6 +604,7 @@ export declare const RequestSendContract: {
         } | undefined;
         sentRequest?: {
             method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            url: string;
             headers: Record<string, string>;
             body: {
                 type: "none";
@@ -559,7 +630,6 @@ export declare const RequestSendContract: {
                 variables: string;
                 operationName?: string | undefined;
             };
-            url: string;
             timeoutMs: number;
             followRedirects: boolean;
             ignoreTlsErrors: boolean;
@@ -569,7 +639,7 @@ export declare const RequestSendContract: {
         ok: true;
         statusCode: number;
         statusText: string;
-        bodyBase64: string | null;
+        responseId: string;
         bodyTempFile: string | null;
         bodyContentType: string | null;
         bodySizeBytes: number;
@@ -581,6 +651,24 @@ export declare const RequestSendContract: {
             downloadMs: number | null;
             totalMs: number;
         };
+        body?: {
+            text: string;
+            kind: "text";
+            large: boolean;
+            formatted?: boolean | undefined;
+        } | {
+            kind: "image";
+            bytes: Uint8Array<ArrayBufferLike>;
+        } | {
+            kind: "binary";
+            size: number;
+        } | {
+            kind: "tempfile";
+            size: number;
+        } | {
+            kind: "evicted";
+            size: number | null;
+        } | null | undefined;
         preScript?: {
             error: string | null;
             logs: string[];
@@ -603,6 +691,7 @@ export declare const RequestSendContract: {
         } | undefined;
         sentRequest?: {
             method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            url: string;
             headers: Record<string, string>;
             body: {
                 type: "none";
@@ -628,7 +717,6 @@ export declare const RequestSendContract: {
                 variables?: string | undefined;
                 operationName?: string | undefined;
             };
-            url: string;
             timeoutMs?: number | undefined;
             followRedirects?: boolean | undefined;
             ignoreTlsErrors?: boolean | undefined;
@@ -822,6 +910,7 @@ export declare const RequestSendContract: {
             ignoreTlsErrors: z.ZodDefault<z.ZodBoolean>;
         }, "strip", z.ZodTypeAny, {
             method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            url: string;
             headers: Record<string, string>;
             body: {
                 type: "none";
@@ -847,12 +936,12 @@ export declare const RequestSendContract: {
                 variables: string;
                 operationName?: string | undefined;
             };
-            url: string;
             timeoutMs: number;
             followRedirects: boolean;
             ignoreTlsErrors: boolean;
         }, {
             method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            url: string;
             headers: Record<string, string>;
             body: {
                 type: "none";
@@ -878,7 +967,6 @@ export declare const RequestSendContract: {
                 variables?: string | undefined;
                 operationName?: string | undefined;
             };
-            url: string;
             timeoutMs?: number | undefined;
             followRedirects?: boolean | undefined;
             ignoreTlsErrors?: boolean | undefined;
@@ -917,6 +1005,7 @@ export declare const RequestSendContract: {
         } | undefined;
         sentRequest?: {
             method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            url: string;
             headers: Record<string, string>;
             body: {
                 type: "none";
@@ -942,7 +1031,6 @@ export declare const RequestSendContract: {
                 variables: string;
                 operationName?: string | undefined;
             };
-            url: string;
             timeoutMs: number;
             followRedirects: boolean;
             ignoreTlsErrors: boolean;
@@ -981,6 +1069,7 @@ export declare const RequestSendContract: {
         } | undefined;
         sentRequest?: {
             method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            url: string;
             headers: Record<string, string>;
             body: {
                 type: "none";
@@ -1006,7 +1095,6 @@ export declare const RequestSendContract: {
                 variables?: string | undefined;
                 operationName?: string | undefined;
             };
-            url: string;
             timeoutMs?: number | undefined;
             followRedirects?: boolean | undefined;
             ignoreTlsErrors?: boolean | undefined;
@@ -1066,6 +1154,136 @@ export declare const ResponseSaveBodyContract: {
         path?: string | undefined;
         errorMessage?: string | undefined;
         cancelled?: boolean | undefined;
+    }>;
+};
+export declare const ResponseGetBodyContract: {
+    readonly input: z.ZodObject<{
+        responseId: z.ZodString;
+        format: z.ZodOptional<z.ZodBoolean>;
+    }, "strip", z.ZodTypeAny, {
+        responseId: string;
+        format?: boolean | undefined;
+    }, {
+        responseId: string;
+        format?: boolean | undefined;
+    }>;
+    readonly output: z.ZodDiscriminatedUnion<"kind", [z.ZodObject<{
+        kind: z.ZodLiteral<"text">;
+        text: z.ZodString;
+        large: z.ZodBoolean;
+        formatted: z.ZodOptional<z.ZodBoolean>;
+    }, "strip", z.ZodTypeAny, {
+        text: string;
+        kind: "text";
+        large: boolean;
+        formatted?: boolean | undefined;
+    }, {
+        text: string;
+        kind: "text";
+        large: boolean;
+        formatted?: boolean | undefined;
+    }>, z.ZodObject<{
+        kind: z.ZodLiteral<"image">;
+        bytes: z.ZodType<Uint8Array<ArrayBufferLike>, z.ZodTypeDef, Uint8Array<ArrayBufferLike>>;
+    }, "strip", z.ZodTypeAny, {
+        kind: "image";
+        bytes: Uint8Array<ArrayBufferLike>;
+    }, {
+        kind: "image";
+        bytes: Uint8Array<ArrayBufferLike>;
+    }>, z.ZodObject<{
+        kind: z.ZodLiteral<"binary">;
+        size: z.ZodNumber;
+    }, "strip", z.ZodTypeAny, {
+        kind: "binary";
+        size: number;
+    }, {
+        kind: "binary";
+        size: number;
+    }>, z.ZodObject<{
+        kind: z.ZodLiteral<"tempfile">;
+        size: z.ZodNumber;
+    }, "strip", z.ZodTypeAny, {
+        kind: "tempfile";
+        size: number;
+    }, {
+        kind: "tempfile";
+        size: number;
+    }>, z.ZodObject<{
+        kind: z.ZodLiteral<"evicted">;
+        size: z.ZodNullable<z.ZodNumber>;
+    }, "strip", z.ZodTypeAny, {
+        kind: "evicted";
+        size: number | null;
+    }, {
+        kind: "evicted";
+        size: number | null;
+    }>]>;
+};
+export declare const ResponseReleaseContract: {
+    readonly input: z.ZodObject<{
+        responseId: z.ZodOptional<z.ZodString>;
+        all: z.ZodOptional<z.ZodBoolean>;
+    }, "strip", z.ZodTypeAny, {
+        responseId?: string | undefined;
+        all?: boolean | undefined;
+    }, {
+        responseId?: string | undefined;
+        all?: boolean | undefined;
+    }>;
+    readonly output: z.ZodObject<{
+        ok: z.ZodLiteral<true>;
+    }, "strip", z.ZodTypeAny, {
+        ok: true;
+    }, {
+        ok: true;
+    }>;
+};
+export declare const ResponseSaveContract: {
+    readonly input: z.ZodObject<{
+        responseId: z.ZodString;
+        defaultName: z.ZodString;
+    }, "strip", z.ZodTypeAny, {
+        responseId: string;
+        defaultName: string;
+    }, {
+        responseId: string;
+        defaultName: string;
+    }>;
+    readonly output: z.ZodObject<{
+        success: z.ZodBoolean;
+        cancelled: z.ZodOptional<z.ZodBoolean>;
+        path: z.ZodOptional<z.ZodString>;
+        errorMessage: z.ZodOptional<z.ZodString>;
+    }, "strip", z.ZodTypeAny, {
+        success: boolean;
+        path?: string | undefined;
+        errorMessage?: string | undefined;
+        cancelled?: boolean | undefined;
+    }, {
+        success: boolean;
+        path?: string | undefined;
+        errorMessage?: string | undefined;
+        cancelled?: boolean | undefined;
+    }>;
+};
+export declare const ResponseCopyContract: {
+    readonly input: z.ZodObject<{
+        responseId: z.ZodString;
+    }, "strip", z.ZodTypeAny, {
+        responseId: string;
+    }, {
+        responseId: string;
+    }>;
+    readonly output: z.ZodObject<{
+        ok: z.ZodBoolean;
+        errorMessage: z.ZodOptional<z.ZodString>;
+    }, "strip", z.ZodTypeAny, {
+        ok: boolean;
+        errorMessage?: string | undefined;
+    }, {
+        ok: boolean;
+        errorMessage?: string | undefined;
     }>;
 };
 export declare const GrpcLoadProtoContract: {
@@ -1158,17 +1376,17 @@ export declare const GrpcInvokeContract: {
         timeoutMs: z.ZodOptional<z.ZodNumber>;
     }, "strip", z.ZodTypeAny, {
         message: string;
-        method: string;
         address: string;
         protoPath: string;
         service: string;
+        method: string;
         metadata?: Record<string, string> | undefined;
         timeoutMs?: number | undefined;
     }, {
-        method: string;
         address: string;
         protoPath: string;
         service: string;
+        method: string;
         message?: string | undefined;
         metadata?: Record<string, string> | undefined;
         timeoutMs?: number | undefined;
@@ -1211,17 +1429,17 @@ export declare const GrpcOpenStreamContract: {
         message: z.ZodOptional<z.ZodString>;
         metadata: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
     }, "strip", z.ZodTypeAny, {
-        method: string;
         address: string;
         protoPath: string;
         service: string;
+        method: string;
         message?: string | undefined;
         metadata?: Record<string, string> | undefined;
     }, {
-        method: string;
         address: string;
         protoPath: string;
         service: string;
+        method: string;
         message?: string | undefined;
         metadata?: Record<string, string> | undefined;
     }>;
@@ -1543,13 +1761,13 @@ export declare const PluginsApplyTransformerContract: {
         body: z.ZodString;
         contentType: z.ZodNullable<z.ZodString>;
     }, "strip", z.ZodTypeAny, {
-        contentType: string | null;
         body: string;
         ok: true;
+        contentType: string | null;
     }, {
-        contentType: string | null;
         body: string;
         ok: true;
+        contentType: string | null;
     }>, z.ZodObject<{
         ok: z.ZodLiteral<false>;
         error: z.ZodString;
@@ -1917,17 +2135,17 @@ export declare const WorkspaceListContract: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string;
-            createdAt: string;
         }, {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
-            createdAt: string;
         }>, "many">;
         team: z.ZodArray<z.ZodObject<{
             id: z.ZodString;
@@ -1939,51 +2157,51 @@ export declare const WorkspaceListContract: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string;
-            createdAt: string;
         }, {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
-            createdAt: string;
         }>, "many">;
     }, "strip", z.ZodTypeAny, {
         personal: {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string;
-            createdAt: string;
         }[];
         team: {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string;
-            createdAt: string;
         }[];
     }, {
         personal: {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
-            createdAt: string;
         }[];
         team: {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
-            createdAt: string;
         }[];
     }>;
 };
@@ -2008,17 +2226,17 @@ export declare const WorkspaceCreateContract: {
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
+        createdAt: string;
         ownerUserId: string | null;
         ownerTeamId: string | null;
         currentRevision: string;
-        createdAt: string;
     }, {
         name: string;
         id: string;
+        createdAt: string;
         ownerUserId: string | null;
         ownerTeamId: string | null;
         currentRevision: string | number | bigint;
-        createdAt: string;
     }>;
 };
 export declare const WidgetFavoritesContract: {
@@ -2132,17 +2350,17 @@ export declare const WorkspaceRenameContract: {
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
+        createdAt: string;
         ownerUserId: string | null;
         ownerTeamId: string | null;
         currentRevision: string;
-        createdAt: string;
     }, {
         name: string;
         id: string;
+        createdAt: string;
         ownerUserId: string | null;
         ownerTeamId: string | null;
         currentRevision: string | number | bigint;
-        createdAt: string;
     }>;
 };
 export declare const WorkspaceDeleteContract: {
@@ -2185,14 +2403,14 @@ export declare const CollectionListContract: {
         }, "strip", z.ZodTypeAny, {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }, {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }>, "many">>;
         mocks: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -2221,13 +2439,13 @@ export declare const CollectionListContract: {
             id: string;
             enabled: boolean;
             method: string;
-            pathPattern: string;
             headers: {
                 value: string;
                 key: string;
             }[];
-            contentType: string;
             body: string;
+            pathPattern: string;
+            contentType: string;
             delayMs: number;
         }, {
             id: string;
@@ -2235,43 +2453,187 @@ export declare const CollectionListContract: {
             status?: number | undefined;
             enabled?: boolean | undefined;
             method?: string | undefined;
-            pathPattern?: string | undefined;
             headers?: {
                 value: string;
                 key: string;
             }[] | undefined;
-            contentType?: string | undefined;
             body?: string | undefined;
+            pathPattern?: string | undefined;
+            contentType?: string | undefined;
             delayMs?: number | undefined;
+        }>, "many">>;
+        auth: z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+            type: z.ZodLiteral<"inherit">;
+        }, "strip", z.ZodTypeAny, {
+            type: "inherit";
+        }, {
+            type: "inherit";
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"none">;
+        }, "strip", z.ZodTypeAny, {
+            type: "none";
+        }, {
+            type: "none";
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"bearer">;
+            token: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            type: "bearer";
+            token: string;
+        }, {
+            type: "bearer";
+            token: string;
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"basic">;
+            username: z.ZodString;
+            password: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            password: string;
+            type: "basic";
+            username: string;
+        }, {
+            password: string;
+            type: "basic";
+            username: string;
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"apiKey">;
+            key: z.ZodString;
+            value: z.ZodString;
+            placement: z.ZodEnum<["header", "query"]>;
+        }, "strip", z.ZodTypeAny, {
+            value: string;
+            type: "apiKey";
+            key: string;
+            placement: "header" | "query";
+        }, {
+            value: string;
+            type: "apiKey";
+            key: string;
+            placement: "header" | "query";
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"oauth2">;
+            grant: z.ZodEnum<["client_credentials", "password", "authorization_code"]>;
+            tokenUrl: z.ZodDefault<z.ZodString>;
+            authUrl: z.ZodOptional<z.ZodString>;
+            redirectUri: z.ZodOptional<z.ZodString>;
+            clientId: z.ZodDefault<z.ZodString>;
+            clientSecret: z.ZodDefault<z.ZodString>;
+            scope: z.ZodOptional<z.ZodString>;
+            username: z.ZodOptional<z.ZodString>;
+            password: z.ZodOptional<z.ZodString>;
+            headerPrefix: z.ZodDefault<z.ZodString>;
+            tokenCacheKey: z.ZodDefault<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            type: "oauth2";
+            grant: "password" | "client_credentials" | "authorization_code";
+            tokenUrl: string;
+            clientId: string;
+            clientSecret: string;
+            headerPrefix: string;
+            tokenCacheKey: string;
+            password?: string | undefined;
+            username?: string | undefined;
+            authUrl?: string | undefined;
+            redirectUri?: string | undefined;
+            scope?: string | undefined;
+        }, {
+            type: "oauth2";
+            grant: "password" | "client_credentials" | "authorization_code";
+            password?: string | undefined;
+            username?: string | undefined;
+            tokenUrl?: string | undefined;
+            authUrl?: string | undefined;
+            redirectUri?: string | undefined;
+            clientId?: string | undefined;
+            clientSecret?: string | undefined;
+            scope?: string | undefined;
+            headerPrefix?: string | undefined;
+            tokenCacheKey?: string | undefined;
+        }>]>>;
+        headers: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            key: z.ZodString;
+            value: z.ZodString;
+            enabled: z.ZodDefault<z.ZodBoolean>;
+            description: z.ZodOptional<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }, {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
         }>, "many">>;
         revision: z.ZodOptional<z.ZodString>;
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
-        workspaceId: string;
-        parentId: string | null;
         description: string;
-        sortOrder: number;
         variables: {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
+        workspaceId: string;
+        headers: {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }[];
+        auth: {
+            type: "none";
+        } | {
+            type: "bearer";
+            token: string;
+        } | {
+            password: string;
+            type: "basic";
+            username: string;
+        } | {
+            value: string;
+            type: "apiKey";
+            key: string;
+            placement: "header" | "query";
+        } | {
+            type: "oauth2";
+            grant: "password" | "client_credentials" | "authorization_code";
+            tokenUrl: string;
+            clientId: string;
+            clientSecret: string;
+            headerPrefix: string;
+            tokenCacheKey: string;
+            password?: string | undefined;
+            username?: string | undefined;
+            authUrl?: string | undefined;
+            redirectUri?: string | undefined;
+            scope?: string | undefined;
+        } | {
+            type: "inherit";
+        };
+        sortOrder: number;
+        parentId: string | null;
         mocks: {
             name: string;
             status: number;
             id: string;
             enabled: boolean;
             method: string;
-            pathPattern: string;
             headers: {
                 value: string;
                 key: string;
             }[];
-            contentType: string;
             body: string;
+            pathPattern: string;
+            contentType: string;
             delayMs: number;
         }[];
         revision?: string | undefined;
@@ -2281,30 +2643,67 @@ export declare const CollectionListContract: {
         workspaceId: string;
         parentId: string | null;
         description?: string | undefined;
-        sortOrder?: number | undefined;
         variables?: {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
+        headers?: {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
+        }[] | undefined;
+        auth?: {
+            type: "none";
+        } | {
+            type: "bearer";
+            token: string;
+        } | {
+            password: string;
+            type: "basic";
+            username: string;
+        } | {
+            value: string;
+            type: "apiKey";
+            key: string;
+            placement: "header" | "query";
+        } | {
+            type: "oauth2";
+            grant: "password" | "client_credentials" | "authorization_code";
+            password?: string | undefined;
+            username?: string | undefined;
+            tokenUrl?: string | undefined;
+            authUrl?: string | undefined;
+            redirectUri?: string | undefined;
+            clientId?: string | undefined;
+            clientSecret?: string | undefined;
+            scope?: string | undefined;
+            headerPrefix?: string | undefined;
+            tokenCacheKey?: string | undefined;
+        } | {
+            type: "inherit";
+        } | undefined;
+        sortOrder?: number | undefined;
+        revision?: string | undefined;
         mocks?: {
             id: string;
             name?: string | undefined;
             status?: number | undefined;
             enabled?: boolean | undefined;
             method?: string | undefined;
-            pathPattern?: string | undefined;
             headers?: {
                 value: string;
                 key: string;
             }[] | undefined;
-            contentType?: string | undefined;
             body?: string | undefined;
+            pathPattern?: string | undefined;
+            contentType?: string | undefined;
             delayMs?: number | undefined;
         }[] | undefined;
-        revision?: string | undefined;
     }>, "many">;
 };
 export declare const CollectionCreateContract: {
@@ -2337,14 +2736,14 @@ export declare const CollectionCreateContract: {
         }, "strip", z.ZodTypeAny, {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }, {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }>, "many">>;
         mocks: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -2373,13 +2772,13 @@ export declare const CollectionCreateContract: {
             id: string;
             enabled: boolean;
             method: string;
-            pathPattern: string;
             headers: {
                 value: string;
                 key: string;
             }[];
-            contentType: string;
             body: string;
+            pathPattern: string;
+            contentType: string;
             delayMs: number;
         }, {
             id: string;
@@ -2387,43 +2786,187 @@ export declare const CollectionCreateContract: {
             status?: number | undefined;
             enabled?: boolean | undefined;
             method?: string | undefined;
-            pathPattern?: string | undefined;
             headers?: {
                 value: string;
                 key: string;
             }[] | undefined;
-            contentType?: string | undefined;
             body?: string | undefined;
+            pathPattern?: string | undefined;
+            contentType?: string | undefined;
             delayMs?: number | undefined;
+        }>, "many">>;
+        auth: z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+            type: z.ZodLiteral<"inherit">;
+        }, "strip", z.ZodTypeAny, {
+            type: "inherit";
+        }, {
+            type: "inherit";
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"none">;
+        }, "strip", z.ZodTypeAny, {
+            type: "none";
+        }, {
+            type: "none";
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"bearer">;
+            token: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            type: "bearer";
+            token: string;
+        }, {
+            type: "bearer";
+            token: string;
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"basic">;
+            username: z.ZodString;
+            password: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            password: string;
+            type: "basic";
+            username: string;
+        }, {
+            password: string;
+            type: "basic";
+            username: string;
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"apiKey">;
+            key: z.ZodString;
+            value: z.ZodString;
+            placement: z.ZodEnum<["header", "query"]>;
+        }, "strip", z.ZodTypeAny, {
+            value: string;
+            type: "apiKey";
+            key: string;
+            placement: "header" | "query";
+        }, {
+            value: string;
+            type: "apiKey";
+            key: string;
+            placement: "header" | "query";
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"oauth2">;
+            grant: z.ZodEnum<["client_credentials", "password", "authorization_code"]>;
+            tokenUrl: z.ZodDefault<z.ZodString>;
+            authUrl: z.ZodOptional<z.ZodString>;
+            redirectUri: z.ZodOptional<z.ZodString>;
+            clientId: z.ZodDefault<z.ZodString>;
+            clientSecret: z.ZodDefault<z.ZodString>;
+            scope: z.ZodOptional<z.ZodString>;
+            username: z.ZodOptional<z.ZodString>;
+            password: z.ZodOptional<z.ZodString>;
+            headerPrefix: z.ZodDefault<z.ZodString>;
+            tokenCacheKey: z.ZodDefault<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            type: "oauth2";
+            grant: "password" | "client_credentials" | "authorization_code";
+            tokenUrl: string;
+            clientId: string;
+            clientSecret: string;
+            headerPrefix: string;
+            tokenCacheKey: string;
+            password?: string | undefined;
+            username?: string | undefined;
+            authUrl?: string | undefined;
+            redirectUri?: string | undefined;
+            scope?: string | undefined;
+        }, {
+            type: "oauth2";
+            grant: "password" | "client_credentials" | "authorization_code";
+            password?: string | undefined;
+            username?: string | undefined;
+            tokenUrl?: string | undefined;
+            authUrl?: string | undefined;
+            redirectUri?: string | undefined;
+            clientId?: string | undefined;
+            clientSecret?: string | undefined;
+            scope?: string | undefined;
+            headerPrefix?: string | undefined;
+            tokenCacheKey?: string | undefined;
+        }>]>>;
+        headers: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            key: z.ZodString;
+            value: z.ZodString;
+            enabled: z.ZodDefault<z.ZodBoolean>;
+            description: z.ZodOptional<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }, {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
         }>, "many">>;
         revision: z.ZodOptional<z.ZodString>;
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
-        workspaceId: string;
-        parentId: string | null;
         description: string;
-        sortOrder: number;
         variables: {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
+        workspaceId: string;
+        headers: {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }[];
+        auth: {
+            type: "none";
+        } | {
+            type: "bearer";
+            token: string;
+        } | {
+            password: string;
+            type: "basic";
+            username: string;
+        } | {
+            value: string;
+            type: "apiKey";
+            key: string;
+            placement: "header" | "query";
+        } | {
+            type: "oauth2";
+            grant: "password" | "client_credentials" | "authorization_code";
+            tokenUrl: string;
+            clientId: string;
+            clientSecret: string;
+            headerPrefix: string;
+            tokenCacheKey: string;
+            password?: string | undefined;
+            username?: string | undefined;
+            authUrl?: string | undefined;
+            redirectUri?: string | undefined;
+            scope?: string | undefined;
+        } | {
+            type: "inherit";
+        };
+        sortOrder: number;
+        parentId: string | null;
         mocks: {
             name: string;
             status: number;
             id: string;
             enabled: boolean;
             method: string;
-            pathPattern: string;
             headers: {
                 value: string;
                 key: string;
             }[];
-            contentType: string;
             body: string;
+            pathPattern: string;
+            contentType: string;
             delayMs: number;
         }[];
         revision?: string | undefined;
@@ -2433,30 +2976,67 @@ export declare const CollectionCreateContract: {
         workspaceId: string;
         parentId: string | null;
         description?: string | undefined;
-        sortOrder?: number | undefined;
         variables?: {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
+        headers?: {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
+        }[] | undefined;
+        auth?: {
+            type: "none";
+        } | {
+            type: "bearer";
+            token: string;
+        } | {
+            password: string;
+            type: "basic";
+            username: string;
+        } | {
+            value: string;
+            type: "apiKey";
+            key: string;
+            placement: "header" | "query";
+        } | {
+            type: "oauth2";
+            grant: "password" | "client_credentials" | "authorization_code";
+            password?: string | undefined;
+            username?: string | undefined;
+            tokenUrl?: string | undefined;
+            authUrl?: string | undefined;
+            redirectUri?: string | undefined;
+            clientId?: string | undefined;
+            clientSecret?: string | undefined;
+            scope?: string | undefined;
+            headerPrefix?: string | undefined;
+            tokenCacheKey?: string | undefined;
+        } | {
+            type: "inherit";
+        } | undefined;
+        sortOrder?: number | undefined;
+        revision?: string | undefined;
         mocks?: {
             id: string;
             name?: string | undefined;
             status?: number | undefined;
             enabled?: boolean | undefined;
             method?: string | undefined;
-            pathPattern?: string | undefined;
             headers?: {
                 value: string;
                 key: string;
             }[] | undefined;
-            contentType?: string | undefined;
             body?: string | undefined;
+            pathPattern?: string | undefined;
+            contentType?: string | undefined;
             delayMs?: number | undefined;
         }[] | undefined;
-        revision?: string | undefined;
     }>;
 };
 export declare const CollectionUpdateContract: {
@@ -2475,14 +3055,14 @@ export declare const CollectionUpdateContract: {
         }, "strip", z.ZodTypeAny, {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }, {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }>, "many">>;
         mocks: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -2511,13 +3091,13 @@ export declare const CollectionUpdateContract: {
             id: string;
             enabled: boolean;
             method: string;
-            pathPattern: string;
             headers: {
                 value: string;
                 key: string;
             }[];
-            contentType: string;
             body: string;
+            pathPattern: string;
+            contentType: string;
             delayMs: number;
         }, {
             id: string;
@@ -2525,69 +3105,250 @@ export declare const CollectionUpdateContract: {
             status?: number | undefined;
             enabled?: boolean | undefined;
             method?: string | undefined;
-            pathPattern?: string | undefined;
             headers?: {
                 value: string;
                 key: string;
             }[] | undefined;
-            contentType?: string | undefined;
             body?: string | undefined;
+            pathPattern?: string | undefined;
+            contentType?: string | undefined;
             delayMs?: number | undefined;
+        }>, "many">>;
+        auth: z.ZodOptional<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+            type: z.ZodLiteral<"inherit">;
+        }, "strip", z.ZodTypeAny, {
+            type: "inherit";
+        }, {
+            type: "inherit";
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"none">;
+        }, "strip", z.ZodTypeAny, {
+            type: "none";
+        }, {
+            type: "none";
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"bearer">;
+            token: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            type: "bearer";
+            token: string;
+        }, {
+            type: "bearer";
+            token: string;
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"basic">;
+            username: z.ZodString;
+            password: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            password: string;
+            type: "basic";
+            username: string;
+        }, {
+            password: string;
+            type: "basic";
+            username: string;
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"apiKey">;
+            key: z.ZodString;
+            value: z.ZodString;
+            placement: z.ZodEnum<["header", "query"]>;
+        }, "strip", z.ZodTypeAny, {
+            value: string;
+            type: "apiKey";
+            key: string;
+            placement: "header" | "query";
+        }, {
+            value: string;
+            type: "apiKey";
+            key: string;
+            placement: "header" | "query";
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"oauth2">;
+            grant: z.ZodEnum<["client_credentials", "password", "authorization_code"]>;
+            tokenUrl: z.ZodDefault<z.ZodString>;
+            authUrl: z.ZodOptional<z.ZodString>;
+            redirectUri: z.ZodOptional<z.ZodString>;
+            clientId: z.ZodDefault<z.ZodString>;
+            clientSecret: z.ZodDefault<z.ZodString>;
+            scope: z.ZodOptional<z.ZodString>;
+            username: z.ZodOptional<z.ZodString>;
+            password: z.ZodOptional<z.ZodString>;
+            headerPrefix: z.ZodDefault<z.ZodString>;
+            tokenCacheKey: z.ZodDefault<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            type: "oauth2";
+            grant: "password" | "client_credentials" | "authorization_code";
+            tokenUrl: string;
+            clientId: string;
+            clientSecret: string;
+            headerPrefix: string;
+            tokenCacheKey: string;
+            password?: string | undefined;
+            username?: string | undefined;
+            authUrl?: string | undefined;
+            redirectUri?: string | undefined;
+            scope?: string | undefined;
+        }, {
+            type: "oauth2";
+            grant: "password" | "client_credentials" | "authorization_code";
+            password?: string | undefined;
+            username?: string | undefined;
+            tokenUrl?: string | undefined;
+            authUrl?: string | undefined;
+            redirectUri?: string | undefined;
+            clientId?: string | undefined;
+            clientSecret?: string | undefined;
+            scope?: string | undefined;
+            headerPrefix?: string | undefined;
+            tokenCacheKey?: string | undefined;
+        }>]>>;
+        headers: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            key: z.ZodString;
+            value: z.ZodString;
+            enabled: z.ZodDefault<z.ZodBoolean>;
+            description: z.ZodOptional<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }, {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
         }>, "many">>;
     }, "strip", z.ZodTypeAny, {
         id: string;
         name?: string | undefined;
-        parentId?: string | null | undefined;
         description?: string | undefined;
-        sortOrder?: number | undefined;
         variables?: {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
+        headers?: {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }[] | undefined;
+        auth?: {
+            type: "none";
+        } | {
+            type: "bearer";
+            token: string;
+        } | {
+            password: string;
+            type: "basic";
+            username: string;
+        } | {
+            value: string;
+            type: "apiKey";
+            key: string;
+            placement: "header" | "query";
+        } | {
+            type: "oauth2";
+            grant: "password" | "client_credentials" | "authorization_code";
+            tokenUrl: string;
+            clientId: string;
+            clientSecret: string;
+            headerPrefix: string;
+            tokenCacheKey: string;
+            password?: string | undefined;
+            username?: string | undefined;
+            authUrl?: string | undefined;
+            redirectUri?: string | undefined;
+            scope?: string | undefined;
+        } | {
+            type: "inherit";
+        } | undefined;
+        sortOrder?: number | undefined;
+        parentId?: string | null | undefined;
         mocks?: {
             name: string;
             status: number;
             id: string;
             enabled: boolean;
             method: string;
-            pathPattern: string;
             headers: {
                 value: string;
                 key: string;
             }[];
-            contentType: string;
             body: string;
+            pathPattern: string;
+            contentType: string;
             delayMs: number;
         }[] | undefined;
     }, {
         id: string;
         name?: string | undefined;
-        parentId?: string | null | undefined;
         description?: string | undefined;
-        sortOrder?: number | undefined;
         variables?: {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
+        headers?: {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
+        }[] | undefined;
+        auth?: {
+            type: "none";
+        } | {
+            type: "bearer";
+            token: string;
+        } | {
+            password: string;
+            type: "basic";
+            username: string;
+        } | {
+            value: string;
+            type: "apiKey";
+            key: string;
+            placement: "header" | "query";
+        } | {
+            type: "oauth2";
+            grant: "password" | "client_credentials" | "authorization_code";
+            password?: string | undefined;
+            username?: string | undefined;
+            tokenUrl?: string | undefined;
+            authUrl?: string | undefined;
+            redirectUri?: string | undefined;
+            clientId?: string | undefined;
+            clientSecret?: string | undefined;
+            scope?: string | undefined;
+            headerPrefix?: string | undefined;
+            tokenCacheKey?: string | undefined;
+        } | {
+            type: "inherit";
+        } | undefined;
+        sortOrder?: number | undefined;
+        parentId?: string | null | undefined;
         mocks?: {
             id: string;
             name?: string | undefined;
             status?: number | undefined;
             enabled?: boolean | undefined;
             method?: string | undefined;
-            pathPattern?: string | undefined;
             headers?: {
                 value: string;
                 key: string;
             }[] | undefined;
-            contentType?: string | undefined;
             body?: string | undefined;
+            pathPattern?: string | undefined;
+            contentType?: string | undefined;
             delayMs?: number | undefined;
         }[] | undefined;
     }>;
@@ -2607,14 +3368,14 @@ export declare const CollectionUpdateContract: {
         }, "strip", z.ZodTypeAny, {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }, {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }>, "many">>;
         mocks: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -2643,13 +3404,13 @@ export declare const CollectionUpdateContract: {
             id: string;
             enabled: boolean;
             method: string;
-            pathPattern: string;
             headers: {
                 value: string;
                 key: string;
             }[];
-            contentType: string;
             body: string;
+            pathPattern: string;
+            contentType: string;
             delayMs: number;
         }, {
             id: string;
@@ -2657,43 +3418,187 @@ export declare const CollectionUpdateContract: {
             status?: number | undefined;
             enabled?: boolean | undefined;
             method?: string | undefined;
-            pathPattern?: string | undefined;
             headers?: {
                 value: string;
                 key: string;
             }[] | undefined;
-            contentType?: string | undefined;
             body?: string | undefined;
+            pathPattern?: string | undefined;
+            contentType?: string | undefined;
             delayMs?: number | undefined;
+        }>, "many">>;
+        auth: z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+            type: z.ZodLiteral<"inherit">;
+        }, "strip", z.ZodTypeAny, {
+            type: "inherit";
+        }, {
+            type: "inherit";
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"none">;
+        }, "strip", z.ZodTypeAny, {
+            type: "none";
+        }, {
+            type: "none";
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"bearer">;
+            token: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            type: "bearer";
+            token: string;
+        }, {
+            type: "bearer";
+            token: string;
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"basic">;
+            username: z.ZodString;
+            password: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            password: string;
+            type: "basic";
+            username: string;
+        }, {
+            password: string;
+            type: "basic";
+            username: string;
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"apiKey">;
+            key: z.ZodString;
+            value: z.ZodString;
+            placement: z.ZodEnum<["header", "query"]>;
+        }, "strip", z.ZodTypeAny, {
+            value: string;
+            type: "apiKey";
+            key: string;
+            placement: "header" | "query";
+        }, {
+            value: string;
+            type: "apiKey";
+            key: string;
+            placement: "header" | "query";
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"oauth2">;
+            grant: z.ZodEnum<["client_credentials", "password", "authorization_code"]>;
+            tokenUrl: z.ZodDefault<z.ZodString>;
+            authUrl: z.ZodOptional<z.ZodString>;
+            redirectUri: z.ZodOptional<z.ZodString>;
+            clientId: z.ZodDefault<z.ZodString>;
+            clientSecret: z.ZodDefault<z.ZodString>;
+            scope: z.ZodOptional<z.ZodString>;
+            username: z.ZodOptional<z.ZodString>;
+            password: z.ZodOptional<z.ZodString>;
+            headerPrefix: z.ZodDefault<z.ZodString>;
+            tokenCacheKey: z.ZodDefault<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            type: "oauth2";
+            grant: "password" | "client_credentials" | "authorization_code";
+            tokenUrl: string;
+            clientId: string;
+            clientSecret: string;
+            headerPrefix: string;
+            tokenCacheKey: string;
+            password?: string | undefined;
+            username?: string | undefined;
+            authUrl?: string | undefined;
+            redirectUri?: string | undefined;
+            scope?: string | undefined;
+        }, {
+            type: "oauth2";
+            grant: "password" | "client_credentials" | "authorization_code";
+            password?: string | undefined;
+            username?: string | undefined;
+            tokenUrl?: string | undefined;
+            authUrl?: string | undefined;
+            redirectUri?: string | undefined;
+            clientId?: string | undefined;
+            clientSecret?: string | undefined;
+            scope?: string | undefined;
+            headerPrefix?: string | undefined;
+            tokenCacheKey?: string | undefined;
+        }>]>>;
+        headers: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            key: z.ZodString;
+            value: z.ZodString;
+            enabled: z.ZodDefault<z.ZodBoolean>;
+            description: z.ZodOptional<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }, {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
         }>, "many">>;
         revision: z.ZodOptional<z.ZodString>;
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
-        workspaceId: string;
-        parentId: string | null;
         description: string;
-        sortOrder: number;
         variables: {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
+        workspaceId: string;
+        headers: {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }[];
+        auth: {
+            type: "none";
+        } | {
+            type: "bearer";
+            token: string;
+        } | {
+            password: string;
+            type: "basic";
+            username: string;
+        } | {
+            value: string;
+            type: "apiKey";
+            key: string;
+            placement: "header" | "query";
+        } | {
+            type: "oauth2";
+            grant: "password" | "client_credentials" | "authorization_code";
+            tokenUrl: string;
+            clientId: string;
+            clientSecret: string;
+            headerPrefix: string;
+            tokenCacheKey: string;
+            password?: string | undefined;
+            username?: string | undefined;
+            authUrl?: string | undefined;
+            redirectUri?: string | undefined;
+            scope?: string | undefined;
+        } | {
+            type: "inherit";
+        };
+        sortOrder: number;
+        parentId: string | null;
         mocks: {
             name: string;
             status: number;
             id: string;
             enabled: boolean;
             method: string;
-            pathPattern: string;
             headers: {
                 value: string;
                 key: string;
             }[];
-            contentType: string;
             body: string;
+            pathPattern: string;
+            contentType: string;
             delayMs: number;
         }[];
         revision?: string | undefined;
@@ -2703,30 +3608,67 @@ export declare const CollectionUpdateContract: {
         workspaceId: string;
         parentId: string | null;
         description?: string | undefined;
-        sortOrder?: number | undefined;
         variables?: {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
+        headers?: {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
+        }[] | undefined;
+        auth?: {
+            type: "none";
+        } | {
+            type: "bearer";
+            token: string;
+        } | {
+            password: string;
+            type: "basic";
+            username: string;
+        } | {
+            value: string;
+            type: "apiKey";
+            key: string;
+            placement: "header" | "query";
+        } | {
+            type: "oauth2";
+            grant: "password" | "client_credentials" | "authorization_code";
+            password?: string | undefined;
+            username?: string | undefined;
+            tokenUrl?: string | undefined;
+            authUrl?: string | undefined;
+            redirectUri?: string | undefined;
+            clientId?: string | undefined;
+            clientSecret?: string | undefined;
+            scope?: string | undefined;
+            headerPrefix?: string | undefined;
+            tokenCacheKey?: string | undefined;
+        } | {
+            type: "inherit";
+        } | undefined;
+        sortOrder?: number | undefined;
+        revision?: string | undefined;
         mocks?: {
             id: string;
             name?: string | undefined;
             status?: number | undefined;
             enabled?: boolean | undefined;
             method?: string | undefined;
-            pathPattern?: string | undefined;
             headers?: {
                 value: string;
                 key: string;
             }[] | undefined;
-            contentType?: string | undefined;
             body?: string | undefined;
+            pathPattern?: string | undefined;
+            contentType?: string | undefined;
             delayMs?: number | undefined;
         }[] | undefined;
-        revision?: string | undefined;
     }>;
 };
 export declare const CollectionDeleteContract: {
@@ -2770,14 +3712,14 @@ export declare const CollectionDuplicateContract: {
         }, "strip", z.ZodTypeAny, {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }, {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }>, "many">>;
         mocks: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -2806,13 +3748,13 @@ export declare const CollectionDuplicateContract: {
             id: string;
             enabled: boolean;
             method: string;
-            pathPattern: string;
             headers: {
                 value: string;
                 key: string;
             }[];
-            contentType: string;
             body: string;
+            pathPattern: string;
+            contentType: string;
             delayMs: number;
         }, {
             id: string;
@@ -2820,43 +3762,187 @@ export declare const CollectionDuplicateContract: {
             status?: number | undefined;
             enabled?: boolean | undefined;
             method?: string | undefined;
-            pathPattern?: string | undefined;
             headers?: {
                 value: string;
                 key: string;
             }[] | undefined;
-            contentType?: string | undefined;
             body?: string | undefined;
+            pathPattern?: string | undefined;
+            contentType?: string | undefined;
             delayMs?: number | undefined;
+        }>, "many">>;
+        auth: z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+            type: z.ZodLiteral<"inherit">;
+        }, "strip", z.ZodTypeAny, {
+            type: "inherit";
+        }, {
+            type: "inherit";
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"none">;
+        }, "strip", z.ZodTypeAny, {
+            type: "none";
+        }, {
+            type: "none";
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"bearer">;
+            token: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            type: "bearer";
+            token: string;
+        }, {
+            type: "bearer";
+            token: string;
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"basic">;
+            username: z.ZodString;
+            password: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            password: string;
+            type: "basic";
+            username: string;
+        }, {
+            password: string;
+            type: "basic";
+            username: string;
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"apiKey">;
+            key: z.ZodString;
+            value: z.ZodString;
+            placement: z.ZodEnum<["header", "query"]>;
+        }, "strip", z.ZodTypeAny, {
+            value: string;
+            type: "apiKey";
+            key: string;
+            placement: "header" | "query";
+        }, {
+            value: string;
+            type: "apiKey";
+            key: string;
+            placement: "header" | "query";
+        }>, z.ZodObject<{
+            type: z.ZodLiteral<"oauth2">;
+            grant: z.ZodEnum<["client_credentials", "password", "authorization_code"]>;
+            tokenUrl: z.ZodDefault<z.ZodString>;
+            authUrl: z.ZodOptional<z.ZodString>;
+            redirectUri: z.ZodOptional<z.ZodString>;
+            clientId: z.ZodDefault<z.ZodString>;
+            clientSecret: z.ZodDefault<z.ZodString>;
+            scope: z.ZodOptional<z.ZodString>;
+            username: z.ZodOptional<z.ZodString>;
+            password: z.ZodOptional<z.ZodString>;
+            headerPrefix: z.ZodDefault<z.ZodString>;
+            tokenCacheKey: z.ZodDefault<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            type: "oauth2";
+            grant: "password" | "client_credentials" | "authorization_code";
+            tokenUrl: string;
+            clientId: string;
+            clientSecret: string;
+            headerPrefix: string;
+            tokenCacheKey: string;
+            password?: string | undefined;
+            username?: string | undefined;
+            authUrl?: string | undefined;
+            redirectUri?: string | undefined;
+            scope?: string | undefined;
+        }, {
+            type: "oauth2";
+            grant: "password" | "client_credentials" | "authorization_code";
+            password?: string | undefined;
+            username?: string | undefined;
+            tokenUrl?: string | undefined;
+            authUrl?: string | undefined;
+            redirectUri?: string | undefined;
+            clientId?: string | undefined;
+            clientSecret?: string | undefined;
+            scope?: string | undefined;
+            headerPrefix?: string | undefined;
+            tokenCacheKey?: string | undefined;
+        }>]>>;
+        headers: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            key: z.ZodString;
+            value: z.ZodString;
+            enabled: z.ZodDefault<z.ZodBoolean>;
+            description: z.ZodOptional<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }, {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
         }>, "many">>;
         revision: z.ZodOptional<z.ZodString>;
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
-        workspaceId: string;
-        parentId: string | null;
         description: string;
-        sortOrder: number;
         variables: {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
+        workspaceId: string;
+        headers: {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }[];
+        auth: {
+            type: "none";
+        } | {
+            type: "bearer";
+            token: string;
+        } | {
+            password: string;
+            type: "basic";
+            username: string;
+        } | {
+            value: string;
+            type: "apiKey";
+            key: string;
+            placement: "header" | "query";
+        } | {
+            type: "oauth2";
+            grant: "password" | "client_credentials" | "authorization_code";
+            tokenUrl: string;
+            clientId: string;
+            clientSecret: string;
+            headerPrefix: string;
+            tokenCacheKey: string;
+            password?: string | undefined;
+            username?: string | undefined;
+            authUrl?: string | undefined;
+            redirectUri?: string | undefined;
+            scope?: string | undefined;
+        } | {
+            type: "inherit";
+        };
+        sortOrder: number;
+        parentId: string | null;
         mocks: {
             name: string;
             status: number;
             id: string;
             enabled: boolean;
             method: string;
-            pathPattern: string;
             headers: {
                 value: string;
                 key: string;
             }[];
-            contentType: string;
             body: string;
+            pathPattern: string;
+            contentType: string;
             delayMs: number;
         }[];
         revision?: string | undefined;
@@ -2866,30 +3952,67 @@ export declare const CollectionDuplicateContract: {
         workspaceId: string;
         parentId: string | null;
         description?: string | undefined;
-        sortOrder?: number | undefined;
         variables?: {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
+        headers?: {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
+        }[] | undefined;
+        auth?: {
+            type: "none";
+        } | {
+            type: "bearer";
+            token: string;
+        } | {
+            password: string;
+            type: "basic";
+            username: string;
+        } | {
+            value: string;
+            type: "apiKey";
+            key: string;
+            placement: "header" | "query";
+        } | {
+            type: "oauth2";
+            grant: "password" | "client_credentials" | "authorization_code";
+            password?: string | undefined;
+            username?: string | undefined;
+            tokenUrl?: string | undefined;
+            authUrl?: string | undefined;
+            redirectUri?: string | undefined;
+            clientId?: string | undefined;
+            clientSecret?: string | undefined;
+            scope?: string | undefined;
+            headerPrefix?: string | undefined;
+            tokenCacheKey?: string | undefined;
+        } | {
+            type: "inherit";
+        } | undefined;
+        sortOrder?: number | undefined;
+        revision?: string | undefined;
         mocks?: {
             id: string;
             name?: string | undefined;
             status?: number | undefined;
             enabled?: boolean | undefined;
             method?: string | undefined;
-            pathPattern?: string | undefined;
             headers?: {
                 value: string;
                 key: string;
             }[] | undefined;
-            contentType?: string | undefined;
             body?: string | undefined;
+            pathPattern?: string | undefined;
+            contentType?: string | undefined;
             delayMs?: number | undefined;
         }[] | undefined;
-        revision?: string | undefined;
     }>>;
 };
 export declare const CollectionExportContract: {
@@ -3141,10 +4264,10 @@ export declare const RequestListContract: {
         }, "strip", z.ZodTypeAny, {
             message: string;
             type: "grpc";
-            method: string;
             address: string;
             protoPath: string;
             service: string;
+            method: string;
             metadata: {
                 value: string;
                 id: string;
@@ -3154,10 +4277,10 @@ export declare const RequestListContract: {
         }, {
             type: "grpc";
             message?: string | undefined;
-            method?: string | undefined;
             address?: string | undefined;
             protoPath?: string | undefined;
             service?: string | undefined;
+            method?: string | undefined;
             metadata?: {
                 value: string;
                 id: string;
@@ -3166,6 +4289,12 @@ export declare const RequestListContract: {
             }[] | undefined;
         }>]>>;
         auth: z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+            type: z.ZodLiteral<"inherit">;
+        }, "strip", z.ZodTypeAny, {
+            type: "inherit";
+        }, {
+            type: "inherit";
+        }>, z.ZodObject<{
             type: z.ZodLiteral<"none">;
         }, "strip", z.ZodTypeAny, {
             type: "none";
@@ -3274,8 +4403,26 @@ export declare const RequestListContract: {
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
+        description: string;
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        workspaceId: string;
+        collectionId: string | null;
+        url: string;
         headers: {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }[];
+        queryParams: {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }[];
+        pathVariables: {
             value: string;
             id: string;
             key: string;
@@ -3314,10 +4461,10 @@ export declare const RequestListContract: {
         } | {
             message: string;
             type: "grpc";
-            method: string;
             address: string;
             protoPath: string;
             service: string;
+            method: string;
             metadata: {
                 value: string;
                 id: string;
@@ -3327,25 +4474,6 @@ export declare const RequestListContract: {
         } | {
             type: "none";
         };
-        workspaceId: string;
-        description: string;
-        sortOrder: number;
-        collectionId: string | null;
-        url: string;
-        queryParams: {
-            value: string;
-            id: string;
-            key: string;
-            enabled: boolean;
-            description?: string | undefined;
-        }[];
-        pathVariables: {
-            value: string;
-            id: string;
-            key: string;
-            enabled: boolean;
-            description?: string | undefined;
-        }[];
         auth: {
             type: "none";
         } | {
@@ -3373,6 +4501,8 @@ export declare const RequestListContract: {
             authUrl?: string | undefined;
             redirectUri?: string | undefined;
             scope?: string | undefined;
+        } | {
+            type: "inherit";
         };
         preRequestScript: string;
         postResponseScript: string;
@@ -3383,6 +4513,7 @@ export declare const RequestListContract: {
             request: z.ZodOptional<z.ZodUnknown>;
             response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
         }, z.ZodTypeAny, "passthrough">[];
+        sortOrder: number;
         revision?: string | undefined;
     }, {
         name: string;
@@ -3391,7 +4522,22 @@ export declare const RequestListContract: {
         workspaceId: string;
         collectionId: string | null;
         url: string;
+        description?: string | undefined;
         headers?: {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
+        }[] | undefined;
+        queryParams?: {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
+        }[] | undefined;
+        pathVariables?: {
             value: string;
             id: string;
             key: string;
@@ -3430,10 +4576,10 @@ export declare const RequestListContract: {
         } | {
             type: "grpc";
             message?: string | undefined;
-            method?: string | undefined;
             address?: string | undefined;
             protoPath?: string | undefined;
             service?: string | undefined;
+            method?: string | undefined;
             metadata?: {
                 value: string;
                 id: string;
@@ -3443,23 +4589,6 @@ export declare const RequestListContract: {
         } | {
             type: "none";
         } | undefined;
-        description?: string | undefined;
-        sortOrder?: number | undefined;
-        revision?: string | undefined;
-        queryParams?: {
-            value: string;
-            id: string;
-            key: string;
-            enabled?: boolean | undefined;
-            description?: string | undefined;
-        }[] | undefined;
-        pathVariables?: {
-            value: string;
-            id: string;
-            key: string;
-            enabled?: boolean | undefined;
-            description?: string | undefined;
-        }[] | undefined;
         auth?: {
             type: "none";
         } | {
@@ -3487,6 +4616,8 @@ export declare const RequestListContract: {
             scope?: string | undefined;
             headerPrefix?: string | undefined;
             tokenCacheKey?: string | undefined;
+        } | {
+            type: "inherit";
         } | undefined;
         preRequestScript?: string | undefined;
         postResponseScript?: string | undefined;
@@ -3497,6 +4628,8 @@ export declare const RequestListContract: {
             request: z.ZodOptional<z.ZodUnknown>;
             response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
         }, z.ZodTypeAny, "passthrough">[] | undefined;
+        sortOrder?: number | undefined;
+        revision?: string | undefined;
     }>, "many">;
 };
 export declare const RequestGetContract: {
@@ -3712,10 +4845,10 @@ export declare const RequestGetContract: {
         }, "strip", z.ZodTypeAny, {
             message: string;
             type: "grpc";
-            method: string;
             address: string;
             protoPath: string;
             service: string;
+            method: string;
             metadata: {
                 value: string;
                 id: string;
@@ -3725,10 +4858,10 @@ export declare const RequestGetContract: {
         }, {
             type: "grpc";
             message?: string | undefined;
-            method?: string | undefined;
             address?: string | undefined;
             protoPath?: string | undefined;
             service?: string | undefined;
+            method?: string | undefined;
             metadata?: {
                 value: string;
                 id: string;
@@ -3737,6 +4870,12 @@ export declare const RequestGetContract: {
             }[] | undefined;
         }>]>>;
         auth: z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+            type: z.ZodLiteral<"inherit">;
+        }, "strip", z.ZodTypeAny, {
+            type: "inherit";
+        }, {
+            type: "inherit";
+        }>, z.ZodObject<{
             type: z.ZodLiteral<"none">;
         }, "strip", z.ZodTypeAny, {
             type: "none";
@@ -3845,8 +4984,26 @@ export declare const RequestGetContract: {
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
+        description: string;
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        workspaceId: string;
+        collectionId: string | null;
+        url: string;
         headers: {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }[];
+        queryParams: {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }[];
+        pathVariables: {
             value: string;
             id: string;
             key: string;
@@ -3885,10 +5042,10 @@ export declare const RequestGetContract: {
         } | {
             message: string;
             type: "grpc";
-            method: string;
             address: string;
             protoPath: string;
             service: string;
+            method: string;
             metadata: {
                 value: string;
                 id: string;
@@ -3898,25 +5055,6 @@ export declare const RequestGetContract: {
         } | {
             type: "none";
         };
-        workspaceId: string;
-        description: string;
-        sortOrder: number;
-        collectionId: string | null;
-        url: string;
-        queryParams: {
-            value: string;
-            id: string;
-            key: string;
-            enabled: boolean;
-            description?: string | undefined;
-        }[];
-        pathVariables: {
-            value: string;
-            id: string;
-            key: string;
-            enabled: boolean;
-            description?: string | undefined;
-        }[];
         auth: {
             type: "none";
         } | {
@@ -3944,6 +5082,8 @@ export declare const RequestGetContract: {
             authUrl?: string | undefined;
             redirectUri?: string | undefined;
             scope?: string | undefined;
+        } | {
+            type: "inherit";
         };
         preRequestScript: string;
         postResponseScript: string;
@@ -3954,6 +5094,7 @@ export declare const RequestGetContract: {
             request: z.ZodOptional<z.ZodUnknown>;
             response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
         }, z.ZodTypeAny, "passthrough">[];
+        sortOrder: number;
         revision?: string | undefined;
     }, {
         name: string;
@@ -3962,7 +5103,22 @@ export declare const RequestGetContract: {
         workspaceId: string;
         collectionId: string | null;
         url: string;
+        description?: string | undefined;
         headers?: {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
+        }[] | undefined;
+        queryParams?: {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
+        }[] | undefined;
+        pathVariables?: {
             value: string;
             id: string;
             key: string;
@@ -4001,10 +5157,10 @@ export declare const RequestGetContract: {
         } | {
             type: "grpc";
             message?: string | undefined;
-            method?: string | undefined;
             address?: string | undefined;
             protoPath?: string | undefined;
             service?: string | undefined;
+            method?: string | undefined;
             metadata?: {
                 value: string;
                 id: string;
@@ -4014,23 +5170,6 @@ export declare const RequestGetContract: {
         } | {
             type: "none";
         } | undefined;
-        description?: string | undefined;
-        sortOrder?: number | undefined;
-        revision?: string | undefined;
-        queryParams?: {
-            value: string;
-            id: string;
-            key: string;
-            enabled?: boolean | undefined;
-            description?: string | undefined;
-        }[] | undefined;
-        pathVariables?: {
-            value: string;
-            id: string;
-            key: string;
-            enabled?: boolean | undefined;
-            description?: string | undefined;
-        }[] | undefined;
         auth?: {
             type: "none";
         } | {
@@ -4058,6 +5197,8 @@ export declare const RequestGetContract: {
             scope?: string | undefined;
             headerPrefix?: string | undefined;
             tokenCacheKey?: string | undefined;
+        } | {
+            type: "inherit";
         } | undefined;
         preRequestScript?: string | undefined;
         postResponseScript?: string | undefined;
@@ -4068,12 +5209,18 @@ export declare const RequestGetContract: {
             request: z.ZodOptional<z.ZodUnknown>;
             response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
         }, z.ZodTypeAny, "passthrough">[] | undefined;
+        sortOrder?: number | undefined;
+        revision?: string | undefined;
     }>;
 };
 export declare const RequestCreateContract: {
     readonly input: z.ZodObject<{
         name: z.ZodString;
+        description: z.ZodDefault<z.ZodString>;
         method: z.ZodEnum<["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]>;
+        workspaceId: z.ZodString;
+        collectionId: z.ZodNullable<z.ZodString>;
+        url: z.ZodString;
         headers: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
             id: z.ZodString;
             key: z.ZodString;
@@ -4093,6 +5240,44 @@ export declare const RequestCreateContract: {
             enabled?: boolean | undefined;
             description?: string | undefined;
         }>, "many">>>;
+        queryParams: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            key: z.ZodString;
+            value: z.ZodString;
+            enabled: z.ZodDefault<z.ZodBoolean>;
+            description: z.ZodOptional<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }, {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
+        }>, "many">>>;
+        pathVariables: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            key: z.ZodString;
+            value: z.ZodString;
+            enabled: z.ZodDefault<z.ZodBoolean>;
+            description: z.ZodOptional<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }, {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
+        }>, "many">>;
         body: z.ZodOptional<z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
             type: z.ZodLiteral<"none">;
         }, "strip", z.ZodTypeAny, {
@@ -4234,10 +5419,10 @@ export declare const RequestCreateContract: {
         }, "strip", z.ZodTypeAny, {
             message: string;
             type: "grpc";
-            method: string;
             address: string;
             protoPath: string;
             service: string;
+            method: string;
             metadata: {
                 value: string;
                 id: string;
@@ -4247,10 +5432,10 @@ export declare const RequestCreateContract: {
         }, {
             type: "grpc";
             message?: string | undefined;
-            method?: string | undefined;
             address?: string | undefined;
             protoPath?: string | undefined;
             service?: string | undefined;
+            method?: string | undefined;
             metadata?: {
                 value: string;
                 id: string;
@@ -4258,50 +5443,13 @@ export declare const RequestCreateContract: {
                 enabled?: boolean | undefined;
             }[] | undefined;
         }>]>>>;
-        workspaceId: z.ZodString;
-        description: z.ZodDefault<z.ZodString>;
-        sortOrder: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
-        collectionId: z.ZodNullable<z.ZodString>;
-        url: z.ZodString;
-        queryParams: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
-            id: z.ZodString;
-            key: z.ZodString;
-            value: z.ZodString;
-            enabled: z.ZodDefault<z.ZodBoolean>;
-            description: z.ZodOptional<z.ZodString>;
-        }, "strip", z.ZodTypeAny, {
-            value: string;
-            id: string;
-            key: string;
-            enabled: boolean;
-            description?: string | undefined;
-        }, {
-            value: string;
-            id: string;
-            key: string;
-            enabled?: boolean | undefined;
-            description?: string | undefined;
-        }>, "many">>>;
-        pathVariables: z.ZodDefault<z.ZodArray<z.ZodObject<{
-            id: z.ZodString;
-            key: z.ZodString;
-            value: z.ZodString;
-            enabled: z.ZodDefault<z.ZodBoolean>;
-            description: z.ZodOptional<z.ZodString>;
-        }, "strip", z.ZodTypeAny, {
-            value: string;
-            id: string;
-            key: string;
-            enabled: boolean;
-            description?: string | undefined;
-        }, {
-            value: string;
-            id: string;
-            key: string;
-            enabled?: boolean | undefined;
-            description?: string | undefined;
-        }>, "many">>;
         auth: z.ZodOptional<z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+            type: z.ZodLiteral<"inherit">;
+        }, "strip", z.ZodTypeAny, {
+            type: "inherit";
+        }, {
+            type: "inherit";
+        }>, z.ZodObject<{
             type: z.ZodLiteral<"none">;
         }, "strip", z.ZodTypeAny, {
             type: "none";
@@ -4404,11 +5552,12 @@ export declare const RequestCreateContract: {
             request: z.ZodOptional<z.ZodUnknown>;
             response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
         }, z.ZodTypeAny, "passthrough">>, "many">>;
+        sortOrder: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
     }, "strip", z.ZodTypeAny, {
         name: string;
+        description: string;
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         workspaceId: string;
-        description: string;
         collectionId: string | null;
         url: string;
         pathVariables: {
@@ -4428,6 +5577,13 @@ export declare const RequestCreateContract: {
             response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
         }, z.ZodTypeAny, "passthrough">[];
         headers?: {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }[] | undefined;
+        queryParams?: {
             value: string;
             id: string;
             key: string;
@@ -4466,10 +5622,10 @@ export declare const RequestCreateContract: {
         } | {
             message: string;
             type: "grpc";
-            method: string;
             address: string;
             protoPath: string;
             service: string;
+            method: string;
             metadata: {
                 value: string;
                 id: string;
@@ -4479,14 +5635,6 @@ export declare const RequestCreateContract: {
         } | {
             type: "none";
         } | undefined;
-        sortOrder?: number | undefined;
-        queryParams?: {
-            value: string;
-            id: string;
-            key: string;
-            enabled: boolean;
-            description?: string | undefined;
-        }[] | undefined;
         auth?: {
             type: "none";
         } | {
@@ -4514,14 +5662,32 @@ export declare const RequestCreateContract: {
             authUrl?: string | undefined;
             redirectUri?: string | undefined;
             scope?: string | undefined;
+        } | {
+            type: "inherit";
         } | undefined;
+        sortOrder?: number | undefined;
     }, {
         name: string;
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         workspaceId: string;
         collectionId: string | null;
         url: string;
+        description?: string | undefined;
         headers?: {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
+        }[] | undefined;
+        queryParams?: {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
+        }[] | undefined;
+        pathVariables?: {
             value: string;
             id: string;
             key: string;
@@ -4560,10 +5726,10 @@ export declare const RequestCreateContract: {
         } | {
             type: "grpc";
             message?: string | undefined;
-            method?: string | undefined;
             address?: string | undefined;
             protoPath?: string | undefined;
             service?: string | undefined;
+            method?: string | undefined;
             metadata?: {
                 value: string;
                 id: string;
@@ -4573,22 +5739,6 @@ export declare const RequestCreateContract: {
         } | {
             type: "none";
         } | undefined;
-        description?: string | undefined;
-        sortOrder?: number | undefined;
-        queryParams?: {
-            value: string;
-            id: string;
-            key: string;
-            enabled?: boolean | undefined;
-            description?: string | undefined;
-        }[] | undefined;
-        pathVariables?: {
-            value: string;
-            id: string;
-            key: string;
-            enabled?: boolean | undefined;
-            description?: string | undefined;
-        }[] | undefined;
         auth?: {
             type: "none";
         } | {
@@ -4616,6 +5766,8 @@ export declare const RequestCreateContract: {
             scope?: string | undefined;
             headerPrefix?: string | undefined;
             tokenCacheKey?: string | undefined;
+        } | {
+            type: "inherit";
         } | undefined;
         preRequestScript?: string | undefined;
         postResponseScript?: string | undefined;
@@ -4626,6 +5778,7 @@ export declare const RequestCreateContract: {
             request: z.ZodOptional<z.ZodUnknown>;
             response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
         }, z.ZodTypeAny, "passthrough">[] | undefined;
+        sortOrder?: number | undefined;
     }>;
     readonly output: z.ZodObject<{
         id: z.ZodString;
@@ -4832,10 +5985,10 @@ export declare const RequestCreateContract: {
         }, "strip", z.ZodTypeAny, {
             message: string;
             type: "grpc";
-            method: string;
             address: string;
             protoPath: string;
             service: string;
+            method: string;
             metadata: {
                 value: string;
                 id: string;
@@ -4845,10 +5998,10 @@ export declare const RequestCreateContract: {
         }, {
             type: "grpc";
             message?: string | undefined;
-            method?: string | undefined;
             address?: string | undefined;
             protoPath?: string | undefined;
             service?: string | undefined;
+            method?: string | undefined;
             metadata?: {
                 value: string;
                 id: string;
@@ -4857,6 +6010,12 @@ export declare const RequestCreateContract: {
             }[] | undefined;
         }>]>>;
         auth: z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+            type: z.ZodLiteral<"inherit">;
+        }, "strip", z.ZodTypeAny, {
+            type: "inherit";
+        }, {
+            type: "inherit";
+        }>, z.ZodObject<{
             type: z.ZodLiteral<"none">;
         }, "strip", z.ZodTypeAny, {
             type: "none";
@@ -4965,8 +6124,26 @@ export declare const RequestCreateContract: {
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
+        description: string;
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        workspaceId: string;
+        collectionId: string | null;
+        url: string;
         headers: {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }[];
+        queryParams: {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }[];
+        pathVariables: {
             value: string;
             id: string;
             key: string;
@@ -5005,10 +6182,10 @@ export declare const RequestCreateContract: {
         } | {
             message: string;
             type: "grpc";
-            method: string;
             address: string;
             protoPath: string;
             service: string;
+            method: string;
             metadata: {
                 value: string;
                 id: string;
@@ -5018,25 +6195,6 @@ export declare const RequestCreateContract: {
         } | {
             type: "none";
         };
-        workspaceId: string;
-        description: string;
-        sortOrder: number;
-        collectionId: string | null;
-        url: string;
-        queryParams: {
-            value: string;
-            id: string;
-            key: string;
-            enabled: boolean;
-            description?: string | undefined;
-        }[];
-        pathVariables: {
-            value: string;
-            id: string;
-            key: string;
-            enabled: boolean;
-            description?: string | undefined;
-        }[];
         auth: {
             type: "none";
         } | {
@@ -5064,6 +6222,8 @@ export declare const RequestCreateContract: {
             authUrl?: string | undefined;
             redirectUri?: string | undefined;
             scope?: string | undefined;
+        } | {
+            type: "inherit";
         };
         preRequestScript: string;
         postResponseScript: string;
@@ -5074,6 +6234,7 @@ export declare const RequestCreateContract: {
             request: z.ZodOptional<z.ZodUnknown>;
             response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
         }, z.ZodTypeAny, "passthrough">[];
+        sortOrder: number;
         revision?: string | undefined;
     }, {
         name: string;
@@ -5082,7 +6243,22 @@ export declare const RequestCreateContract: {
         workspaceId: string;
         collectionId: string | null;
         url: string;
+        description?: string | undefined;
         headers?: {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
+        }[] | undefined;
+        queryParams?: {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
+        }[] | undefined;
+        pathVariables?: {
             value: string;
             id: string;
             key: string;
@@ -5121,10 +6297,10 @@ export declare const RequestCreateContract: {
         } | {
             type: "grpc";
             message?: string | undefined;
-            method?: string | undefined;
             address?: string | undefined;
             protoPath?: string | undefined;
             service?: string | undefined;
+            method?: string | undefined;
             metadata?: {
                 value: string;
                 id: string;
@@ -5134,23 +6310,6 @@ export declare const RequestCreateContract: {
         } | {
             type: "none";
         } | undefined;
-        description?: string | undefined;
-        sortOrder?: number | undefined;
-        revision?: string | undefined;
-        queryParams?: {
-            value: string;
-            id: string;
-            key: string;
-            enabled?: boolean | undefined;
-            description?: string | undefined;
-        }[] | undefined;
-        pathVariables?: {
-            value: string;
-            id: string;
-            key: string;
-            enabled?: boolean | undefined;
-            description?: string | undefined;
-        }[] | undefined;
         auth?: {
             type: "none";
         } | {
@@ -5178,6 +6337,8 @@ export declare const RequestCreateContract: {
             scope?: string | undefined;
             headerPrefix?: string | undefined;
             tokenCacheKey?: string | undefined;
+        } | {
+            type: "inherit";
         } | undefined;
         preRequestScript?: string | undefined;
         postResponseScript?: string | undefined;
@@ -5188,14 +6349,58 @@ export declare const RequestCreateContract: {
             request: z.ZodOptional<z.ZodUnknown>;
             response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
         }, z.ZodTypeAny, "passthrough">[] | undefined;
+        sortOrder?: number | undefined;
+        revision?: string | undefined;
     }>;
 };
 export declare const RequestUpdateContract: {
     readonly input: z.ZodObject<{
         name: z.ZodOptional<z.ZodString>;
         id: z.ZodString;
+        description: z.ZodOptional<z.ZodDefault<z.ZodString>>;
         method: z.ZodOptional<z.ZodEnum<["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]>>;
+        workspaceId: z.ZodOptional<z.ZodString>;
+        collectionId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        url: z.ZodOptional<z.ZodString>;
         headers: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            key: z.ZodString;
+            value: z.ZodString;
+            enabled: z.ZodDefault<z.ZodBoolean>;
+            description: z.ZodOptional<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }, {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
+        }>, "many">>>;
+        queryParams: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            key: z.ZodString;
+            value: z.ZodString;
+            enabled: z.ZodDefault<z.ZodBoolean>;
+            description: z.ZodOptional<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }, {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
+        }>, "many">>>;
+        pathVariables: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
             id: z.ZodString;
             key: z.ZodString;
             value: z.ZodString;
@@ -5355,10 +6560,10 @@ export declare const RequestUpdateContract: {
         }, "strip", z.ZodTypeAny, {
             message: string;
             type: "grpc";
-            method: string;
             address: string;
             protoPath: string;
             service: string;
+            method: string;
             metadata: {
                 value: string;
                 id: string;
@@ -5368,10 +6573,10 @@ export declare const RequestUpdateContract: {
         }, {
             type: "grpc";
             message?: string | undefined;
-            method?: string | undefined;
             address?: string | undefined;
             protoPath?: string | undefined;
             service?: string | undefined;
+            method?: string | undefined;
             metadata?: {
                 value: string;
                 id: string;
@@ -5379,51 +6584,13 @@ export declare const RequestUpdateContract: {
                 enabled?: boolean | undefined;
             }[] | undefined;
         }>]>>>;
-        workspaceId: z.ZodOptional<z.ZodString>;
-        description: z.ZodOptional<z.ZodDefault<z.ZodString>>;
-        sortOrder: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
-        revision: z.ZodOptional<z.ZodOptional<z.ZodString>>;
-        collectionId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        url: z.ZodOptional<z.ZodString>;
-        queryParams: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
-            id: z.ZodString;
-            key: z.ZodString;
-            value: z.ZodString;
-            enabled: z.ZodDefault<z.ZodBoolean>;
-            description: z.ZodOptional<z.ZodString>;
-        }, "strip", z.ZodTypeAny, {
-            value: string;
-            id: string;
-            key: string;
-            enabled: boolean;
-            description?: string | undefined;
-        }, {
-            value: string;
-            id: string;
-            key: string;
-            enabled?: boolean | undefined;
-            description?: string | undefined;
-        }>, "many">>>;
-        pathVariables: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
-            id: z.ZodString;
-            key: z.ZodString;
-            value: z.ZodString;
-            enabled: z.ZodDefault<z.ZodBoolean>;
-            description: z.ZodOptional<z.ZodString>;
-        }, "strip", z.ZodTypeAny, {
-            value: string;
-            id: string;
-            key: string;
-            enabled: boolean;
-            description?: string | undefined;
-        }, {
-            value: string;
-            id: string;
-            key: string;
-            enabled?: boolean | undefined;
-            description?: string | undefined;
-        }>, "many">>>;
         auth: z.ZodOptional<z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+            type: z.ZodLiteral<"inherit">;
+        }, "strip", z.ZodTypeAny, {
+            type: "inherit";
+        }, {
+            type: "inherit";
+        }>, z.ZodObject<{
             type: z.ZodLiteral<"none">;
         }, "strip", z.ZodTypeAny, {
             type: "none";
@@ -5526,11 +6693,31 @@ export declare const RequestUpdateContract: {
             request: z.ZodOptional<z.ZodUnknown>;
             response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
         }, z.ZodTypeAny, "passthrough">>, "many">>>;
+        sortOrder: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
+        revision: z.ZodOptional<z.ZodOptional<z.ZodString>>;
     }, "strip", z.ZodTypeAny, {
         id: string;
         name?: string | undefined;
+        description?: string | undefined;
         method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | undefined;
+        workspaceId?: string | undefined;
+        collectionId?: string | null | undefined;
+        url?: string | undefined;
         headers?: {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }[] | undefined;
+        queryParams?: {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }[] | undefined;
+        pathVariables?: {
             value: string;
             id: string;
             key: string;
@@ -5569,10 +6756,10 @@ export declare const RequestUpdateContract: {
         } | {
             message: string;
             type: "grpc";
-            method: string;
             address: string;
             protoPath: string;
             service: string;
+            method: string;
             metadata: {
                 value: string;
                 id: string;
@@ -5582,26 +6769,6 @@ export declare const RequestUpdateContract: {
         } | {
             type: "none";
         } | undefined;
-        workspaceId?: string | undefined;
-        description?: string | undefined;
-        sortOrder?: number | undefined;
-        revision?: string | undefined;
-        collectionId?: string | null | undefined;
-        url?: string | undefined;
-        queryParams?: {
-            value: string;
-            id: string;
-            key: string;
-            enabled: boolean;
-            description?: string | undefined;
-        }[] | undefined;
-        pathVariables?: {
-            value: string;
-            id: string;
-            key: string;
-            enabled: boolean;
-            description?: string | undefined;
-        }[] | undefined;
         auth?: {
             type: "none";
         } | {
@@ -5629,6 +6796,8 @@ export declare const RequestUpdateContract: {
             authUrl?: string | undefined;
             redirectUri?: string | undefined;
             scope?: string | undefined;
+        } | {
+            type: "inherit";
         } | undefined;
         preRequestScript?: string | undefined;
         postResponseScript?: string | undefined;
@@ -5639,11 +6808,31 @@ export declare const RequestUpdateContract: {
             request: z.ZodOptional<z.ZodUnknown>;
             response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
         }, z.ZodTypeAny, "passthrough">[] | undefined;
+        sortOrder?: number | undefined;
+        revision?: string | undefined;
     }, {
         id: string;
         name?: string | undefined;
+        description?: string | undefined;
         method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | undefined;
+        workspaceId?: string | undefined;
+        collectionId?: string | null | undefined;
+        url?: string | undefined;
         headers?: {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
+        }[] | undefined;
+        queryParams?: {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
+        }[] | undefined;
+        pathVariables?: {
             value: string;
             id: string;
             key: string;
@@ -5682,10 +6871,10 @@ export declare const RequestUpdateContract: {
         } | {
             type: "grpc";
             message?: string | undefined;
-            method?: string | undefined;
             address?: string | undefined;
             protoPath?: string | undefined;
             service?: string | undefined;
+            method?: string | undefined;
             metadata?: {
                 value: string;
                 id: string;
@@ -5695,26 +6884,6 @@ export declare const RequestUpdateContract: {
         } | {
             type: "none";
         } | undefined;
-        workspaceId?: string | undefined;
-        description?: string | undefined;
-        sortOrder?: number | undefined;
-        revision?: string | undefined;
-        collectionId?: string | null | undefined;
-        url?: string | undefined;
-        queryParams?: {
-            value: string;
-            id: string;
-            key: string;
-            enabled?: boolean | undefined;
-            description?: string | undefined;
-        }[] | undefined;
-        pathVariables?: {
-            value: string;
-            id: string;
-            key: string;
-            enabled?: boolean | undefined;
-            description?: string | undefined;
-        }[] | undefined;
         auth?: {
             type: "none";
         } | {
@@ -5742,6 +6911,8 @@ export declare const RequestUpdateContract: {
             scope?: string | undefined;
             headerPrefix?: string | undefined;
             tokenCacheKey?: string | undefined;
+        } | {
+            type: "inherit";
         } | undefined;
         preRequestScript?: string | undefined;
         postResponseScript?: string | undefined;
@@ -5752,6 +6923,8 @@ export declare const RequestUpdateContract: {
             request: z.ZodOptional<z.ZodUnknown>;
             response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
         }, z.ZodTypeAny, "passthrough">[] | undefined;
+        sortOrder?: number | undefined;
+        revision?: string | undefined;
     }>;
     readonly output: z.ZodObject<{
         id: z.ZodString;
@@ -5958,10 +7131,10 @@ export declare const RequestUpdateContract: {
         }, "strip", z.ZodTypeAny, {
             message: string;
             type: "grpc";
-            method: string;
             address: string;
             protoPath: string;
             service: string;
+            method: string;
             metadata: {
                 value: string;
                 id: string;
@@ -5971,10 +7144,10 @@ export declare const RequestUpdateContract: {
         }, {
             type: "grpc";
             message?: string | undefined;
-            method?: string | undefined;
             address?: string | undefined;
             protoPath?: string | undefined;
             service?: string | undefined;
+            method?: string | undefined;
             metadata?: {
                 value: string;
                 id: string;
@@ -5983,6 +7156,12 @@ export declare const RequestUpdateContract: {
             }[] | undefined;
         }>]>>;
         auth: z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+            type: z.ZodLiteral<"inherit">;
+        }, "strip", z.ZodTypeAny, {
+            type: "inherit";
+        }, {
+            type: "inherit";
+        }>, z.ZodObject<{
             type: z.ZodLiteral<"none">;
         }, "strip", z.ZodTypeAny, {
             type: "none";
@@ -6091,8 +7270,26 @@ export declare const RequestUpdateContract: {
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
+        description: string;
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+        workspaceId: string;
+        collectionId: string | null;
+        url: string;
         headers: {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }[];
+        queryParams: {
+            value: string;
+            id: string;
+            key: string;
+            enabled: boolean;
+            description?: string | undefined;
+        }[];
+        pathVariables: {
             value: string;
             id: string;
             key: string;
@@ -6131,10 +7328,10 @@ export declare const RequestUpdateContract: {
         } | {
             message: string;
             type: "grpc";
-            method: string;
             address: string;
             protoPath: string;
             service: string;
+            method: string;
             metadata: {
                 value: string;
                 id: string;
@@ -6144,25 +7341,6 @@ export declare const RequestUpdateContract: {
         } | {
             type: "none";
         };
-        workspaceId: string;
-        description: string;
-        sortOrder: number;
-        collectionId: string | null;
-        url: string;
-        queryParams: {
-            value: string;
-            id: string;
-            key: string;
-            enabled: boolean;
-            description?: string | undefined;
-        }[];
-        pathVariables: {
-            value: string;
-            id: string;
-            key: string;
-            enabled: boolean;
-            description?: string | undefined;
-        }[];
         auth: {
             type: "none";
         } | {
@@ -6190,6 +7368,8 @@ export declare const RequestUpdateContract: {
             authUrl?: string | undefined;
             redirectUri?: string | undefined;
             scope?: string | undefined;
+        } | {
+            type: "inherit";
         };
         preRequestScript: string;
         postResponseScript: string;
@@ -6200,6 +7380,7 @@ export declare const RequestUpdateContract: {
             request: z.ZodOptional<z.ZodUnknown>;
             response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
         }, z.ZodTypeAny, "passthrough">[];
+        sortOrder: number;
         revision?: string | undefined;
     }, {
         name: string;
@@ -6208,7 +7389,22 @@ export declare const RequestUpdateContract: {
         workspaceId: string;
         collectionId: string | null;
         url: string;
+        description?: string | undefined;
         headers?: {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
+        }[] | undefined;
+        queryParams?: {
+            value: string;
+            id: string;
+            key: string;
+            enabled?: boolean | undefined;
+            description?: string | undefined;
+        }[] | undefined;
+        pathVariables?: {
             value: string;
             id: string;
             key: string;
@@ -6247,10 +7443,10 @@ export declare const RequestUpdateContract: {
         } | {
             type: "grpc";
             message?: string | undefined;
-            method?: string | undefined;
             address?: string | undefined;
             protoPath?: string | undefined;
             service?: string | undefined;
+            method?: string | undefined;
             metadata?: {
                 value: string;
                 id: string;
@@ -6260,23 +7456,6 @@ export declare const RequestUpdateContract: {
         } | {
             type: "none";
         } | undefined;
-        description?: string | undefined;
-        sortOrder?: number | undefined;
-        revision?: string | undefined;
-        queryParams?: {
-            value: string;
-            id: string;
-            key: string;
-            enabled?: boolean | undefined;
-            description?: string | undefined;
-        }[] | undefined;
-        pathVariables?: {
-            value: string;
-            id: string;
-            key: string;
-            enabled?: boolean | undefined;
-            description?: string | undefined;
-        }[] | undefined;
         auth?: {
             type: "none";
         } | {
@@ -6304,6 +7483,8 @@ export declare const RequestUpdateContract: {
             scope?: string | undefined;
             headerPrefix?: string | undefined;
             tokenCacheKey?: string | undefined;
+        } | {
+            type: "inherit";
         } | undefined;
         preRequestScript?: string | undefined;
         postResponseScript?: string | undefined;
@@ -6314,6 +7495,8 @@ export declare const RequestUpdateContract: {
             request: z.ZodOptional<z.ZodUnknown>;
             response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
         }, z.ZodTypeAny, "passthrough">[] | undefined;
+        sortOrder?: number | undefined;
+        revision?: string | undefined;
     }>;
 };
 export declare const RequestDeleteContract: {
@@ -6354,42 +7537,42 @@ export declare const EnvListContract: {
         }, "strip", z.ZodTypeAny, {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }, {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }>, "many">>;
         revision: z.ZodOptional<z.ZodString>;
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
-        workspaceId: string;
-        sortOrder: number;
         variables: {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
+        workspaceId: string;
+        sortOrder: number;
         revision?: string | undefined;
     }, {
         name: string;
         id: string;
         workspaceId: string;
-        sortOrder?: number | undefined;
         variables?: {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
+        sortOrder?: number | undefined;
         revision?: string | undefined;
     }>, "many">;
 };
@@ -6418,42 +7601,42 @@ export declare const EnvCreateContract: {
         }, "strip", z.ZodTypeAny, {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }, {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }>, "many">>;
         revision: z.ZodOptional<z.ZodString>;
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
-        workspaceId: string;
-        sortOrder: number;
         variables: {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
+        workspaceId: string;
+        sortOrder: number;
         revision?: string | undefined;
     }, {
         name: string;
         id: string;
         workspaceId: string;
-        sortOrder?: number | undefined;
         variables?: {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
+        sortOrder?: number | undefined;
         revision?: string | undefined;
     }>;
 };
@@ -6461,8 +7644,6 @@ export declare const EnvUpdateContract: {
     readonly input: z.ZodObject<{
         name: z.ZodOptional<z.ZodString>;
         id: z.ZodString;
-        workspaceId: z.ZodOptional<z.ZodString>;
-        sortOrder: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
         variables: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
             key: z.ZodString;
             value: z.ZodString;
@@ -6472,42 +7653,44 @@ export declare const EnvUpdateContract: {
         }, "strip", z.ZodTypeAny, {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }, {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }>, "many">>>;
+        workspaceId: z.ZodOptional<z.ZodString>;
+        sortOrder: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
         revision: z.ZodOptional<z.ZodOptional<z.ZodString>>;
     }, "strip", z.ZodTypeAny, {
         id: string;
         name?: string | undefined;
-        workspaceId?: string | undefined;
-        sortOrder?: number | undefined;
         variables?: {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
+        workspaceId?: string | undefined;
+        sortOrder?: number | undefined;
         revision?: string | undefined;
     }, {
         id: string;
         name?: string | undefined;
-        workspaceId?: string | undefined;
-        sortOrder?: number | undefined;
         variables?: {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
+        workspaceId?: string | undefined;
+        sortOrder?: number | undefined;
         revision?: string | undefined;
     }>;
     readonly output: z.ZodObject<{
@@ -6524,42 +7707,42 @@ export declare const EnvUpdateContract: {
         }, "strip", z.ZodTypeAny, {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }, {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }>, "many">>;
         revision: z.ZodOptional<z.ZodString>;
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
-        workspaceId: string;
-        sortOrder: number;
         variables: {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
+        workspaceId: string;
+        sortOrder: number;
         revision?: string | undefined;
     }, {
         name: string;
         id: string;
         workspaceId: string;
-        sortOrder?: number | undefined;
         variables?: {
             value: string;
             key: string;
-            secretRef?: string | null | undefined;
             enabled?: boolean | undefined;
+            secretRef?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
+        sortOrder?: number | undefined;
         revision?: string | undefined;
     }>;
 };
@@ -7015,6 +8198,220 @@ export declare const ImportSourceContract: {
         collectionId?: string | undefined;
         requestId?: string | undefined;
         errorMessage?: string | undefined;
+    }>;
+};
+export declare const UpdateStatusSchema: z.ZodObject<{
+    state: z.ZodEnum<["idle", "checking", "up-to-date", "available", "downloading", "ready", "error"]>;
+    currentVersion: z.ZodString;
+    latestVersion: z.ZodOptional<z.ZodString>;
+    releaseName: z.ZodOptional<z.ZodString>;
+    releaseUrl: z.ZodOptional<z.ZodString>;
+    releaseNotes: z.ZodOptional<z.ZodString>;
+    progress: z.ZodOptional<z.ZodNumber>;
+    error: z.ZodOptional<z.ZodString>;
+    lastCheckedAt: z.ZodOptional<z.ZodNumber>;
+    autoUpdate: z.ZodBoolean;
+    canInstall: z.ZodBoolean;
+}, "strip", z.ZodTypeAny, {
+    state: "error" | "idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready";
+    currentVersion: string;
+    autoUpdate: boolean;
+    canInstall: boolean;
+    error?: string | undefined;
+    latestVersion?: string | undefined;
+    releaseName?: string | undefined;
+    releaseUrl?: string | undefined;
+    releaseNotes?: string | undefined;
+    progress?: number | undefined;
+    lastCheckedAt?: number | undefined;
+}, {
+    state: "error" | "idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready";
+    currentVersion: string;
+    autoUpdate: boolean;
+    canInstall: boolean;
+    error?: string | undefined;
+    latestVersion?: string | undefined;
+    releaseName?: string | undefined;
+    releaseUrl?: string | undefined;
+    releaseNotes?: string | undefined;
+    progress?: number | undefined;
+    lastCheckedAt?: number | undefined;
+}>;
+export type UpdateStatus = z.infer<typeof UpdateStatusSchema>;
+export declare const UpdateGetStatusContract: {
+    readonly input: z.ZodObject<{}, "strip", z.ZodTypeAny, {}, {}>;
+    readonly output: z.ZodObject<{
+        state: z.ZodEnum<["idle", "checking", "up-to-date", "available", "downloading", "ready", "error"]>;
+        currentVersion: z.ZodString;
+        latestVersion: z.ZodOptional<z.ZodString>;
+        releaseName: z.ZodOptional<z.ZodString>;
+        releaseUrl: z.ZodOptional<z.ZodString>;
+        releaseNotes: z.ZodOptional<z.ZodString>;
+        progress: z.ZodOptional<z.ZodNumber>;
+        error: z.ZodOptional<z.ZodString>;
+        lastCheckedAt: z.ZodOptional<z.ZodNumber>;
+        autoUpdate: z.ZodBoolean;
+        canInstall: z.ZodBoolean;
+    }, "strip", z.ZodTypeAny, {
+        state: "error" | "idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready";
+        currentVersion: string;
+        autoUpdate: boolean;
+        canInstall: boolean;
+        error?: string | undefined;
+        latestVersion?: string | undefined;
+        releaseName?: string | undefined;
+        releaseUrl?: string | undefined;
+        releaseNotes?: string | undefined;
+        progress?: number | undefined;
+        lastCheckedAt?: number | undefined;
+    }, {
+        state: "error" | "idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready";
+        currentVersion: string;
+        autoUpdate: boolean;
+        canInstall: boolean;
+        error?: string | undefined;
+        latestVersion?: string | undefined;
+        releaseName?: string | undefined;
+        releaseUrl?: string | undefined;
+        releaseNotes?: string | undefined;
+        progress?: number | undefined;
+        lastCheckedAt?: number | undefined;
+    }>;
+};
+export declare const UpdateCheckContract: {
+    readonly input: z.ZodObject<{}, "strip", z.ZodTypeAny, {}, {}>;
+    readonly output: z.ZodObject<{
+        state: z.ZodEnum<["idle", "checking", "up-to-date", "available", "downloading", "ready", "error"]>;
+        currentVersion: z.ZodString;
+        latestVersion: z.ZodOptional<z.ZodString>;
+        releaseName: z.ZodOptional<z.ZodString>;
+        releaseUrl: z.ZodOptional<z.ZodString>;
+        releaseNotes: z.ZodOptional<z.ZodString>;
+        progress: z.ZodOptional<z.ZodNumber>;
+        error: z.ZodOptional<z.ZodString>;
+        lastCheckedAt: z.ZodOptional<z.ZodNumber>;
+        autoUpdate: z.ZodBoolean;
+        canInstall: z.ZodBoolean;
+    }, "strip", z.ZodTypeAny, {
+        state: "error" | "idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready";
+        currentVersion: string;
+        autoUpdate: boolean;
+        canInstall: boolean;
+        error?: string | undefined;
+        latestVersion?: string | undefined;
+        releaseName?: string | undefined;
+        releaseUrl?: string | undefined;
+        releaseNotes?: string | undefined;
+        progress?: number | undefined;
+        lastCheckedAt?: number | undefined;
+    }, {
+        state: "error" | "idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready";
+        currentVersion: string;
+        autoUpdate: boolean;
+        canInstall: boolean;
+        error?: string | undefined;
+        latestVersion?: string | undefined;
+        releaseName?: string | undefined;
+        releaseUrl?: string | undefined;
+        releaseNotes?: string | undefined;
+        progress?: number | undefined;
+        lastCheckedAt?: number | undefined;
+    }>;
+};
+export declare const UpdateDownloadContract: {
+    readonly input: z.ZodObject<{}, "strip", z.ZodTypeAny, {}, {}>;
+    readonly output: z.ZodObject<{
+        state: z.ZodEnum<["idle", "checking", "up-to-date", "available", "downloading", "ready", "error"]>;
+        currentVersion: z.ZodString;
+        latestVersion: z.ZodOptional<z.ZodString>;
+        releaseName: z.ZodOptional<z.ZodString>;
+        releaseUrl: z.ZodOptional<z.ZodString>;
+        releaseNotes: z.ZodOptional<z.ZodString>;
+        progress: z.ZodOptional<z.ZodNumber>;
+        error: z.ZodOptional<z.ZodString>;
+        lastCheckedAt: z.ZodOptional<z.ZodNumber>;
+        autoUpdate: z.ZodBoolean;
+        canInstall: z.ZodBoolean;
+    }, "strip", z.ZodTypeAny, {
+        state: "error" | "idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready";
+        currentVersion: string;
+        autoUpdate: boolean;
+        canInstall: boolean;
+        error?: string | undefined;
+        latestVersion?: string | undefined;
+        releaseName?: string | undefined;
+        releaseUrl?: string | undefined;
+        releaseNotes?: string | undefined;
+        progress?: number | undefined;
+        lastCheckedAt?: number | undefined;
+    }, {
+        state: "error" | "idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready";
+        currentVersion: string;
+        autoUpdate: boolean;
+        canInstall: boolean;
+        error?: string | undefined;
+        latestVersion?: string | undefined;
+        releaseName?: string | undefined;
+        releaseUrl?: string | undefined;
+        releaseNotes?: string | undefined;
+        progress?: number | undefined;
+        lastCheckedAt?: number | undefined;
+    }>;
+};
+export declare const UpdateInstallContract: {
+    readonly input: z.ZodObject<{}, "strip", z.ZodTypeAny, {}, {}>;
+    readonly output: z.ZodObject<{
+        ok: z.ZodBoolean;
+    }, "strip", z.ZodTypeAny, {
+        ok: boolean;
+    }, {
+        ok: boolean;
+    }>;
+};
+export declare const UpdateSetAutoContract: {
+    readonly input: z.ZodObject<{
+        enabled: z.ZodBoolean;
+    }, "strip", z.ZodTypeAny, {
+        enabled: boolean;
+    }, {
+        enabled: boolean;
+    }>;
+    readonly output: z.ZodObject<{
+        state: z.ZodEnum<["idle", "checking", "up-to-date", "available", "downloading", "ready", "error"]>;
+        currentVersion: z.ZodString;
+        latestVersion: z.ZodOptional<z.ZodString>;
+        releaseName: z.ZodOptional<z.ZodString>;
+        releaseUrl: z.ZodOptional<z.ZodString>;
+        releaseNotes: z.ZodOptional<z.ZodString>;
+        progress: z.ZodOptional<z.ZodNumber>;
+        error: z.ZodOptional<z.ZodString>;
+        lastCheckedAt: z.ZodOptional<z.ZodNumber>;
+        autoUpdate: z.ZodBoolean;
+        canInstall: z.ZodBoolean;
+    }, "strip", z.ZodTypeAny, {
+        state: "error" | "idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready";
+        currentVersion: string;
+        autoUpdate: boolean;
+        canInstall: boolean;
+        error?: string | undefined;
+        latestVersion?: string | undefined;
+        releaseName?: string | undefined;
+        releaseUrl?: string | undefined;
+        releaseNotes?: string | undefined;
+        progress?: number | undefined;
+        lastCheckedAt?: number | undefined;
+    }, {
+        state: "error" | "idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready";
+        currentVersion: string;
+        autoUpdate: boolean;
+        canInstall: boolean;
+        error?: string | undefined;
+        latestVersion?: string | undefined;
+        releaseName?: string | undefined;
+        releaseUrl?: string | undefined;
+        releaseNotes?: string | undefined;
+        progress?: number | undefined;
+        lastCheckedAt?: number | undefined;
     }>;
 };
 export declare const AppInfoContract: {
@@ -7546,6 +8943,7 @@ export declare const IPC: {
                 ignoreTlsErrors: z.ZodDefault<z.ZodBoolean>;
             }, "strip", z.ZodTypeAny, {
                 method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+                url: string;
                 headers: Record<string, string>;
                 body: {
                     type: "none";
@@ -7571,12 +8969,12 @@ export declare const IPC: {
                     variables: string;
                     operationName?: string | undefined;
                 };
-                url: string;
                 timeoutMs: number;
                 followRedirects: boolean;
                 ignoreTlsErrors: boolean;
             }, {
                 method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+                url: string;
                 headers: Record<string, string>;
                 body: {
                     type: "none";
@@ -7602,7 +9000,6 @@ export declare const IPC: {
                     variables?: string | undefined;
                     operationName?: string | undefined;
                 };
-                url: string;
                 timeoutMs?: number | undefined;
                 followRedirects?: boolean | undefined;
                 ignoreTlsErrors?: boolean | undefined;
@@ -7615,6 +9012,7 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             request: {
                 method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+                url: string;
                 headers: Record<string, string>;
                 body: {
                     type: "none";
@@ -7640,14 +9038,13 @@ export declare const IPC: {
                     variables: string;
                     operationName?: string | undefined;
                 };
-                url: string;
                 timeoutMs: number;
                 followRedirects: boolean;
                 ignoreTlsErrors: boolean;
             };
             inFlightId: string;
-            workspaceId?: string | undefined;
             variables?: Record<string, string> | undefined;
+            workspaceId?: string | undefined;
             preRequestScript?: string | undefined;
             postResponseScript?: string | undefined;
             requestId?: string | null | undefined;
@@ -7656,6 +9053,7 @@ export declare const IPC: {
         }, {
             request: {
                 method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+                url: string;
                 headers: Record<string, string>;
                 body: {
                     type: "none";
@@ -7681,14 +9079,13 @@ export declare const IPC: {
                     variables?: string | undefined;
                     operationName?: string | undefined;
                 };
-                url: string;
                 timeoutMs?: number | undefined;
                 followRedirects?: boolean | undefined;
                 ignoreTlsErrors?: boolean | undefined;
             };
             inFlightId: string;
-            workspaceId?: string | undefined;
             variables?: Record<string, string> | undefined;
+            workspaceId?: string | undefined;
             preRequestScript?: string | undefined;
             postResponseScript?: string | undefined;
             requestId?: string | null | undefined;
@@ -7700,7 +9097,59 @@ export declare const IPC: {
             statusCode: z.ZodNumber;
             statusText: z.ZodString;
             headers: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>, "many">;
-            bodyBase64: z.ZodNullable<z.ZodString>;
+            responseId: z.ZodString;
+            body: z.ZodOptional<z.ZodNullable<z.ZodDiscriminatedUnion<"kind", [z.ZodObject<{
+                kind: z.ZodLiteral<"text">;
+                text: z.ZodString;
+                large: z.ZodBoolean;
+                formatted: z.ZodOptional<z.ZodBoolean>;
+            }, "strip", z.ZodTypeAny, {
+                text: string;
+                kind: "text";
+                large: boolean;
+                formatted?: boolean | undefined;
+            }, {
+                text: string;
+                kind: "text";
+                large: boolean;
+                formatted?: boolean | undefined;
+            }>, z.ZodObject<{
+                kind: z.ZodLiteral<"image">;
+                bytes: z.ZodType<Uint8Array<ArrayBufferLike>, z.ZodTypeDef, Uint8Array<ArrayBufferLike>>;
+            }, "strip", z.ZodTypeAny, {
+                kind: "image";
+                bytes: Uint8Array<ArrayBufferLike>;
+            }, {
+                kind: "image";
+                bytes: Uint8Array<ArrayBufferLike>;
+            }>, z.ZodObject<{
+                kind: z.ZodLiteral<"binary">;
+                size: z.ZodNumber;
+            }, "strip", z.ZodTypeAny, {
+                kind: "binary";
+                size: number;
+            }, {
+                kind: "binary";
+                size: number;
+            }>, z.ZodObject<{
+                kind: z.ZodLiteral<"tempfile">;
+                size: z.ZodNumber;
+            }, "strip", z.ZodTypeAny, {
+                kind: "tempfile";
+                size: number;
+            }, {
+                kind: "tempfile";
+                size: number;
+            }>, z.ZodObject<{
+                kind: z.ZodLiteral<"evicted">;
+                size: z.ZodNullable<z.ZodNumber>;
+            }, "strip", z.ZodTypeAny, {
+                kind: "evicted";
+                size: number | null;
+            }, {
+                kind: "evicted";
+                size: number | null;
+            }>]>>>;
             bodyTempFile: z.ZodNullable<z.ZodString>;
             bodyContentType: z.ZodNullable<z.ZodString>;
             bodySizeBytes: z.ZodNumber;
@@ -7889,6 +9338,7 @@ export declare const IPC: {
                 ignoreTlsErrors: z.ZodDefault<z.ZodBoolean>;
             }, "strip", z.ZodTypeAny, {
                 method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+                url: string;
                 headers: Record<string, string>;
                 body: {
                     type: "none";
@@ -7914,12 +9364,12 @@ export declare const IPC: {
                     variables: string;
                     operationName?: string | undefined;
                 };
-                url: string;
                 timeoutMs: number;
                 followRedirects: boolean;
                 ignoreTlsErrors: boolean;
             }, {
                 method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+                url: string;
                 headers: Record<string, string>;
                 body: {
                     type: "none";
@@ -7945,7 +9395,6 @@ export declare const IPC: {
                     variables?: string | undefined;
                     operationName?: string | undefined;
                 };
-                url: string;
                 timeoutMs?: number | undefined;
                 followRedirects?: boolean | undefined;
                 ignoreTlsErrors?: boolean | undefined;
@@ -7955,7 +9404,7 @@ export declare const IPC: {
             ok: true;
             statusCode: number;
             statusText: string;
-            bodyBase64: string | null;
+            responseId: string;
             bodyTempFile: string | null;
             bodyContentType: string | null;
             bodySizeBytes: number;
@@ -7967,6 +9416,24 @@ export declare const IPC: {
                 downloadMs: number | null;
                 totalMs: number;
             };
+            body?: {
+                text: string;
+                kind: "text";
+                large: boolean;
+                formatted?: boolean | undefined;
+            } | {
+                kind: "image";
+                bytes: Uint8Array<ArrayBufferLike>;
+            } | {
+                kind: "binary";
+                size: number;
+            } | {
+                kind: "tempfile";
+                size: number;
+            } | {
+                kind: "evicted";
+                size: number | null;
+            } | null | undefined;
             preScript?: {
                 error: string | null;
                 logs: string[];
@@ -7989,6 +9456,7 @@ export declare const IPC: {
             } | undefined;
             sentRequest?: {
                 method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+                url: string;
                 headers: Record<string, string>;
                 body: {
                     type: "none";
@@ -8014,7 +9482,6 @@ export declare const IPC: {
                     variables: string;
                     operationName?: string | undefined;
                 };
-                url: string;
                 timeoutMs: number;
                 followRedirects: boolean;
                 ignoreTlsErrors: boolean;
@@ -8024,7 +9491,7 @@ export declare const IPC: {
             ok: true;
             statusCode: number;
             statusText: string;
-            bodyBase64: string | null;
+            responseId: string;
             bodyTempFile: string | null;
             bodyContentType: string | null;
             bodySizeBytes: number;
@@ -8036,6 +9503,24 @@ export declare const IPC: {
                 downloadMs: number | null;
                 totalMs: number;
             };
+            body?: {
+                text: string;
+                kind: "text";
+                large: boolean;
+                formatted?: boolean | undefined;
+            } | {
+                kind: "image";
+                bytes: Uint8Array<ArrayBufferLike>;
+            } | {
+                kind: "binary";
+                size: number;
+            } | {
+                kind: "tempfile";
+                size: number;
+            } | {
+                kind: "evicted";
+                size: number | null;
+            } | null | undefined;
             preScript?: {
                 error: string | null;
                 logs: string[];
@@ -8058,6 +9543,7 @@ export declare const IPC: {
             } | undefined;
             sentRequest?: {
                 method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+                url: string;
                 headers: Record<string, string>;
                 body: {
                     type: "none";
@@ -8083,7 +9569,6 @@ export declare const IPC: {
                     variables?: string | undefined;
                     operationName?: string | undefined;
                 };
-                url: string;
                 timeoutMs?: number | undefined;
                 followRedirects?: boolean | undefined;
                 ignoreTlsErrors?: boolean | undefined;
@@ -8277,6 +9762,7 @@ export declare const IPC: {
                 ignoreTlsErrors: z.ZodDefault<z.ZodBoolean>;
             }, "strip", z.ZodTypeAny, {
                 method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+                url: string;
                 headers: Record<string, string>;
                 body: {
                     type: "none";
@@ -8302,12 +9788,12 @@ export declare const IPC: {
                     variables: string;
                     operationName?: string | undefined;
                 };
-                url: string;
                 timeoutMs: number;
                 followRedirects: boolean;
                 ignoreTlsErrors: boolean;
             }, {
                 method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+                url: string;
                 headers: Record<string, string>;
                 body: {
                     type: "none";
@@ -8333,7 +9819,6 @@ export declare const IPC: {
                     variables?: string | undefined;
                     operationName?: string | undefined;
                 };
-                url: string;
                 timeoutMs?: number | undefined;
                 followRedirects?: boolean | undefined;
                 ignoreTlsErrors?: boolean | undefined;
@@ -8372,6 +9857,7 @@ export declare const IPC: {
             } | undefined;
             sentRequest?: {
                 method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+                url: string;
                 headers: Record<string, string>;
                 body: {
                     type: "none";
@@ -8397,7 +9883,6 @@ export declare const IPC: {
                     variables: string;
                     operationName?: string | undefined;
                 };
-                url: string;
                 timeoutMs: number;
                 followRedirects: boolean;
                 ignoreTlsErrors: boolean;
@@ -8436,6 +9921,7 @@ export declare const IPC: {
             } | undefined;
             sentRequest?: {
                 method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+                url: string;
                 headers: Record<string, string>;
                 body: {
                     type: "none";
@@ -8461,7 +9947,6 @@ export declare const IPC: {
                     variables?: string | undefined;
                     operationName?: string | undefined;
                 };
-                url: string;
                 timeoutMs?: number | undefined;
                 followRedirects?: boolean | undefined;
                 ignoreTlsErrors?: boolean | undefined;
@@ -8521,6 +10006,136 @@ export declare const IPC: {
             path?: string | undefined;
             errorMessage?: string | undefined;
             cancelled?: boolean | undefined;
+        }>;
+    };
+    readonly 'response:getBody': {
+        readonly input: z.ZodObject<{
+            responseId: z.ZodString;
+            format: z.ZodOptional<z.ZodBoolean>;
+        }, "strip", z.ZodTypeAny, {
+            responseId: string;
+            format?: boolean | undefined;
+        }, {
+            responseId: string;
+            format?: boolean | undefined;
+        }>;
+        readonly output: z.ZodDiscriminatedUnion<"kind", [z.ZodObject<{
+            kind: z.ZodLiteral<"text">;
+            text: z.ZodString;
+            large: z.ZodBoolean;
+            formatted: z.ZodOptional<z.ZodBoolean>;
+        }, "strip", z.ZodTypeAny, {
+            text: string;
+            kind: "text";
+            large: boolean;
+            formatted?: boolean | undefined;
+        }, {
+            text: string;
+            kind: "text";
+            large: boolean;
+            formatted?: boolean | undefined;
+        }>, z.ZodObject<{
+            kind: z.ZodLiteral<"image">;
+            bytes: z.ZodType<Uint8Array<ArrayBufferLike>, z.ZodTypeDef, Uint8Array<ArrayBufferLike>>;
+        }, "strip", z.ZodTypeAny, {
+            kind: "image";
+            bytes: Uint8Array<ArrayBufferLike>;
+        }, {
+            kind: "image";
+            bytes: Uint8Array<ArrayBufferLike>;
+        }>, z.ZodObject<{
+            kind: z.ZodLiteral<"binary">;
+            size: z.ZodNumber;
+        }, "strip", z.ZodTypeAny, {
+            kind: "binary";
+            size: number;
+        }, {
+            kind: "binary";
+            size: number;
+        }>, z.ZodObject<{
+            kind: z.ZodLiteral<"tempfile">;
+            size: z.ZodNumber;
+        }, "strip", z.ZodTypeAny, {
+            kind: "tempfile";
+            size: number;
+        }, {
+            kind: "tempfile";
+            size: number;
+        }>, z.ZodObject<{
+            kind: z.ZodLiteral<"evicted">;
+            size: z.ZodNullable<z.ZodNumber>;
+        }, "strip", z.ZodTypeAny, {
+            kind: "evicted";
+            size: number | null;
+        }, {
+            kind: "evicted";
+            size: number | null;
+        }>]>;
+    };
+    readonly 'response:release': {
+        readonly input: z.ZodObject<{
+            responseId: z.ZodOptional<z.ZodString>;
+            all: z.ZodOptional<z.ZodBoolean>;
+        }, "strip", z.ZodTypeAny, {
+            responseId?: string | undefined;
+            all?: boolean | undefined;
+        }, {
+            responseId?: string | undefined;
+            all?: boolean | undefined;
+        }>;
+        readonly output: z.ZodObject<{
+            ok: z.ZodLiteral<true>;
+        }, "strip", z.ZodTypeAny, {
+            ok: true;
+        }, {
+            ok: true;
+        }>;
+    };
+    readonly 'response:save': {
+        readonly input: z.ZodObject<{
+            responseId: z.ZodString;
+            defaultName: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            responseId: string;
+            defaultName: string;
+        }, {
+            responseId: string;
+            defaultName: string;
+        }>;
+        readonly output: z.ZodObject<{
+            success: z.ZodBoolean;
+            cancelled: z.ZodOptional<z.ZodBoolean>;
+            path: z.ZodOptional<z.ZodString>;
+            errorMessage: z.ZodOptional<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            success: boolean;
+            path?: string | undefined;
+            errorMessage?: string | undefined;
+            cancelled?: boolean | undefined;
+        }, {
+            success: boolean;
+            path?: string | undefined;
+            errorMessage?: string | undefined;
+            cancelled?: boolean | undefined;
+        }>;
+    };
+    readonly 'response:copy': {
+        readonly input: z.ZodObject<{
+            responseId: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            responseId: string;
+        }, {
+            responseId: string;
+        }>;
+        readonly output: z.ZodObject<{
+            ok: z.ZodBoolean;
+            errorMessage: z.ZodOptional<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            ok: boolean;
+            errorMessage?: string | undefined;
+        }, {
+            ok: boolean;
+            errorMessage?: string | undefined;
         }>;
     };
     readonly 'ws:open': {
@@ -8685,17 +10300,17 @@ export declare const IPC: {
             timeoutMs: z.ZodOptional<z.ZodNumber>;
         }, "strip", z.ZodTypeAny, {
             message: string;
-            method: string;
             address: string;
             protoPath: string;
             service: string;
+            method: string;
             metadata?: Record<string, string> | undefined;
             timeoutMs?: number | undefined;
         }, {
-            method: string;
             address: string;
             protoPath: string;
             service: string;
+            method: string;
             message?: string | undefined;
             metadata?: Record<string, string> | undefined;
             timeoutMs?: number | undefined;
@@ -8738,17 +10353,17 @@ export declare const IPC: {
             message: z.ZodOptional<z.ZodString>;
             metadata: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
         }, "strip", z.ZodTypeAny, {
-            method: string;
             address: string;
             protoPath: string;
             service: string;
+            method: string;
             message?: string | undefined;
             metadata?: Record<string, string> | undefined;
         }, {
-            method: string;
             address: string;
             protoPath: string;
             service: string;
+            method: string;
             message?: string | undefined;
             metadata?: Record<string, string> | undefined;
         }>;
@@ -9339,13 +10954,13 @@ export declare const IPC: {
             body: z.ZodString;
             contentType: z.ZodNullable<z.ZodString>;
         }, "strip", z.ZodTypeAny, {
-            contentType: string | null;
             body: string;
             ok: true;
+            contentType: string | null;
         }, {
-            contentType: string | null;
             body: string;
             ok: true;
+            contentType: string | null;
         }>, z.ZodObject<{
             ok: z.ZodLiteral<false>;
             error: z.ZodString;
@@ -9370,17 +10985,17 @@ export declare const IPC: {
             }, "strip", z.ZodTypeAny, {
                 name: string;
                 id: string;
+                createdAt: string;
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string;
-                createdAt: string;
             }, {
                 name: string;
                 id: string;
+                createdAt: string;
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string | number | bigint;
-                createdAt: string;
             }>, "many">;
             team: z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
@@ -9392,51 +11007,51 @@ export declare const IPC: {
             }, "strip", z.ZodTypeAny, {
                 name: string;
                 id: string;
+                createdAt: string;
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string;
-                createdAt: string;
             }, {
                 name: string;
                 id: string;
+                createdAt: string;
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string | number | bigint;
-                createdAt: string;
             }>, "many">;
         }, "strip", z.ZodTypeAny, {
             personal: {
                 name: string;
                 id: string;
+                createdAt: string;
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string;
-                createdAt: string;
             }[];
             team: {
                 name: string;
                 id: string;
+                createdAt: string;
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string;
-                createdAt: string;
             }[];
         }, {
             personal: {
                 name: string;
                 id: string;
+                createdAt: string;
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string | number | bigint;
-                createdAt: string;
             }[];
             team: {
                 name: string;
                 id: string;
+                createdAt: string;
                 ownerUserId: string | null;
                 ownerTeamId: string | null;
                 currentRevision: string | number | bigint;
-                createdAt: string;
             }[];
         }>;
     };
@@ -9461,17 +11076,17 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string;
-            createdAt: string;
         }, {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
-            createdAt: string;
         }>;
     };
     readonly 'workspace:rename': {
@@ -9495,17 +11110,17 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string;
-            createdAt: string;
         }, {
             name: string;
             id: string;
+            createdAt: string;
             ownerUserId: string | null;
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
-            createdAt: string;
         }>;
     };
     readonly 'workspace:delete': {
@@ -9548,14 +11163,14 @@ export declare const IPC: {
             }, "strip", z.ZodTypeAny, {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }, {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }>, "many">>;
             mocks: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -9584,13 +11199,13 @@ export declare const IPC: {
                 id: string;
                 enabled: boolean;
                 method: string;
-                pathPattern: string;
                 headers: {
                     value: string;
                     key: string;
                 }[];
-                contentType: string;
                 body: string;
+                pathPattern: string;
+                contentType: string;
                 delayMs: number;
             }, {
                 id: string;
@@ -9598,43 +11213,187 @@ export declare const IPC: {
                 status?: number | undefined;
                 enabled?: boolean | undefined;
                 method?: string | undefined;
-                pathPattern?: string | undefined;
                 headers?: {
                     value: string;
                     key: string;
                 }[] | undefined;
-                contentType?: string | undefined;
                 body?: string | undefined;
+                pathPattern?: string | undefined;
+                contentType?: string | undefined;
                 delayMs?: number | undefined;
+            }>, "many">>;
+            auth: z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+                type: z.ZodLiteral<"inherit">;
+            }, "strip", z.ZodTypeAny, {
+                type: "inherit";
+            }, {
+                type: "inherit";
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"none">;
+            }, "strip", z.ZodTypeAny, {
+                type: "none";
+            }, {
+                type: "none";
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"bearer">;
+                token: z.ZodString;
+            }, "strip", z.ZodTypeAny, {
+                type: "bearer";
+                token: string;
+            }, {
+                type: "bearer";
+                token: string;
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"basic">;
+                username: z.ZodString;
+                password: z.ZodString;
+            }, "strip", z.ZodTypeAny, {
+                password: string;
+                type: "basic";
+                username: string;
+            }, {
+                password: string;
+                type: "basic";
+                username: string;
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"apiKey">;
+                key: z.ZodString;
+                value: z.ZodString;
+                placement: z.ZodEnum<["header", "query"]>;
+            }, "strip", z.ZodTypeAny, {
+                value: string;
+                type: "apiKey";
+                key: string;
+                placement: "header" | "query";
+            }, {
+                value: string;
+                type: "apiKey";
+                key: string;
+                placement: "header" | "query";
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"oauth2">;
+                grant: z.ZodEnum<["client_credentials", "password", "authorization_code"]>;
+                tokenUrl: z.ZodDefault<z.ZodString>;
+                authUrl: z.ZodOptional<z.ZodString>;
+                redirectUri: z.ZodOptional<z.ZodString>;
+                clientId: z.ZodDefault<z.ZodString>;
+                clientSecret: z.ZodDefault<z.ZodString>;
+                scope: z.ZodOptional<z.ZodString>;
+                username: z.ZodOptional<z.ZodString>;
+                password: z.ZodOptional<z.ZodString>;
+                headerPrefix: z.ZodDefault<z.ZodString>;
+                tokenCacheKey: z.ZodDefault<z.ZodString>;
+            }, "strip", z.ZodTypeAny, {
+                type: "oauth2";
+                grant: "password" | "client_credentials" | "authorization_code";
+                tokenUrl: string;
+                clientId: string;
+                clientSecret: string;
+                headerPrefix: string;
+                tokenCacheKey: string;
+                password?: string | undefined;
+                username?: string | undefined;
+                authUrl?: string | undefined;
+                redirectUri?: string | undefined;
+                scope?: string | undefined;
+            }, {
+                type: "oauth2";
+                grant: "password" | "client_credentials" | "authorization_code";
+                password?: string | undefined;
+                username?: string | undefined;
+                tokenUrl?: string | undefined;
+                authUrl?: string | undefined;
+                redirectUri?: string | undefined;
+                clientId?: string | undefined;
+                clientSecret?: string | undefined;
+                scope?: string | undefined;
+                headerPrefix?: string | undefined;
+                tokenCacheKey?: string | undefined;
+            }>]>>;
+            headers: z.ZodDefault<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                key: z.ZodString;
+                value: z.ZodString;
+                enabled: z.ZodDefault<z.ZodBoolean>;
+                description: z.ZodOptional<z.ZodString>;
+            }, "strip", z.ZodTypeAny, {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }, {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
             }>, "many">>;
             revision: z.ZodOptional<z.ZodString>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
-            workspaceId: string;
-            parentId: string | null;
             description: string;
-            sortOrder: number;
             variables: {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
+            workspaceId: string;
+            headers: {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }[];
+            auth: {
+                type: "none";
+            } | {
+                type: "bearer";
+                token: string;
+            } | {
+                password: string;
+                type: "basic";
+                username: string;
+            } | {
+                value: string;
+                type: "apiKey";
+                key: string;
+                placement: "header" | "query";
+            } | {
+                type: "oauth2";
+                grant: "password" | "client_credentials" | "authorization_code";
+                tokenUrl: string;
+                clientId: string;
+                clientSecret: string;
+                headerPrefix: string;
+                tokenCacheKey: string;
+                password?: string | undefined;
+                username?: string | undefined;
+                authUrl?: string | undefined;
+                redirectUri?: string | undefined;
+                scope?: string | undefined;
+            } | {
+                type: "inherit";
+            };
+            sortOrder: number;
+            parentId: string | null;
             mocks: {
                 name: string;
                 status: number;
                 id: string;
                 enabled: boolean;
                 method: string;
-                pathPattern: string;
                 headers: {
                     value: string;
                     key: string;
                 }[];
-                contentType: string;
                 body: string;
+                pathPattern: string;
+                contentType: string;
                 delayMs: number;
             }[];
             revision?: string | undefined;
@@ -9644,30 +11403,67 @@ export declare const IPC: {
             workspaceId: string;
             parentId: string | null;
             description?: string | undefined;
-            sortOrder?: number | undefined;
             variables?: {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
+            headers?: {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
+            }[] | undefined;
+            auth?: {
+                type: "none";
+            } | {
+                type: "bearer";
+                token: string;
+            } | {
+                password: string;
+                type: "basic";
+                username: string;
+            } | {
+                value: string;
+                type: "apiKey";
+                key: string;
+                placement: "header" | "query";
+            } | {
+                type: "oauth2";
+                grant: "password" | "client_credentials" | "authorization_code";
+                password?: string | undefined;
+                username?: string | undefined;
+                tokenUrl?: string | undefined;
+                authUrl?: string | undefined;
+                redirectUri?: string | undefined;
+                clientId?: string | undefined;
+                clientSecret?: string | undefined;
+                scope?: string | undefined;
+                headerPrefix?: string | undefined;
+                tokenCacheKey?: string | undefined;
+            } | {
+                type: "inherit";
+            } | undefined;
+            sortOrder?: number | undefined;
+            revision?: string | undefined;
             mocks?: {
                 id: string;
                 name?: string | undefined;
                 status?: number | undefined;
                 enabled?: boolean | undefined;
                 method?: string | undefined;
-                pathPattern?: string | undefined;
                 headers?: {
                     value: string;
                     key: string;
                 }[] | undefined;
-                contentType?: string | undefined;
                 body?: string | undefined;
+                pathPattern?: string | undefined;
+                contentType?: string | undefined;
                 delayMs?: number | undefined;
             }[] | undefined;
-            revision?: string | undefined;
         }>, "many">;
     };
     readonly 'collection:create': {
@@ -9700,14 +11496,14 @@ export declare const IPC: {
             }, "strip", z.ZodTypeAny, {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }, {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }>, "many">>;
             mocks: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -9736,13 +11532,13 @@ export declare const IPC: {
                 id: string;
                 enabled: boolean;
                 method: string;
-                pathPattern: string;
                 headers: {
                     value: string;
                     key: string;
                 }[];
-                contentType: string;
                 body: string;
+                pathPattern: string;
+                contentType: string;
                 delayMs: number;
             }, {
                 id: string;
@@ -9750,43 +11546,187 @@ export declare const IPC: {
                 status?: number | undefined;
                 enabled?: boolean | undefined;
                 method?: string | undefined;
-                pathPattern?: string | undefined;
                 headers?: {
                     value: string;
                     key: string;
                 }[] | undefined;
-                contentType?: string | undefined;
                 body?: string | undefined;
+                pathPattern?: string | undefined;
+                contentType?: string | undefined;
                 delayMs?: number | undefined;
+            }>, "many">>;
+            auth: z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+                type: z.ZodLiteral<"inherit">;
+            }, "strip", z.ZodTypeAny, {
+                type: "inherit";
+            }, {
+                type: "inherit";
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"none">;
+            }, "strip", z.ZodTypeAny, {
+                type: "none";
+            }, {
+                type: "none";
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"bearer">;
+                token: z.ZodString;
+            }, "strip", z.ZodTypeAny, {
+                type: "bearer";
+                token: string;
+            }, {
+                type: "bearer";
+                token: string;
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"basic">;
+                username: z.ZodString;
+                password: z.ZodString;
+            }, "strip", z.ZodTypeAny, {
+                password: string;
+                type: "basic";
+                username: string;
+            }, {
+                password: string;
+                type: "basic";
+                username: string;
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"apiKey">;
+                key: z.ZodString;
+                value: z.ZodString;
+                placement: z.ZodEnum<["header", "query"]>;
+            }, "strip", z.ZodTypeAny, {
+                value: string;
+                type: "apiKey";
+                key: string;
+                placement: "header" | "query";
+            }, {
+                value: string;
+                type: "apiKey";
+                key: string;
+                placement: "header" | "query";
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"oauth2">;
+                grant: z.ZodEnum<["client_credentials", "password", "authorization_code"]>;
+                tokenUrl: z.ZodDefault<z.ZodString>;
+                authUrl: z.ZodOptional<z.ZodString>;
+                redirectUri: z.ZodOptional<z.ZodString>;
+                clientId: z.ZodDefault<z.ZodString>;
+                clientSecret: z.ZodDefault<z.ZodString>;
+                scope: z.ZodOptional<z.ZodString>;
+                username: z.ZodOptional<z.ZodString>;
+                password: z.ZodOptional<z.ZodString>;
+                headerPrefix: z.ZodDefault<z.ZodString>;
+                tokenCacheKey: z.ZodDefault<z.ZodString>;
+            }, "strip", z.ZodTypeAny, {
+                type: "oauth2";
+                grant: "password" | "client_credentials" | "authorization_code";
+                tokenUrl: string;
+                clientId: string;
+                clientSecret: string;
+                headerPrefix: string;
+                tokenCacheKey: string;
+                password?: string | undefined;
+                username?: string | undefined;
+                authUrl?: string | undefined;
+                redirectUri?: string | undefined;
+                scope?: string | undefined;
+            }, {
+                type: "oauth2";
+                grant: "password" | "client_credentials" | "authorization_code";
+                password?: string | undefined;
+                username?: string | undefined;
+                tokenUrl?: string | undefined;
+                authUrl?: string | undefined;
+                redirectUri?: string | undefined;
+                clientId?: string | undefined;
+                clientSecret?: string | undefined;
+                scope?: string | undefined;
+                headerPrefix?: string | undefined;
+                tokenCacheKey?: string | undefined;
+            }>]>>;
+            headers: z.ZodDefault<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                key: z.ZodString;
+                value: z.ZodString;
+                enabled: z.ZodDefault<z.ZodBoolean>;
+                description: z.ZodOptional<z.ZodString>;
+            }, "strip", z.ZodTypeAny, {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }, {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
             }>, "many">>;
             revision: z.ZodOptional<z.ZodString>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
-            workspaceId: string;
-            parentId: string | null;
             description: string;
-            sortOrder: number;
             variables: {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
+            workspaceId: string;
+            headers: {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }[];
+            auth: {
+                type: "none";
+            } | {
+                type: "bearer";
+                token: string;
+            } | {
+                password: string;
+                type: "basic";
+                username: string;
+            } | {
+                value: string;
+                type: "apiKey";
+                key: string;
+                placement: "header" | "query";
+            } | {
+                type: "oauth2";
+                grant: "password" | "client_credentials" | "authorization_code";
+                tokenUrl: string;
+                clientId: string;
+                clientSecret: string;
+                headerPrefix: string;
+                tokenCacheKey: string;
+                password?: string | undefined;
+                username?: string | undefined;
+                authUrl?: string | undefined;
+                redirectUri?: string | undefined;
+                scope?: string | undefined;
+            } | {
+                type: "inherit";
+            };
+            sortOrder: number;
+            parentId: string | null;
             mocks: {
                 name: string;
                 status: number;
                 id: string;
                 enabled: boolean;
                 method: string;
-                pathPattern: string;
                 headers: {
                     value: string;
                     key: string;
                 }[];
-                contentType: string;
                 body: string;
+                pathPattern: string;
+                contentType: string;
                 delayMs: number;
             }[];
             revision?: string | undefined;
@@ -9796,30 +11736,67 @@ export declare const IPC: {
             workspaceId: string;
             parentId: string | null;
             description?: string | undefined;
-            sortOrder?: number | undefined;
             variables?: {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
+            headers?: {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
+            }[] | undefined;
+            auth?: {
+                type: "none";
+            } | {
+                type: "bearer";
+                token: string;
+            } | {
+                password: string;
+                type: "basic";
+                username: string;
+            } | {
+                value: string;
+                type: "apiKey";
+                key: string;
+                placement: "header" | "query";
+            } | {
+                type: "oauth2";
+                grant: "password" | "client_credentials" | "authorization_code";
+                password?: string | undefined;
+                username?: string | undefined;
+                tokenUrl?: string | undefined;
+                authUrl?: string | undefined;
+                redirectUri?: string | undefined;
+                clientId?: string | undefined;
+                clientSecret?: string | undefined;
+                scope?: string | undefined;
+                headerPrefix?: string | undefined;
+                tokenCacheKey?: string | undefined;
+            } | {
+                type: "inherit";
+            } | undefined;
+            sortOrder?: number | undefined;
+            revision?: string | undefined;
             mocks?: {
                 id: string;
                 name?: string | undefined;
                 status?: number | undefined;
                 enabled?: boolean | undefined;
                 method?: string | undefined;
-                pathPattern?: string | undefined;
                 headers?: {
                     value: string;
                     key: string;
                 }[] | undefined;
-                contentType?: string | undefined;
                 body?: string | undefined;
+                pathPattern?: string | undefined;
+                contentType?: string | undefined;
                 delayMs?: number | undefined;
             }[] | undefined;
-            revision?: string | undefined;
         }>;
     };
     readonly 'collection:update': {
@@ -9838,14 +11815,14 @@ export declare const IPC: {
             }, "strip", z.ZodTypeAny, {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }, {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }>, "many">>;
             mocks: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -9874,13 +11851,13 @@ export declare const IPC: {
                 id: string;
                 enabled: boolean;
                 method: string;
-                pathPattern: string;
                 headers: {
                     value: string;
                     key: string;
                 }[];
-                contentType: string;
                 body: string;
+                pathPattern: string;
+                contentType: string;
                 delayMs: number;
             }, {
                 id: string;
@@ -9888,69 +11865,250 @@ export declare const IPC: {
                 status?: number | undefined;
                 enabled?: boolean | undefined;
                 method?: string | undefined;
-                pathPattern?: string | undefined;
                 headers?: {
                     value: string;
                     key: string;
                 }[] | undefined;
-                contentType?: string | undefined;
                 body?: string | undefined;
+                pathPattern?: string | undefined;
+                contentType?: string | undefined;
                 delayMs?: number | undefined;
+            }>, "many">>;
+            auth: z.ZodOptional<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+                type: z.ZodLiteral<"inherit">;
+            }, "strip", z.ZodTypeAny, {
+                type: "inherit";
+            }, {
+                type: "inherit";
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"none">;
+            }, "strip", z.ZodTypeAny, {
+                type: "none";
+            }, {
+                type: "none";
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"bearer">;
+                token: z.ZodString;
+            }, "strip", z.ZodTypeAny, {
+                type: "bearer";
+                token: string;
+            }, {
+                type: "bearer";
+                token: string;
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"basic">;
+                username: z.ZodString;
+                password: z.ZodString;
+            }, "strip", z.ZodTypeAny, {
+                password: string;
+                type: "basic";
+                username: string;
+            }, {
+                password: string;
+                type: "basic";
+                username: string;
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"apiKey">;
+                key: z.ZodString;
+                value: z.ZodString;
+                placement: z.ZodEnum<["header", "query"]>;
+            }, "strip", z.ZodTypeAny, {
+                value: string;
+                type: "apiKey";
+                key: string;
+                placement: "header" | "query";
+            }, {
+                value: string;
+                type: "apiKey";
+                key: string;
+                placement: "header" | "query";
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"oauth2">;
+                grant: z.ZodEnum<["client_credentials", "password", "authorization_code"]>;
+                tokenUrl: z.ZodDefault<z.ZodString>;
+                authUrl: z.ZodOptional<z.ZodString>;
+                redirectUri: z.ZodOptional<z.ZodString>;
+                clientId: z.ZodDefault<z.ZodString>;
+                clientSecret: z.ZodDefault<z.ZodString>;
+                scope: z.ZodOptional<z.ZodString>;
+                username: z.ZodOptional<z.ZodString>;
+                password: z.ZodOptional<z.ZodString>;
+                headerPrefix: z.ZodDefault<z.ZodString>;
+                tokenCacheKey: z.ZodDefault<z.ZodString>;
+            }, "strip", z.ZodTypeAny, {
+                type: "oauth2";
+                grant: "password" | "client_credentials" | "authorization_code";
+                tokenUrl: string;
+                clientId: string;
+                clientSecret: string;
+                headerPrefix: string;
+                tokenCacheKey: string;
+                password?: string | undefined;
+                username?: string | undefined;
+                authUrl?: string | undefined;
+                redirectUri?: string | undefined;
+                scope?: string | undefined;
+            }, {
+                type: "oauth2";
+                grant: "password" | "client_credentials" | "authorization_code";
+                password?: string | undefined;
+                username?: string | undefined;
+                tokenUrl?: string | undefined;
+                authUrl?: string | undefined;
+                redirectUri?: string | undefined;
+                clientId?: string | undefined;
+                clientSecret?: string | undefined;
+                scope?: string | undefined;
+                headerPrefix?: string | undefined;
+                tokenCacheKey?: string | undefined;
+            }>]>>;
+            headers: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                key: z.ZodString;
+                value: z.ZodString;
+                enabled: z.ZodDefault<z.ZodBoolean>;
+                description: z.ZodOptional<z.ZodString>;
+            }, "strip", z.ZodTypeAny, {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }, {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
             }>, "many">>;
         }, "strip", z.ZodTypeAny, {
             id: string;
             name?: string | undefined;
-            parentId?: string | null | undefined;
             description?: string | undefined;
-            sortOrder?: number | undefined;
             variables?: {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
+            headers?: {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }[] | undefined;
+            auth?: {
+                type: "none";
+            } | {
+                type: "bearer";
+                token: string;
+            } | {
+                password: string;
+                type: "basic";
+                username: string;
+            } | {
+                value: string;
+                type: "apiKey";
+                key: string;
+                placement: "header" | "query";
+            } | {
+                type: "oauth2";
+                grant: "password" | "client_credentials" | "authorization_code";
+                tokenUrl: string;
+                clientId: string;
+                clientSecret: string;
+                headerPrefix: string;
+                tokenCacheKey: string;
+                password?: string | undefined;
+                username?: string | undefined;
+                authUrl?: string | undefined;
+                redirectUri?: string | undefined;
+                scope?: string | undefined;
+            } | {
+                type: "inherit";
+            } | undefined;
+            sortOrder?: number | undefined;
+            parentId?: string | null | undefined;
             mocks?: {
                 name: string;
                 status: number;
                 id: string;
                 enabled: boolean;
                 method: string;
-                pathPattern: string;
                 headers: {
                     value: string;
                     key: string;
                 }[];
-                contentType: string;
                 body: string;
+                pathPattern: string;
+                contentType: string;
                 delayMs: number;
             }[] | undefined;
         }, {
             id: string;
             name?: string | undefined;
-            parentId?: string | null | undefined;
             description?: string | undefined;
-            sortOrder?: number | undefined;
             variables?: {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
+            headers?: {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
+            }[] | undefined;
+            auth?: {
+                type: "none";
+            } | {
+                type: "bearer";
+                token: string;
+            } | {
+                password: string;
+                type: "basic";
+                username: string;
+            } | {
+                value: string;
+                type: "apiKey";
+                key: string;
+                placement: "header" | "query";
+            } | {
+                type: "oauth2";
+                grant: "password" | "client_credentials" | "authorization_code";
+                password?: string | undefined;
+                username?: string | undefined;
+                tokenUrl?: string | undefined;
+                authUrl?: string | undefined;
+                redirectUri?: string | undefined;
+                clientId?: string | undefined;
+                clientSecret?: string | undefined;
+                scope?: string | undefined;
+                headerPrefix?: string | undefined;
+                tokenCacheKey?: string | undefined;
+            } | {
+                type: "inherit";
+            } | undefined;
+            sortOrder?: number | undefined;
+            parentId?: string | null | undefined;
             mocks?: {
                 id: string;
                 name?: string | undefined;
                 status?: number | undefined;
                 enabled?: boolean | undefined;
                 method?: string | undefined;
-                pathPattern?: string | undefined;
                 headers?: {
                     value: string;
                     key: string;
                 }[] | undefined;
-                contentType?: string | undefined;
                 body?: string | undefined;
+                pathPattern?: string | undefined;
+                contentType?: string | undefined;
                 delayMs?: number | undefined;
             }[] | undefined;
         }>;
@@ -9970,14 +12128,14 @@ export declare const IPC: {
             }, "strip", z.ZodTypeAny, {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }, {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }>, "many">>;
             mocks: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -10006,13 +12164,13 @@ export declare const IPC: {
                 id: string;
                 enabled: boolean;
                 method: string;
-                pathPattern: string;
                 headers: {
                     value: string;
                     key: string;
                 }[];
-                contentType: string;
                 body: string;
+                pathPattern: string;
+                contentType: string;
                 delayMs: number;
             }, {
                 id: string;
@@ -10020,43 +12178,187 @@ export declare const IPC: {
                 status?: number | undefined;
                 enabled?: boolean | undefined;
                 method?: string | undefined;
-                pathPattern?: string | undefined;
                 headers?: {
                     value: string;
                     key: string;
                 }[] | undefined;
-                contentType?: string | undefined;
                 body?: string | undefined;
+                pathPattern?: string | undefined;
+                contentType?: string | undefined;
                 delayMs?: number | undefined;
+            }>, "many">>;
+            auth: z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+                type: z.ZodLiteral<"inherit">;
+            }, "strip", z.ZodTypeAny, {
+                type: "inherit";
+            }, {
+                type: "inherit";
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"none">;
+            }, "strip", z.ZodTypeAny, {
+                type: "none";
+            }, {
+                type: "none";
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"bearer">;
+                token: z.ZodString;
+            }, "strip", z.ZodTypeAny, {
+                type: "bearer";
+                token: string;
+            }, {
+                type: "bearer";
+                token: string;
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"basic">;
+                username: z.ZodString;
+                password: z.ZodString;
+            }, "strip", z.ZodTypeAny, {
+                password: string;
+                type: "basic";
+                username: string;
+            }, {
+                password: string;
+                type: "basic";
+                username: string;
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"apiKey">;
+                key: z.ZodString;
+                value: z.ZodString;
+                placement: z.ZodEnum<["header", "query"]>;
+            }, "strip", z.ZodTypeAny, {
+                value: string;
+                type: "apiKey";
+                key: string;
+                placement: "header" | "query";
+            }, {
+                value: string;
+                type: "apiKey";
+                key: string;
+                placement: "header" | "query";
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"oauth2">;
+                grant: z.ZodEnum<["client_credentials", "password", "authorization_code"]>;
+                tokenUrl: z.ZodDefault<z.ZodString>;
+                authUrl: z.ZodOptional<z.ZodString>;
+                redirectUri: z.ZodOptional<z.ZodString>;
+                clientId: z.ZodDefault<z.ZodString>;
+                clientSecret: z.ZodDefault<z.ZodString>;
+                scope: z.ZodOptional<z.ZodString>;
+                username: z.ZodOptional<z.ZodString>;
+                password: z.ZodOptional<z.ZodString>;
+                headerPrefix: z.ZodDefault<z.ZodString>;
+                tokenCacheKey: z.ZodDefault<z.ZodString>;
+            }, "strip", z.ZodTypeAny, {
+                type: "oauth2";
+                grant: "password" | "client_credentials" | "authorization_code";
+                tokenUrl: string;
+                clientId: string;
+                clientSecret: string;
+                headerPrefix: string;
+                tokenCacheKey: string;
+                password?: string | undefined;
+                username?: string | undefined;
+                authUrl?: string | undefined;
+                redirectUri?: string | undefined;
+                scope?: string | undefined;
+            }, {
+                type: "oauth2";
+                grant: "password" | "client_credentials" | "authorization_code";
+                password?: string | undefined;
+                username?: string | undefined;
+                tokenUrl?: string | undefined;
+                authUrl?: string | undefined;
+                redirectUri?: string | undefined;
+                clientId?: string | undefined;
+                clientSecret?: string | undefined;
+                scope?: string | undefined;
+                headerPrefix?: string | undefined;
+                tokenCacheKey?: string | undefined;
+            }>]>>;
+            headers: z.ZodDefault<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                key: z.ZodString;
+                value: z.ZodString;
+                enabled: z.ZodDefault<z.ZodBoolean>;
+                description: z.ZodOptional<z.ZodString>;
+            }, "strip", z.ZodTypeAny, {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }, {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
             }>, "many">>;
             revision: z.ZodOptional<z.ZodString>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
-            workspaceId: string;
-            parentId: string | null;
             description: string;
-            sortOrder: number;
             variables: {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
+            workspaceId: string;
+            headers: {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }[];
+            auth: {
+                type: "none";
+            } | {
+                type: "bearer";
+                token: string;
+            } | {
+                password: string;
+                type: "basic";
+                username: string;
+            } | {
+                value: string;
+                type: "apiKey";
+                key: string;
+                placement: "header" | "query";
+            } | {
+                type: "oauth2";
+                grant: "password" | "client_credentials" | "authorization_code";
+                tokenUrl: string;
+                clientId: string;
+                clientSecret: string;
+                headerPrefix: string;
+                tokenCacheKey: string;
+                password?: string | undefined;
+                username?: string | undefined;
+                authUrl?: string | undefined;
+                redirectUri?: string | undefined;
+                scope?: string | undefined;
+            } | {
+                type: "inherit";
+            };
+            sortOrder: number;
+            parentId: string | null;
             mocks: {
                 name: string;
                 status: number;
                 id: string;
                 enabled: boolean;
                 method: string;
-                pathPattern: string;
                 headers: {
                     value: string;
                     key: string;
                 }[];
-                contentType: string;
                 body: string;
+                pathPattern: string;
+                contentType: string;
                 delayMs: number;
             }[];
             revision?: string | undefined;
@@ -10066,30 +12368,67 @@ export declare const IPC: {
             workspaceId: string;
             parentId: string | null;
             description?: string | undefined;
-            sortOrder?: number | undefined;
             variables?: {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
+            headers?: {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
+            }[] | undefined;
+            auth?: {
+                type: "none";
+            } | {
+                type: "bearer";
+                token: string;
+            } | {
+                password: string;
+                type: "basic";
+                username: string;
+            } | {
+                value: string;
+                type: "apiKey";
+                key: string;
+                placement: "header" | "query";
+            } | {
+                type: "oauth2";
+                grant: "password" | "client_credentials" | "authorization_code";
+                password?: string | undefined;
+                username?: string | undefined;
+                tokenUrl?: string | undefined;
+                authUrl?: string | undefined;
+                redirectUri?: string | undefined;
+                clientId?: string | undefined;
+                clientSecret?: string | undefined;
+                scope?: string | undefined;
+                headerPrefix?: string | undefined;
+                tokenCacheKey?: string | undefined;
+            } | {
+                type: "inherit";
+            } | undefined;
+            sortOrder?: number | undefined;
+            revision?: string | undefined;
             mocks?: {
                 id: string;
                 name?: string | undefined;
                 status?: number | undefined;
                 enabled?: boolean | undefined;
                 method?: string | undefined;
-                pathPattern?: string | undefined;
                 headers?: {
                     value: string;
                     key: string;
                 }[] | undefined;
-                contentType?: string | undefined;
                 body?: string | undefined;
+                pathPattern?: string | undefined;
+                contentType?: string | undefined;
                 delayMs?: number | undefined;
             }[] | undefined;
-            revision?: string | undefined;
         }>;
     };
     readonly 'collection:delete': {
@@ -10132,14 +12471,14 @@ export declare const IPC: {
             }, "strip", z.ZodTypeAny, {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }, {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }>, "many">>;
             mocks: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -10168,13 +12507,13 @@ export declare const IPC: {
                 id: string;
                 enabled: boolean;
                 method: string;
-                pathPattern: string;
                 headers: {
                     value: string;
                     key: string;
                 }[];
-                contentType: string;
                 body: string;
+                pathPattern: string;
+                contentType: string;
                 delayMs: number;
             }, {
                 id: string;
@@ -10182,43 +12521,187 @@ export declare const IPC: {
                 status?: number | undefined;
                 enabled?: boolean | undefined;
                 method?: string | undefined;
-                pathPattern?: string | undefined;
                 headers?: {
                     value: string;
                     key: string;
                 }[] | undefined;
-                contentType?: string | undefined;
                 body?: string | undefined;
+                pathPattern?: string | undefined;
+                contentType?: string | undefined;
                 delayMs?: number | undefined;
+            }>, "many">>;
+            auth: z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+                type: z.ZodLiteral<"inherit">;
+            }, "strip", z.ZodTypeAny, {
+                type: "inherit";
+            }, {
+                type: "inherit";
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"none">;
+            }, "strip", z.ZodTypeAny, {
+                type: "none";
+            }, {
+                type: "none";
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"bearer">;
+                token: z.ZodString;
+            }, "strip", z.ZodTypeAny, {
+                type: "bearer";
+                token: string;
+            }, {
+                type: "bearer";
+                token: string;
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"basic">;
+                username: z.ZodString;
+                password: z.ZodString;
+            }, "strip", z.ZodTypeAny, {
+                password: string;
+                type: "basic";
+                username: string;
+            }, {
+                password: string;
+                type: "basic";
+                username: string;
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"apiKey">;
+                key: z.ZodString;
+                value: z.ZodString;
+                placement: z.ZodEnum<["header", "query"]>;
+            }, "strip", z.ZodTypeAny, {
+                value: string;
+                type: "apiKey";
+                key: string;
+                placement: "header" | "query";
+            }, {
+                value: string;
+                type: "apiKey";
+                key: string;
+                placement: "header" | "query";
+            }>, z.ZodObject<{
+                type: z.ZodLiteral<"oauth2">;
+                grant: z.ZodEnum<["client_credentials", "password", "authorization_code"]>;
+                tokenUrl: z.ZodDefault<z.ZodString>;
+                authUrl: z.ZodOptional<z.ZodString>;
+                redirectUri: z.ZodOptional<z.ZodString>;
+                clientId: z.ZodDefault<z.ZodString>;
+                clientSecret: z.ZodDefault<z.ZodString>;
+                scope: z.ZodOptional<z.ZodString>;
+                username: z.ZodOptional<z.ZodString>;
+                password: z.ZodOptional<z.ZodString>;
+                headerPrefix: z.ZodDefault<z.ZodString>;
+                tokenCacheKey: z.ZodDefault<z.ZodString>;
+            }, "strip", z.ZodTypeAny, {
+                type: "oauth2";
+                grant: "password" | "client_credentials" | "authorization_code";
+                tokenUrl: string;
+                clientId: string;
+                clientSecret: string;
+                headerPrefix: string;
+                tokenCacheKey: string;
+                password?: string | undefined;
+                username?: string | undefined;
+                authUrl?: string | undefined;
+                redirectUri?: string | undefined;
+                scope?: string | undefined;
+            }, {
+                type: "oauth2";
+                grant: "password" | "client_credentials" | "authorization_code";
+                password?: string | undefined;
+                username?: string | undefined;
+                tokenUrl?: string | undefined;
+                authUrl?: string | undefined;
+                redirectUri?: string | undefined;
+                clientId?: string | undefined;
+                clientSecret?: string | undefined;
+                scope?: string | undefined;
+                headerPrefix?: string | undefined;
+                tokenCacheKey?: string | undefined;
+            }>]>>;
+            headers: z.ZodDefault<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                key: z.ZodString;
+                value: z.ZodString;
+                enabled: z.ZodDefault<z.ZodBoolean>;
+                description: z.ZodOptional<z.ZodString>;
+            }, "strip", z.ZodTypeAny, {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }, {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
             }>, "many">>;
             revision: z.ZodOptional<z.ZodString>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
-            workspaceId: string;
-            parentId: string | null;
             description: string;
-            sortOrder: number;
             variables: {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
+            workspaceId: string;
+            headers: {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }[];
+            auth: {
+                type: "none";
+            } | {
+                type: "bearer";
+                token: string;
+            } | {
+                password: string;
+                type: "basic";
+                username: string;
+            } | {
+                value: string;
+                type: "apiKey";
+                key: string;
+                placement: "header" | "query";
+            } | {
+                type: "oauth2";
+                grant: "password" | "client_credentials" | "authorization_code";
+                tokenUrl: string;
+                clientId: string;
+                clientSecret: string;
+                headerPrefix: string;
+                tokenCacheKey: string;
+                password?: string | undefined;
+                username?: string | undefined;
+                authUrl?: string | undefined;
+                redirectUri?: string | undefined;
+                scope?: string | undefined;
+            } | {
+                type: "inherit";
+            };
+            sortOrder: number;
+            parentId: string | null;
             mocks: {
                 name: string;
                 status: number;
                 id: string;
                 enabled: boolean;
                 method: string;
-                pathPattern: string;
                 headers: {
                     value: string;
                     key: string;
                 }[];
-                contentType: string;
                 body: string;
+                pathPattern: string;
+                contentType: string;
                 delayMs: number;
             }[];
             revision?: string | undefined;
@@ -10228,30 +12711,67 @@ export declare const IPC: {
             workspaceId: string;
             parentId: string | null;
             description?: string | undefined;
-            sortOrder?: number | undefined;
             variables?: {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
+            headers?: {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
+            }[] | undefined;
+            auth?: {
+                type: "none";
+            } | {
+                type: "bearer";
+                token: string;
+            } | {
+                password: string;
+                type: "basic";
+                username: string;
+            } | {
+                value: string;
+                type: "apiKey";
+                key: string;
+                placement: "header" | "query";
+            } | {
+                type: "oauth2";
+                grant: "password" | "client_credentials" | "authorization_code";
+                password?: string | undefined;
+                username?: string | undefined;
+                tokenUrl?: string | undefined;
+                authUrl?: string | undefined;
+                redirectUri?: string | undefined;
+                clientId?: string | undefined;
+                clientSecret?: string | undefined;
+                scope?: string | undefined;
+                headerPrefix?: string | undefined;
+                tokenCacheKey?: string | undefined;
+            } | {
+                type: "inherit";
+            } | undefined;
+            sortOrder?: number | undefined;
+            revision?: string | undefined;
             mocks?: {
                 id: string;
                 name?: string | undefined;
                 status?: number | undefined;
                 enabled?: boolean | undefined;
                 method?: string | undefined;
-                pathPattern?: string | undefined;
                 headers?: {
                     value: string;
                     key: string;
                 }[] | undefined;
-                contentType?: string | undefined;
                 body?: string | undefined;
+                pathPattern?: string | undefined;
+                contentType?: string | undefined;
                 delayMs?: number | undefined;
             }[] | undefined;
-            revision?: string | undefined;
         }>>;
     };
     readonly 'collection:export': {
@@ -10503,10 +13023,10 @@ export declare const IPC: {
             }, "strip", z.ZodTypeAny, {
                 message: string;
                 type: "grpc";
-                method: string;
                 address: string;
                 protoPath: string;
                 service: string;
+                method: string;
                 metadata: {
                     value: string;
                     id: string;
@@ -10516,10 +13036,10 @@ export declare const IPC: {
             }, {
                 type: "grpc";
                 message?: string | undefined;
-                method?: string | undefined;
                 address?: string | undefined;
                 protoPath?: string | undefined;
                 service?: string | undefined;
+                method?: string | undefined;
                 metadata?: {
                     value: string;
                     id: string;
@@ -10528,6 +13048,12 @@ export declare const IPC: {
                 }[] | undefined;
             }>]>>;
             auth: z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+                type: z.ZodLiteral<"inherit">;
+            }, "strip", z.ZodTypeAny, {
+                type: "inherit";
+            }, {
+                type: "inherit";
+            }>, z.ZodObject<{
                 type: z.ZodLiteral<"none">;
             }, "strip", z.ZodTypeAny, {
                 type: "none";
@@ -10636,8 +13162,26 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
+            description: string;
             method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            workspaceId: string;
+            collectionId: string | null;
+            url: string;
             headers: {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }[];
+            queryParams: {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }[];
+            pathVariables: {
                 value: string;
                 id: string;
                 key: string;
@@ -10676,10 +13220,10 @@ export declare const IPC: {
             } | {
                 message: string;
                 type: "grpc";
-                method: string;
                 address: string;
                 protoPath: string;
                 service: string;
+                method: string;
                 metadata: {
                     value: string;
                     id: string;
@@ -10689,25 +13233,6 @@ export declare const IPC: {
             } | {
                 type: "none";
             };
-            workspaceId: string;
-            description: string;
-            sortOrder: number;
-            collectionId: string | null;
-            url: string;
-            queryParams: {
-                value: string;
-                id: string;
-                key: string;
-                enabled: boolean;
-                description?: string | undefined;
-            }[];
-            pathVariables: {
-                value: string;
-                id: string;
-                key: string;
-                enabled: boolean;
-                description?: string | undefined;
-            }[];
             auth: {
                 type: "none";
             } | {
@@ -10735,6 +13260,8 @@ export declare const IPC: {
                 authUrl?: string | undefined;
                 redirectUri?: string | undefined;
                 scope?: string | undefined;
+            } | {
+                type: "inherit";
             };
             preRequestScript: string;
             postResponseScript: string;
@@ -10745,6 +13272,7 @@ export declare const IPC: {
                 request: z.ZodOptional<z.ZodUnknown>;
                 response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
             }, z.ZodTypeAny, "passthrough">[];
+            sortOrder: number;
             revision?: string | undefined;
         }, {
             name: string;
@@ -10753,7 +13281,22 @@ export declare const IPC: {
             workspaceId: string;
             collectionId: string | null;
             url: string;
+            description?: string | undefined;
             headers?: {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
+            }[] | undefined;
+            queryParams?: {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
+            }[] | undefined;
+            pathVariables?: {
                 value: string;
                 id: string;
                 key: string;
@@ -10792,10 +13335,10 @@ export declare const IPC: {
             } | {
                 type: "grpc";
                 message?: string | undefined;
-                method?: string | undefined;
                 address?: string | undefined;
                 protoPath?: string | undefined;
                 service?: string | undefined;
+                method?: string | undefined;
                 metadata?: {
                     value: string;
                     id: string;
@@ -10805,23 +13348,6 @@ export declare const IPC: {
             } | {
                 type: "none";
             } | undefined;
-            description?: string | undefined;
-            sortOrder?: number | undefined;
-            revision?: string | undefined;
-            queryParams?: {
-                value: string;
-                id: string;
-                key: string;
-                enabled?: boolean | undefined;
-                description?: string | undefined;
-            }[] | undefined;
-            pathVariables?: {
-                value: string;
-                id: string;
-                key: string;
-                enabled?: boolean | undefined;
-                description?: string | undefined;
-            }[] | undefined;
             auth?: {
                 type: "none";
             } | {
@@ -10849,6 +13375,8 @@ export declare const IPC: {
                 scope?: string | undefined;
                 headerPrefix?: string | undefined;
                 tokenCacheKey?: string | undefined;
+            } | {
+                type: "inherit";
             } | undefined;
             preRequestScript?: string | undefined;
             postResponseScript?: string | undefined;
@@ -10859,6 +13387,8 @@ export declare const IPC: {
                 request: z.ZodOptional<z.ZodUnknown>;
                 response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
+            sortOrder?: number | undefined;
+            revision?: string | undefined;
         }>, "many">;
     };
     readonly 'apiRequest:get': {
@@ -11074,10 +13604,10 @@ export declare const IPC: {
             }, "strip", z.ZodTypeAny, {
                 message: string;
                 type: "grpc";
-                method: string;
                 address: string;
                 protoPath: string;
                 service: string;
+                method: string;
                 metadata: {
                     value: string;
                     id: string;
@@ -11087,10 +13617,10 @@ export declare const IPC: {
             }, {
                 type: "grpc";
                 message?: string | undefined;
-                method?: string | undefined;
                 address?: string | undefined;
                 protoPath?: string | undefined;
                 service?: string | undefined;
+                method?: string | undefined;
                 metadata?: {
                     value: string;
                     id: string;
@@ -11099,6 +13629,12 @@ export declare const IPC: {
                 }[] | undefined;
             }>]>>;
             auth: z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+                type: z.ZodLiteral<"inherit">;
+            }, "strip", z.ZodTypeAny, {
+                type: "inherit";
+            }, {
+                type: "inherit";
+            }>, z.ZodObject<{
                 type: z.ZodLiteral<"none">;
             }, "strip", z.ZodTypeAny, {
                 type: "none";
@@ -11207,8 +13743,26 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
+            description: string;
             method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            workspaceId: string;
+            collectionId: string | null;
+            url: string;
             headers: {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }[];
+            queryParams: {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }[];
+            pathVariables: {
                 value: string;
                 id: string;
                 key: string;
@@ -11247,10 +13801,10 @@ export declare const IPC: {
             } | {
                 message: string;
                 type: "grpc";
-                method: string;
                 address: string;
                 protoPath: string;
                 service: string;
+                method: string;
                 metadata: {
                     value: string;
                     id: string;
@@ -11260,25 +13814,6 @@ export declare const IPC: {
             } | {
                 type: "none";
             };
-            workspaceId: string;
-            description: string;
-            sortOrder: number;
-            collectionId: string | null;
-            url: string;
-            queryParams: {
-                value: string;
-                id: string;
-                key: string;
-                enabled: boolean;
-                description?: string | undefined;
-            }[];
-            pathVariables: {
-                value: string;
-                id: string;
-                key: string;
-                enabled: boolean;
-                description?: string | undefined;
-            }[];
             auth: {
                 type: "none";
             } | {
@@ -11306,6 +13841,8 @@ export declare const IPC: {
                 authUrl?: string | undefined;
                 redirectUri?: string | undefined;
                 scope?: string | undefined;
+            } | {
+                type: "inherit";
             };
             preRequestScript: string;
             postResponseScript: string;
@@ -11316,6 +13853,7 @@ export declare const IPC: {
                 request: z.ZodOptional<z.ZodUnknown>;
                 response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
             }, z.ZodTypeAny, "passthrough">[];
+            sortOrder: number;
             revision?: string | undefined;
         }, {
             name: string;
@@ -11324,7 +13862,22 @@ export declare const IPC: {
             workspaceId: string;
             collectionId: string | null;
             url: string;
+            description?: string | undefined;
             headers?: {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
+            }[] | undefined;
+            queryParams?: {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
+            }[] | undefined;
+            pathVariables?: {
                 value: string;
                 id: string;
                 key: string;
@@ -11363,10 +13916,10 @@ export declare const IPC: {
             } | {
                 type: "grpc";
                 message?: string | undefined;
-                method?: string | undefined;
                 address?: string | undefined;
                 protoPath?: string | undefined;
                 service?: string | undefined;
+                method?: string | undefined;
                 metadata?: {
                     value: string;
                     id: string;
@@ -11376,23 +13929,6 @@ export declare const IPC: {
             } | {
                 type: "none";
             } | undefined;
-            description?: string | undefined;
-            sortOrder?: number | undefined;
-            revision?: string | undefined;
-            queryParams?: {
-                value: string;
-                id: string;
-                key: string;
-                enabled?: boolean | undefined;
-                description?: string | undefined;
-            }[] | undefined;
-            pathVariables?: {
-                value: string;
-                id: string;
-                key: string;
-                enabled?: boolean | undefined;
-                description?: string | undefined;
-            }[] | undefined;
             auth?: {
                 type: "none";
             } | {
@@ -11420,6 +13956,8 @@ export declare const IPC: {
                 scope?: string | undefined;
                 headerPrefix?: string | undefined;
                 tokenCacheKey?: string | undefined;
+            } | {
+                type: "inherit";
             } | undefined;
             preRequestScript?: string | undefined;
             postResponseScript?: string | undefined;
@@ -11430,12 +13968,18 @@ export declare const IPC: {
                 request: z.ZodOptional<z.ZodUnknown>;
                 response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
+            sortOrder?: number | undefined;
+            revision?: string | undefined;
         }>;
     };
     readonly 'apiRequest:create': {
         readonly input: z.ZodObject<{
             name: z.ZodString;
+            description: z.ZodDefault<z.ZodString>;
             method: z.ZodEnum<["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]>;
+            workspaceId: z.ZodString;
+            collectionId: z.ZodNullable<z.ZodString>;
+            url: z.ZodString;
             headers: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
                 key: z.ZodString;
@@ -11455,6 +13999,44 @@ export declare const IPC: {
                 enabled?: boolean | undefined;
                 description?: string | undefined;
             }>, "many">>>;
+            queryParams: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                key: z.ZodString;
+                value: z.ZodString;
+                enabled: z.ZodDefault<z.ZodBoolean>;
+                description: z.ZodOptional<z.ZodString>;
+            }, "strip", z.ZodTypeAny, {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }, {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
+            }>, "many">>>;
+            pathVariables: z.ZodDefault<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                key: z.ZodString;
+                value: z.ZodString;
+                enabled: z.ZodDefault<z.ZodBoolean>;
+                description: z.ZodOptional<z.ZodString>;
+            }, "strip", z.ZodTypeAny, {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }, {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
+            }>, "many">>;
             body: z.ZodOptional<z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
                 type: z.ZodLiteral<"none">;
             }, "strip", z.ZodTypeAny, {
@@ -11596,10 +14178,10 @@ export declare const IPC: {
             }, "strip", z.ZodTypeAny, {
                 message: string;
                 type: "grpc";
-                method: string;
                 address: string;
                 protoPath: string;
                 service: string;
+                method: string;
                 metadata: {
                     value: string;
                     id: string;
@@ -11609,10 +14191,10 @@ export declare const IPC: {
             }, {
                 type: "grpc";
                 message?: string | undefined;
-                method?: string | undefined;
                 address?: string | undefined;
                 protoPath?: string | undefined;
                 service?: string | undefined;
+                method?: string | undefined;
                 metadata?: {
                     value: string;
                     id: string;
@@ -11620,50 +14202,13 @@ export declare const IPC: {
                     enabled?: boolean | undefined;
                 }[] | undefined;
             }>]>>>;
-            workspaceId: z.ZodString;
-            description: z.ZodDefault<z.ZodString>;
-            sortOrder: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
-            collectionId: z.ZodNullable<z.ZodString>;
-            url: z.ZodString;
-            queryParams: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
-                id: z.ZodString;
-                key: z.ZodString;
-                value: z.ZodString;
-                enabled: z.ZodDefault<z.ZodBoolean>;
-                description: z.ZodOptional<z.ZodString>;
-            }, "strip", z.ZodTypeAny, {
-                value: string;
-                id: string;
-                key: string;
-                enabled: boolean;
-                description?: string | undefined;
-            }, {
-                value: string;
-                id: string;
-                key: string;
-                enabled?: boolean | undefined;
-                description?: string | undefined;
-            }>, "many">>>;
-            pathVariables: z.ZodDefault<z.ZodArray<z.ZodObject<{
-                id: z.ZodString;
-                key: z.ZodString;
-                value: z.ZodString;
-                enabled: z.ZodDefault<z.ZodBoolean>;
-                description: z.ZodOptional<z.ZodString>;
-            }, "strip", z.ZodTypeAny, {
-                value: string;
-                id: string;
-                key: string;
-                enabled: boolean;
-                description?: string | undefined;
-            }, {
-                value: string;
-                id: string;
-                key: string;
-                enabled?: boolean | undefined;
-                description?: string | undefined;
-            }>, "many">>;
             auth: z.ZodOptional<z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+                type: z.ZodLiteral<"inherit">;
+            }, "strip", z.ZodTypeAny, {
+                type: "inherit";
+            }, {
+                type: "inherit";
+            }>, z.ZodObject<{
                 type: z.ZodLiteral<"none">;
             }, "strip", z.ZodTypeAny, {
                 type: "none";
@@ -11766,11 +14311,12 @@ export declare const IPC: {
                 request: z.ZodOptional<z.ZodUnknown>;
                 response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
             }, z.ZodTypeAny, "passthrough">>, "many">>;
+            sortOrder: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
         }, "strip", z.ZodTypeAny, {
             name: string;
+            description: string;
             method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             workspaceId: string;
-            description: string;
             collectionId: string | null;
             url: string;
             pathVariables: {
@@ -11790,6 +14336,13 @@ export declare const IPC: {
                 response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
             }, z.ZodTypeAny, "passthrough">[];
             headers?: {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }[] | undefined;
+            queryParams?: {
                 value: string;
                 id: string;
                 key: string;
@@ -11828,10 +14381,10 @@ export declare const IPC: {
             } | {
                 message: string;
                 type: "grpc";
-                method: string;
                 address: string;
                 protoPath: string;
                 service: string;
+                method: string;
                 metadata: {
                     value: string;
                     id: string;
@@ -11841,14 +14394,6 @@ export declare const IPC: {
             } | {
                 type: "none";
             } | undefined;
-            sortOrder?: number | undefined;
-            queryParams?: {
-                value: string;
-                id: string;
-                key: string;
-                enabled: boolean;
-                description?: string | undefined;
-            }[] | undefined;
             auth?: {
                 type: "none";
             } | {
@@ -11876,14 +14421,32 @@ export declare const IPC: {
                 authUrl?: string | undefined;
                 redirectUri?: string | undefined;
                 scope?: string | undefined;
+            } | {
+                type: "inherit";
             } | undefined;
+            sortOrder?: number | undefined;
         }, {
             name: string;
             method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             workspaceId: string;
             collectionId: string | null;
             url: string;
+            description?: string | undefined;
             headers?: {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
+            }[] | undefined;
+            queryParams?: {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
+            }[] | undefined;
+            pathVariables?: {
                 value: string;
                 id: string;
                 key: string;
@@ -11922,10 +14485,10 @@ export declare const IPC: {
             } | {
                 type: "grpc";
                 message?: string | undefined;
-                method?: string | undefined;
                 address?: string | undefined;
                 protoPath?: string | undefined;
                 service?: string | undefined;
+                method?: string | undefined;
                 metadata?: {
                     value: string;
                     id: string;
@@ -11935,22 +14498,6 @@ export declare const IPC: {
             } | {
                 type: "none";
             } | undefined;
-            description?: string | undefined;
-            sortOrder?: number | undefined;
-            queryParams?: {
-                value: string;
-                id: string;
-                key: string;
-                enabled?: boolean | undefined;
-                description?: string | undefined;
-            }[] | undefined;
-            pathVariables?: {
-                value: string;
-                id: string;
-                key: string;
-                enabled?: boolean | undefined;
-                description?: string | undefined;
-            }[] | undefined;
             auth?: {
                 type: "none";
             } | {
@@ -11978,6 +14525,8 @@ export declare const IPC: {
                 scope?: string | undefined;
                 headerPrefix?: string | undefined;
                 tokenCacheKey?: string | undefined;
+            } | {
+                type: "inherit";
             } | undefined;
             preRequestScript?: string | undefined;
             postResponseScript?: string | undefined;
@@ -11988,6 +14537,7 @@ export declare const IPC: {
                 request: z.ZodOptional<z.ZodUnknown>;
                 response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
+            sortOrder?: number | undefined;
         }>;
         readonly output: z.ZodObject<{
             id: z.ZodString;
@@ -12194,10 +14744,10 @@ export declare const IPC: {
             }, "strip", z.ZodTypeAny, {
                 message: string;
                 type: "grpc";
-                method: string;
                 address: string;
                 protoPath: string;
                 service: string;
+                method: string;
                 metadata: {
                     value: string;
                     id: string;
@@ -12207,10 +14757,10 @@ export declare const IPC: {
             }, {
                 type: "grpc";
                 message?: string | undefined;
-                method?: string | undefined;
                 address?: string | undefined;
                 protoPath?: string | undefined;
                 service?: string | undefined;
+                method?: string | undefined;
                 metadata?: {
                     value: string;
                     id: string;
@@ -12219,6 +14769,12 @@ export declare const IPC: {
                 }[] | undefined;
             }>]>>;
             auth: z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+                type: z.ZodLiteral<"inherit">;
+            }, "strip", z.ZodTypeAny, {
+                type: "inherit";
+            }, {
+                type: "inherit";
+            }>, z.ZodObject<{
                 type: z.ZodLiteral<"none">;
             }, "strip", z.ZodTypeAny, {
                 type: "none";
@@ -12327,8 +14883,26 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
+            description: string;
             method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            workspaceId: string;
+            collectionId: string | null;
+            url: string;
             headers: {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }[];
+            queryParams: {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }[];
+            pathVariables: {
                 value: string;
                 id: string;
                 key: string;
@@ -12367,10 +14941,10 @@ export declare const IPC: {
             } | {
                 message: string;
                 type: "grpc";
-                method: string;
                 address: string;
                 protoPath: string;
                 service: string;
+                method: string;
                 metadata: {
                     value: string;
                     id: string;
@@ -12380,25 +14954,6 @@ export declare const IPC: {
             } | {
                 type: "none";
             };
-            workspaceId: string;
-            description: string;
-            sortOrder: number;
-            collectionId: string | null;
-            url: string;
-            queryParams: {
-                value: string;
-                id: string;
-                key: string;
-                enabled: boolean;
-                description?: string | undefined;
-            }[];
-            pathVariables: {
-                value: string;
-                id: string;
-                key: string;
-                enabled: boolean;
-                description?: string | undefined;
-            }[];
             auth: {
                 type: "none";
             } | {
@@ -12426,6 +14981,8 @@ export declare const IPC: {
                 authUrl?: string | undefined;
                 redirectUri?: string | undefined;
                 scope?: string | undefined;
+            } | {
+                type: "inherit";
             };
             preRequestScript: string;
             postResponseScript: string;
@@ -12436,6 +14993,7 @@ export declare const IPC: {
                 request: z.ZodOptional<z.ZodUnknown>;
                 response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
             }, z.ZodTypeAny, "passthrough">[];
+            sortOrder: number;
             revision?: string | undefined;
         }, {
             name: string;
@@ -12444,7 +15002,22 @@ export declare const IPC: {
             workspaceId: string;
             collectionId: string | null;
             url: string;
+            description?: string | undefined;
             headers?: {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
+            }[] | undefined;
+            queryParams?: {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
+            }[] | undefined;
+            pathVariables?: {
                 value: string;
                 id: string;
                 key: string;
@@ -12483,10 +15056,10 @@ export declare const IPC: {
             } | {
                 type: "grpc";
                 message?: string | undefined;
-                method?: string | undefined;
                 address?: string | undefined;
                 protoPath?: string | undefined;
                 service?: string | undefined;
+                method?: string | undefined;
                 metadata?: {
                     value: string;
                     id: string;
@@ -12496,23 +15069,6 @@ export declare const IPC: {
             } | {
                 type: "none";
             } | undefined;
-            description?: string | undefined;
-            sortOrder?: number | undefined;
-            revision?: string | undefined;
-            queryParams?: {
-                value: string;
-                id: string;
-                key: string;
-                enabled?: boolean | undefined;
-                description?: string | undefined;
-            }[] | undefined;
-            pathVariables?: {
-                value: string;
-                id: string;
-                key: string;
-                enabled?: boolean | undefined;
-                description?: string | undefined;
-            }[] | undefined;
             auth?: {
                 type: "none";
             } | {
@@ -12540,6 +15096,8 @@ export declare const IPC: {
                 scope?: string | undefined;
                 headerPrefix?: string | undefined;
                 tokenCacheKey?: string | undefined;
+            } | {
+                type: "inherit";
             } | undefined;
             preRequestScript?: string | undefined;
             postResponseScript?: string | undefined;
@@ -12550,14 +15108,58 @@ export declare const IPC: {
                 request: z.ZodOptional<z.ZodUnknown>;
                 response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
+            sortOrder?: number | undefined;
+            revision?: string | undefined;
         }>;
     };
     readonly 'apiRequest:update': {
         readonly input: z.ZodObject<{
             name: z.ZodOptional<z.ZodString>;
             id: z.ZodString;
+            description: z.ZodOptional<z.ZodDefault<z.ZodString>>;
             method: z.ZodOptional<z.ZodEnum<["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]>>;
+            workspaceId: z.ZodOptional<z.ZodString>;
+            collectionId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            url: z.ZodOptional<z.ZodString>;
             headers: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                key: z.ZodString;
+                value: z.ZodString;
+                enabled: z.ZodDefault<z.ZodBoolean>;
+                description: z.ZodOptional<z.ZodString>;
+            }, "strip", z.ZodTypeAny, {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }, {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
+            }>, "many">>>;
+            queryParams: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                key: z.ZodString;
+                value: z.ZodString;
+                enabled: z.ZodDefault<z.ZodBoolean>;
+                description: z.ZodOptional<z.ZodString>;
+            }, "strip", z.ZodTypeAny, {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }, {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
+            }>, "many">>>;
+            pathVariables: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
                 key: z.ZodString;
                 value: z.ZodString;
@@ -12717,10 +15319,10 @@ export declare const IPC: {
             }, "strip", z.ZodTypeAny, {
                 message: string;
                 type: "grpc";
-                method: string;
                 address: string;
                 protoPath: string;
                 service: string;
+                method: string;
                 metadata: {
                     value: string;
                     id: string;
@@ -12730,10 +15332,10 @@ export declare const IPC: {
             }, {
                 type: "grpc";
                 message?: string | undefined;
-                method?: string | undefined;
                 address?: string | undefined;
                 protoPath?: string | undefined;
                 service?: string | undefined;
+                method?: string | undefined;
                 metadata?: {
                     value: string;
                     id: string;
@@ -12741,51 +15343,13 @@ export declare const IPC: {
                     enabled?: boolean | undefined;
                 }[] | undefined;
             }>]>>>;
-            workspaceId: z.ZodOptional<z.ZodString>;
-            description: z.ZodOptional<z.ZodDefault<z.ZodString>>;
-            sortOrder: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
-            revision: z.ZodOptional<z.ZodOptional<z.ZodString>>;
-            collectionId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-            url: z.ZodOptional<z.ZodString>;
-            queryParams: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
-                id: z.ZodString;
-                key: z.ZodString;
-                value: z.ZodString;
-                enabled: z.ZodDefault<z.ZodBoolean>;
-                description: z.ZodOptional<z.ZodString>;
-            }, "strip", z.ZodTypeAny, {
-                value: string;
-                id: string;
-                key: string;
-                enabled: boolean;
-                description?: string | undefined;
-            }, {
-                value: string;
-                id: string;
-                key: string;
-                enabled?: boolean | undefined;
-                description?: string | undefined;
-            }>, "many">>>;
-            pathVariables: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
-                id: z.ZodString;
-                key: z.ZodString;
-                value: z.ZodString;
-                enabled: z.ZodDefault<z.ZodBoolean>;
-                description: z.ZodOptional<z.ZodString>;
-            }, "strip", z.ZodTypeAny, {
-                value: string;
-                id: string;
-                key: string;
-                enabled: boolean;
-                description?: string | undefined;
-            }, {
-                value: string;
-                id: string;
-                key: string;
-                enabled?: boolean | undefined;
-                description?: string | undefined;
-            }>, "many">>>;
             auth: z.ZodOptional<z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+                type: z.ZodLiteral<"inherit">;
+            }, "strip", z.ZodTypeAny, {
+                type: "inherit";
+            }, {
+                type: "inherit";
+            }>, z.ZodObject<{
                 type: z.ZodLiteral<"none">;
             }, "strip", z.ZodTypeAny, {
                 type: "none";
@@ -12888,11 +15452,31 @@ export declare const IPC: {
                 request: z.ZodOptional<z.ZodUnknown>;
                 response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
             }, z.ZodTypeAny, "passthrough">>, "many">>>;
+            sortOrder: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
+            revision: z.ZodOptional<z.ZodOptional<z.ZodString>>;
         }, "strip", z.ZodTypeAny, {
             id: string;
             name?: string | undefined;
+            description?: string | undefined;
             method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | undefined;
+            workspaceId?: string | undefined;
+            collectionId?: string | null | undefined;
+            url?: string | undefined;
             headers?: {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }[] | undefined;
+            queryParams?: {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }[] | undefined;
+            pathVariables?: {
                 value: string;
                 id: string;
                 key: string;
@@ -12931,10 +15515,10 @@ export declare const IPC: {
             } | {
                 message: string;
                 type: "grpc";
-                method: string;
                 address: string;
                 protoPath: string;
                 service: string;
+                method: string;
                 metadata: {
                     value: string;
                     id: string;
@@ -12944,26 +15528,6 @@ export declare const IPC: {
             } | {
                 type: "none";
             } | undefined;
-            workspaceId?: string | undefined;
-            description?: string | undefined;
-            sortOrder?: number | undefined;
-            revision?: string | undefined;
-            collectionId?: string | null | undefined;
-            url?: string | undefined;
-            queryParams?: {
-                value: string;
-                id: string;
-                key: string;
-                enabled: boolean;
-                description?: string | undefined;
-            }[] | undefined;
-            pathVariables?: {
-                value: string;
-                id: string;
-                key: string;
-                enabled: boolean;
-                description?: string | undefined;
-            }[] | undefined;
             auth?: {
                 type: "none";
             } | {
@@ -12991,6 +15555,8 @@ export declare const IPC: {
                 authUrl?: string | undefined;
                 redirectUri?: string | undefined;
                 scope?: string | undefined;
+            } | {
+                type: "inherit";
             } | undefined;
             preRequestScript?: string | undefined;
             postResponseScript?: string | undefined;
@@ -13001,11 +15567,31 @@ export declare const IPC: {
                 request: z.ZodOptional<z.ZodUnknown>;
                 response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
+            sortOrder?: number | undefined;
+            revision?: string | undefined;
         }, {
             id: string;
             name?: string | undefined;
+            description?: string | undefined;
             method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | undefined;
+            workspaceId?: string | undefined;
+            collectionId?: string | null | undefined;
+            url?: string | undefined;
             headers?: {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
+            }[] | undefined;
+            queryParams?: {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
+            }[] | undefined;
+            pathVariables?: {
                 value: string;
                 id: string;
                 key: string;
@@ -13044,10 +15630,10 @@ export declare const IPC: {
             } | {
                 type: "grpc";
                 message?: string | undefined;
-                method?: string | undefined;
                 address?: string | undefined;
                 protoPath?: string | undefined;
                 service?: string | undefined;
+                method?: string | undefined;
                 metadata?: {
                     value: string;
                     id: string;
@@ -13057,26 +15643,6 @@ export declare const IPC: {
             } | {
                 type: "none";
             } | undefined;
-            workspaceId?: string | undefined;
-            description?: string | undefined;
-            sortOrder?: number | undefined;
-            revision?: string | undefined;
-            collectionId?: string | null | undefined;
-            url?: string | undefined;
-            queryParams?: {
-                value: string;
-                id: string;
-                key: string;
-                enabled?: boolean | undefined;
-                description?: string | undefined;
-            }[] | undefined;
-            pathVariables?: {
-                value: string;
-                id: string;
-                key: string;
-                enabled?: boolean | undefined;
-                description?: string | undefined;
-            }[] | undefined;
             auth?: {
                 type: "none";
             } | {
@@ -13104,6 +15670,8 @@ export declare const IPC: {
                 scope?: string | undefined;
                 headerPrefix?: string | undefined;
                 tokenCacheKey?: string | undefined;
+            } | {
+                type: "inherit";
             } | undefined;
             preRequestScript?: string | undefined;
             postResponseScript?: string | undefined;
@@ -13114,6 +15682,8 @@ export declare const IPC: {
                 request: z.ZodOptional<z.ZodUnknown>;
                 response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
+            sortOrder?: number | undefined;
+            revision?: string | undefined;
         }>;
         readonly output: z.ZodObject<{
             id: z.ZodString;
@@ -13320,10 +15890,10 @@ export declare const IPC: {
             }, "strip", z.ZodTypeAny, {
                 message: string;
                 type: "grpc";
-                method: string;
                 address: string;
                 protoPath: string;
                 service: string;
+                method: string;
                 metadata: {
                     value: string;
                     id: string;
@@ -13333,10 +15903,10 @@ export declare const IPC: {
             }, {
                 type: "grpc";
                 message?: string | undefined;
-                method?: string | undefined;
                 address?: string | undefined;
                 protoPath?: string | undefined;
                 service?: string | undefined;
+                method?: string | undefined;
                 metadata?: {
                     value: string;
                     id: string;
@@ -13345,6 +15915,12 @@ export declare const IPC: {
                 }[] | undefined;
             }>]>>;
             auth: z.ZodDefault<z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
+                type: z.ZodLiteral<"inherit">;
+            }, "strip", z.ZodTypeAny, {
+                type: "inherit";
+            }, {
+                type: "inherit";
+            }>, z.ZodObject<{
                 type: z.ZodLiteral<"none">;
             }, "strip", z.ZodTypeAny, {
                 type: "none";
@@ -13453,8 +16029,26 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
+            description: string;
             method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            workspaceId: string;
+            collectionId: string | null;
+            url: string;
             headers: {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }[];
+            queryParams: {
+                value: string;
+                id: string;
+                key: string;
+                enabled: boolean;
+                description?: string | undefined;
+            }[];
+            pathVariables: {
                 value: string;
                 id: string;
                 key: string;
@@ -13493,10 +16087,10 @@ export declare const IPC: {
             } | {
                 message: string;
                 type: "grpc";
-                method: string;
                 address: string;
                 protoPath: string;
                 service: string;
+                method: string;
                 metadata: {
                     value: string;
                     id: string;
@@ -13506,25 +16100,6 @@ export declare const IPC: {
             } | {
                 type: "none";
             };
-            workspaceId: string;
-            description: string;
-            sortOrder: number;
-            collectionId: string | null;
-            url: string;
-            queryParams: {
-                value: string;
-                id: string;
-                key: string;
-                enabled: boolean;
-                description?: string | undefined;
-            }[];
-            pathVariables: {
-                value: string;
-                id: string;
-                key: string;
-                enabled: boolean;
-                description?: string | undefined;
-            }[];
             auth: {
                 type: "none";
             } | {
@@ -13552,6 +16127,8 @@ export declare const IPC: {
                 authUrl?: string | undefined;
                 redirectUri?: string | undefined;
                 scope?: string | undefined;
+            } | {
+                type: "inherit";
             };
             preRequestScript: string;
             postResponseScript: string;
@@ -13562,6 +16139,7 @@ export declare const IPC: {
                 request: z.ZodOptional<z.ZodUnknown>;
                 response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
             }, z.ZodTypeAny, "passthrough">[];
+            sortOrder: number;
             revision?: string | undefined;
         }, {
             name: string;
@@ -13570,7 +16148,22 @@ export declare const IPC: {
             workspaceId: string;
             collectionId: string | null;
             url: string;
+            description?: string | undefined;
             headers?: {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
+            }[] | undefined;
+            queryParams?: {
+                value: string;
+                id: string;
+                key: string;
+                enabled?: boolean | undefined;
+                description?: string | undefined;
+            }[] | undefined;
+            pathVariables?: {
                 value: string;
                 id: string;
                 key: string;
@@ -13609,10 +16202,10 @@ export declare const IPC: {
             } | {
                 type: "grpc";
                 message?: string | undefined;
-                method?: string | undefined;
                 address?: string | undefined;
                 protoPath?: string | undefined;
                 service?: string | undefined;
+                method?: string | undefined;
                 metadata?: {
                     value: string;
                     id: string;
@@ -13622,23 +16215,6 @@ export declare const IPC: {
             } | {
                 type: "none";
             } | undefined;
-            description?: string | undefined;
-            sortOrder?: number | undefined;
-            revision?: string | undefined;
-            queryParams?: {
-                value: string;
-                id: string;
-                key: string;
-                enabled?: boolean | undefined;
-                description?: string | undefined;
-            }[] | undefined;
-            pathVariables?: {
-                value: string;
-                id: string;
-                key: string;
-                enabled?: boolean | undefined;
-                description?: string | undefined;
-            }[] | undefined;
             auth?: {
                 type: "none";
             } | {
@@ -13666,6 +16242,8 @@ export declare const IPC: {
                 scope?: string | undefined;
                 headerPrefix?: string | undefined;
                 tokenCacheKey?: string | undefined;
+            } | {
+                type: "inherit";
             } | undefined;
             preRequestScript?: string | undefined;
             postResponseScript?: string | undefined;
@@ -13676,6 +16254,8 @@ export declare const IPC: {
                 request: z.ZodOptional<z.ZodUnknown>;
                 response: z.ZodOptional<z.ZodNullable<z.ZodUnknown>>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
+            sortOrder?: number | undefined;
+            revision?: string | undefined;
         }>;
     };
     readonly 'apiRequest:delete': {
@@ -13716,42 +16296,42 @@ export declare const IPC: {
             }, "strip", z.ZodTypeAny, {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }, {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }>, "many">>;
             revision: z.ZodOptional<z.ZodString>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
-            workspaceId: string;
-            sortOrder: number;
             variables: {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
+            workspaceId: string;
+            sortOrder: number;
             revision?: string | undefined;
         }, {
             name: string;
             id: string;
             workspaceId: string;
-            sortOrder?: number | undefined;
             variables?: {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
+            sortOrder?: number | undefined;
             revision?: string | undefined;
         }>, "many">;
     };
@@ -13780,42 +16360,42 @@ export declare const IPC: {
             }, "strip", z.ZodTypeAny, {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }, {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }>, "many">>;
             revision: z.ZodOptional<z.ZodString>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
-            workspaceId: string;
-            sortOrder: number;
             variables: {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
+            workspaceId: string;
+            sortOrder: number;
             revision?: string | undefined;
         }, {
             name: string;
             id: string;
             workspaceId: string;
-            sortOrder?: number | undefined;
             variables?: {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
+            sortOrder?: number | undefined;
             revision?: string | undefined;
         }>;
     };
@@ -13823,8 +16403,6 @@ export declare const IPC: {
         readonly input: z.ZodObject<{
             name: z.ZodOptional<z.ZodString>;
             id: z.ZodString;
-            workspaceId: z.ZodOptional<z.ZodString>;
-            sortOrder: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
             variables: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
                 key: z.ZodString;
                 value: z.ZodString;
@@ -13834,42 +16412,44 @@ export declare const IPC: {
             }, "strip", z.ZodTypeAny, {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }, {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }>, "many">>>;
+            workspaceId: z.ZodOptional<z.ZodString>;
+            sortOrder: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
             revision: z.ZodOptional<z.ZodOptional<z.ZodString>>;
         }, "strip", z.ZodTypeAny, {
             id: string;
             name?: string | undefined;
-            workspaceId?: string | undefined;
-            sortOrder?: number | undefined;
             variables?: {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
+            workspaceId?: string | undefined;
+            sortOrder?: number | undefined;
             revision?: string | undefined;
         }, {
             id: string;
             name?: string | undefined;
-            workspaceId?: string | undefined;
-            sortOrder?: number | undefined;
             variables?: {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
+            workspaceId?: string | undefined;
+            sortOrder?: number | undefined;
             revision?: string | undefined;
         }>;
         readonly output: z.ZodObject<{
@@ -13886,42 +16466,42 @@ export declare const IPC: {
             }, "strip", z.ZodTypeAny, {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }, {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }>, "many">>;
             revision: z.ZodOptional<z.ZodString>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
-            workspaceId: string;
-            sortOrder: number;
             variables: {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
+            workspaceId: string;
+            sortOrder: number;
             revision?: string | undefined;
         }, {
             name: string;
             id: string;
             workspaceId: string;
-            sortOrder?: number | undefined;
             variables?: {
                 value: string;
                 key: string;
-                secretRef?: string | null | undefined;
                 enabled?: boolean | undefined;
+                secretRef?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
+            sortOrder?: number | undefined;
             revision?: string | undefined;
         }>;
     };
@@ -14826,6 +17406,182 @@ export declare const IPC: {
             platform: "macos" | "windows" | "linux";
             version: string;
             dbPath: string;
+        }>;
+    };
+    readonly 'update:status': {
+        readonly input: z.ZodObject<{}, "strip", z.ZodTypeAny, {}, {}>;
+        readonly output: z.ZodObject<{
+            state: z.ZodEnum<["idle", "checking", "up-to-date", "available", "downloading", "ready", "error"]>;
+            currentVersion: z.ZodString;
+            latestVersion: z.ZodOptional<z.ZodString>;
+            releaseName: z.ZodOptional<z.ZodString>;
+            releaseUrl: z.ZodOptional<z.ZodString>;
+            releaseNotes: z.ZodOptional<z.ZodString>;
+            progress: z.ZodOptional<z.ZodNumber>;
+            error: z.ZodOptional<z.ZodString>;
+            lastCheckedAt: z.ZodOptional<z.ZodNumber>;
+            autoUpdate: z.ZodBoolean;
+            canInstall: z.ZodBoolean;
+        }, "strip", z.ZodTypeAny, {
+            state: "error" | "idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready";
+            currentVersion: string;
+            autoUpdate: boolean;
+            canInstall: boolean;
+            error?: string | undefined;
+            latestVersion?: string | undefined;
+            releaseName?: string | undefined;
+            releaseUrl?: string | undefined;
+            releaseNotes?: string | undefined;
+            progress?: number | undefined;
+            lastCheckedAt?: number | undefined;
+        }, {
+            state: "error" | "idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready";
+            currentVersion: string;
+            autoUpdate: boolean;
+            canInstall: boolean;
+            error?: string | undefined;
+            latestVersion?: string | undefined;
+            releaseName?: string | undefined;
+            releaseUrl?: string | undefined;
+            releaseNotes?: string | undefined;
+            progress?: number | undefined;
+            lastCheckedAt?: number | undefined;
+        }>;
+    };
+    readonly 'update:check': {
+        readonly input: z.ZodObject<{}, "strip", z.ZodTypeAny, {}, {}>;
+        readonly output: z.ZodObject<{
+            state: z.ZodEnum<["idle", "checking", "up-to-date", "available", "downloading", "ready", "error"]>;
+            currentVersion: z.ZodString;
+            latestVersion: z.ZodOptional<z.ZodString>;
+            releaseName: z.ZodOptional<z.ZodString>;
+            releaseUrl: z.ZodOptional<z.ZodString>;
+            releaseNotes: z.ZodOptional<z.ZodString>;
+            progress: z.ZodOptional<z.ZodNumber>;
+            error: z.ZodOptional<z.ZodString>;
+            lastCheckedAt: z.ZodOptional<z.ZodNumber>;
+            autoUpdate: z.ZodBoolean;
+            canInstall: z.ZodBoolean;
+        }, "strip", z.ZodTypeAny, {
+            state: "error" | "idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready";
+            currentVersion: string;
+            autoUpdate: boolean;
+            canInstall: boolean;
+            error?: string | undefined;
+            latestVersion?: string | undefined;
+            releaseName?: string | undefined;
+            releaseUrl?: string | undefined;
+            releaseNotes?: string | undefined;
+            progress?: number | undefined;
+            lastCheckedAt?: number | undefined;
+        }, {
+            state: "error" | "idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready";
+            currentVersion: string;
+            autoUpdate: boolean;
+            canInstall: boolean;
+            error?: string | undefined;
+            latestVersion?: string | undefined;
+            releaseName?: string | undefined;
+            releaseUrl?: string | undefined;
+            releaseNotes?: string | undefined;
+            progress?: number | undefined;
+            lastCheckedAt?: number | undefined;
+        }>;
+    };
+    readonly 'update:download': {
+        readonly input: z.ZodObject<{}, "strip", z.ZodTypeAny, {}, {}>;
+        readonly output: z.ZodObject<{
+            state: z.ZodEnum<["idle", "checking", "up-to-date", "available", "downloading", "ready", "error"]>;
+            currentVersion: z.ZodString;
+            latestVersion: z.ZodOptional<z.ZodString>;
+            releaseName: z.ZodOptional<z.ZodString>;
+            releaseUrl: z.ZodOptional<z.ZodString>;
+            releaseNotes: z.ZodOptional<z.ZodString>;
+            progress: z.ZodOptional<z.ZodNumber>;
+            error: z.ZodOptional<z.ZodString>;
+            lastCheckedAt: z.ZodOptional<z.ZodNumber>;
+            autoUpdate: z.ZodBoolean;
+            canInstall: z.ZodBoolean;
+        }, "strip", z.ZodTypeAny, {
+            state: "error" | "idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready";
+            currentVersion: string;
+            autoUpdate: boolean;
+            canInstall: boolean;
+            error?: string | undefined;
+            latestVersion?: string | undefined;
+            releaseName?: string | undefined;
+            releaseUrl?: string | undefined;
+            releaseNotes?: string | undefined;
+            progress?: number | undefined;
+            lastCheckedAt?: number | undefined;
+        }, {
+            state: "error" | "idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready";
+            currentVersion: string;
+            autoUpdate: boolean;
+            canInstall: boolean;
+            error?: string | undefined;
+            latestVersion?: string | undefined;
+            releaseName?: string | undefined;
+            releaseUrl?: string | undefined;
+            releaseNotes?: string | undefined;
+            progress?: number | undefined;
+            lastCheckedAt?: number | undefined;
+        }>;
+    };
+    readonly 'update:install': {
+        readonly input: z.ZodObject<{}, "strip", z.ZodTypeAny, {}, {}>;
+        readonly output: z.ZodObject<{
+            ok: z.ZodBoolean;
+        }, "strip", z.ZodTypeAny, {
+            ok: boolean;
+        }, {
+            ok: boolean;
+        }>;
+    };
+    readonly 'update:setAuto': {
+        readonly input: z.ZodObject<{
+            enabled: z.ZodBoolean;
+        }, "strip", z.ZodTypeAny, {
+            enabled: boolean;
+        }, {
+            enabled: boolean;
+        }>;
+        readonly output: z.ZodObject<{
+            state: z.ZodEnum<["idle", "checking", "up-to-date", "available", "downloading", "ready", "error"]>;
+            currentVersion: z.ZodString;
+            latestVersion: z.ZodOptional<z.ZodString>;
+            releaseName: z.ZodOptional<z.ZodString>;
+            releaseUrl: z.ZodOptional<z.ZodString>;
+            releaseNotes: z.ZodOptional<z.ZodString>;
+            progress: z.ZodOptional<z.ZodNumber>;
+            error: z.ZodOptional<z.ZodString>;
+            lastCheckedAt: z.ZodOptional<z.ZodNumber>;
+            autoUpdate: z.ZodBoolean;
+            canInstall: z.ZodBoolean;
+        }, "strip", z.ZodTypeAny, {
+            state: "error" | "idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready";
+            currentVersion: string;
+            autoUpdate: boolean;
+            canInstall: boolean;
+            error?: string | undefined;
+            latestVersion?: string | undefined;
+            releaseName?: string | undefined;
+            releaseUrl?: string | undefined;
+            releaseNotes?: string | undefined;
+            progress?: number | undefined;
+            lastCheckedAt?: number | undefined;
+        }, {
+            state: "error" | "idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready";
+            currentVersion: string;
+            autoUpdate: boolean;
+            canInstall: boolean;
+            error?: string | undefined;
+            latestVersion?: string | undefined;
+            releaseName?: string | undefined;
+            releaseUrl?: string | undefined;
+            releaseNotes?: string | undefined;
+            progress?: number | undefined;
+            lastCheckedAt?: number | undefined;
         }>;
     };
     readonly 'app:openExternal': {

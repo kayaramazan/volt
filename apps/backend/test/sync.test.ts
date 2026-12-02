@@ -1,13 +1,16 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import { prisma, TeamRole } from '@volt/db';
 import { randomUUID } from 'node:crypto';
 import argon2 from 'argon2';
 
-import { SyncService } from '../src/sync/sync.service';
+import { PUSH_CHUNK_MAX_CHANGES, type SyncChange } from '@volt/shared';
+import { SyncService, SYNC_PUSH_TX_TIMEOUT_MS } from '../src/sync/sync.service';
 import { SyncStreamService } from '../src/sync/sync-stream.service';
 import { AppError } from '../src/common/app.error';
+import { dbTestsEnabled } from './db-guard';
 
-describe('SyncService — last-write-wins', () => {
+// DB-backed: only runs under `pnpm test:db` (throwaway container).
+describe.skipIf(!dbTestsEnabled())('SyncService — last-write-wins', () => {
   let sync: SyncService;
   let userIdA: string;
   let userIdB: string;
@@ -248,5 +251,110 @@ describe('SyncService — last-write-wins', () => {
     // Revisions should be 1, 2, 3 in order
     expect(pull.changes.map((c) => c.revision)).toEqual(['1', '2', '3']);
     expect(pull.currentRevision).toBe('3');
+  });
+
+  // P-01: the client splits a large workspace into sequential chunks, each
+  // based on the revision returned by the previous one.
+  it('accepts a large workspace pushed as sequential 200-change chunks', async () => {
+    const collectionId = randomUUID();
+    const changes: SyncChange[] = [
+      { op: 'upsert', table: 'collection', rowId: collectionId, data: { id: collectionId, name: 'Root', parentId: null } },
+      ...Array.from({ length: 1000 }, (_, i): SyncChange => {
+        const id = randomUUID();
+        return {
+          op: 'upsert',
+          table: 'request',
+          rowId: id,
+          data: { id, collectionId, name: `R ${i}`, method: 'GET', url: `https://x/${i}` },
+        };
+      }),
+    ];
+    let base = '0';
+    let chunks = 0;
+    for (let i = 0; i < changes.length; i += PUSH_CHUNK_MAX_CHANGES) {
+      const res = await sync.push(userIdA, workspaceId, base, changes.slice(i, i + PUSH_CHUNK_MAX_CHANGES));
+      expect(res.applied).toHaveLength(Math.min(PUSH_CHUNK_MAX_CHANGES, changes.length - i));
+      base = res.newRevision;
+      chunks += 1;
+    }
+    expect(chunks).toBe(6);
+    expect(base).toBe(String(changes.length));
+    expect(await prisma.apiRequest.count({ where: { workspaceId } })).toBe(1000);
+
+    // A teammate pulling from the middle sees exactly the later chunks.
+    const pull = await sync.pull(workspaceId, '400');
+    expect(pull.changes).toHaveLength(changes.length - 400);
+    expect(pull.currentRevision).toBe(String(changes.length));
+
+    // A chunk based on a pre-chunk revision is still a 409 (pull-then-retry).
+    await expect(sync.push(userIdA, workspaceId, '200', changes.slice(0, 1))).rejects.toMatchObject({
+      code: 'REVISION_CONFLICT',
+      status: 409,
+    });
+  });
+
+  it('runs the push transaction with the 15 s timeout and leaves no partial chunk on failure', async () => {
+    expect(SYNC_PUSH_TX_TIMEOUT_MS).toBe(15_000);
+    const spy = vi.spyOn(prisma, '$transaction');
+    try {
+      const id = randomUUID();
+      await sync.push(userIdA, workspaceId, '0', [
+        { op: 'upsert', table: 'request', rowId: id, data: { id, name: 'T', method: 'GET', url: 'https://t' } },
+      ]);
+      expect(spy).toHaveBeenCalledWith(expect.any(Function), { timeout: SYNC_PUSH_TX_TIMEOUT_MS });
+    } finally {
+      spy.mockRestore();
+    }
+
+    // Timeout path: an interactive transaction that outlives its timeout is
+    // rolled back as a whole, so a timed-out chunk never half-applies and the
+    // client can safely retry it from the same baseRevision.
+    const id2 = randomUUID();
+    await expect(
+      prisma.$transaction(
+        async (tx) => {
+          await tx.workspace.update({ where: { id: workspaceId }, data: { currentRevision: 99n } });
+          await new Promise((r) => setTimeout(r, 300));
+          await tx.workspace.findUniqueOrThrow({ where: { id: workspaceId } });
+        },
+        { timeout: 100 },
+      ),
+    ).rejects.toThrow();
+    const ws = await prisma.workspace.findUniqueOrThrow({ where: { id: workspaceId } });
+    expect(ws.currentRevision).toBe(1n);
+    const retry = await sync.push(userIdA, workspaceId, '1', [
+      { op: 'upsert', table: 'request', rowId: id2, data: { id: id2, name: 'T2', method: 'GET', url: 'https://t2' } },
+    ]);
+    expect(retry.newRevision).toBe('2');
+  });
+  // Tester: drive the REAL push body through a transaction that outlives its timeout.
+  it('a real 200-change push whose transaction exceeds the timeout rolls back completely', async () => {
+    const orig = prisma.$transaction.bind(prisma) as (fn: (tx: any) => Promise<unknown>, o?: unknown) => Promise<unknown>;
+    const spy = vi.spyOn(prisma, '$transaction').mockImplementation(((fn: (tx: any) => Promise<unknown>) =>
+      orig(
+        async (tx: any) => {
+          const r = await fn(tx); // all writes executed inside the tx
+          await new Promise((res) => setTimeout(res, 400)); // outlive the 150 ms timeout
+          await tx.workspace.findUniqueOrThrow({ where: { id: workspaceId } });
+          return r;
+        },
+        { timeout: 150 },
+      )) as never);
+    const before = await prisma.workspace.findUniqueOrThrow({ where: { id: workspaceId } });
+    const changes: SyncChange[] = Array.from({ length: 200 }, (_, i): SyncChange => {
+      const id = randomUUID();
+      return { op: 'upsert', table: 'request', rowId: id, data: { id, name: `T${i}`, method: 'GET', url: 'https://t' } };
+    });
+    try {
+      await expect(sync.push(userIdA, workspaceId, String(before.currentRevision), changes)).rejects.toBeTruthy();
+    } finally {
+      spy.mockRestore();
+    }
+    const after = await prisma.workspace.findUniqueOrThrow({ where: { id: workspaceId } });
+    expect(after.currentRevision).toBe(before.currentRevision);
+    expect(await prisma.apiRequest.count({ where: { workspaceId } })).toBe(0);
+    // Same chunk retried from the same base succeeds.
+    const ok = await sync.push(userIdA, workspaceId, String(before.currentRevision), changes);
+    expect(ok.applied).toHaveLength(200);
   });
 });

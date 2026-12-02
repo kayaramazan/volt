@@ -9,6 +9,13 @@ import { and, asc, desc, eq, gt, isNull, like, or, sql } from 'drizzle-orm';
 
 import { getDb } from './connection';
 import {
+  HISTORY_BODY_CLEANUP_FLAG,
+  bodyForHistory,
+  createPruneCounter,
+  pruneHistoryBodies,
+  runHistoryBodyCleanup,
+} from './history-body';
+import {
   apiRequests,
   collections,
   conflictLog,
@@ -601,16 +608,23 @@ export function recordHistory(input: {
   responseHeaders: [string, string][] | null;
   responseBody: Buffer | null;
   responseSizeBytes: number | null;
+  id?: string;
   responseContentType: string | null;
   startedAt: number;
   durationMs: number;
   errorCode: string | null;
 }) {
-  const id = uuid();
+  // Callers may pass the responseId they already handed the renderer so the
+  // body can be reloaded from this row later (F0.5 P-02).
+  const id = input.id ?? uuid();
   // History is device-private and never synced (it holds resolved auth
   // headers and tokens). Never mark it dirty.
   const dirty = false;
-  getDb()
+  // F0.5 P-04: bodies over HISTORY_BODY_CAP are not stored (size is kept);
+  // the Buffer is bound as is, no copy.
+  const responseBody = bodyForHistory(input.responseBody);
+  const prune = responseBody ? historyPruneCounter.tick(input.workspaceId) : false;
+  const insert = () => getDb()
     .insert(historyEntries)
     .values({
       id,
@@ -621,7 +635,7 @@ export function recordHistory(input: {
       requestSnapshot: JSON.stringify(input.requestSnapshot),
       statusCode: input.statusCode,
       responseHeaders: input.responseHeaders ? JSON.stringify(input.responseHeaders) : null,
-      responseBody: input.responseBody,
+      responseBody,
       responseSizeBytes: input.responseSizeBytes,
       responseContentType: input.responseContentType,
       startedAt: input.startedAt,
@@ -633,7 +647,54 @@ export function recordHistory(input: {
       pinned: false,
     })
     .run();
+  if (!prune) {
+    insert();
+    return id;
+  }
+  // Every HISTORY_PRUNE_EVERY inserts: keep the workspace's unpinned bodies
+  // within HISTORY_BODY_BUDGET, in the same transaction as the insert.
+  const raw = getRawDb();
+  raw.transaction(() => {
+    insert();
+    pruneHistoryBodies(raw, input.workspaceId);
+  })();
   return id;
+}
+
+const historyPruneCounter = createPruneCounter();
+
+/** Just what the response-body reload needs (no headers / snapshot). */
+export function getHistoryBody(id: string):
+  | { body: Buffer | null; contentType: string | null; size: number | null }
+  | undefined {
+  const row = getRawDb()
+    .prepare(
+      'SELECT response_body AS body, response_content_type AS contentType, response_size_bytes AS size FROM history_entries WHERE id = ?',
+    )
+    .get(id) as { body: Buffer | null; contentType: string | null; size: number | null } | undefined;
+  return row;
+}
+
+let historyCleanupStarted = false;
+
+/**
+ * One-off: drop stored history bodies over the cap and apply the per-workspace
+ * budget to an existing DB (flag `history.bodyCap.v1`). Batched with
+ * setImmediate between batches; call after the first window is shown.
+ */
+export function scheduleHistoryBodyCleanup() {
+  if (historyCleanupStarted) return;
+  historyCleanupStarted = true;
+  setImmediate(() => {
+    runHistoryBodyCleanup(getRawDb(), {
+      getFlag: () => getState(HISTORY_BODY_CLEANUP_FLAG),
+      setFlag: (v) => setState(HISTORY_BODY_CLEANUP_FLAG, v),
+    })
+      .then((n) => {
+        if (n > 0) console.log(`[history] body cleanup: ${n} bodies dropped`);
+      })
+      .catch((e) => console.error('[history] body cleanup failed:', e));
+  });
 }
 
 export function listHistory(input: {
@@ -799,10 +860,12 @@ function isCloudWorkspace(workspaceId: string): boolean {
 
 export function clearDirtyFlags(
   workspaceId: string,
-  applied: Array<{ table: string; rowId: string; revision: string }>,
+  applied: Array<{ table: string; rowId: string; revision: string; updatedAt?: number }>,
 ) {
-  // After server confirms push, clear dirty=0 and write remoteRevision on the
-  // applied rows. We do this in a transaction.
+  // After server confirms push, write remoteRevision on the applied rows and
+  // clear dirty=0 only where updatedAt still equals the value that was sent:
+  // a row edited while the push was in flight stays dirty for the next run.
+  // History never syncs and has no updatedAt, so it is not handled here.
   const db = getDb();
   db.transaction((tx) => {
     for (const a of applied) {
@@ -813,11 +876,14 @@ export function clearDirtyFlags(
             ? apiRequests
             : a.table === 'environment'
               ? environments
-              : historyEntries;
+              : null;
+      if (!table) continue;
+      tx.update(table).set({ remoteRevision: a.revision }).where(eq(table.id, a.rowId)).run();
+      if (a.updatedAt === undefined) continue; // unknown sent version: keep dirty
       tx
         .update(table)
-        .set({ dirty: false, remoteRevision: a.revision })
-        .where(eq(table.id, a.rowId))
+        .set({ dirty: false })
+        .where(and(eq(table.id, a.rowId), eq(table.updatedAt, a.updatedAt)))
         .run();
     }
     // Workspace dirty flag stays on if any other tables still have dirty=1.

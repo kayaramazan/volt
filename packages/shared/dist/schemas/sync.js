@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.RestoreConflictInput = exports.ListConflictsOutput = exports.ListConflictsInput = exports.ConflictLogEntry = exports.SseEvent = exports.SseHeartbeatEvent = exports.SseChangeEvent = exports.SyncPullOutput = exports.FetchedChange = exports.SyncPullInput = exports.SyncPushConflict = exports.SyncPushOutput = exports.SyncPushInput = exports.SyncChange = exports.SyncTable = void 0;
+exports.RestoreConflictInput = exports.ListConflictsOutput = exports.ListConflictsInput = exports.ConflictLogEntry = exports.SseEvent = exports.SseHeartbeatEvent = exports.SseChangeEvent = exports.SyncPullOutput = exports.FetchedChange = exports.SyncPullInput = exports.SyncPushConflict = exports.SyncPushOutput = exports.SyncPushInput = exports.PUSH_MAX_CHANGES = exports.PUSH_SINGLE_CHANGE_MAX_BYTES = exports.SYNC_PUSH_BODY_LIMIT_BYTES = exports.PUSH_CHUNK_MAX_BYTES = exports.PUSH_CHUNK_MAX_CHANGES = exports.SyncChange = exports.SyncTable = void 0;
 const zod_1 = require("zod");
 const uuid = zod_1.z.string().uuid();
 // Each syncable table is identified by a small enum. Keeps the sync engine
@@ -25,12 +25,23 @@ exports.SyncChange = zod_1.z.discriminatedUnion('op', [
 // ─────────────────────────────────────────────────────────
 // Push
 // ─────────────────────────────────────────────────────────
+// Push size limits (docs/decisions/F0.5.md, P-01). The client splits a large
+// dirty set into chunks of at most PUSH_CHUNK_MAX_CHANGES changes and
+// PUSH_CHUNK_MAX_BYTES of serialized changes; the server accepts JSON bodies
+// up to SYNC_PUSH_BODY_LIMIT_BYTES. A single change larger than
+// PUSH_SINGLE_CHANGE_MAX_BYTES can never fit and is not sent.
+exports.PUSH_CHUNK_MAX_CHANGES = 200;
+exports.PUSH_CHUNK_MAX_BYTES = 1024 * 1024;
+exports.SYNC_PUSH_BODY_LIMIT_BYTES = 2 * 1024 * 1024;
+exports.PUSH_SINGLE_CHANGE_MAX_BYTES = Math.floor(1.9 * 1024 * 1024);
+// Hard cap per push request. Stays 500 so older clients keep working.
+exports.PUSH_MAX_CHANGES = 500;
 exports.SyncPushInput = zod_1.z.object({
     workspaceId: uuid,
     // The revision the client last saw. If this is stale, server returns 409.
     baseRevision: zod_1.z.string(), // bigint as string to survive JSON
-    // Batched changes — usually 1-20, soft-capped at 500.
-    changes: zod_1.z.array(exports.SyncChange).min(1).max(500),
+    // Batched changes — usually 1-20, capped at PUSH_MAX_CHANGES.
+    changes: zod_1.z.array(exports.SyncChange).min(1).max(exports.PUSH_MAX_CHANGES),
 });
 // Each applied change gets a new revision number assigned by the server.
 exports.SyncPushOutput = zod_1.z.object({

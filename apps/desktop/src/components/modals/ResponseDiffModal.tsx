@@ -44,6 +44,14 @@ export function ResponseDiffModal() {
 
   const diff = useMemo(() => {
     if (!left.data || !right.data) return null;
+    if (!left.data.responseBodyBase64 || !right.data.responseBodyBase64) {
+      const which = [!left.data.responseBodyBase64 && 'A', !right.data.responseBodyBase64 && 'B']
+        .filter(Boolean)
+        .join(' and ');
+      return {
+        error: `Body not stored for ${which} (size exceeds cap). Status, headers and timing are still shown.`,
+      };
+    }
     const lj = bodyAsJson(left.data);
     const rj = bodyAsJson(right.data);
     if (!lj.ok || !rj.ok) {

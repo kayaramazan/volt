@@ -5,11 +5,13 @@ import { emptyBoard, type ChainBoard, type ChainNode, type NodeRun } from './typ
 
 const send = vi.fn();
 const setGlobal = vi.fn();
+const release = vi.fn(async (..._a: unknown[]) => ({ ok: true }));
 vi.mock('@/lib/volt-api', () => ({
   voltApi: {
     'request:send': (...a: unknown[]) => send(...a),
     'request:cancel': vi.fn(async () => ({ cancelled: true })),
     'globals:set': (...a: unknown[]) => setGlobal(...a),
+    'response:release': (...a: unknown[]) => release(...a),
   },
 }));
 vi.mock('@/lib/send-saved', () => ({
@@ -47,7 +49,8 @@ const ok = (body: unknown, statusCode = 200) => ({
   statusCode,
   statusText: 'OK',
   headers: [],
-  bodyBase64: Buffer.from(JSON.stringify(body)).toString('base64'),
+  responseId: 'resp-1',
+  body: { kind: 'text', text: JSON.stringify(body), large: false },
   bodyTempFile: null,
   bodyContentType: 'application/json',
   bodySizeBytes: 10,
@@ -146,3 +149,52 @@ describe('runChain', () => {
     expect(final.get('e')).toMatchObject({ failedStage: 'extract' });
   });
 });
+
+describe('runChain with the main-owned body payload (P-03 consumer)', () => {
+  beforeEach(() => {
+    send.mockReset();
+    setGlobal.mockReset();
+    release.mockClear();
+  });
+  const withBody = (body: unknown, extra: Record<string, unknown> = {}) => ({
+    ...ok({}),
+    responseId: 'r-x',
+    body,
+    ...extra,
+  });
+  const board = () => ({
+    ...emptyBoard(),
+    nodes: [node('a', 0, 0, { extracts: [{ id: 'e', path: 'data.token', variable: 'tok' }] })],
+    edges: [],
+  });
+
+  it('extracts from a large (>1 MiB) text payload and releases main\'s cached copy', async () => {
+    const text = JSON.stringify({ data: { token: 'big' }, pad: 'x'.repeat(1024 * 1024 + 10) });
+    send.mockResolvedValueOnce(withBody({ kind: 'text', text, large: true }));
+    const { final } = await run(board());
+    expect(setGlobal).toHaveBeenCalledWith({ key: 'tok', value: 'big' });
+    expect(final.get('a')!.stages.extract).toBe('ok');
+    expect(release).toHaveBeenCalledWith({ responseId: 'r-x' });
+  });
+
+  it('binary / image / evicted payloads have no text: extraction fails cleanly, no throw, still released', async () => {
+    for (const body of [{ kind: 'binary', size: 5 }, { kind: 'image', bytes: new Uint8Array(2) }, { kind: 'evicted', size: 9 }, null]) {
+      send.mockResolvedValueOnce(withBody(body));
+      setGlobal.mockClear();
+      release.mockClear();
+      const { final } = await run(board());
+      expect(setGlobal).not.toHaveBeenCalled();
+      expect(final.get('a')!.stages.extract).not.toBe('ok');
+      expect(release).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('a rejected release never fails the run', async () => {
+    release.mockRejectedValueOnce(new Error('ipc down'));
+    send.mockResolvedValueOnce(withBody({ kind: 'text', text: '{"data":{"token":"t"}}', large: false }));
+    const { summary } = await run(board());
+    expect(summary).toMatchObject({ failed: 0 });
+    expect(setGlobal).toHaveBeenCalledWith({ key: 'tok', value: 't' });
+  });
+});
+

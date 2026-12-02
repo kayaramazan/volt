@@ -283,14 +283,35 @@ export const ScriptOutput = z.object({
   tests: z.array(ScriptTestResult).optional(),
 });
 
+// What the renderer gets for one response body (F0.5 P-02/P-03). Text is
+// decoded in main; images travel as raw bytes (no base64); binary and temp-file
+// bodies stay in main. `evicted` = neither the main cache nor history has it.
+export const ResponseBodyPayload = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('text'),
+    text: z.string(),
+    large: z.boolean(),
+    // Only set for `response:getBody({format: true})`: false = could not format.
+    formatted: z.boolean().optional(),
+  }),
+  z.object({ kind: z.literal('image'), bytes: z.custom<Uint8Array>((v) => v instanceof Uint8Array) }),
+  z.object({ kind: z.literal('binary'), size: z.number().int() }),
+  z.object({ kind: z.literal('tempfile'), size: z.number().int() }),
+  z.object({ kind: z.literal('evicted'), size: z.number().int().nullable() }),
+]);
+export type ResponseBodyPayload = z.infer<typeof ResponseBodyPayload>;
+
 export const SuccessResponse = z.object({
   ok: z.literal(true),
   statusCode: z.number().int(),
   statusText: z.string(),
   headers: z.array(z.tuple([z.string(), z.string()])),
-  // Body returned as base64 + content-type — renderer decodes for display.
-  // For large bodies (>10 MB) we return only metadata + a tempfile path.
-  bodyBase64: z.string().nullable(),
+  // The main process owns the body bytes (F0.5 P-02). `responseId` keys them
+  // for `response:getBody` / `response:save` / `response:copy`; `body` is the
+  // display payload for the caller that sent the request (omitted elsewhere).
+  // For large bodies (>10 MB) only metadata + a tempfile path is returned.
+  responseId: z.string(),
+  body: ResponseBodyPayload.nullable().optional(),
   bodyTempFile: z.string().nullable(),
   bodyContentType: z.string().nullable(),
   bodySizeBytes: z.number().int(),

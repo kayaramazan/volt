@@ -10,8 +10,13 @@
 import { app, safeStorage } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 
-const SERVICE = 'Volt';
+// A test/dev instance with an overridden data dir must never touch the real
+// app's keychain entries, so it gets its own service name.
+const SERVICE = process.env.VOLT_USER_DATA_DIR
+  ? `Volt (dev:${createHash('sha1').update(process.env.VOLT_USER_DATA_DIR).digest('hex').slice(0, 8)})`
+  : 'Volt';
 
 // Dynamic require so the app doesn't crash if keytar fails to load.
 let keytar: typeof import('keytar') | null = null;

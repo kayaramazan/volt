@@ -9,6 +9,7 @@
     "lint": "eslint \"src/**/*.ts\"",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:db": "tsx scripts/test-db.ts",
     "test:watch": "vitest"
   },
   "dependencies": {

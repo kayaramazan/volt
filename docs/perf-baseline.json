@@ -1,0 +1,75 @@
+{
+  "date": "2026-12-01T20:05:17.263Z",
+  "commit": "7832f04",
+  "target": "/Applications/Volt.app/Contents/MacOS/Volt",
+  "idleSeconds": 60,
+  "scenarios": {
+    "logged-out": {
+      "startupMs": 584,
+      "memMB": {
+        "main": 59,
+        "renderer": 37,
+        "gpu": 34,
+        "other": 12,
+        "total": 142
+      },
+      "cpu": {
+        "avg": 0.53,
+        "max": 0.7,
+        "samples": 29,
+        "method": "cputime-delta"
+      }
+    },
+    "large-workspace": {
+      "startupMs": 528,
+      "memMB": {
+        "main": 61,
+        "renderer": 39,
+        "gpu": 41,
+        "other": 12,
+        "total": 153
+      },
+      "cpu": {
+        "avg": 1.4,
+        "max": 10.8,
+        "samples": 29,
+        "method": "cputime-delta"
+      }
+    }
+  },
+  "syncLarge": {
+    "date": "2026-12-01T20:08:28.566Z",
+    "commit": "7832f04",
+    "target": "dev",
+    "mode": "team-workspace, users A and B on separate user-data dirs",
+    "notes": [
+      "push: A pushes pushRows rows through the app. A push of 5,051 rows fails today: POST /api/sync/push returns 500 PayloadTooLargeError (express json body limit 100 kB) and the schema caps a push at 500 changes; the client does not chunk, so it retries forever.",
+      "pull: server was topped up to 5000 requests via chunked REST pushes (100 changes each), then B pulled everything through the app.",
+      "frame gap: longest requestAnimationFrame interval in the renderer; idle gap is the same observer with nothing happening."
+    ],
+    "requests": 5000,
+    "rows": 5003,
+    "pushRows": 123,
+    "pushRequests": 120,
+    "pullRows": 5003,
+    "seedMs": 52,
+    "startMainMB": 99,
+    "idleFrameGapMs": 31,
+    "push": {
+      "totalMs": 641,
+      "peakMainMB": 105,
+      "peakRendererMB": 42,
+      "maxFrameGapMs": 9,
+      "longestLongTaskMs": 0,
+      "rowsPerSec": 192
+    },
+    "pull": {
+      "totalMs": 1416,
+      "peakMainMB": 123,
+      "peakRendererMB": 45,
+      "maxFrameGapMs": 10,
+      "longestLongTaskMs": 0,
+      "rowsPerSec": 3533
+    }
+  }
+}
