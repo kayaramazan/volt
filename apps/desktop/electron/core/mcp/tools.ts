@@ -10,7 +10,14 @@ import path from 'node:path';
 import { BrowserWindow } from 'electron';
 import { nanoid } from 'nanoid';
 import { z } from 'zod';
-import { RequestAuth, RequestBody, Variable } from '@volt/shared';
+import {
+  collectInheritedHeaders,
+  RequestAuth,
+  RequestBody,
+  resolveEffectiveAuth,
+  Variable,
+  type InheritScope,
+} from '@volt/shared';
 
 import {
   createCollection,
@@ -97,9 +104,10 @@ const BodyJson = {
 const AuthJson = {
   type: 'object',
   description:
-    'Auth. Shapes: {type:"none"} | {type:"bearer", token} | {type:"basic", username, password} | ' +
+    'Auth. Shapes: {type:"inherit"} (use the nearest parent folder\'s auth; default for new requests) | ' +
+    '{type:"none"} | {type:"bearer", token} | {type:"basic", username, password} | ' +
     '{type:"apiKey", key, value, placement:"header"|"query"}. Values may use {{variables}}.',
-  properties: { type: { type: 'string', enum: ['none', 'bearer', 'basic', 'apiKey', 'oauth2'] } },
+  properties: { type: { type: 'string', enum: ['inherit', 'none', 'bearer', 'basic', 'apiKey', 'oauth2'] } },
   required: ['type'],
 };
 
@@ -164,6 +172,33 @@ function normalizeBody(body: Record<string, unknown> | undefined) {
 function normalizeAuth(auth: Record<string, unknown> | undefined) {
   if (!auth) return undefined;
   return parse(RequestAuth, auth);
+}
+
+/** Folder chain of a request, direct parent first. */
+function folderChain(collectionId: string | null): InheritScope[] {
+  const chain: InheritScope[] = [];
+  const seen = new Set<string>();
+  let cur = collectionId ? getCollection(collectionId) : null;
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    chain.push(cur);
+    cur = cur.parentId ? getCollection(cur.parentId) : null;
+  }
+  return chain;
+}
+
+function inheritanceInfo(collectionId: string | null, auth: unknown) {
+  const chain = folderChain(collectionId);
+  const eff = resolveEffectiveAuth(auth, chain);
+  return {
+    effectiveAuth: eff.auth,
+    ...(eff.source && { authInheritedFrom: { id: eff.source.id, name: eff.source.name } }),
+    inheritedHeaders: collectInheritedHeaders(chain).map((h) => ({
+      key: h.key,
+      value: h.value,
+      fromFolder: h.source.name,
+    })),
+  };
 }
 
 /** Build the DB patch shared by create_request / update_request. */
@@ -582,7 +617,9 @@ export const MCP_TOOLS: ToolDef[] = [
     name: 'update_collection',
     title: 'Update collection or folder',
     description:
-      'Rename, move (parentId; null = top level), document, or replace the variables of a collection/folder.',
+      'Rename, move (parentId; null = top level), document, or replace the variables, auth or headers of a ' +
+      'collection/folder. Folder auth is used by requests/sub-folders whose auth is {type:"inherit"}; folder ' +
+      'headers are sent with every request below it unless the request defines the same header name.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -599,6 +636,8 @@ export const MCP_TOOLS: ToolDef[] = [
             required: ['key', 'value'],
           },
         },
+        auth: { ...AuthJson, description: 'Folder auth. {type:"inherit"} = take the parent folder\'s. ' + AuthJson.description },
+        headers: { ...RowsJson, description: 'Replaces all folder headers (inherited by every request below)' },
       },
       required: ['id'],
     },
@@ -610,6 +649,8 @@ export const MCP_TOOLS: ToolDef[] = [
           parentId: id.nullable().optional(),
           description: z.string().max(200_000).optional(),
           variables: z.array(Variable).optional(),
+          auth: z.record(z.unknown()).optional(),
+          headers: z.array(Row).optional(),
         }),
         args,
       );
@@ -623,7 +664,12 @@ export const MCP_TOOLS: ToolDef[] = [
           cur = getCollection(cur)?.parentId ?? null;
         }
       }
-      const { id: _id, ...patch } = a;
+      const { id: _id, auth, headers, ...rest } = a;
+      const patch = {
+        ...rest,
+        ...(auth !== undefined && { auth: normalizeAuth(auth) }),
+        ...(headers !== undefined && { headers: withIds(headers) }),
+      };
       const updated = updateCollection(a.id, patch);
       changed(c.workspaceId, 'collection');
       return { id: a.id, name: updated?.name ?? c.name, parentId: updated?.parentId ?? null };
@@ -665,6 +711,9 @@ export const MCP_TOOLS: ToolDef[] = [
         pathVariables: strip(r.pathVariables as Array<Record<string, unknown>>),
         body: r.body,
         auth: r.auth,
+        // What actually goes out: `inherit` resolved against the folder chain,
+        // plus headers inherited from parent folders.
+        ...inheritanceInfo(r.collectionId, r.auth),
         description: r.description,
         preRequestScript: r.preRequestScript,
         postResponseScript: r.postResponseScript,

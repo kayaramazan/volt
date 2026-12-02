@@ -76,6 +76,10 @@ export const collections = sqliteTable(
     variables: text('variables').notNull().default('[]'),
     // JSON: MockDefinition[] — local mock-server entries scoped to this collection.
     mocks: text('mocks').notNull().default('[]'),
+    // JSON: RequestAuth — folder auth; `inherit` = take the parent folder's.
+    auth: text('auth').notNull().default('{"type":"inherit"}'),
+    // JSON: HeaderRow[] — sent with every request below this folder.
+    headers: text('headers').notNull().default('[]'),
     // Sync tracking
     dirty: integer('dirty', { mode: 'boolean' }).notNull().default(false),
     remoteRevision: text('remote_revision').notNull().default('0'),

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
-import { BookText, ChevronRight, Copy, Download, FileCode2, FolderPlus, Folder, FileText, FilePlus2, MoreHorizontal, Pencil, Search, Server, Trash2, X, Zap, ZapOff } from 'lucide-react';
+import { BookText, ChevronRight, Copy, Download, FileCode2, FolderPlus, Folder, FileText, FilePlus2, KeyRound, MoreHorizontal, Pencil, Search, Server, Trash2, X, Zap, ZapOff } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -683,6 +683,11 @@ function CollectionItem({
               label: 'Duplicate',
               icon: <Copy size={13} />,
               onClick: () => duplicateCollection.mutate(collection.id),
+            },
+            {
+              label: 'Auth & headers…',
+              icon: <KeyRound size={13} />,
+              onClick: () => openModal({ kind: 'collection-auth', collectionId: collection.id }),
             },
             {
               label: 'Documentation',

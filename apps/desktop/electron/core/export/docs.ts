@@ -31,6 +31,7 @@
 //   #### Example name
 //   <code block with response body>
 
+import { bakeInheritance } from './inherit';
 import {
   listCollections,
   listRequests,
@@ -71,7 +72,10 @@ export function exportDocs(
   rootCollectionId: string | null,
 ): { content: string; filename: string } {
   const collections = listCollections(workspaceId) as unknown as CollectionRow[];
-  const requests = listRequests(workspaceId) as unknown as RequestRow[];
+  const requests = bakeInheritance(
+    listRequests(workspaceId) as unknown as RequestRow[],
+    collections as never,
+  );
 
   const included = rootCollectionId
     ? collectDescendants(rootCollectionId, collections)

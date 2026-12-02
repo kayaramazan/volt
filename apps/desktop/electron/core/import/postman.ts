@@ -2,8 +2,8 @@
 //
 // Spec: https://schema.postman.com/collection/json/v2.1.0/draft-07/collection.json
 // We aim for lossless on collections + folders + requests + environments:
-// nested folders, collection/folder/request auth (parent auth is applied to
-// requests that inherit), variables, descriptions, every body mode, disabled
+// nested folders, collection/folder/request auth (folder auth stays on the
+// folder, requests keep `inherit`), variables, descriptions, every body mode, disabled
 // headers/params, saved examples (`response[]`) and item order.
 //
 // Scripts: Postman scripts use the `pm.*` API, which Volt doesn't provide, so
@@ -131,7 +131,6 @@ interface ImportCtx {
   workspaceId: string;
   summary: ImportSummary;
   pmScripts: number;
-  inheritedAuthApplied: number;
 }
 
 function rowId(prefix: string, i: number) {
@@ -180,36 +179,29 @@ export function importPostman(workspaceId: string, fileContent: string): {
   const rootVars = mapVariables(parsed.variable);
   if (rootVars.length > 0) updateCollection(rootCollection!.id, { variables: rootVars });
 
-  const ctx: ImportCtx = { workspaceId, summary, pmScripts: 0, inheritedAuthApplied: 0 };
+  const ctx: ImportCtx = { workspaceId, summary, pmScripts: 0 };
 
   if (hasScript(parsed.event)) {
     summary.warnings.push('Collection-level scripts are not supported and were skipped.');
   }
 
-  // Walk items. Requests without their own `auth` inherit the nearest ancestor's.
-  const rootAuth = parsed.auth ? mapAuth(parsed.auth, summary) : null;
-  importItems(parsed.item ?? [], rootCollection!.id, rootAuth, ctx);
+  // Collection/folder auth is kept on the folder; requests without their own
+  // `auth` (or with `inherit`) are imported as `inherit`, like in Postman.
+  if (parsed.auth?.type && parsed.auth.type !== 'inherit') {
+    updateCollection(rootCollection!.id, { auth: mapAuth(parsed.auth, summary) });
+  }
+  importItems(parsed.item ?? [], rootCollection!.id, ctx);
 
   if (ctx.pmScripts > 0) {
     summary.warnings.push(
       `${ctx.pmScripts} Postman script${ctx.pmScripts === 1 ? '' : 's'} imported and active (pm.* API supported).`,
     );
   }
-  if (ctx.inheritedAuthApplied > 0) {
-    summary.warnings.push(
-      `Collection/folder auth was applied directly to ${ctx.inheritedAuthApplied} request${ctx.inheritedAuthApplied === 1 ? '' : 's'} (Volt has no inherited auth).`,
-    );
-  }
 
   return { success: true, summary, rootCollectionId: rootCollection!.id };
 }
 
-function importItems(
-  items: PostmanItem[],
-  parentCollectionId: string,
-  inheritedAuth: unknown | null,
-  ctx: ImportCtx,
-) {
+function importItems(items: PostmanItem[], parentCollectionId: string, ctx: ImportCtx) {
   let reqIndex = 0;
   let folderIndex = 0;
   for (const item of items) {
@@ -224,14 +216,19 @@ function importItems(
       });
       ctx.summary.collections++;
       const vars = mapVariables(item.variable);
-      updateCollection(folder!.id, { sortOrder: folderIndex++, ...(vars.length ? { variables: vars } : {}) });
+      const folderAuth =
+        item.auth?.type && item.auth.type !== 'inherit' ? mapAuth(item.auth, ctx.summary) : undefined;
+      updateCollection(folder!.id, {
+        sortOrder: folderIndex++,
+        ...(vars.length ? { variables: vars } : {}),
+        ...(folderAuth ? { auth: folderAuth } : {}),
+      });
       if (hasScript(item.event)) {
         ctx.summary.warnings.push(`Folder "${item.name}" has scripts — folder-level scripts are not supported.`);
       }
-      const folderAuth = item.auth ? mapAuth(item.auth, ctx.summary) : null;
-      importItems(item.item, folder!.id, folderAuth ?? inheritedAuth, ctx);
+      importItems(item.item, folder!.id, ctx);
     } else if (item.request !== undefined) {
-      importRequest(item, parentCollectionId, inheritedAuth, reqIndex++, ctx);
+      importRequest(item, parentCollectionId, reqIndex++, ctx);
     }
   }
 }
@@ -239,7 +236,6 @@ function importItems(
 function importRequest(
   item: PostmanItem,
   parentCollectionId: string,
-  inheritedAuth: unknown | null,
   sortOrder: number,
   ctx: ImportCtx,
 ) {
@@ -288,16 +284,12 @@ function importRequest(
   const contentType = headers.find((h) => h.key.toLowerCase() === 'content-type')?.value;
   const { bodyType, body } = mapBody(r.body, contentType);
 
-  // Auth: own auth wins; `inherit`/absent → nearest ancestor's auth.
-  let auth: unknown;
-  if (r.auth && r.auth.type && r.auth.type !== 'inherit') {
-    auth = mapAuth(r.auth, ctx.summary);
-  } else if (inheritedAuth) {
-    auth = inheritedAuth;
-    ctx.inheritedAuthApplied++;
-  } else {
-    auth = { type: 'none' };
-  }
+  // Auth: own auth wins; `inherit`/absent → inherit from the parent folder
+  // (resolved at send time, so later folder edits apply).
+  const auth: unknown =
+    r.auth && r.auth.type && r.auth.type !== 'inherit'
+      ? mapAuth(r.auth, ctx.summary)
+      : { type: 'inherit' };
 
   let method = (r.method ?? 'GET').toUpperCase();
   if (!ALLOWED_METHODS.includes(method)) {

@@ -133,7 +133,13 @@ export const OAuth2Auth = z.object({
   tokenCacheKey: z.string().default(''),
 });
 
+// "Inherit auth from parent": the resolver walks up the folder chain and uses
+// the nearest ancestor collection whose auth is not `inherit`. A request (or a
+// top-level folder) with nothing to inherit sends no auth.
+export const InheritAuth = z.object({ type: z.literal('inherit') });
+
 export const RequestAuth = z.discriminatedUnion('type', [
+  InheritAuth,
   NoAuth,
   BearerAuth,
   BasicAuth,

@@ -374,6 +374,8 @@ async function pushWorkspaceLocked(workspaceId: string, attempt = 0): Promise<vo
               description: c.description ?? '',
               sortOrder: c.sortOrder,
               variables: JSON.parse(c.variables),
+              auth: JSON.parse(c.auth),
+              headers: JSON.parse(c.headers),
             },
           },
     ),

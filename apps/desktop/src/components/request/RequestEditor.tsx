@@ -9,10 +9,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
 import { KeyValueEditor } from './KeyValueEditor';
 import { BodyEditor, type Body } from './BodyEditor';
 import { AuthEditor } from './AuthEditor';
+import { InheritedHeaders } from './InheritedHeaders';
 import { CodeEditor } from './CodeEditor';
 import { AutoHeadersEditor } from '@/components/modals/AutoHeadersEditor';
 import { VariablesProvider } from '@/lib/variables-context';
 import { buildVariableMap, substituteVariables, type ScopeCollection } from '@/lib/variables';
+import {
+  collectInheritedHeaders,
+  resolveEffectiveAuth,
+  type InheritScope,
+} from '@volt/shared';
 import {
   useActiveEnv,
   useCollections,
@@ -351,6 +357,19 @@ export function RequestEditor({ requestId, workspaceId, onResponse }: Props) {
     return buildVariableMap(globals, env, chain);
   }, [globals, environments, activeEnv?.environmentId, collections, saved?.collectionId]);
 
+  // Parent folder chain (direct parent first) for inherited auth/headers.
+  const folderChain = useMemo(
+    () =>
+      saved?.collectionId
+        ? (collectColChain(saved.collectionId, collections ?? []) as InheritScope[])
+        : [],
+    [collections, saved?.collectionId],
+  );
+  const inheritedAuth = useMemo(() => {
+    const { auth, source } = resolveEffectiveAuth({ type: 'inherit' }, folderChain);
+    return { type: auth.type, sourceName: source?.name ?? null };
+  }, [folderChain]);
+
   const activeEnvName = useMemo(() => {
     const env = environments?.find((e) => e.id === activeEnv?.environmentId);
     return env?.name ?? null;
@@ -409,14 +428,14 @@ export function RequestEditor({ requestId, workspaceId, onResponse }: Props) {
     // resolved request can carry the Authorization header. (resolveLocally is
     // sync; we can't await inside it.)
     let oauthHeader: { key: string; value: string } | null = null;
-    const draftAuth = draft.auth as { type?: string } | undefined;
-    if (draftAuth?.type === 'oauth2') {
+    const draftAuth = resolveEffectiveAuth(draft.auth, collectionChain as InheritScope[]).auth;
+    if (draftAuth.type === 'oauth2') {
       try {
         // Substitute {{vars}} in every string field of the OAuth config
         // (tokenUrl, clientId, clientSecret, scope, …) before the token call.
         const sendVars = buildVariableMap(globals, env, collectionChain as ScopeCollection[]);
         const oauthCfg = Object.fromEntries(
-          Object.entries(draft.auth as Record<string, unknown>).map(([k, v]) => [
+          Object.entries(draftAuth).map(([k, v]) => [
             k,
             typeof v === 'string' ? substituteVariables(v, sendVars) : v,
           ]),
@@ -434,8 +453,7 @@ export function RequestEditor({ requestId, workspaceId, onResponse }: Props) {
           setSending(false);
           return;
         }
-        const prefix =
-          ((draft.auth as { headerPrefix?: string }).headerPrefix as string) ?? 'Bearer';
+        const prefix = (draftAuth.headerPrefix as string | undefined) ?? 'Bearer';
         oauthHeader = {
           key: 'Authorization',
           value: `${prefix} ${r.accessToken}`,
@@ -766,9 +784,16 @@ export function RequestEditor({ requestId, workspaceId, onResponse }: Props) {
           </TabsTrigger>
           <TabsTrigger value="auth">
             Auth
-            {(activeRequest.auth as { type: string }).type !== 'none' && (
-              <span className="ml-1 text-[10px] text-accent">●</span>
-            )}
+            {(() => {
+              const t = (activeRequest.auth as { type: string }).type;
+              // Inherited auth: hollow dot when a parent folder supplies one.
+              if (t === 'inherit') {
+                return inheritedAuth.type !== 'none' ? (
+                  <span className="ml-1 text-[10px] text-accent" title={`Inherited from ${inheritedAuth.sourceName}`}>○</span>
+                ) : null;
+              }
+              return t !== 'none' ? <span className="ml-1 text-[10px] text-accent">●</span> : null;
+            })()}
           </TabsTrigger>
           <TabsTrigger value="scripts">
             Scripts
@@ -806,6 +831,10 @@ export function RequestEditor({ requestId, workspaceId, onResponse }: Props) {
 
         <TabsContent value="headers" className="overflow-y-auto">
           {!isExampleMode && <AutoHeadersEditor />}
+          <InheritedHeaders
+            chain={folderChain}
+            ownHeaders={activeRequest.headers as Array<{ key: string; enabled?: boolean }>}
+          />
           <KeyValueEditor
             rows={activeRequest.headers as never}
             onChange={(rows) => patchActive({ headers: rows as never })}
@@ -826,6 +855,7 @@ export function RequestEditor({ requestId, workspaceId, onResponse }: Props) {
           <AuthEditor
             auth={activeRequest.auth as never}
             onChange={(auth) => patchActive({ auth: auth as never })}
+            inherited={inheritedAuth}
           />
         </TabsContent>
 
@@ -1045,11 +1075,16 @@ export function resolveLocally(
   const vars = buildVariableMap(globals, env, collections as ScopeCollection[]);
   const subst = (s: string) => substituteVariables(s, vars);
 
-  // Headers (filter disabled + subst)
+  // Headers: folder headers first (root → deepest), then the request's own
+  // rows — a request header overrides an inherited one with the same name.
   const headers: Record<string, string> = {};
+  const chain = collections as InheritScope[];
+  for (const h of collectInheritedHeaders(chain)) {
+    setHeaderCI(headers, subst(h.key), subst(h.value));
+  }
   for (const h of (draft.headers as Array<{ key: string; value: string; enabled?: boolean }>) ?? []) {
     if (h.enabled === false) continue;
-    if (h.key) headers[subst(h.key)] = subst(h.value);
+    if (h.key) setHeaderCI(headers, subst(h.key), subst(h.value));
   }
 
   // URL. The Params table is the source of truth for the query string (the
@@ -1074,8 +1109,8 @@ export function resolveLocally(
   }
   const unresolvedUrlVar: string | null = unresolvedInUrl.size > 0 ? [...unresolvedInUrl][0]! : null;
 
-  // Auth
-  const auth = draft.auth as { type: string; [k: string]: unknown };
+  // Auth — `inherit` resolves to the nearest ancestor folder's auth.
+  const auth = resolveEffectiveAuth(draft.auth, chain).auth;
   // Auth helper wins over a manually typed header with the same name (any
   // casing) — otherwise the request goes out with two Authorization headers.
   if (auth.type === 'bearer' && (auth.token as string)) {
