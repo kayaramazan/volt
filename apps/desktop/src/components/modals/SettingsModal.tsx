@@ -23,6 +23,7 @@ import { voltApi } from '@/lib/volt-api';
 import { toast } from '@/stores/toasts';
 import { writableTeams } from '@/lib/team-permissions';
 import type { TeamSummary } from '@/lib/team-admin-types';
+import { useUpdateActions, useUpdateStatus } from '@/hooks/useUpdate';
 
 interface MeResponse {
   id: string;
@@ -147,6 +148,13 @@ export function SettingsModal() {
             MCP server
           </h3>
           <McpSection open={isOpen} />
+        </section>
+
+        <section>
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
+            Updates
+          </h3>
+          <UpdatesSection />
         </section>
 
         <section>
@@ -361,6 +369,83 @@ function ThemePicker() {
         ]}
         className="w-40"
       />
+    </div>
+  );
+}
+
+/** Self-update from GitHub Releases: status, manual check, auto toggle. */
+function UpdatesSection() {
+  const { data: s } = useUpdateStatus();
+  const { check, download, install, setAuto } = useUpdateActions();
+  if (!s) return null;
+
+  const line = (() => {
+    switch (s.state) {
+      case 'checking':
+        return 'Checking for updates…';
+      case 'up-to-date':
+        return `Volt ${s.currentVersion} is the latest version.`;
+      case 'available':
+        return `Volt ${s.latestVersion} is available (you have ${s.currentVersion}).`;
+      case 'downloading':
+        return `Downloading ${s.latestVersion}… ${Math.round((s.progress ?? 0) * 100)}%`;
+      case 'ready':
+        return `Volt ${s.latestVersion} is downloaded — restart to install.`;
+      case 'error':
+        return s.error ?? 'Update check failed.';
+      default:
+        return `Version ${s.currentVersion}.`;
+    }
+  })();
+
+  return (
+    <div className="space-y-2 rounded-md border border-border bg-bg p-3 text-xs">
+      <p className={s.state === 'error' ? 'text-error' : 'text-text'}>{line}</p>
+      {s.lastCheckedAt && (
+        <p className="text-[10px] text-text-muted">
+          Last checked {formatRelativeTime(new Date(s.lastCheckedAt).toISOString())}
+        </p>
+      )}
+      <label className="flex items-center gap-2 text-text-muted">
+        <input
+          type="checkbox"
+          className="h-3 w-3 accent-accent"
+          checked={s.autoUpdate}
+          onChange={(e) => setAuto.mutate(e.target.checked)}
+        />
+        Download updates automatically and install them on restart
+      </label>
+      {!s.canInstall && (
+        <p className="text-[10px] text-text-muted">
+          In-app install needs the packaged macOS app in a writable folder (e.g. /Applications);
+          otherwise updates open the release page.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => check.mutate()}
+          disabled={s.state === 'checking' || s.state === 'downloading'}
+        >
+          Check now
+        </Button>
+        {s.state === 'available' && (
+          <Button size="sm" onClick={() => download.mutate()}>
+            {s.canInstall ? 'Download & install' : 'Open release page'}
+          </Button>
+        )}
+        {s.state === 'ready' && (
+          <Button size="sm" onClick={() => install.mutate()}>
+            Restart now
+          </Button>
+        )}
+        {s.releaseUrl && (
+          <Button size="sm" variant="ghost" onClick={() => void voltApi['app:openExternal']({ url: s.releaseUrl! })}>
+            Release notes
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

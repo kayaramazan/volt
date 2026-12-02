@@ -6,13 +6,22 @@ import {
   CircleSlash,
   Clock,
   Loader2,
+  PenLine,
   Variable,
   XCircle,
 } from 'lucide-react';
 
 import { cn, formatBytes, methodColorClass, statusColorClass } from '@/lib/util';
 import { NODE_WIDTH } from '@/lib/chain/graph';
-import { STAGES, type ExtractRule, type NodeRun, type StageState } from '@/lib/chain/types';
+import {
+  STAGES,
+  overriddenFields,
+  type ExtractRule,
+  type NodeOverrides,
+  type NodeRun,
+  type StageState,
+} from '@/lib/chain/types';
+import { nodeUrl } from '@/lib/send-saved';
 
 export interface RequestMeta {
   id: string;
@@ -37,7 +46,11 @@ export const ChainBoardContext = createContext<ChainBoardContextValue>({
   running: false,
 });
 
-export type RequestNodeData = { requestId: string; extracts: ExtractRule[] };
+export type RequestNodeData = {
+  requestId: string;
+  extracts: ExtractRule[];
+  overrides?: NodeOverrides;
+};
 
 const statusRing: Record<string, string> = {
   queued: 'border-border',
@@ -57,12 +70,15 @@ const stageColor: Record<StageState, string> = {
 };
 
 function RequestNodeImpl({ id, data, selected }: NodeProps) {
-  const { requestId, extracts } = data as RequestNodeData;
+  const { requestId, extracts, overrides } = data as RequestNodeData;
+  const custom = overriddenFields(overrides);
+
   const { requests, runs, order, running } = useContext(ChainBoardContext);
   const req = requests.get(requestId);
   const run = runs[id];
   const position = run?.order ?? order.get(id);
   const status = run?.status;
+  const url = run?.sent?.url ?? (req ? nodeUrl(req.url, overrides) : undefined);
 
   return (
     <div
@@ -101,13 +117,22 @@ function RequestNodeImpl({ id, data, selected }: NodeProps) {
         <span className="min-w-0 flex-1 truncate text-13 font-medium text-text" title={req?.name}>
           {req?.name ?? 'Deleted request'}
         </span>
+        {custom.length > 0 && (
+          <span
+            className="flex-shrink-0 text-accent"
+            title={`Customized for this chain: ${custom.join(', ')}`}
+            aria-label="Customized for this chain"
+          >
+            <PenLine size={11} />
+          </span>
+        )}
         <StatusIcon status={status} />
       </div>
       <div
         className="truncate px-3 font-mono text-[10.5px] text-text-muted"
-        title={run?.sent?.url ?? req?.url}
+        title={url}
       >
-        {run?.sent?.url ?? req?.url ?? 'This request no longer exists'}
+        {url ?? 'This request no longer exists'}
       </div>
 
       {/* Stage progress */}

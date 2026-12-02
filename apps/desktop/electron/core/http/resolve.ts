@@ -197,6 +197,9 @@ function applyAuth(
   setUrl: (newUrl: string) => void,
 ) {
   switch (auth.type) {
+    // Callers pass the effective auth (see resolveEffectiveAuth); an
+    // unresolved `inherit` has no folder context here, so it sends nothing.
+    case 'inherit':
     case 'none':
       return;
     case 'bearer': {

@@ -24,7 +24,7 @@ vi.mock('../auth/manager', () => ({
 }));
 vi.mock('../db/queries', () => {
   const s = h.state;
-  const col = (wsId: string) => ({ id: `c-${wsId}`, dirty: true, parentId: null, name: 'c', description: '', sortOrder: 0, variables: '[]', deletedAt: null, updatedAt: 1, remoteRevision: '5' });
+  const col = (wsId: string) => ({ id: `c-${wsId}`, dirty: true, parentId: null, name: 'c', description: '', sortOrder: 0, variables: '[]', auth: '{"type":"inherit"}', headers: '[]', deletedAt: null, updatedAt: 1, remoteRevision: '5' });
   return {
     listWorkspaces: () => s.wss.map((w) => ({ ...w, dirty: (s.dirty[w.id] ?? 0) > 0 })),
     listDirtyRows: (id: string) => ({ collections: Array.from({ length: s.dirty[id] ?? 0 }, () => col(id)), requests: [], environments: [], history: [] }),

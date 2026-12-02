@@ -8,7 +8,7 @@
 //   5. Start sync engine (2s after window appears, so UI is unblocked)
 //   6. Wire up quit handlers
 
-import { app, BrowserWindow, Menu, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, Menu, session, shell } from 'electron';
 import path from 'node:path';
 
 import { closeDb, getDb } from './core/db/connection';
@@ -22,6 +22,14 @@ import { startSync, stopSync } from './core/sync/engine';
 import { initWidgetBridge, whenRendererReady } from './core/widget/bridge';
 import { deepLinks } from './core/deeplink-main';
 import { voltUrlsFromArgv } from './core/deeplink';
+import {
+  checkForUpdates,
+  downloadUpdate,
+  initUpdater,
+  installAndRestart,
+  installOnQuit,
+  stopUpdater,
+} from './core/update/updater';
 
 const isDev = !app.isPackaged;
 const VITE_DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL;
@@ -95,6 +103,9 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => {
+  // A downloaded update is applied after we exit (auto-update on).
+  installOnQuit();
+  stopUpdater();
   stopSync();
   stopMcpServer();
   closeDb();
@@ -141,6 +152,9 @@ app.whenReady().then(async () => {
   setTimeout(() => {
     startSync();
   }, 2000);
+
+  // GitHub Releases update check (packaged builds only).
+  initUpdater();
 
   // Local MCP server for AI agents (127.0.0.1 only). Needs the DB and IPC
   // handlers; send_request waits for the renderer on its own.
@@ -260,6 +274,7 @@ function installAppMenu(win: BrowserWindow) {
       label: app.name,
       submenu: [
         { role: 'about' },
+        { label: 'Check for Updates…', click: () => void checkForUpdatesInteractive(win) },
         { type: 'separator' },
         { role: 'services' },
         { type: 'separator' },
@@ -316,4 +331,50 @@ function installAppMenu(win: BrowserWindow) {
   });
 
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+/** Menu "Check for Updates…": check now and report the outcome in a dialog. */
+async function checkForUpdatesInteractive(win: BrowserWindow) {
+  const s = await checkForUpdates();
+  if (s.state === 'ready') {
+    const r = await dialog.showMessageBox(win, {
+      type: 'info',
+      message: `Volt ${s.latestVersion} is ready to install.`,
+      detail: 'Restart Volt to finish updating.',
+      buttons: ['Restart Now', 'Later'],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (r.response === 0) installAndRestart();
+    return;
+  }
+  if (s.state === 'available') {
+    const r = await dialog.showMessageBox(win, {
+      type: 'info',
+      message: `Volt ${s.latestVersion} is available (you have ${s.currentVersion}).`,
+      detail: s.canInstall
+        ? 'Download it now? Volt restarts once the update is ready.'
+        : 'Open the release page to download it.',
+      buttons: [s.canInstall ? 'Download' : 'Open Release Page', 'Later'],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (r.response === 0) {
+      const after = await downloadUpdate();
+      if (after.state === 'ready') installAndRestart();
+      else if (after.state === 'error') {
+        void dialog.showMessageBox(win, { type: 'error', message: 'Update failed', detail: after.error });
+      }
+    }
+    return;
+  }
+  if (s.state === 'error') {
+    void dialog.showMessageBox(win, { type: 'error', message: 'Could not check for updates', detail: s.error });
+    return;
+  }
+  void dialog.showMessageBox(win, {
+    type: 'info',
+    message: 'Volt is up to date.',
+    detail: `Version ${s.currentVersion}`,
+  });
 }

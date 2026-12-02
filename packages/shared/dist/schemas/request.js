@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.HistoryEntry = exports.SendRequestOutput = exports.ErrorResponse = exports.SuccessResponse = exports.ResponseBodyPayload = exports.ScriptOutput = exports.ScriptTestResult = exports.ResponseTiming = exports.SendRequestInput = exports.ResolvedRequest = exports.ApiRequest = exports.RequestExample = exports.RequestAuth = exports.OAuth2Auth = exports.ApiKeyAuth = exports.BasicAuth = exports.BearerAuth = exports.NoAuth = exports.RequestBody = exports.NoBody = exports.GrpcBody = exports.GraphQLBody = exports.BinaryBody = exports.UrlEncodedBody = exports.FormBody = exports.RawBody = exports.PathVariable = exports.QueryParam = exports.HeaderRow = void 0;
+exports.HistoryEntry = exports.SendRequestOutput = exports.ErrorResponse = exports.SuccessResponse = exports.ResponseBodyPayload = exports.ScriptOutput = exports.ScriptTestResult = exports.ResponseTiming = exports.SendRequestInput = exports.ResolvedRequest = exports.ApiRequest = exports.RequestExample = exports.RequestAuth = exports.InheritAuth = exports.OAuth2Auth = exports.ApiKeyAuth = exports.BasicAuth = exports.BearerAuth = exports.NoAuth = exports.RequestBody = exports.NoBody = exports.GrpcBody = exports.GraphQLBody = exports.BinaryBody = exports.UrlEncodedBody = exports.FormBody = exports.RawBody = exports.PathVariable = exports.QueryParam = exports.HeaderRow = void 0;
 const zod_1 = require("zod");
 const uuid = zod_1.z.string().uuid();
 // ─────────────────────────────────────────────────────────
@@ -120,7 +120,12 @@ exports.OAuth2Auth = zod_1.z.object({
     // stable id used to look up persisted token in app_state
     tokenCacheKey: zod_1.z.string().default(''),
 });
+// "Inherit auth from parent": the resolver walks up the folder chain and uses
+// the nearest ancestor collection whose auth is not `inherit`. A request (or a
+// top-level folder) with nothing to inherit sends no auth.
+exports.InheritAuth = zod_1.z.object({ type: zod_1.z.literal('inherit') });
 exports.RequestAuth = zod_1.z.discriminatedUnion('type', [
+    exports.InheritAuth,
     exports.NoAuth,
     exports.BearerAuth,
     exports.BasicAuth,
@@ -280,6 +285,8 @@ exports.SuccessResponse = zod_1.z.object({
     // Output of pre/post-request scripts, if any ran.
     preScript: exports.ScriptOutput.optional(),
     postScript: exports.ScriptOutput.optional(),
+    // The request as dispatched (variables resolved, pre-request script applied).
+    sentRequest: exports.ResolvedRequest.optional(),
 });
 exports.ErrorResponse = zod_1.z.object({
     ok: zod_1.z.literal(false),
@@ -288,6 +295,8 @@ exports.ErrorResponse = zod_1.z.object({
     timing: exports.ResponseTiming.nullable(),
     preScript: exports.ScriptOutput.optional(),
     postScript: exports.ScriptOutput.optional(),
+    // Set when the request got as far as dispatch (see SuccessResponse).
+    sentRequest: exports.ResolvedRequest.optional(),
 });
 exports.SendRequestOutput = zod_1.z.discriminatedUnion('ok', [exports.SuccessResponse, exports.ErrorResponse]);
 // ─────────────────────────────────────────────────────────

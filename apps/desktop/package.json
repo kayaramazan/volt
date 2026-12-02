@@ -17,7 +17,8 @@
     "postinstall": "electron-rebuild -f -w better-sqlite3,keytar",
     "test:ui:smoke": "tsx test-ui/smoke.ts",
     "test:ui:measure": "tsx test-ui/measure.ts",
-    "test:ui:backend": "tsx ../backend/scripts/dev-backend.ts"
+    "test:ui:backend": "tsx ../backend/scripts/dev-backend.ts",
+    "release:mac": "bash scripts/release-mac.sh"
   },
   "dependencies": {
     "@codemirror/lang-html": "^6.4.9",
@@ -94,6 +95,12 @@
       "target": [
         {
           "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
           "arch": [
             "universal"
           ]

@@ -482,6 +482,7 @@ function ChainBoardInner({ workspaceId, chainId }: { workspaceId: string; chainI
         {selectedNode && (
           <NodeInspector
             key={selectedNode.id}
+            workspaceId={workspaceId}
             node={selectedNode}
             meta={requests.get(selectedNode.requestId)}
             run={runs[selectedNode.id]}
@@ -491,6 +492,12 @@ function ChainBoardInner({ workspaceId, chainId }: { workspaceId: string; chainI
               update((b) => ({
                 ...b,
                 nodes: b.nodes.map((n) => (n.id === selectedNode.id ? { ...n, extracts } : n)),
+              }))
+            }
+            onChangeOverrides={(overrides) =>
+              update((b) => ({
+                ...b,
+                nodes: b.nodes.map((n) => (n.id === selectedNode.id ? { ...n, overrides } : n)),
               }))
             }
             onDelete={() => removeNode(selectedNode.id)}
@@ -510,9 +517,10 @@ function toRfNode(n: ChainNode, prev?: Node): Node {
   const data: RequestNodeData =
     prev &&
     (prev.data as RequestNodeData).requestId === n.requestId &&
-    (prev.data as RequestNodeData).extracts === n.extracts
+    (prev.data as RequestNodeData).extracts === n.extracts &&
+    (prev.data as RequestNodeData).overrides === n.overrides
       ? (prev.data as RequestNodeData)
-      : { requestId: n.requestId, extracts: n.extracts };
+      : { requestId: n.requestId, extracts: n.extracts, overrides: n.overrides };
   const position =
     prev && prev.position.x === n.x && prev.position.y === n.y ? prev.position : { x: n.x, y: n.y };
   if (prev && prev.data === data && prev.position === position) return prev;

@@ -91,6 +91,8 @@ function runMigrations(raw: Database.Database) {
       sort_order INTEGER NOT NULL DEFAULT 0,
       variables TEXT NOT NULL DEFAULT '[]',
       mocks TEXT NOT NULL DEFAULT '[]',
+      auth TEXT NOT NULL DEFAULT '{"type":"inherit"}',
+      headers TEXT NOT NULL DEFAULT '[]',
       dirty INTEGER NOT NULL DEFAULT 0,
       remote_revision TEXT NOT NULL DEFAULT '0',
       deleted_at INTEGER,
@@ -245,6 +247,18 @@ function runMigrations(raw: Database.Database) {
     .all() as Array<{ name: string }>;
   if (!colCols2.some((c) => c.name === 'mocks')) {
     raw.exec(`ALTER TABLE collections ADD COLUMN mocks TEXT NOT NULL DEFAULT '[]'`);
+  }
+
+  // v7: collections.auth + headers (folder-level auth / headers inherited by
+  // the requests below). Existing folders default to `inherit` — transparent.
+  const colCols3 = raw
+    .prepare(`PRAGMA table_info('collections')`)
+    .all() as Array<{ name: string }>;
+  if (!colCols3.some((c) => c.name === 'auth')) {
+    raw.exec(`ALTER TABLE collections ADD COLUMN auth TEXT NOT NULL DEFAULT '{"type":"inherit"}'`);
+  }
+  if (!colCols3.some((c) => c.name === 'headers')) {
+    raw.exec(`ALTER TABLE collections ADD COLUMN headers TEXT NOT NULL DEFAULT '[]'`);
   }
 
   // F1-02: workspaces.role + trg_readonly_<table> triggers (viewer read-only).

@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Environment = exports.Collection = exports.MockDefinition = exports.Workspace = exports.WorkspaceRole = exports.RenameWorkspaceInput = exports.CreateWorkspaceInput = exports.UpdateMemberRoleInput = exports.AcceptInviteInput = exports.InvitePreviewOutput = exports.InviteOutput = exports.InviteMailResult = exports.InviteTeamMemberInput = exports.InviteRole = exports.CreateTeamInput = exports.Variable = void 0;
 const zod_1 = require("zod");
+const request_1 = require("./request");
 const uuid = zod_1.z.string().uuid();
 // Variable: key-value. For `secret: true` the shared `value` is always ""
 // (enforced server-side on every push); each user's own value lives in the
@@ -127,6 +128,14 @@ exports.Collection = zod_1.z.object({
     sortOrder: zod_1.z.number().int().default(0),
     variables: zod_1.z.array(exports.Variable).default([]),
     mocks: zod_1.z.array(exports.MockDefinition).default([]),
+    // Folder-level auth. Requests (and sub-folders) whose auth is `inherit`
+    // resolve to the nearest ancestor's auth. Defaults to `inherit` so a fresh
+    // folder is transparent.
+    auth: request_1.RequestAuth.default({ type: 'inherit' }),
+    // Folder-level headers. Every request below this folder sends them; a
+    // deeper folder or the request itself overrides a header with the same
+    // name (case-insensitive).
+    headers: zod_1.z.array(request_1.HeaderRow).default([]),
     // Only set when the row was loaded from server (not for local-only).
     revision: zod_1.z.string().optional(),
 });
