@@ -8,6 +8,7 @@
 //   request        → requests
 //   environment    → Volt environments at the workspace scope
 
+import { bakeInheritance } from './inherit';
 import {
   listCollections,
   listEnvironments,
@@ -50,7 +51,10 @@ export function exportInsomnia(
   rootCollectionId: string | null,
 ): { content: string; filename: string } {
   const collections = listCollections(workspaceId) as unknown as CollectionRow[];
-  const requests = listRequests(workspaceId) as unknown as RequestRow[];
+  const requests = bakeInheritance(
+    listRequests(workspaceId) as unknown as RequestRow[],
+    collections as never,
+  );
   const environments = listEnvironments(workspaceId) as unknown as EnvironmentRow[];
 
   const included = rootCollectionId

@@ -244,6 +244,8 @@ export class SyncService {
             description: (data.description as string) ?? '',
             sortOrder: (data.sortOrder as number) ?? 0,
             variables: (data.variables as object) ?? [],
+            auth: (data.auth as object) ?? { type: 'inherit' },
+            headers: (data.headers as object) ?? [],
             revision: newRevision,
           },
           update: {
@@ -253,6 +255,8 @@ export class SyncService {
               (data.description as string) ?? existing?.description ?? '',
             sortOrder: (data.sortOrder as number) ?? existing?.sortOrder ?? 0,
             variables: (data.variables as object) ?? existing?.variables ?? [],
+            auth: (data.auth as object) ?? existing?.auth ?? { type: 'inherit' },
+            headers: (data.headers as object) ?? existing?.headers ?? [],
             revision: newRevision,
             deletedAt: null,
           },
@@ -439,6 +443,8 @@ export class SyncService {
     description: string;
     sortOrder: number;
     variables: unknown;
+    auth: unknown;
+    headers: unknown;
     revision: bigint;
     deletedAt: Date | null;
   }): FetchedChange {
@@ -462,6 +468,8 @@ export class SyncService {
         description: c.description,
         sortOrder: c.sortOrder,
         variables: c.variables,
+        auth: c.auth,
+        headers: c.headers,
       },
     };
   }

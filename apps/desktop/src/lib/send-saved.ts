@@ -17,6 +17,7 @@ import {
 } from '@/components/request/RequestEditor';
 import { buildVariableMap, substituteVariables, type ScopeCollection } from '@/lib/variables';
 import { voltApi } from '@/lib/volt-api';
+import { resolveEffectiveAuth, type InheritScope } from '@volt/shared';
 import { rowId } from '@/lib/util';
 
 export type SavedRequestRow = Record<string, unknown> & {
@@ -76,10 +77,9 @@ export async function prepareSavedSend(
   };
 
   let oauthHeader: string | null = null;
-  const auth = (saved.auth ?? {}) as Record<string, unknown> & {
-    type?: string;
-    headerPrefix?: string;
-  };
+  // `inherit` → nearest ancestor folder's auth (OAuth config included).
+  const auth = resolveEffectiveAuth(saved.auth, collectionChain as InheritScope[])
+    .auth as Record<string, unknown> & { type?: string; headerPrefix?: string };
   if (auth.type === 'oauth2') {
     const vars = buildVariableMap(globals ?? {}, env, collectionChain as ScopeCollection[]);
     const cfg = Object.fromEntries(

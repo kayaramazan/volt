@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { voltApi } from '@/lib/volt-api';
 
 type Auth =
+  | { type: 'inherit' }
   | { type: 'none' }
   | { type: 'bearer'; token: string }
   | { type: 'basic'; username: string; password: string }
@@ -25,14 +26,38 @@ type Auth =
       tokenCacheKey: string;
     };
 
+/** What `inherit` resolves to right now — shown under the type picker. */
+export interface InheritedAuthInfo {
+  /** Effective auth type after walking up the folder chain. */
+  type: string;
+  /** Folder that defines it; null when no ancestor defines auth. */
+  sourceName: string | null;
+}
+
 interface Props {
   auth: Auth;
   onChange: (auth: Auth) => void;
+  /** Resolution of `inherit` for this item. Omit to hide the inherit option. */
+  inherited?: InheritedAuthInfo;
+  /** Noun used in help text ("request" / "folder"). */
+  subject?: string;
 }
 
-export function AuthEditor({ auth, onChange }: Props) {
+export const AUTH_TYPE_LABELS: Record<string, string> = {
+  inherit: 'Inherit from parent',
+  none: 'No auth',
+  bearer: 'Bearer token',
+  basic: 'Basic auth',
+  apiKey: 'API key',
+  oauth2: 'OAuth 2.0',
+};
+
+export function AuthEditor({ auth, onChange, inherited, subject = 'request' }: Props) {
+  const allowInherit = inherited !== undefined;
   function setType(t: Auth['type']) {
     switch (t) {
+      case 'inherit':
+        return onChange({ type: 'inherit' });
       case 'none':
         return onChange({ type: 'none' });
       case 'bearer':
@@ -62,19 +87,42 @@ export function AuthEditor({ auth, onChange }: Props) {
           value={auth.type}
           onChange={(e) => setType(e.target.value as Auth['type'])}
           options={[
+            ...(allowInherit || auth.type === 'inherit'
+              ? [{ value: 'inherit', label: AUTH_TYPE_LABELS.inherit! }]
+              : []),
             { value: 'none', label: 'No auth' },
             { value: 'bearer', label: 'Bearer token' },
             { value: 'basic', label: 'Basic auth' },
             { value: 'apiKey', label: 'API key' },
             { value: 'oauth2', label: 'OAuth 2.0' },
           ]}
-          className="w-40"
+          className="w-44"
         />
       </div>
 
       <div className="flex-1 overflow-y-auto p-3">
+        {auth.type === 'inherit' && (
+          <p className="text-xs text-text-muted">
+            {inherited?.sourceName ? (
+              <>
+                This {subject} uses the auth of folder{' '}
+                <span className="font-medium text-text">{inherited.sourceName}</span> (
+                {AUTH_TYPE_LABELS[inherited.type] ?? inherited.type}). Edit it from the
+                folder&rsquo;s <span className="font-medium text-text">Auth &amp; headers…</span>{' '}
+                menu.
+              </>
+            ) : (
+              <>
+                No parent folder defines auth, so no authentication is sent. Set it on a folder
+                via <span className="font-medium text-text">Auth &amp; headers…</span> to share it
+                with every {subject} inside.
+              </>
+            )}
+          </p>
+        )}
+
         {auth.type === 'none' && (
-          <p className="text-xs text-text-muted">No authentication is sent with this request.</p>
+          <p className="text-xs text-text-muted">No authentication is sent with this {subject}.</p>
         )}
 
         {auth.type === 'bearer' && (
