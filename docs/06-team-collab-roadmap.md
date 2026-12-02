@@ -207,16 +207,64 @@ Kaynak notu: presence yalnızca sekme değişince gönderilir (heartbeat yok, ba
 
 SSO (önce OIDC), SCIM, alan adı kısıtlaması. Müşteri talebi gelmeden başlanmaz.
 
+### Faz 8 — Firma hesabı, faturalama ve plan kısıtları
+
+Bugünkü durum: tek kiracı birimi takım. Abonelik (Free/Pro, Stripe) takıma bağlı; üye ve workspace sayısı sınırı yalnızca davet ve workspace oluşturma yollarında denetleniyor. Takımların üstünde firma yok, bireysel kullanıcının aboneliği yok.
+
+Hedef: bir firma hesabı açılır, firma yöneticisi üyeleri ve takımları yönetir, faturayı tek yerden öder. Bireysel müşteri firmasız kullanmaya devam eder. Her hesabın yapabildikleri planına göre sınırlanır ve sınırlar sunucuda, tek yerden denetlenir.
+
+| # | Görev | Etiket | Boyut |
+|---|---|---|---|
+| F8-01 | Firma modeli: takımların üstünde firma, firma rolleri (sahip, yönetici, üye); bir kullanıcı en fazla bir firmaya üye olur; mevcut her takım kendi firmasına taşınır (yalnızca ekleme yapan migration, veri kaybı yok; bugün birden fazla takımda olan kullanıcılar için geçiş kuralı) | arch | L |
+| F8-02 | Fatura hesabı: abonelik takımdan firmaya taşınır; bireysel kullanıcı için kişisel abonelik. Tek "hesap" kavramı: sahibi ya bir kullanıcı ya bir firma. Aylık ve yıllık dönem, firma planında koltuk başına ücret, 7 günlük deneme | arch | L |
+| F8-03 | Plan kısıtlarının tek merkezden denetimi: plan başına sınır tablosu (üye, takım, workspace, senkronizasyon sınırları, geçmiş saklama süresi vb.) ve tüm yazma yollarında (senkronizasyon push'u dahil) sunucu tarafı kontrol; her sınır için test | arch | L |
+| F8-04 | Plan düşünce ya da ödeme kesilince davranış: sınırı aşan hesap salt okunur olur, veri silinmez, ek süre tanınır; abonelik durumu (gecikmiş, iptal) plan hesabına doğru yansır | arch | M |
+| F8-05 | Firma yönetim ekranı: üyeler, roller, takımlar, davetler; üyeyi firmadan (tüm takımlardan) çıkarma; sahipliği devretme | ui | M |
+| F8-06 | Fatura ekranı: plan, kullanım ve sınırlar, plan yükseltme/düşürme, ödeme yöntemi ve faturalar (Stripe portalı) | ui | M |
+| F8-07 | İstemcide sınır görünürlüğü: sınıra yaklaşınca ve aşınca anlaşılır mesaj ve yükseltme yönlendirmesi; viewer'a ve yetkisi olmayana fatura işlemleri görünmez | ui | S |
+| F8-08 | Denetim kaydının firma düzeyine taşınması (üye, rol, plan ve fatura işlemleri) | arch | S |
+
+Mimarın karar vereceği: firma ile takım ilişkisi ve yetki devralma (firma yöneticisi tüm takımları görür mü), bireysel kullanıcıdan firmaya geçişte kişisel workspace'lerin durumu, sınırların senkronizasyon protokolünde nasıl bildirileceği (mevcut `SYNC_ROW_LIMIT` yolu genelleştirilir), webhook gecikmesinde hangi durumun geçerli sayılacağı, "tek firma" kuralının davet kabulünde ve firma oluşturmada nasıl zorlanacağı (zaten bir firmada olan kullanıcıya davet), koltuk sayımı (bekleyen davetler koltuk tutar mı).
+Kullanıcı kararları (2026-12-02):
+- Faturalama aylık ve yıllık; firma planlarında koltuk başına fiyat.
+- Deneme süresi 7 gün.
+- Bir kullanıcı en fazla bir firmaya üye olabilir (kişisel hesabı ayrıca durur).
+- Plan adları, sınır değerleri ve fiyatlar aşağıdaki tabloda geçicidir; fiyatları kullanıcı belirler.
+
+Geçici plan tablosu (değerler yer tutucudur; F8-03'te tek bir sınır tablosuna girilir, kodun başka yerine yazılmaz):
+
+| Sınır | Free (bireysel) | Pro (bireysel) | Business (firma, koltuk başına) |
+|---|---|---|---|
+| Fiyat, aylık | 0 | belirlenecek | belirlenecek / koltuk |
+| Fiyat, yıllık | 0 | belirlenecek | belirlenecek / koltuk |
+| Deneme | — | 7 gün | 7 gün |
+| Koltuk (üye) | 1 | 1 | satın alınan koltuk kadar |
+| Takım | — | — | 10 |
+| Workspace | 3 | 20 | 100 |
+| Workspace başına istek | 500 | 5.000 | 20.000 |
+| Workspace başına chain board | 10 | 200 | 200 |
+| Koleksiyon başına mock | 20 | 100 | 100 |
+| Bulut senkronizasyonu | var | var | var |
+| Paylaşılan (takım) workspace | yok | yok | var |
+| Değişiklik geçmişi saklama (Faz 4) | 7 gün | 30 gün | 90 gün |
+| Denetim kaydı | yok | yok | var |
+
+Kullanıcı kararı gerekir (faz başlamadan): fiyatlar; tablodaki sınır değerlerinin onayı; plan düşünce ya da ödeme kesilince salt okunura geçmeden önce tanınacak ek süre (geçici: 14 gün); koltuk sayısı dönem ortasında artınca ücretin orantılı kesilip kesilmeyeceği; mevcut Free/Pro takımların hangi plana taşınacağı.
+Kaynak notu: plan ve kullanım bilgisi mevcut oturum ve senkronizasyon yanıtlarıyla gelir, bunun için yeni polling ya da zamanlayıcı eklenmez; sınır denetimi sunucuda yapılır, istemci yalnızca gösterir.
+Çıkış: firma açılır, yönetici üye ekleyip çıkarır ve planı uygulama içinden değiştirir; bireysel kullanıcı firmasız çalışır; her plan sınırı için "sınırda izin verilir, bir fazlası reddedilir" testi yeşil; plan düşürme ve ödeme kesilmesi senaryolarında veri kaybı yok.
+
 ## 6. Faz sırası ve bağımlılıklar
 
 ```
 F0 → F0.5 → F1 → F2 → F3 → F4 → F5 → F6 → (F7)
+          F8 (firma ve plan kısıtları) → F7; F4–F6'dan bağımsız
+          F8-03 (sınır tablosu) ← F4-01 saklama süresi, F3 senkronizasyon sınırları
           F2-04 (e-posta) → F2-05, F5-02
           F3 ortak senkronizasyon kalıbı → F4-01, F5-01
           F1-02 (rol bilgisi istemcide) → F2-01, F6-02
 ```
 
-F1 bitmeden başka faza geçilmez. F2 ve F3 birbirinden bağımsızdır; istenirse yer değiştirebilir.
+F1 bitmeden başka faza geçilmez. F2 ve F3 birbirinden bağımsızdır; istenirse yer değiştirebilir. F8, F4–F6'yı beklemez; ücretli müşteri alımı öncelikliyse F4'ün önüne alınabilir. F7 (SSO, SCIM, alan adı) firma modeline bağlıdır, F8'den sonra gelir.
 
 ## 7. Her fazın bitiş tanımı
 
