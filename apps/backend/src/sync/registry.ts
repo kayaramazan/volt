@@ -7,7 +7,14 @@
 // the matching desktop descriptor in apps/desktop/electron/core/sync/registry.ts).
 
 import type { Prisma } from '@volt/db';
-import { CHAIN_BOARDS_MAX_PER_WORKSPACE, CHAIN_ERRORS, ChainBoardWire, WorkspaceGlobalsData, type SyncTable } from '@volt/shared';
+import {
+  CHAIN_BOARDS_MAX_PER_WORKSPACE,
+  CHAIN_ERRORS,
+  ChainBoardWire,
+  WorkspaceGlobalsData,
+  type SyncRowLimitKey,
+  type SyncTable,
+} from '@volt/shared';
 import type { ZodType } from 'zod';
 
 import { scrubVariables } from './scrub-variables';
@@ -51,8 +58,11 @@ export interface ServerSyncDescriptor {
   toWire(row: SyncRow): Record<string, unknown>;
   /** Extra rowId constraint (globals: rowId must equal the workspace id). */
   rowIdRule?(rowId: string, workspaceId: string): boolean;
-  /** Cap on live rows per workspace: an upsert that would add one more is a 400. */
-  maxLivePerWorkspace?: { max: number; message: string };
+  /** F8-03: plan limit on live rows per workspace (EntitlementService). */
+  planLimit?: SyncRowLimitKey;
+  /** Technical ceiling on live rows per workspace (the plan limit never
+   *  exceeds it) and the 400 SYNC_ROW_LIMIT message for older desktops. */
+  maxLivePerWorkspace?: { max: number; message(max: number): string };
 }
 
 /** F3-01: one row per workspace; values of secret variables never stored. */
@@ -84,9 +94,10 @@ export const chainBoardDescriptor: ServerSyncDescriptor = {
     board: (d.board ?? existing?.board ?? EMPTY_BOARD) as object,
   }),
   toWire: (row) => ({ id: row.id, name: row.name, board: row.board }),
+  planLimit: 'chainBoardsPerWorkspace',
   maxLivePerWorkspace: {
     max: CHAIN_BOARDS_MAX_PER_WORKSPACE,
-    message: `${CHAIN_ERRORS.limit}: This workspace has the maximum of ${CHAIN_BOARDS_MAX_PER_WORKSPACE} chains.`,
+    message: (max) => `${CHAIN_ERRORS.limit}: This workspace has the maximum of ${max} chains.`,
   },
 };
 

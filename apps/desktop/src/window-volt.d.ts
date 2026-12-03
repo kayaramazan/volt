@@ -15,6 +15,8 @@ declare global {
       teamAdmin(input: import('@/lib/team-admin-types').TeamAdminCall): Promise<unknown>;
       /** F2-04/05: forgot/reset password, verification, deep-link invite. */
       authExt(input: import('@/lib/auth-ext-types').AuthExtCall): Promise<import('@/lib/auth-ext-types').AuthExtResponse>;
+      /** F8-07: open the web account area signed in (one-time handoff link). */
+      openAccount(to: '/account/' | '/account/billing/'): Promise<{ handoff: boolean }>;
     };
     voltMeta: {
       channels: string[];

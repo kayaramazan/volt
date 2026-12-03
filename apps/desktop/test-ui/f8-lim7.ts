@@ -1,0 +1,7 @@
+import './f8-env';
+import { connect, shot, sleep, text, click, closeAll } from './f8-lib';
+(async () => { const { page: p } = await connect(); await closeAll(p);
+  const r = await p.evaluate(() => { const el = [...document.querySelectorAll('span,div,p')].find((e) => (e as HTMLElement).innerText === 'Bulk' && e.children.length === 0) as HTMLElement; const g = el.closest('.group')!; const btns = [...g.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') || b.title || b.innerText); const mb = g.querySelector('button[aria-label="More actions"]') as HTMLElement; const r0 = mb.getBoundingClientRect(); const o = { bubbles: true, cancelable: true, clientX: r0.x + 3, clientY: r0.y + 3, button: 0, buttons: 1, pointerId: 1, isPrimary: true, pointerType: 'mouse', view: window } as any; mb.dispatchEvent(new PointerEvent('pointerdown', o)); mb.dispatchEvent(new MouseEvent('mousedown', o)); mb.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0 })); mb.dispatchEvent(new MouseEvent('mouseup', { ...o, buttons: 0 })); mb.dispatchEvent(new MouseEvent('click', { ...o, buttons: 0 })); return btns; });
+  await sleep(600); console.log(r); const mk = p.getByText(/^Mocks…/); console.log('mocks item', await mk.count());
+  if (await mk.count()) { await mk.first().evaluate((e: HTMLElement) => e.click()); await sleep(900); console.log((await text(p)).replace(/\n+/g, ' / ').slice(-300)); await shot(p, 'lim-mocks-near-light'); }
+  process.exit(0); })();

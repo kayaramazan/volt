@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { Copy, LogOut, Monitor, Trash2, Users } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 
@@ -40,6 +40,9 @@ interface MeResponse {
   }>;
 }
 
+// F8-07: plan section, loaded only for signed-in users.
+const PlanSection = lazy(() => import('@/components/plan/PlanUi').then((m) => ({ default: m.PlanSection })));
+
 export function SettingsModal() {
   const { current, close, open } = useModals();
   const isOpen = current.kind === 'settings';
@@ -72,6 +75,11 @@ export function SettingsModal() {
   return (
     <Dialog open={isOpen} onOpenChange={(v) => !v && close()} title="Settings" className="max-w-md">
       <div className="space-y-4">
+        {isOpen && authStatus?.loggedIn && (
+          <Suspense fallback={null}>
+            <PlanSection />
+          </Suspense>
+        )}
         {authStatus?.loggedIn ? (
           <section>
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">

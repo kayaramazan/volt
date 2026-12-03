@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { prisma } from '@volt/db';
 import type { TeamRole } from '@volt/shared';
 import { AppError } from '../common/app.error';
 import { TeamService } from '../team/team.service';
+import { EntitlementService } from '../entitlements/entitlement.service';
 
 const SOFT_DELETE_RECOVERY_DAYS = 30;
 
@@ -15,13 +16,22 @@ export function roleAtLeast(role: TeamRole, min: TeamRole): boolean {
 
 @Injectable()
 export class WorkspaceService {
-  constructor(private readonly teams: TeamService) {}
+  private readonly entitlements: EntitlementService;
+
+  constructor(
+    private readonly teams: TeamService,
+    @Optional() entitlements?: EntitlementService,
+  ) {
+    this.entitlements = entitlements ?? new EntitlementService();
+  }
 
   async list(userId: string) {
-    const [personal, team] = await Promise.all([
+    const SUB = EntitlementService.SUB_SELECT;
+    const [personal, team, personalAcct] = await Promise.all([
       prisma.workspace.findMany({
         where: { ownerUserId: userId, deletedAt: null },
-        orderBy: { createdAt: 'asc' },
+        // Same ranking as EntitlementService.canWrite (createdAt, then id).
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       }),
       prisma.workspace.findMany({
         where: {
@@ -37,34 +47,61 @@ export class WorkspaceService {
               name: true,
               // Caller's own membership only: the role rides on the same query.
               members: { where: { userId }, select: { role: true } },
+              // F8-04: the subscription that bills the workspace, same query.
+              organizationId: true,
+              subscription: { select: SUB },
+              organization: { select: { subscription: { select: SUB } } },
             },
           },
         },
       }),
+      this.entitlements.forUser(prisma, userId),
     ]);
+
+    // F8-04: oldest `workspaces` personal workspaces stay writable when the
+    // personal account lapsed from a paid plan; the rest are read-only.
+    const personalCap = personalAcct.eff.readOnlyOverflow
+      ? this.entitlements.limit(personalAcct, 'workspaces')
+      : Number.POSITIVE_INFINITY;
+    const account = await this.entitlements.accountView(userId, personalAcct);
 
     return {
       // null = personal workspace (shared contract, WorkspaceRole).
-      personal: personal.map((w) => ({ ...w, role: null })),
+      personal: personal.map((w, i) => ({
+        ...w,
+        role: null,
+        ...(i >= personalCap ? { readOnly: 'plan' as const } : {}),
+      })),
       team: team.map(({ ownerTeam, ...w }) => ({
         ...w,
         ownerTeam: ownerTeam && { id: ownerTeam.id, name: ownerTeam.name },
         role: (ownerTeam?.members[0]?.role ?? 'VIEWER') as TeamRole,
+        ...(ownerTeam && this.entitlements.teamAccountFromRow(ownerTeam).eff.readOnlyOverflow
+          ? { readOnly: 'plan' as const }
+          : {}),
       })),
+      account,
     };
   }
 
   async create(userId: string, name: string, teamId?: string, id?: string) {
     if (teamId) {
       await this.teams.assertEditor(userId, teamId);
-      // Plan-limit gate — block once the team is at its workspace cap.
-      await this.teams.assertCanAddWorkspace(teamId);
-      return prisma.workspace.create({
-        data: { ...(id ? { id } : {}), name, ownerTeamId: teamId },
+      // Plan-limit gate — block once the team is at its workspace cap. Count
+      // and insert share one transaction under a per-account lock (review #9).
+      return prisma.$transaction(async (tx) => {
+        await this.entitlements.assertCanAddWorkspaceTo(tx, { teamId });
+        return tx.workspace.create({
+          data: { ...(id ? { id } : {}), name, ownerTeamId: teamId },
+        });
       });
     }
-    return prisma.workspace.create({
-      data: { ...(id ? { id } : {}), name, ownerUserId: userId },
+    // F8-03: personal workspaces count against the user's account.
+    return prisma.$transaction(async (tx) => {
+      await this.entitlements.assertCanAddWorkspaceTo(tx, { userId });
+      return tx.workspace.create({
+        data: { ...(id ? { id } : {}), name, ownerUserId: userId },
+      });
     });
   }
 
@@ -119,12 +156,14 @@ export class WorkspaceService {
       throw new AppError('WORKSPACE_NOT_FOUND', 404);
     }
     await this.teams.assertEditor(userId, teamId);
-    // Plan-limit gate — moving in counts the same as creating a new one.
-    await this.teams.assertCanAddWorkspace(teamId);
-
-    return prisma.workspace.update({
-      where: { id: workspaceId },
-      data: { ownerUserId: null, ownerTeamId: teamId },
+    // Plan-limit gate — moving in counts the same as creating a new one
+    // (same transaction and per-account lock as create).
+    return prisma.$transaction(async (tx) => {
+      await this.entitlements.assertCanAddWorkspaceTo(tx, { teamId });
+      return tx.workspace.update({
+        where: { id: workspaceId },
+        data: { ownerUserId: null, ownerTeamId: teamId },
+      });
     });
   }
 

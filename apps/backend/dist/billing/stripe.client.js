@@ -6,6 +6,8 @@
 // don't need paid features.
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getStripeConfig = getStripeConfig;
+exports.setStripeClientForTests = setStripeClientForTests;
+exports.webAppUrl = webAppUrl;
 exports.getStripe = getStripe;
 exports.isBillingConfigured = isBillingConfigured;
 // Runtime value comes from the public package entry — Node resolves this
@@ -27,6 +29,18 @@ function getStripeConfig() {
         proPriceId: process.env.STRIPE_PRICE_PRO_MONTHLY || null,
         appUrl: process.env.APP_URL || 'http://localhost:5173',
     };
+}
+/** Test seam: replaces the Stripe client (no network in tests). Pass null to reset. */
+function setStripeClientForTests(client) {
+    _client = client;
+}
+/** Base URL of the web account area (Stripe success/cancel and portal return). */
+function webAppUrl() {
+    const explicit = process.env.WEB_APP_URL;
+    if (explicit)
+        return explicit.replace(/\/+$/, '');
+    const first = (process.env.WEB_ORIGINS ?? '').split(',').map((s) => s.trim()).find(Boolean);
+    return first ?? 'https://volt.dev';
 }
 function getStripe() {
     if (_client)

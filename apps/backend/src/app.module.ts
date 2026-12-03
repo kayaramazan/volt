@@ -11,10 +11,13 @@ import { BillingModule } from './billing/billing.module';
 import { HealthController } from './common/health.controller';
 import { LinkPageController } from './common/link-page.controller';
 import { MailModule } from './mail/mail.module';
+import { EntitlementsModule } from './entitlements/entitlements.module';
+import { CompanyModule } from './company/company.module';
 
 @Module({
   imports: [
     MailModule,
+    EntitlementsModule,
     AuthModule,
     UserModule,
     TeamModule,
@@ -23,6 +26,7 @@ import { MailModule } from './mail/mail.module';
     TrpcModule,
     AuditModule,
     BillingModule,
+    CompanyModule,
   ],
   controllers: [HealthController, LinkPageController],
 })

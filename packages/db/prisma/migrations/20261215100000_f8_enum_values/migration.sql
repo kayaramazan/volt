@@ -1,0 +1,26 @@
+-- F8 migration A, part 1 (docs/decisions/F8.md, F8-07 order step 1).
+-- New enum values only. ALTER TYPE ... ADD VALUE gets its own migration so no
+-- later statement uses a value in the transaction that added it.
+-- Old backends never write these values. Rollback: values stay (Postgres
+-- cannot drop enum values); old code ignores them once the data is mapped
+-- back (see the down notes in 20261215100200_f8_company_backfill).
+
+ALTER TYPE "AuthTokenPurpose" ADD VALUE IF NOT EXISTS 'WEB_HANDOFF';
+
+ALTER TYPE "PlanTier" ADD VALUE IF NOT EXISTS 'BUSINESS';
+ALTER TYPE "PlanTier" ADD VALUE IF NOT EXISTS 'TEAM_LEGACY_FREE';
+ALTER TYPE "PlanTier" ADD VALUE IF NOT EXISTS 'TEAM_LEGACY_PRO';
+
+ALTER TYPE "AuditAction" ADD VALUE IF NOT EXISTS 'COMPANY_CREATED';
+ALTER TYPE "AuditAction" ADD VALUE IF NOT EXISTS 'COMPANY_DELETED';
+ALTER TYPE "AuditAction" ADD VALUE IF NOT EXISTS 'COMPANY_RENAMED';
+ALTER TYPE "AuditAction" ADD VALUE IF NOT EXISTS 'COMPANY_MEMBER_INVITED';
+ALTER TYPE "AuditAction" ADD VALUE IF NOT EXISTS 'COMPANY_MEMBER_JOINED';
+ALTER TYPE "AuditAction" ADD VALUE IF NOT EXISTS 'COMPANY_MEMBER_REMOVED';
+ALTER TYPE "AuditAction" ADD VALUE IF NOT EXISTS 'COMPANY_ROLE_CHANGED';
+ALTER TYPE "AuditAction" ADD VALUE IF NOT EXISTS 'COMPANY_OWNERSHIP_TRANSFERRED';
+ALTER TYPE "AuditAction" ADD VALUE IF NOT EXISTS 'SEATS_CHANGED';
+ALTER TYPE "AuditAction" ADD VALUE IF NOT EXISTS 'PLAN_STATE_CHANGED';
+ALTER TYPE "AuditAction" ADD VALUE IF NOT EXISTS 'TRIAL_STARTED';
+ALTER TYPE "AuditAction" ADD VALUE IF NOT EXISTS 'ADMIN_JOINED_TEAM';
+ALTER TYPE "AuditAction" ADD VALUE IF NOT EXISTS 'TEAM_RENAMED';

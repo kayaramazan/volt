@@ -19,12 +19,17 @@ import {
   RegisterInput,
   ResetPasswordInput,
   VerifyEmailInput,
+  WebHandoffExchangeInput,
+  WebHandoffInput,
 } from '@volt/shared';
 
 import { AuthService } from './auth.service';
 import { SessionGuard } from './session.guard';
 import { lucia } from './lucia';
 import { ZodValidationPipe } from '../common/pipes/zod.pipe';
+import { AppError } from '../common/app.error';
+import { isWebOrigin } from '../common/web-origins';
+import { webAppUrl } from '../billing/stripe.client';
 import {
   CurrentUser,
   type RequestUser,
@@ -46,10 +51,19 @@ export class AuthController {
   async login(
     @Body(new ZodValidationPipe(LoginInput)) input: LoginInput,
     @Res({ passthrough: true }) res: Response,
+    @Req() req?: Request,
   ) {
+    // F8 review #4 (login CSRF): the cookie is issued only to a web Origin,
+    // checked before any session exists. Desktop logins get the token only.
+    if (input.client === 'web' && !isWebOrigin(originOf(req))) {
+      throw new AppError('ORIGIN_NOT_ALLOWED', 403);
+    }
     const { sessionId, user, deviceId } = await this.auth.login(input);
-    const cookie = lucia.createSessionCookie(sessionId);
-    res.setHeader('Set-Cookie', cookie.serialize());
+    if (input.client === 'web') {
+      // F8-09: the web keeps only the HttpOnly cookie; no token in the body.
+      res.setHeader('Set-Cookie', lucia.createSessionCookie(sessionId).serialize());
+      return { user: { id: user.id, email: user.email, name: user.name } };
+    }
     return {
       sessionId,
       user: { id: user.id, email: user.email, name: user.name },
@@ -119,6 +133,39 @@ export class AuthController {
     await this.auth.resendVerification(user.id, clientIp(req));
   }
 
+  // ── F8-09: desktop -> web handoff ───────────────────────
+
+  /** Desktop (Bearer): a one-time 60 s link that signs the browser in. */
+  @Post('web-handoff')
+  @HttpCode(200)
+  @UseGuards(SessionGuard)
+  async webHandoff(
+    @CurrentUser() user: RequestUser,
+    @Body(new ZodValidationPipe(WebHandoffInput)) input: WebHandoffInput,
+  ) {
+    const token = await this.auth.createWebHandoff(user.id, user.email);
+    if (!token) throw new AppError('RATE_LIMITED', 429);
+    const to = input.to ?? '/account/';
+    const url = `${webAppUrl()}/account/handoff/?token=${encodeURIComponent(token)}&to=${encodeURIComponent(to)}`;
+    return { url, expiresInSeconds: 60 };
+  }
+
+  /** Web landing page: exchanges the token for the session cookie. WEB_ORIGINS only. */
+  @Post('web-handoff/exchange')
+  @HttpCode(200)
+  async exchangeWebHandoff(
+    @Body(new ZodValidationPipe(WebHandoffExchangeInput)) input: WebHandoffExchangeInput,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    if (!isWebOrigin(originOf(req))) {
+      throw new AppError('TOKEN_INVALID', 403);
+    }
+    const { sessionId, user } = await this.auth.exchangeWebHandoff(input.token);
+    res.setHeader('Set-Cookie', lucia.createSessionCookie(sessionId).serialize());
+    return { user: { id: user.id, email: user.email, name: user.name } };
+  }
+
   @Delete('devices/:id')
   @HttpCode(204)
   @UseGuards(SessionGuard)
@@ -133,4 +180,9 @@ export class AuthController {
 /** Client IP as resolved by express (`trust proxy` is set in main.ts). */
 export function clientIp(req: Pick<Request, 'ip' | 'socket'>): string {
   return req.ip ?? req.socket?.remoteAddress ?? 'unknown';
+}
+
+function originOf(req?: Request): string | undefined {
+  const origin = req?.headers?.origin;
+  return typeof origin === 'string' ? origin : undefined;
 }

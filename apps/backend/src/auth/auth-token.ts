@@ -17,3 +17,7 @@ export const VERIFY_TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 h
 export const TOKEN_CLEANUP_GRACE_MS = 24 * 60 * 60 * 1000;
 /** Silent per-user cap on issued tokens per purpose per hour. */
 export const MAX_TOKENS_PER_HOUR = 3;
+/** F8-09 desktop -> web sign-in: single use, 60 s. */
+export const HANDOFF_TOKEN_TTL_MS = 60 * 1000;
+/** A user opens the web account area from the desktop a few times an hour at most. */
+export const MAX_HANDOFF_TOKENS_PER_HOUR = 30;

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 
 import { getWorkspace } from '../db/queries';
 import { getRawDb } from '../db/connection';
-import { isReadOnlyError, WorkspaceReadOnlyError } from '../db/readonly';
+import { isReadOnlyError, readOnlyErrorFrom } from '../db/readonly';
 import { importPostman } from './postman';
 import { importInsomnia } from './insomnia';
 import { importOpenAPI } from './openapi';
@@ -119,7 +119,7 @@ export function runImport(args: {
       err.code === 'SQLITE_CONSTRAINT_FOREIGNKEY' ||
       /FOREIGN KEY constraint failed/i.test(err.message);
     if (isReadOnlyError(err)) {
-      return { success: false, summary: emptySummary, errorMessage: new WorkspaceReadOnlyError().message };
+      return { success: false, summary: emptySummary, errorMessage: readOnlyErrorFrom(err).message };
     }
     return {
       success: false,

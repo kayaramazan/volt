@@ -9,6 +9,7 @@ import { ZodError } from 'zod';
 import { Prisma } from '@volt/db';
 import type { Request, Response } from 'express';
 
+import { ERROR_MESSAGES_EN } from '@volt/shared';
 import { AppError } from '../app.error';
 
 interface ErrorBody {
@@ -17,6 +18,15 @@ interface ErrorBody {
     message: string;
     details?: unknown;
   };
+}
+
+const STRIPE_UNAVAILABLE = new Set(['StripeConnectionError', 'StripeAPIError', 'StripeRateLimitError']);
+
+/** Stripe SDK errors carry their class name in `type` (no instanceof: the
+ *  client is faked in tests and loaded through `require`). */
+export function isStripeUnavailable(e: unknown): boolean {
+  const t = (e as { type?: unknown } | null)?.type;
+  return typeof t === 'string' && STRIPE_UNAVAILABLE.has(t);
 }
 
 /** instanceof fails when two zod copies are loaded (e.g. shared's zod vs the
@@ -109,6 +119,15 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       return {
         status,
         body: { error: { code: `HTTP_${status}`, message } },
+      };
+    }
+
+    // F8 review #10: Stripe unreachable or failing is a 503 the web and the
+    // desktop can retry, not a 500. A failed webhook is retried by Stripe.
+    if (isStripeUnavailable(exception)) {
+      return {
+        status: 503,
+        body: { error: { code: 'BILLING_UNAVAILABLE', message: ERROR_MESSAGES_EN.BILLING_UNAVAILABLE } },
       };
     }
 

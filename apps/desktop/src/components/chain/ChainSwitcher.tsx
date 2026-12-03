@@ -19,6 +19,8 @@ import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
 import { showReadOnlyHint } from '@/stores/readonly';
 import { toast } from '@/stores/toasts';
 import { cn } from '@/lib/util';
+import { usePlanLimit } from '@/hooks/usePlanLimit';
+import { nearLimitText } from '@/lib/plan';
 
 interface Props {
   workspaceId: string;
@@ -28,6 +30,8 @@ interface Props {
 // The board remounts when the active chain changes, so a "rename the chain I
 // just created" request has to survive that remount.
 let pendingRename: string | null = null;
+// F8-07: the near-limit chain toast shows once per workspace per session.
+const nearToastShown = new Set<string>();
 
 /**
  * Toolbar title for the chain board: shows the active chain's name (click the
@@ -51,6 +55,7 @@ export function ChainSwitcher({ workspaceId, chainId }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState(PAGE_SIZE);
+  const chainsMax = usePlanLimit(workspaceId, 'chainBoardsPerWorkspace');
 
   const createChain = () => {
     useChain
@@ -58,6 +63,11 @@ export function ChainSwitcher({ workspaceId, chainId }: Props) {
       .createChain(workspaceId)
       .then((id) => {
         pendingRename = id;
+        const near = nearToastShown.has(workspaceId) ? null : nearLimitText('chains', chains.length + 1, chainsMax);
+        if (near) {
+          nearToastShown.add(workspaceId);
+          toast.info(near);
+        }
       })
       .catch((e: unknown) => reportChainError(e, 'Could not create the chain'));
   };

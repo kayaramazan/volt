@@ -17,6 +17,7 @@ import {
   type SyncPullOutput,
   type SyncPushOutput,
   type SyncTable,
+  type WorkspaceAccount,
 } from '@volt/shared';
 
 import {
@@ -31,6 +32,15 @@ import {
   listWorkspaces,
   countDeviceOnlyRows,
   parkRefusedRow,
+  ackRefusedMocksFor,
+  applyPushRefusals,
+  listPlanRefusals,
+  readAccountFor,
+  refusedMocksCapsFor,
+  setWorkspacePlanReadOnly,
+  unparkRefusedRequests,
+  countUnpushedRows,
+  writeAccountFor,
   readMocksPending,
   recordConflict,
   seedMocksPending,
@@ -43,6 +53,7 @@ import { normalizeRole } from '../db/readonly';
 import { toSharedVariables, type VariableRow } from '../db/variable-local';
 import { MOCKS_BACKFILL_ENTRY, pushableMocks, type MocksPending } from '../db/mocks-sync';
 import { SYNC_REGISTRY, pullTables, type LocalSyncDescriptor, type LocalSyncRow } from './registry';
+import { mocksFitRefusedCap } from './plan';
 import { authedFetch, currentSessionToken, currentUser, getApiBase } from '../auth/manager';
 import { scheduleSnapshot } from '../widget/bridge';
 import {
@@ -232,6 +243,13 @@ interface RemoteWorkspace {
   ownerTeamId: string | null;
   /** F1-02. Absent from an old backend: keep the stored role. */
   role?: string | null;
+  /** F8-04: 'plan' = read-only because the billing account lapsed. */
+  readOnly?: string;
+}
+
+/** Workspaces we push to / count as pending: not local-only, not read-only. */
+function canPush(w: { localOnly: boolean; role: string; planReadOnly?: boolean }): boolean {
+  return !w.localOnly && w.role !== 'VIEWER' && !w.planReadOnly;
 }
 
 const KNOWN_REMOTE_KEY = 'sync.known_remote_workspaces.';
@@ -259,8 +277,15 @@ export async function refreshRemoteWorkspaces(): Promise<{ added: string[]; remo
   }
   if (!res.ok) throw new Error(`Workspace list failed: ${res.status}`);
   recordReachable();
-  const body = (await res.json()) as { personal: RemoteWorkspace[]; team: RemoteWorkspace[] };
+  const body = (await res.json()) as {
+    personal: RemoteWorkspace[];
+    team: RemoteWorkspace[];
+    account?: WorkspaceAccount;
+  };
   const remote = [...(body.personal ?? []), ...(body.team ?? [])];
+  // F8-04: the account plan (absent from an older server: no plan UI).
+  const accountChanged = writeAccountFor(user.id, body.account ?? null);
+  let planLifted = false;
   const remoteIds = new Set(remote.map((w) => w.id));
   const local = new Map(listWorkspaces().map((w) => [w.id, w]));
 
@@ -276,8 +301,21 @@ export async function refreshRemoteWorkspaces(): Promise<{ added: string[]; remo
       });
       const role = normalizeRole(rw.role);
       if (role && role !== 'OWNER') setWorkspaceRole(rw.id, role);
+      if (rw.readOnly === 'plan') setWorkspacePlanReadOnly(rw.id, true);
       out.added.push(rw.id);
       continue;
+    }
+    // F8-04: plan read-only is applied like a role change (no extra request).
+    const planRO = rw.readOnly === 'plan';
+    const planChanged = !!lw.planReadOnly !== planRO;
+    if (planChanged) {
+      setWorkspacePlanReadOnly(rw.id, planRO);
+      if (!planRO) {
+        // Renewed: lift the parking so pending rows push (no toast).
+        planRejected.delete(rw.id);
+        if (pushRetry.get(rw.id)?.viewerBlocked) pushRetry.delete(rw.id);
+        planLifted = true;
+      }
     }
     // F1-02: a role change is applied like a rename (no extra request).
     const role = normalizeRole(rw.role);
@@ -293,7 +331,7 @@ export async function refreshRemoteWorkspaces(): Promise<{ added: string[]; remo
         ownerUserId: rw.ownerUserId,
       });
       out.renamed.push(rw.id);
-    } else if (roleChanged) {
+    } else if (roleChanged || planChanged) {
       out.renamed.push(rw.id);
     }
   }
@@ -333,6 +371,8 @@ export async function refreshRemoteWorkspaces(): Promise<{ added: string[]; remo
   if (out.added.length || out.removed.length || out.renamed.length) {
     broadcast({ type: 'data:changed', table: 'workspace' });
   }
+  if (accountChanged || planLifted) emitStateChanged();
+  if (planLifted) notifyDirty();
   // New workspaces: live stream + initial pull.
   openStreams();
   await Promise.all(
@@ -354,6 +394,8 @@ export function stopSync() {
   queuedPulls.clear();
   viewerRejected.clear();
   accessLostRefreshed.clear();
+  planRejected.clear();
+  accountRefreshAgain = false;
   knownServerVersion = null; // re-read from app_state
   versionConfirmed = false;
   setState('offline');
@@ -451,7 +493,8 @@ async function runPushOnce() {
   if (breakerTripped) return; // backend was unreachable, stand down
   const all = listWorkspaces();
   // F1-02: viewer workspaces never push (the server would answer 403).
-  const workspacesToSync = all.filter((w) => !w.localOnly && w.dirty && w.role !== 'VIEWER');
+  // F8-04: nor plan read-only ones (403 PLAN_READ_ONLY).
+  const workspacesToSync = all.filter((w) => canPush(w) && w.dirty);
   if (workspacesToSync.length === 0) {
     // Loud diagnostic: explain why nothing was pushed. Only log once per
     // 10s window so this doesn't drown the terminal.
@@ -506,7 +549,8 @@ function recordPushFailure(workspaceId: string, err: unknown) {
   const prev = pushRetry.get(workspaceId);
   // F1-02: a viewer's rejected push is not a sync error. Park the workspace
   // (no retry loop) and let the view-only pending status speak for it.
-  if ((err as { serverCode?: string }).serverCode === VIEWER_READ_ONLY_CODE) {
+  const code = (err as { serverCode?: string }).serverCode;
+  if (code === VIEWER_READ_ONLY_CODE || code === PLAN_READ_ONLY_CODE) {
     pushRetry.set(workspaceId, {
       failures: (prev?.failures ?? 0) + 1,
       nextAttemptAt: Number.POSITIVE_INFINITY,
@@ -586,6 +630,7 @@ function* dirtyChanges(
   workspaceId: string,
   sent: Map<string, number>,
   sentMocks: Set<string> = new Set(),
+  requestDeletes: Set<string> = new Set(),
 ): Generator<SerializedChange> {
   const dirty: DirtyRows = listDirtyRows(workspaceId);
   // F3-03: mocks go only to a backend that stores them, and only after this
@@ -594,10 +639,13 @@ function* dirtyChanges(
   // Both persisted: the merge's `mocks` entry and the last seen version (a
   // rollback to an older backend turns mocks off again).
   const mocksOn = backfillDone(workspaceId).includes(MOCKS_BACKFILL_ENTRY) && serverVersionNow() >= MOCKS_MIN_SERVER;
+  // F8-03: lists the server refused for the plan stay here while longer than its cap.
+  const refusedCaps = mocksOn && dirty.collections.length > 0 ? refusedMocksCapsFor(workspaceId) : {};
   for (const c of sortParentsFirst(dirty.collections)) {
     sent.set(`collection:${c.id}`, c.updatedAt);
     // Over the caps (legacy data): pushed without `mocks`, they stay on this device.
-    const mocks = mocksOn && !c.deletedAt ? pushableMocks(c.mocks) : null;
+    const list = mocksOn && !c.deletedAt ? pushableMocks(c.mocks) : null;
+    const mocks = list && mocksFitRefusedCap(list, refusedCaps[c.id]) ? list : null;
     if (mocks) sentMocks.add(c.id);
     yield serializeChange<SyncChange>(
       c.deletedAt
@@ -623,6 +671,7 @@ function* dirtyChanges(
   }
   for (const r of dirty.requests) {
     sent.set(`request:${r.id}`, r.updatedAt);
+    if (r.deletedAt) requestDeletes.add(r.id);
     yield serializeChange<SyncChange>(
       r.deletedAt
         ? { op: 'delete', table: 'request', rowId: r.id }
@@ -703,21 +752,24 @@ async function pushWorkspaceLocked(workspaceId: string): Promise<void> {
   let conflicts = 0;
   let pushedAny = false;
   let parkedAny = false;
+  let moreAfterRoom = false;
+  let retriedAfterRoom = false;
   const oversize: OversizeChange[] = [];
   try {
     for (;;) {
       // Always read the CURRENT base revision under the lock; a pull that ran
       // just before us may have advanced it.
       const wsRow = listWorkspaces().find((w) => w.id === workspaceId);
-      if (!wsRow || wsRow.localOnly || wsRow.role === 'VIEWER') return;
+      if (!wsRow || !canPush(wsRow)) return;
       let baseRevision = wsRow.remoteRevision;
       oversize.length = 0;
       let outcome: 'done' | 'conflict' | 'parked' = 'done';
       // Rebuilt on every pass (incl. after a 409) from a fresh dirty snapshot.
       const sent = new Map<string, number>();
       const sentMocks = new Set<string>();
+      const requestDeletes = new Set<string>();
 
-      for (const chunk of packChunks(dirtyChanges(workspaceId, sent, sentMocks), (o) => oversize.push(o))) {
+      for (const chunk of packChunks(dirtyChanges(workspaceId, sent, sentMocks, requestDeletes), (o) => oversize.push(o))) {
         const res = await authedFetch('/api/sync/push', {
           method: 'POST',
           body: buildPushBody(workspaceId, baseRevision, chunk),
@@ -748,6 +800,9 @@ async function pushWorkspaceLocked(workspaceId: string): Promise<void> {
           // F1-02: our stored role is stale. One workspace-list refresh stores
           // the new role; the error itself parks the workspace (no loop).
           if (res.status === 403 && err.serverCode === VIEWER_READ_ONLY_CODE) onViewerRejected(workspaceId);
+          // F8-04: the plan lapsed. One refresh stores `readOnly`; the error
+          // parks the workspace like a viewer's (rows stay dirty, no loop).
+          if (res.status === 403 && err.serverCode === PLAN_READ_ONLY_CODE) onPlanReadOnly(workspaceId);
           // F2: removed from the team (or team deleted) by someone else. The
           // server answers 404/403 WORKSPACE_NOT_FOUND; one refresh drops the
           // workspace or turns it into an offline copy (same as the leave path).
@@ -757,20 +812,44 @@ async function pushWorkspaceLocked(workspaceId: string): Promise<void> {
           throw err;
         }
         const result = (await res.json()) as SyncPushOutput;
+        // F8-03: rows refused for a plan limit stay on this device (parked
+        // before the ack, so the workspace dirty flag is recounted after).
+        // A refused collection was applied without its mocks.
+        const refused = result.refused ?? [];
+        const mocksRefused = new Set(refused.filter((r) => r.table === 'collection').map((r) => r.rowId));
+        if (refused.length > 0) {
+          applyPushRefusals(workspaceId, refused);
+          parkedAny = true;
+        }
+        const mocksAcked = (a: { table: string; rowId: string }) =>
+          a.table === 'collection' && sentMocks.has(a.rowId) && !mocksRefused.has(a.rowId);
         clearDirtyFlags(
           workspaceId,
           result.applied.map((a) => ({
             ...a,
             updatedAt: sent.get(`${a.table}:${a.rowId}`),
-            ...(a.table === 'collection' && sentMocks.has(a.rowId) ? { mocks: true } : {}),
+            ...(mocksAcked(a) ? { mocks: true } : {}),
           })),
         );
+        ackRefusedMocksFor(workspaceId, result.applied.filter(mocksAcked).map((a) => a.rowId));
+        // Request deletes made room: as many requests kept on this device go
+        // out again (oldest first), never all of them (review 2nd pass #6).
+        const freed = result.applied.filter((a) => a.table === 'request' && requestDeletes.has(a.rowId)).length;
+        if (freed > 0 && unparkRefusedRequests(workspaceId, freed) > 0) {
+          moreAfterRoom = true;
+        }
         for (const c of chunk) sent.delete(`${c.table}:${c.rowId}`);
         setWorkspaceRemoteRevision(workspaceId, result.newRevision);
         baseRevision = result.newRevision;
         pushedAny = true;
       }
 
+      // Requests unparked after a delete: one more pass sends them now.
+      if (outcome === 'done' && moreAfterRoom && !retriedAfterRoom) {
+        retriedAfterRoom = true;
+        moreAfterRoom = false;
+        continue;
+      }
       if (outcome === 'done') break;
       // Each park clears one dirty row, so this ends.
       if (outcome === 'parked') continue;
@@ -828,6 +907,25 @@ async function pushHttpError(
 // ─────────────────────────────────────────────────────────
 
 const VIEWER_READ_ONLY_CODE = 'TEAM_VIEWER_READ_ONLY';
+const PLAN_READ_ONLY_CODE = 'PLAN_READ_ONLY';
+// F8-04: workspaces whose push got PLAN_READ_ONLY: one refresh each until the
+// plan is renewed (list) or stopSync. Bounded by the workspace count.
+const planRejected = new Set<string>();
+
+function onPlanReadOnly(workspaceId: string) {
+  if (planRejected.has(workspaceId)) return;
+  planRejected.add(workspaceId);
+  void refreshRemoteWorkspaces()
+    .then(() => {
+      const ws = listWorkspaces().find((w) => w.id === workspaceId);
+      if (ws?.planReadOnly) {
+        pushRetry.delete(workspaceId);
+        if (currentState === 'error' && !outstandingPushError()) settleState('synced');
+        else emitStateChanged();
+      }
+    })
+    .catch((err) => console.warn('[sync] workspace refresh after PLAN_READ_ONLY failed:', (err as Error).message));
+}
 // Workspaces whose push got TEAM_VIEWER_READ_ONLY: one refresh each until
 // stopSync. Bounded by the workspace count.
 const viewerRejected = new Set<string>();
@@ -851,7 +949,7 @@ function onAccessLost(workspaceId: string) {
 }
 
 function viewerWorkspaceIds(): Set<string> {
-  return new Set(listWorkspaces().filter((w) => w.role === 'VIEWER').map((w) => w.id));
+  return new Set(listWorkspaces().filter((w) => w.role === 'VIEWER' || w.planReadOnly).map((w) => w.id));
 }
 
 function onViewerRejected(workspaceId: string) {
@@ -869,13 +967,16 @@ function onViewerRejected(workspaceId: string) {
     .catch((err) => console.warn('[sync] workspace refresh after 403 failed:', (err as Error).message));
 }
 
-/** Unpushed rows in viewer workspaces: shown as "N local changes can't sync (view only)". */
-function getViewOnlyPending(): { count: number; workspaceIds: string[] } {
+/** Unpushed rows in viewer workspaces: shown as "N local changes can't sync (view only)".
+ *  `plan` (F8-04): the same for plan read-only workspaces ("(plan limit)"). */
+function getViewOnlyPending(plan = false): { count: number; workspaceIds: string[] } {
   let count = 0;
   const workspaceIds: string[] = [];
   for (const w of listWorkspaces()) {
-    if (w.localOnly || !w.dirty || w.role !== 'VIEWER') continue;
-    const n = dirtyCount(listDirtyRows(w.id));
+    if (w.localOnly || !w.dirty) continue;
+    if (plan ? w.role === 'VIEWER' || !w.planReadOnly : w.role !== 'VIEWER') continue;
+    // COUNT queries only: runs on every sync:status read (review 2nd pass #7).
+    const n = countUnpushedRows(w.id);
     if (n > 0) {
       count += n;
       workspaceIds.push(w.id);
@@ -1246,11 +1347,40 @@ function handleSseEvent(workspaceId: string, rawEvent: string) {
     if (parsed.type === 'change') {
       // Server says "new changes available" — pull soon.
       requestPull(workspaceId);
+    } else if (parsed.type === 'account') {
+      // F8-04: the plan state changed (payment, seats, membership).
+      requestAccountRefresh();
     }
     // heartbeat: do nothing, keep connection alive
   } catch {
     /* ignore malformed */
   }
+}
+
+/**
+ * F8-04: one workspace-list refresh per burst of SSE `account` events (every
+ * open stream of the account gets one). A request during a refresh runs one
+ * more afterwards, so a change committed mid-refresh is not missed.
+ */
+let accountRefresh: Promise<unknown> | null = null;
+let accountRefreshAgain = false;
+function requestAccountRefresh() {
+  if (accountRefresh) {
+    accountRefreshAgain = true;
+    return;
+  }
+  accountRefresh = refreshRemoteWorkspaces()
+    .catch((err) => {
+      if (isBackendUnreachable(err)) recordUnreachable();
+      else console.warn('[sync] refresh after account event failed:', (err as Error).message);
+    })
+    .finally(() => {
+      accountRefresh = null;
+      if (accountRefreshAgain) {
+        accountRefreshAgain = false;
+        requestAccountRefresh();
+      }
+    });
 }
 
 /**
@@ -1293,7 +1423,7 @@ function setState(next: SyncState) {
 
 function getPendingChangesCount(): number {
   return listWorkspaces()
-    .filter((w) => !w.localOnly && w.role !== 'VIEWER')
+    .filter((w) => canPush(w))
     .reduce((sum, w) => {
       if (!w.dirty) return sum;
       return sum + dirtyCount(listDirtyRows(w.id), true);
@@ -1342,6 +1472,19 @@ export function getSyncStatus() {
     errorMessage: lastError,
     // F1-02 (desktop-only fields; the renderer reads them via a local type).
     viewOnlyPending: getViewOnlyPending(),
+    // F8 (desktop-only): account plan, rows kept on this device by a plan
+    // limit, and unpushed rows in plan read-only workspaces.
+    plan: getPlanStatus(),
+  };
+}
+
+function getPlanStatus() {
+  const user = currentUser();
+  if (!user || !currentSessionToken()) return null;
+  return {
+    account: readAccountFor(user.id),
+    refused: listPlanRefusals(),
+    pending: getViewOnlyPending(true),
   };
 }
 
@@ -1403,4 +1546,6 @@ export const __syncTest = {
   pullWorkspace,
   status: () => ({ state: currentState, lastError }),
   serverVersion: () => serverVersionNow(),
+  planRejected,
+  syncStatus: () => getSyncStatus(),
 };

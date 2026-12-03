@@ -52,6 +52,8 @@ const volt = {
   teamAdmin: (input: unknown) => ipcRenderer.invoke('team:admin', input),
   // F2-04/05: desktop-only account channel (reset, verify, deep-link invite).
   authExt: (input: unknown) => ipcRenderer.invoke('auth:ext', input),
+  // F8-07: desktop-only; opens the web account area signed in (handoff).
+  openAccount: (to: '/account/' | '/account/billing/') => ipcRenderer.invoke('plan:openAccount', { to }),
   on(listener: EventListener): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);

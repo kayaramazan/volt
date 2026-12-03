@@ -14,6 +14,20 @@ export const HINT_TEXT = {
 export type HintKind = keyof typeof HINT_TEXT;
 
 export const VIEWER_TOOLTIP = 'You have view-only access to this workspace.';
+/** F8-04: blocked-write text for a workspace read-only because of the plan. */
+export const PLAN_READ_ONLY_HINT = 'This workspace is read-only because of your plan.';
+
+export type ReadOnlyCause = 'viewer' | 'plan' | null;
+
+/** Muted "why can't I edit" line: viewer text, or the plan text (F8-ui A3). */
+export function readOnlyNote(cause: ReadOnlyCause): string {
+  return cause === 'plan' ? PLAN_READ_ONLY_HINT : VIEWER_TOOLTIP;
+}
+
+/** Error text for a refused write (MCP chain ops and the like). */
+export function blockedWriteText(cause: ReadOnlyCause): string {
+  return cause === 'plan' ? PLAN_READ_ONLY_HINT : HINT_TEXT.blocked;
+}
 
 export function isReadOnlyError(err: unknown): boolean {
   if (!err) return false;
@@ -25,12 +39,15 @@ interface WorkspaceLike {
   id: string;
   ownerTeamId?: string | null;
   role?: string | null;
+  /** F8-04: read-only because of the plan (local column from `readOnly: 'plan'`). */
+  planReadOnly?: boolean | null;
 }
 
 /**
  * Read-only applies to team workspaces where the caller is a viewer. Until
  * the workspace list is loaded the answer is "read-only" (no flicker of
- * editable controls); personal workspaces and editors are never read-only.
+ * editable controls); personal workspaces and editors are read-only only when
+ * the plan made them so (F8-04).
  */
 export function isWorkspaceReadOnly(
   list: { personal?: WorkspaceLike[]; team?: WorkspaceLike[] } | undefined,
@@ -38,8 +55,22 @@ export function isWorkspaceReadOnly(
 ): boolean {
   if (!workspaceId) return false;
   if (!list) return true;
-  const ws = list.team?.find((w) => w.id === workspaceId);
-  return !!ws && ws.role === 'VIEWER';
+  return readOnlyCause(list, workspaceId) !== null;
+}
+
+/**
+ * Why a loaded workspace is read-only: a team viewer (F1) or the plan (F8-04,
+ * personal or team). Viewer wins so a real viewer keeps the Viewer badge.
+ */
+export function readOnlyCause(
+  list: { personal?: WorkspaceLike[]; team?: WorkspaceLike[] } | undefined,
+  workspaceId: string | null | undefined,
+): ReadOnlyCause {
+  if (!list || !workspaceId) return null;
+  const team = list.team?.find((w) => w.id === workspaceId);
+  if (team?.role === 'VIEWER') return 'viewer';
+  const ws = team ?? list.personal?.find((w) => w.id === workspaceId);
+  return ws?.planReadOnly ? 'plan' : null;
 }
 
 /**

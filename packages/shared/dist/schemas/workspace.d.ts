@@ -158,6 +158,7 @@ export declare const Workspace: z.ZodObject<{
     currentRevision: z.ZodEffects<z.ZodUnion<[z.ZodBigInt, z.ZodNumber, z.ZodString]>, string, string | number | bigint>;
     createdAt: z.ZodString;
     role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
+    readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
 }, "strip", z.ZodTypeAny, {
     name: string;
     id: string;
@@ -166,6 +167,7 @@ export declare const Workspace: z.ZodObject<{
     ownerTeamId: string | null;
     currentRevision: string;
     role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+    readOnly?: "plan" | undefined;
 }, {
     name: string;
     id: string;
@@ -174,7 +176,135 @@ export declare const Workspace: z.ZodObject<{
     ownerTeamId: string | null;
     currentRevision: string | number | bigint;
     role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+    readOnly?: "plan" | undefined;
 }>;
+export declare const AccountPlanState: z.ZodEnum<["active", "trial", "grace", "restricted"]>;
+export declare const AccountPlan: z.ZodObject<{
+    plan: z.ZodString;
+    state: z.ZodEnum<["active", "trial", "grace", "restricted"]>;
+    graceUntil: z.ZodNullable<z.ZodString>;
+    trialEndsAt: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    endsAt: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    /** Restricted with read-only overflow (ever paid); false = growth-only. Absent before UI round 1. */
+    readOnlyOverflow: z.ZodOptional<z.ZodBoolean>;
+}, "strip", z.ZodTypeAny, {
+    state: "active" | "trial" | "grace" | "restricted";
+    plan: string;
+    graceUntil: string | null;
+    trialEndsAt?: string | null | undefined;
+    endsAt?: string | null | undefined;
+    readOnlyOverflow?: boolean | undefined;
+}, {
+    state: "active" | "trial" | "grace" | "restricted";
+    plan: string;
+    graceUntil: string | null;
+    trialEndsAt?: string | null | undefined;
+    endsAt?: string | null | undefined;
+    readOnlyOverflow?: boolean | undefined;
+}>;
+export type AccountPlan = z.infer<typeof AccountPlan>;
+export declare const CompanyRole: z.ZodEnum<["OWNER", "ADMIN", "MEMBER"]>;
+export type CompanyRole = z.infer<typeof CompanyRole>;
+/** Top-level `account` of `GET /workspaces`. Absent from older servers. */
+export declare const WorkspaceAccount: z.ZodObject<{
+    personal: z.ZodObject<{
+        plan: z.ZodString;
+        state: z.ZodEnum<["active", "trial", "grace", "restricted"]>;
+        graceUntil: z.ZodNullable<z.ZodString>;
+        trialEndsAt: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        endsAt: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        /** Restricted with read-only overflow (ever paid); false = growth-only. Absent before UI round 1. */
+        readOnlyOverflow: z.ZodOptional<z.ZodBoolean>;
+    }, "strip", z.ZodTypeAny, {
+        state: "active" | "trial" | "grace" | "restricted";
+        plan: string;
+        graceUntil: string | null;
+        trialEndsAt?: string | null | undefined;
+        endsAt?: string | null | undefined;
+        readOnlyOverflow?: boolean | undefined;
+    }, {
+        state: "active" | "trial" | "grace" | "restricted";
+        plan: string;
+        graceUntil: string | null;
+        trialEndsAt?: string | null | undefined;
+        endsAt?: string | null | undefined;
+        readOnlyOverflow?: boolean | undefined;
+    }>;
+    company: z.ZodOptional<z.ZodObject<{
+        plan: z.ZodString;
+        state: z.ZodEnum<["active", "trial", "grace", "restricted"]>;
+        graceUntil: z.ZodNullable<z.ZodString>;
+        trialEndsAt: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        endsAt: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        /** Restricted with read-only overflow (ever paid); false = growth-only. Absent before UI round 1. */
+        readOnlyOverflow: z.ZodOptional<z.ZodBoolean>;
+    } & {
+        id: z.ZodString;
+        name: z.ZodString;
+        role: z.ZodEnum<["OWNER", "ADMIN", "MEMBER"]>;
+    }, "strip", z.ZodTypeAny, {
+        state: "active" | "trial" | "grace" | "restricted";
+        plan: string;
+        graceUntil: string | null;
+        name: string;
+        id: string;
+        role: "OWNER" | "ADMIN" | "MEMBER";
+        trialEndsAt?: string | null | undefined;
+        endsAt?: string | null | undefined;
+        readOnlyOverflow?: boolean | undefined;
+    }, {
+        state: "active" | "trial" | "grace" | "restricted";
+        plan: string;
+        graceUntil: string | null;
+        name: string;
+        id: string;
+        role: "OWNER" | "ADMIN" | "MEMBER";
+        trialEndsAt?: string | null | undefined;
+        endsAt?: string | null | undefined;
+        readOnlyOverflow?: boolean | undefined;
+    }>>;
+}, "strip", z.ZodTypeAny, {
+    personal: {
+        state: "active" | "trial" | "grace" | "restricted";
+        plan: string;
+        graceUntil: string | null;
+        trialEndsAt?: string | null | undefined;
+        endsAt?: string | null | undefined;
+        readOnlyOverflow?: boolean | undefined;
+    };
+    company?: {
+        state: "active" | "trial" | "grace" | "restricted";
+        plan: string;
+        graceUntil: string | null;
+        name: string;
+        id: string;
+        role: "OWNER" | "ADMIN" | "MEMBER";
+        trialEndsAt?: string | null | undefined;
+        endsAt?: string | null | undefined;
+        readOnlyOverflow?: boolean | undefined;
+    } | undefined;
+}, {
+    personal: {
+        state: "active" | "trial" | "grace" | "restricted";
+        plan: string;
+        graceUntil: string | null;
+        trialEndsAt?: string | null | undefined;
+        endsAt?: string | null | undefined;
+        readOnlyOverflow?: boolean | undefined;
+    };
+    company?: {
+        state: "active" | "trial" | "grace" | "restricted";
+        plan: string;
+        graceUntil: string | null;
+        name: string;
+        id: string;
+        role: "OWNER" | "ADMIN" | "MEMBER";
+        trialEndsAt?: string | null | undefined;
+        endsAt?: string | null | undefined;
+        readOnlyOverflow?: boolean | undefined;
+    } | undefined;
+}>;
+export type WorkspaceAccount = z.infer<typeof WorkspaceAccount>;
 export declare const MockDefinition: z.ZodObject<{
     id: z.ZodString;
     name: z.ZodDefault<z.ZodString>;
@@ -201,8 +331,8 @@ export declare const MockDefinition: z.ZodObject<{
     /** Artificial latency before sending the response. */
     delayMs: z.ZodDefault<z.ZodNumber>;
 }, "strip", z.ZodTypeAny, {
-    name: string;
     status: number;
+    name: string;
     id: string;
     enabled: boolean;
     method: string;
@@ -216,8 +346,8 @@ export declare const MockDefinition: z.ZodObject<{
     delayMs: number;
 }, {
     id: string;
-    name?: string | undefined;
     status?: number | undefined;
+    name?: string | undefined;
     enabled?: boolean | undefined;
     method?: string | undefined;
     headers?: {
@@ -264,8 +394,8 @@ export declare const CollectionMocks: z.ZodEffects<z.ZodArray<z.ZodObject<{
     /** Artificial latency before sending the response. */
     delayMs: z.ZodDefault<z.ZodNumber>;
 }, "strip", z.ZodTypeAny, {
-    name: string;
     status: number;
+    name: string;
     id: string;
     enabled: boolean;
     method: string;
@@ -279,8 +409,8 @@ export declare const CollectionMocks: z.ZodEffects<z.ZodArray<z.ZodObject<{
     delayMs: number;
 }, {
     id: string;
-    name?: string | undefined;
     status?: number | undefined;
+    name?: string | undefined;
     enabled?: boolean | undefined;
     method?: string | undefined;
     headers?: {
@@ -292,8 +422,8 @@ export declare const CollectionMocks: z.ZodEffects<z.ZodArray<z.ZodObject<{
     contentType?: string | undefined;
     delayMs?: number | undefined;
 }>, "many">, {
-    name: string;
     status: number;
+    name: string;
     id: string;
     enabled: boolean;
     method: string;
@@ -307,8 +437,8 @@ export declare const CollectionMocks: z.ZodEffects<z.ZodArray<z.ZodObject<{
     delayMs: number;
 }[], {
     id: string;
-    name?: string | undefined;
     status?: number | undefined;
+    name?: string | undefined;
     enabled?: boolean | undefined;
     method?: string | undefined;
     headers?: {
@@ -376,8 +506,8 @@ export declare const Collection: z.ZodObject<{
         /** Artificial latency before sending the response. */
         delayMs: z.ZodDefault<z.ZodNumber>;
     }, "strip", z.ZodTypeAny, {
-        name: string;
         status: number;
+        name: string;
         id: string;
         enabled: boolean;
         method: string;
@@ -391,8 +521,8 @@ export declare const Collection: z.ZodObject<{
         delayMs: number;
     }, {
         id: string;
-        name?: string | undefined;
         status?: number | undefined;
+        name?: string | undefined;
         enabled?: boolean | undefined;
         method?: string | undefined;
         headers?: {
@@ -565,8 +695,8 @@ export declare const Collection: z.ZodObject<{
     sortOrder: number;
     parentId: string | null;
     mocks: {
-        name: string;
         status: number;
+        name: string;
         id: string;
         enabled: boolean;
         method: string;
@@ -635,8 +765,8 @@ export declare const Collection: z.ZodObject<{
     revision?: string | undefined;
     mocks?: {
         id: string;
-        name?: string | undefined;
         status?: number | undefined;
+        name?: string | undefined;
         enabled?: boolean | undefined;
         method?: string | undefined;
         headers?: {

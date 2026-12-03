@@ -1,8 +1,8 @@
 "use strict";
-// Billing service — wraps Stripe SDK and the local Subscription mirror.
-// Subscription state is kept locally so we can answer "what plan is this
-// team on?" without a Stripe round-trip; Stripe events flow in via the
-// webhook handler and update the mirror.
+// Team-scoped billing endpoints kept for old desktops (/teams/:id/billing)
+// and the webhook signature check. Since F8-02 a team's billing account is
+// its company's: checkout and portal go to AccountBillingService, and the
+// webhook is handled there (re-fetch, newest fetch wins).
 var __decorate = (this && this.__decorate) || function (decorators, target, key, desc) {
     var c = arguments.length, r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
     if (typeof Reflect === "object" && typeof Reflect.decorate === "function") r = Reflect.decorate(decorators, target, key, desc);
@@ -12,67 +12,92 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+var __param = (this && this.__param) || function (paramIndex, decorator) {
+    return function (target, key) { decorator(target, key, paramIndex); }
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BillingService = void 0;
+exports.legacyPanelPlan = legacyPanelPlan;
 const common_1 = require("@nestjs/common");
 const db_1 = require("@volt/db");
 const app_error_1 = require("../common/app.error");
 const audit_service_1 = require("../audit/audit.service");
 const team_service_1 = require("../team/team.service");
+const entitlement_service_1 = require("../entitlements/entitlement.service");
+const company_service_1 = require("../company/company.service");
+const account_billing_service_1 = require("./account-billing.service");
 const stripe_client_1 = require("./stripe.client");
 let BillingService = class BillingService {
     teamService;
     auditService;
-    log = new common_1.Logger('BillingService');
-    constructor(teamService, auditService) {
+    entitlements;
+    accounts;
+    companies;
+    constructor(teamService, auditService, entitlements, accounts, companies) {
         this.teamService = teamService;
         this.auditService = auditService;
+        this.entitlements = entitlements ?? new entitlement_service_1.EntitlementService();
+        this.companies = companies ?? new company_service_1.CompanyService(undefined, auditService, this.entitlements);
+        this.accounts = accounts ?? new account_billing_service_1.AccountBillingService(this.companies, this.entitlements, auditService);
+    }
+    /** The team's company, for routing old team billing calls (null before the backfill). */
+    async companyOf(teamId) {
+        const t = await db_1.prisma.team.findUnique({ where: { id: teamId }, select: { organizationId: true } });
+        return t?.organizationId ?? null;
     }
     configured() {
         return (0, stripe_client_1.isBillingConfigured)();
     }
-    /** Returns the local subscription mirror, defaulting to FREE if the team
-     *  has never been billed. Any team member can read this. */
+    /** Old desktops' team billing panel (`/teams/:id/billing`). Any team member
+     *  can read it. Review #5: those desktops test `plan === 'PRO'`, so the plan
+     *  is reported as PRO while the billing account (the team's company) is on a
+     *  paid plan in an active, trial or grace state, FREE otherwise; the seat cap
+     *  and usage are the company's (per team for TEAM_LEGACY_* plans). */
     async getStatus(userId, teamId) {
         await this.teamService.assertMember(userId, teamId);
-        const sub = await db_1.prisma.subscription.findUnique({ where: { teamId } });
-        // Always include current usage so the UI can show "3 / 5 members"
-        // without a second round-trip. Plan-limit enforcement still happens
-        // server-side; this is purely for display.
-        const [memberUsage, wsUsage] = await Promise.all([
-            this.teamService.memberUsage(teamId),
-            this.teamService.workspaceUsage(teamId),
+        const acct = await this.entitlements.forTeam(db_1.prisma, teamId);
+        const sub = acct.kind === 'org'
+            ? await db_1.prisma.subscription.findUnique({ where: { organizationId: acct.id } })
+            : await db_1.prisma.subscription.findUnique({ where: { teamId } });
+        // Usage is included so the UI can show "3 / 5 members" without a second
+        // round-trip. Display only; limits are enforced server-side.
+        const perTeam = acct.kind !== 'org' || this.entitlements.seatScope(acct) === 'team';
+        const [seats, workspaces] = await Promise.all([
+            perTeam ? this.teamSeats(teamId) : this.companies.seatUsage(acct.id),
+            this.entitlements.workspaceCount(db_1.prisma, acct, teamId),
         ]);
-        const usage = {
-            members: memberUsage.members,
-            pendingInvites: memberUsage.pendingInvites,
-            maxMembers: memberUsage.limit,
-            workspaces: wsUsage.workspaces,
-            maxWorkspaces: wsUsage.limit,
-        };
-        if (!sub) {
-            return {
-                plan: db_1.PlanTier.FREE,
-                status: db_1.SubscriptionStatus.ACTIVE,
-                currentPeriodEnd: null,
-                cancelAtPeriodEnd: false,
-                configured: this.configured(),
-                usage,
-            };
-        }
         return {
-            plan: sub.plan,
-            status: sub.status,
-            currentPeriodEnd: sub.currentPeriodEnd,
-            cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+            plan: legacyPanelPlan(acct.eff),
+            status: sub?.status ?? db_1.SubscriptionStatus.ACTIVE,
+            currentPeriodEnd: sub?.currentPeriodEnd ?? null,
+            cancelAtPeriodEnd: sub?.cancelAtPeriodEnd ?? false,
             configured: this.configured(),
-            usage,
+            usage: {
+                members: seats.members + seats.guests,
+                pendingInvites: seats.pendingInvites,
+                maxMembers: this.entitlements.limit(acct, 'seats'),
+                workspaces,
+                maxWorkspaces: this.entitlements.limit(acct, 'workspaces'),
+            },
         };
+    }
+    async teamSeats(teamId) {
+        const [members, used] = await Promise.all([
+            db_1.prisma.teamMember.count({ where: { teamId } }),
+            this.companies.teamSeatUsage(db_1.prisma, teamId),
+        ]);
+        return { members, guests: 0, pendingInvites: used - members };
     }
     /** Creates a Stripe Checkout Session for the team to upgrade to PRO.
      *  Returns the redirect URL the client should open in a browser. */
     async createCheckoutSession(userId, teamId, email) {
         await this.teamService.assertOwner(userId, teamId);
+        // F8-02: old desktops' "Upgrade" buys Business for the team's company
+        // (company owner only, 403 COMPANY_ROLE otherwise), monthly, seats in use.
+        const orgId = await this.companyOf(teamId);
+        if (orgId) {
+            return this.accounts.checkout({ id: userId, email }, 'org', orgId, { plan: 'BUSINESS', interval: 'MONTH' });
+        }
         const cfg = (0, stripe_client_1.getStripeConfig)();
         if (!cfg.proPriceId) {
             throw new app_error_1.AppError('STRIPE_PRICE_NOT_CONFIGURED', 503, 'STRIPE_PRICE_PRO_MONTHLY is not configured on this backend.');
@@ -106,6 +131,9 @@ let BillingService = class BillingService {
      *  their payment method / cancel / view invoices. */
     async createPortalSession(userId, teamId) {
         await this.teamService.assertOwner(userId, teamId);
+        const orgId = await this.companyOf(teamId);
+        if (orgId)
+            return this.accounts.portal(userId, 'org', orgId);
         const cfg = (0, stripe_client_1.getStripeConfig)();
         const sub = await db_1.prisma.subscription.findUnique({ where: { teamId } });
         if (!sub?.stripeCustomerId) {
@@ -138,118 +166,22 @@ let BillingService = class BillingService {
             throw new app_error_1.AppError('INVALID_SIGNATURE', 400, e.message);
         }
     }
-    async handleEvent(event) {
-        switch (event.type) {
-            case 'checkout.session.completed': {
-                const session = event.data.object;
-                const teamId = (session.metadata?.teamId ?? session.client_reference_id) || null;
-                const subId = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id;
-                const customerId = typeof session.customer === 'string' ? session.customer : session.customer?.id;
-                if (teamId && subId) {
-                    // Fetch the full subscription so we have status + price + period end.
-                    const stripe = (0, stripe_client_1.getStripe)();
-                    const sub = await stripe.subscriptions.retrieve(subId);
-                    await this.upsertFromStripe(teamId, customerId ?? null, sub);
-                    await this.auditService.record(teamId, null, db_1.AuditAction.BILLING_PLAN_CHANGED, {
-                        event: 'checkout.session.completed',
-                        plan: 'PRO',
-                    });
-                }
-                return;
-            }
-            case 'customer.subscription.updated':
-            case 'customer.subscription.created': {
-                const sub = event.data.object;
-                const teamId = sub.metadata?.teamId;
-                if (!teamId)
-                    return;
-                const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer.id;
-                await this.upsertFromStripe(teamId, customerId, sub);
-                return;
-            }
-            case 'customer.subscription.deleted': {
-                const sub = event.data.object;
-                const teamId = sub.metadata?.teamId;
-                if (!teamId)
-                    return;
-                await db_1.prisma.subscription.updateMany({
-                    where: { teamId },
-                    data: {
-                        plan: db_1.PlanTier.FREE,
-                        status: db_1.SubscriptionStatus.CANCELED,
-                        cancelAtPeriodEnd: false,
-                        stripeSubscriptionId: null,
-                    },
-                });
-                await this.auditService.record(teamId, null, db_1.AuditAction.BILLING_CANCELED, {
-                    subscriptionId: sub.id,
-                });
-                return;
-            }
-            default:
-                this.log.debug(`unhandled Stripe event ${event.type}`);
-        }
-    }
-    // ─────────────────────────────────────────────────────────
-    // Internals
-    // ─────────────────────────────────────────────────────────
-    async upsertFromStripe(teamId, customerId, sub) {
-        const status = mapStripeStatus(sub.status);
-        const plan = status === db_1.SubscriptionStatus.ACTIVE || status === db_1.SubscriptionStatus.TRIALING
-            ? db_1.PlanTier.PRO
-            : db_1.PlanTier.FREE;
-        const priceId = sub.items.data[0]?.price?.id ?? null;
-        const periodEndUnix = sub.items.data[0]?.current_period_end ?? null;
-        await db_1.prisma.subscription.upsert({
-            where: { teamId },
-            update: {
-                status,
-                plan,
-                stripeCustomerId: customerId ?? undefined,
-                stripeSubscriptionId: sub.id,
-                stripePriceId: priceId,
-                currentPeriodEnd: periodEndUnix ? new Date(periodEndUnix * 1000) : null,
-                cancelAtPeriodEnd: sub.cancel_at_period_end,
-            },
-            create: {
-                teamId,
-                status,
-                plan,
-                stripeCustomerId: customerId,
-                stripeSubscriptionId: sub.id,
-                stripePriceId: priceId,
-                currentPeriodEnd: periodEndUnix ? new Date(periodEndUnix * 1000) : null,
-                cancelAtPeriodEnd: sub.cancel_at_period_end,
-            },
-        });
-    }
 };
 exports.BillingService = BillingService;
 exports.BillingService = BillingService = __decorate([
     (0, common_1.Injectable)(),
+    __param(2, (0, common_1.Optional)()),
+    __param(3, (0, common_1.Optional)()),
+    __param(4, (0, common_1.Optional)()),
     __metadata("design:paramtypes", [team_service_1.TeamService,
-        audit_service_1.AuditService])
+        audit_service_1.AuditService,
+        entitlement_service_1.EntitlementService,
+        account_billing_service_1.AccountBillingService,
+        company_service_1.CompanyService])
 ], BillingService);
-function mapStripeStatus(s) {
-    switch (s) {
-        case 'active':
-            return db_1.SubscriptionStatus.ACTIVE;
-        case 'trialing':
-            return db_1.SubscriptionStatus.TRIALING;
-        case 'past_due':
-            return db_1.SubscriptionStatus.PAST_DUE;
-        case 'canceled':
-            return db_1.SubscriptionStatus.CANCELED;
-        case 'incomplete':
-            return db_1.SubscriptionStatus.INCOMPLETE;
-        case 'incomplete_expired':
-            return db_1.SubscriptionStatus.INCOMPLETE_EXPIRED;
-        case 'unpaid':
-            return db_1.SubscriptionStatus.UNPAID;
-        case 'paused':
-            return db_1.SubscriptionStatus.PAUSED;
-        default:
-            return db_1.SubscriptionStatus.ACTIVE;
-    }
+/** The two plans an old desktop knows (review #5). */
+function legacyPanelPlan(eff) {
+    const paid = eff.plan === 'PRO' || eff.plan === 'BUSINESS' || eff.plan === 'TEAM_LEGACY_PRO';
+    return paid && eff.state !== 'restricted' ? 'PRO' : 'FREE';
 }
 //# sourceMappingURL=billing.service.js.map

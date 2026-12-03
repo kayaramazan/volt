@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { prisma, Prisma } from '@volt/db';
 import {
   CollectionMocks,
@@ -8,6 +8,8 @@ import {
   type SyncChange,
   type SyncPullOutput,
   type SyncPushOutput,
+  type SyncRefusedRow,
+  type SyncRowLimitKey,
   type SyncTable,
 } from '@volt/shared';
 
@@ -15,6 +17,24 @@ import { AppError } from '../common/app.error';
 import { SyncStreamService } from './sync-stream.service';
 import { scrubVariables } from './scrub-variables';
 import { SERVER_SYNC_REGISTRY, serverDescriptorFor, type SyncRow } from './registry';
+import { EntitlementService, type Account } from '../entitlements/entitlement.service';
+
+type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+/**
+ * F8-03: per-push plan state. Each capped table is counted once per push (on
+ * the first create or undelete that needs it), then tracked in memory.
+ */
+interface PushCtx {
+  account: Account;
+  /** Client handles per-row refusals (`refusals: true`). */
+  refusals: boolean;
+  refused: SyncRefusedRow[];
+  live: Map<SyncRowLimitKey, number>;
+}
+
+/** Returned by applyChange: the row was refused and not written. */
+const REFUSED = 'refused' as const;
 
 /**
  * Sync engine — implements last-write-wins with monotonic per-workspace revision.
@@ -60,6 +80,7 @@ export class SyncService {
     workspaceId: string,
     baseRevision: string,
     changes: SyncChange[],
+    opts: { refusals?: boolean } = {},
   ): Promise<SyncPushOutput> {
     const baseRev = BigInt(baseRevision);
 
@@ -74,6 +95,12 @@ export class SyncService {
         where: { id: workspaceId },
         select: { currentRevision: true },
       });
+
+      // F8-04: a lapsed account's over-cap workspace takes no writes. Checked
+      // before the revision so a read-only client does not loop on 409s.
+      const { account, ws } = await this.entitlements.forWorkspace(tx, workspaceId);
+      await this.entitlements.assertWritable(tx, account, ws);
+      const ctx: PushCtx = { account, refusals: !!opts.refusals, refused: [], live: new Map() };
 
       if (workspace.currentRevision !== baseRev) {
         throw new AppError(
@@ -93,8 +120,10 @@ export class SyncService {
       const applied: Array<{ table: SyncTable; rowId: string; revision: string }> = [];
 
       for (const change of changes) {
-        revisionCounter += 1n;
-        await this.applyChange(tx, workspaceId, userId, change, revisionCounter);
+        const rev = revisionCounter + 1n;
+        // A refused row is skipped: no revision, not in `applied`.
+        if ((await this.applyChange(tx, workspaceId, userId, change, rev, ctx)) === REFUSED) continue;
+        revisionCounter = rev;
         applied.push({
           table: change.table,
           rowId: change.rowId,
@@ -108,15 +137,16 @@ export class SyncService {
         data: { currentRevision: revisionCounter },
       });
 
-      return { newRevision: revisionCounter, applied };
+      return { newRevision: revisionCounter, applied, refused: ctx.refused, moved: revisionCounter !== baseRev };
     }, { timeout: SYNC_PUSH_TX_TIMEOUT_MS });
 
     // Notify SSE subscribers (outside the transaction — after commit)
-    this.streams.broadcastChange(workspaceId, result.newRevision);
+    if (result.moved) this.streams.broadcastChange(workspaceId, result.newRevision);
 
     return {
       newRevision: result.newRevision.toString(),
       applied: result.applied,
+      ...(opts.refusals ? { refused: result.refused } : {}),
     };
   }
 
@@ -181,6 +211,24 @@ export class SyncService {
     };
   }
 
+  /**
+   * F8-04: tell open desktops of an account that its plan state changed
+   * (webhook, seat change, member change). Callers: billing and company
+   * services, after their write commits. One indexed query, no timer.
+   */
+  async notifyAccountChanged(
+    target: { userId: string } | { organizationId: string } | { teamId: string },
+  ): Promise<number> {
+    const where =
+      'userId' in target
+        ? { ownerUserId: target.userId, deletedAt: null }
+        : 'organizationId' in target
+          ? { deletedAt: null, ownerTeam: { organizationId: target.organizationId } }
+          : { ownerTeamId: target.teamId, deletedAt: null };
+    const rows = await prisma.workspace.findMany({ where, select: { id: true } });
+    return this.streams.broadcastAccount(rows.map((r) => r.id));
+  }
+
   async listConflicts(workspaceId: string) {
     return prisma.conflictLog.findMany({
       where: { workspaceId },
@@ -225,45 +273,97 @@ export class SyncService {
       select: { currentRevision: true },
     });
 
-    return this.push(
+    const out = await this.push(
       userId,
       conflict.workspaceId,
       workspace.currentRevision.toString(),
       [change],
+      { refusals: true },
     );
+    // A row the plan refused was not restored at all: say so (a collection
+    // whose mocks were refused is restored without the extra mocks).
+    const refused = out.refused?.[0];
+    if (refused && out.applied.length === 0) {
+      throw new AppError('PLAN_LIMIT_EXCEEDED', 402, undefined, {
+        details: { limit: refused.limit, max: refused.max, used: refused.max, plan: refused.plan, upgradable: true },
+      });
+    }
+    return out;
   }
 
   // ─────────────────────────────────────────────────────────
   // Internals
   // ─────────────────────────────────────────────────────────
 
-  constructor(private readonly streams: SyncStreamService) {}
+  private readonly entitlements: EntitlementService;
+
+  constructor(
+    private readonly streams: SyncStreamService,
+    @Optional() entitlements?: EntitlementService,
+  ) {
+    this.entitlements = entitlements ?? new EntitlementService();
+  }
 
   private async applyChange(
-    tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+    tx: Tx,
     workspaceId: string,
     userId: string,
     change: SyncChange,
     newRevision: bigint,
-  ) {
+    ctx: PushCtx,
+  ): Promise<void | typeof REFUSED> {
     if (change.op === 'delete') {
-      await this.deleteRow(tx, workspaceId, userId, change.table, change.rowId, newRevision);
+      await this.deleteRow(tx, workspaceId, userId, change.table, change.rowId, newRevision, ctx);
       return;
     }
 
     // upsert
-    await this.upsertRow(tx, workspaceId, userId, change.table, change.rowId, change.data, newRevision);
+    return this.upsertRow(tx, workspaceId, userId, change.table, change.rowId, change.data, newRevision, ctx);
+  }
+
+  /**
+   * F8-03: may one more live row be added under `key`? Counts the live rows
+   * once per push (inside the transaction, so earlier changes of the batch
+   * are included), then tracks them in memory. Grows the count when allowed.
+   */
+  private async admitRow(
+    tx: Tx,
+    ctx: PushCtx,
+    key: SyncRowLimitKey,
+    max: number,
+    countLive: () => Promise<number>,
+  ): Promise<boolean> {
+    if (max === Number.POSITIVE_INFINITY) return true;
+    let live = ctx.live.get(key);
+    if (live === undefined) live = await countLive();
+    if (live >= max) {
+      ctx.live.set(key, live);
+      return false;
+    }
+    ctx.live.set(key, live + 1);
+    return true;
+  }
+
+  /** A live row of `key` was deleted: one less, if this push counted them. */
+  private releaseRow(ctx: PushCtx, key: SyncRowLimitKey): void {
+    const live = ctx.live.get(key);
+    if (live !== undefined) ctx.live.set(key, Math.max(0, live - 1));
+  }
+
+  private refuse(ctx: PushCtx, table: SyncTable, rowId: string, limit: SyncRowLimitKey, max: number): void {
+    ctx.refused.push({ table, rowId, limit, max, plan: ctx.account.eff.limits });
   }
 
   private async upsertRow(
-    tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+    tx: Tx,
     workspaceId: string,
     userId: string,
     table: SyncTable,
     rowId: string,
     data: Record<string, unknown>,
     newRevision: bigint,
-  ) {
+    ctx: PushCtx,
+  ): Promise<void | typeof REFUSED> {
     switch (table) {
       case 'collection': {
         const existing = await tx.collection.findUnique({ where: { id: rowId } });
@@ -277,11 +377,21 @@ export class SyncService {
         // from an older desktop omits it and keeps the stored list.
         let mocks: Prisma.InputJsonValue | undefined;
         if (data.mocks !== undefined) {
+          // Technical caps first (F3-03: a 400 the desktop never triggers).
           const parsed = CollectionMocks.safeParse(data.mocks);
           if (!parsed.success) {
             throw new AppError('VALIDATION_ERROR', 400, parsed.error.errors[0]?.message ?? 'Invalid mocks.');
           }
-          mocks = parsed.data as Prisma.InputJsonValue;
+          // F8-03: only growth past the plan cap is refused. The stored list
+          // stays and the rest of the row applies; a list already over the
+          // cap (from a bigger plan) may still be edited or shrunk.
+          const max = this.entitlements.limit(ctx.account, 'mocksPerCollection');
+          const had = Array.isArray(existing?.mocks) ? existing.mocks.length : 0;
+          if (parsed.data.length > max && parsed.data.length > had) {
+            this.refuse(ctx, 'collection', rowId, 'mocksPerCollection', max);
+          } else {
+            mocks = parsed.data as Prisma.InputJsonValue;
+          }
         }
         await tx.collection.upsert({
           where: { id: rowId },
@@ -318,6 +428,23 @@ export class SyncService {
         const existing = await tx.apiRequest.findUnique({ where: { id: rowId } });
         if (existing && existing.workspaceId !== workspaceId) {
           throw new AppError('WORKSPACE_NOT_FOUND', 403);
+        }
+        if (!existing || existing.deletedAt) {
+          const max = this.entitlements.limit(ctx.account, 'requestsPerWorkspace');
+          const ok = await this.admitRow(tx, ctx, 'requestsPerWorkspace', max, () =>
+            tx.apiRequest.count({ where: { workspaceId, deletedAt: null } }),
+          );
+          if (!ok) {
+            if (ctx.refusals) {
+              // New desktop: left out of `applied`, listed in `refused`, parked there.
+              this.refuse(ctx, 'request', rowId, 'requestsPerWorkspace', max);
+              return REFUSED;
+            }
+            // Older desktop (review #1): acknowledge like `history` and write
+            // nothing, so its dirty flag clears and it does not resend the row
+            // on every push tick. The row stays on that device only.
+            return;
+          }
         }
         if (existing) {
           await this.logConflict(tx, workspaceId, userId, 'request', existing);
@@ -423,13 +550,24 @@ export class SyncService {
         if (existing && existing.updatedBy !== userId) {
           await this.logConflict(tx, workspaceId, userId, table, this.withoutWriter(existing));
         }
-        // A new (or un-deleted) row counts against the live-row cap. Inside the
-        // push transaction, so earlier changes of the same batch are counted.
-        if (desc.maxLivePerWorkspace && (!existing || existing.deletedAt)) {
-          const live = await model.count({ where: { workspaceId, deletedAt: null } });
-          if (live >= desc.maxLivePerWorkspace.max) {
-            // Distinct code + the row: the desktop keeps this row on the device and resends the rest.
-            throw new AppError('SYNC_ROW_LIMIT', 400, desc.maxLivePerWorkspace.message, { table, rowId });
+        // A new (or un-deleted) row counts against the live-row cap: the plan
+        // limit (F8-03), never above the technical cap of the descriptor.
+        if (desc.planLimit && (!existing || existing.deletedAt)) {
+          const key = desc.planLimit;
+          const max = Math.min(
+            this.entitlements.limit(ctx.account, key),
+            desc.maxLivePerWorkspace?.max ?? Number.POSITIVE_INFINITY,
+          );
+          const ok = await this.admitRow(tx, ctx, key, max, () =>
+            model.count({ where: { workspaceId, deletedAt: null } }),
+          );
+          if (!ok) {
+            if (ctx.refusals) {
+              this.refuse(ctx, table, rowId, key, max);
+              return REFUSED;
+            }
+            // Older desktops: the F3 400 they handle (park this row, resend the rest).
+            throw new AppError('SYNC_ROW_LIMIT', 400, desc.maxLivePerWorkspace?.message(max), { table, rowId });
           }
         }
         await model.upsert({
@@ -443,12 +581,13 @@ export class SyncService {
   }
 
   private async deleteRow(
-    tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+    tx: Tx,
     workspaceId: string,
     userId: string,
     table: SyncTable,
     rowId: string,
     newRevision: bigint,
+    ctx: PushCtx,
   ) {
     // Soft delete + log conflict if there's prior state worth restoring.
     switch (table) {
@@ -465,6 +604,7 @@ export class SyncService {
       case 'request': {
         const existing = await tx.apiRequest.findUnique({ where: { id: rowId } });
         if (!existing || existing.workspaceId !== workspaceId) return;
+        if (!existing.deletedAt) this.releaseRow(ctx, 'requestsPerWorkspace');
         await this.logConflict(tx, workspaceId, userId, 'request', existing);
         await tx.apiRequest.update({
           where: { id: rowId },
@@ -498,6 +638,7 @@ export class SyncService {
         const model = desc.model(tx);
         const existing = await model.findUnique({ where: { id: rowId } });
         if (!existing || existing.workspaceId !== workspaceId) return;
+        if (desc.planLimit && !existing.deletedAt) this.releaseRow(ctx, desc.planLimit);
         if (existing.updatedBy !== userId) {
           await this.logConflict(tx, workspaceId, userId, table, this.withoutWriter(existing));
         }
@@ -517,7 +658,7 @@ export class SyncService {
   }
 
   private async logConflict(
-    tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+    tx: Tx,
     workspaceId: string,
     overwrittenBy: string,
     table: SyncTable,

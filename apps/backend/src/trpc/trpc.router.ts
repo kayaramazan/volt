@@ -114,6 +114,7 @@ export class TrpcRouter {
             input.workspaceId,
             input.baseRevision,
             input.changes,
+            { refusals: input.refusals },
           );
         }),
       'sync.pull': protectedProcedure

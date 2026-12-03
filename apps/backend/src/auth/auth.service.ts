@@ -16,6 +16,8 @@ import { FixedWindowLimiter } from '../common/rate-limit';
 import { MailService } from '../mail/mail.service';
 import { lucia } from './lucia';
 import {
+  HANDOFF_TOKEN_TTL_MS,
+  MAX_HANDOFF_TOKENS_PER_HOUR,
   MAX_TOKENS_PER_HOUR,
   RESET_TOKEN_TTL_MS,
   TOKEN_CLEANUP_GRACE_MS,
@@ -27,6 +29,9 @@ import {
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
+
+/** Device row of a web account-area session (F8-09). */
+const WEB_DEVICE = { label: 'Web browser', platform: 'web', appVersion: 'web' } as const;
 
 function rateLimited(): AppError {
   return new AppError('RATE_LIMITED', 429);
@@ -107,36 +112,57 @@ export class AuthService {
 
     this.loginFailures.reset(key);
 
-    let deviceId: string | null = null;
-    if (input.device) {
-      // Find-or-create device by (userId, label). No composite unique
-      // constraint in schema (a user can intentionally have multiple
-      // sessions on the "same machine" — different OS users).
-      // We match label exactly; if a duplicate exists, the user can revoke
-      // either from settings.
-      const existing = await prisma.device.findFirst({
-        where: { userId: user.id, label: input.device.label },
-      });
-      const device = existing
-        ? await prisma.device.update({
-            where: { id: existing.id },
-            data: {
-              platform: input.device.platform,
-              appVersion: input.device.appVersion,
-              lastSeenAt: new Date(),
-            },
-          })
-        : await prisma.device.create({
-            data: {
-              userId: user.id,
-              label: input.device.label,
-              platform: input.device.platform,
-              appVersion: input.device.appVersion,
-            },
-          });
-      deviceId = device.id;
-    }
+    // F8-09: a web sign-in is a "web" device, so it shows up in "log out this device".
+    const deviceInput = input.client === 'web' ? WEB_DEVICE : input.device;
+    const deviceId = deviceInput ? await this.upsertDevice(user.id, deviceInput) : null;
 
+    const session = await lucia.createSession(user.id, { deviceId });
+    return { sessionId: session.id, user, deviceId };
+  }
+
+  /**
+   * Find-or-create device by (userId, label). No composite unique
+   * constraint in schema (a user can intentionally have multiple
+   * sessions on the "same machine" — different OS users).
+   * We match label exactly; if a duplicate exists, the user can revoke
+   * either from settings.
+   */
+  private async upsertDevice(
+    userId: string,
+    d: { label: string; platform: string; appVersion: string },
+  ): Promise<string> {
+    const existing = await prisma.device.findFirst({ where: { userId, label: d.label } });
+    const device = existing
+      ? await prisma.device.update({
+          where: { id: existing.id },
+          data: { platform: d.platform, appVersion: d.appVersion, lastSeenAt: new Date() },
+        })
+      : await prisma.device.create({
+          data: { userId, label: d.label, platform: d.platform, appVersion: d.appVersion },
+        });
+    return device.id;
+  }
+
+  // ── F8-09: desktop -> web handoff ────────────────────────
+
+  /** One-time token (60 s) the desktop puts in the web URL; null when rate-limited. */
+  async createWebHandoff(userId: string, email: string): Promise<string | null> {
+    return this.issueToken(userId, email, AuthTokenPurpose.WEB_HANDOFF);
+  }
+
+  /** Consumes a handoff token once and opens a web session (cookie set by the controller). */
+  async exchangeWebHandoff(rawToken: string) {
+    const now = new Date();
+    const token = await prisma.authToken.findUnique({ where: { tokenHash: hashAuthToken(rawToken) } });
+    if (!token || token.purpose !== AuthTokenPurpose.WEB_HANDOFF) throw new AppError('TOKEN_INVALID', 400);
+    const claimed = await prisma.authToken.updateMany({
+      where: { id: token.id, usedAt: null, expiresAt: { gt: now } },
+      data: { usedAt: now },
+    });
+    if (claimed.count !== 1) throw new AppError('TOKEN_INVALID', 400);
+    const user = await prisma.user.findUnique({ where: { id: token.userId } });
+    if (!user?.active) throw new AppError('TOKEN_INVALID', 400);
+    const deviceId = await this.upsertDevice(user.id, WEB_DEVICE);
     const session = await lucia.createSession(user.id, { deviceId });
     return { sessionId: session.id, user, deviceId };
   }
@@ -168,7 +194,7 @@ export class AuthService {
       devices: user.devices.map((d) => ({
         id: d.id,
         label: d.label,
-        platform: d.platform as 'macos' | 'windows' | 'linux',
+        platform: d.platform as 'macos' | 'windows' | 'linux' | 'web',
         appVersion: d.appVersion,
         lastSeenAt: d.lastSeenAt.toISOString(),
         current: d.id === currentDeviceId,
@@ -354,7 +380,13 @@ export class AuthService {
       where: { expiresAt: { lt: new Date(now - TOKEN_CLEANUP_GRACE_MS) } },
     });
     const raw = generateAuthToken();
-    const ttl = purpose === AuthTokenPurpose.PASSWORD_RESET ? RESET_TOKEN_TTL_MS : VERIFY_TOKEN_TTL_MS;
+    const ttl =
+      purpose === AuthTokenPurpose.PASSWORD_RESET
+        ? RESET_TOKEN_TTL_MS
+        : purpose === AuthTokenPurpose.WEB_HANDOFF
+          ? HANDOFF_TOKEN_TTL_MS
+          : VERIFY_TOKEN_TTL_MS;
+    const maxPerHour = purpose === AuthTokenPurpose.WEB_HANDOFF ? MAX_HANDOFF_TOKENS_PER_HOUR : MAX_TOKENS_PER_HOUR;
     const created = await prisma.$transaction(async (tx) => {
       // Serialises count-then-create per (user, purpose) so parallel requests
       // can't exceed the cap. Released at commit; no table lock.
@@ -362,7 +394,7 @@ export class AuthService {
       const recent = await tx.authToken.count({
         where: { userId, purpose, createdAt: { gt: new Date(now - HOUR_MS) } },
       });
-      if (recent >= MAX_TOKENS_PER_HOUR) return false;
+      if (recent >= maxPerHour) return false;
       await tx.authToken.create({
         data: {
           userId,

@@ -50,6 +50,22 @@ let SyncStreamService = SyncStreamService_1 = class SyncStreamService {
             newRevision: newRevision.toString(),
         });
     }
+    /**
+     * F8-04: the plan state of the account billing these workspaces changed.
+     * Payload-free; only workspaces with open streams are touched. Clients
+     * answer with one workspace-list refresh (older desktops ignore it).
+     */
+    broadcastAccount(workspaceIds) {
+        let sent = 0;
+        for (const id of workspaceIds) {
+            const stream = this.workspaceStreams.get(id);
+            if (!stream)
+                continue;
+            stream.next({ type: 'account' });
+            sent++;
+        }
+        return sent;
+    }
     onModuleDestroy() {
         for (const subject of this.workspaceStreams.values()) {
             subject.complete();

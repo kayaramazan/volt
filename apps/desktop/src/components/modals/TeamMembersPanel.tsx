@@ -14,6 +14,8 @@ import { toast } from '@/stores/toasts';
 import {
   deleteConfirmed,
   findSelf,
+  GUEST_TOOLTIP,
+  isGuest,
   memberRowView,
   pageSlice,
   teamAdminErrorMessage,
@@ -114,6 +116,16 @@ export default function TeamMembersPanel({ team, email }: { team: TeamSummary; e
                       <div className="truncate text-13 text-text">
                         {m.user.name}
                         {row.isSelf && <span className="text-text-muted"> (you)</span>}
+                        {isGuest(m) && (
+                          <span
+                            className="ml-1.5 rounded border border-border px-1 py-px text-[10px] text-text-muted"
+                            title={GUEST_TOOLTIP}
+                            aria-label={GUEST_TOOLTIP}
+                            role="note"
+                          >
+                            Guest
+                          </span>
+                        )}
                       </div>
                       <div className="truncate text-[11px] text-text-muted">{m.user.email}</div>
                     </div>

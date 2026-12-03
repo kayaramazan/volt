@@ -11,12 +11,13 @@ const common_1 = require("@nestjs/common");
 const team_controller_1 = require("./team.controller");
 const team_service_1 = require("./team.service");
 const auth_module_1 = require("../auth/auth.module");
+const company_module_1 = require("../company/company.module");
 let TeamModule = class TeamModule {
 };
 exports.TeamModule = TeamModule;
 exports.TeamModule = TeamModule = __decorate([
     (0, common_1.Module)({
-        imports: [auth_module_1.AuthModule],
+        imports: [auth_module_1.AuthModule, company_module_1.CompanyModule],
         controllers: [team_controller_1.TeamController],
         providers: [team_service_1.TeamService],
         exports: [team_service_1.TeamService],

@@ -87,8 +87,25 @@ export const SyncPushInput = z.object({
   baseRevision: z.string(), // bigint as string to survive JSON
   // Batched changes — usually 1-20, capped at PUSH_MAX_CHANGES.
   changes: z.array(SyncChange).min(1).max(PUSH_MAX_CHANGES),
+  // F8-03: the client handles per-row plan refusals. The server then applies
+  // the rest of the batch and lists refused rows in `refused` instead of
+  // failing the push. Omitted by older desktops.
+  refusals: z.boolean().optional(),
 });
 export type SyncPushInput = z.infer<typeof SyncPushInput>;
+
+/** Plan limit keys a sync push can hit (subset of PlanLimitKey). */
+export const SyncRowLimitKey = z.enum(['requestsPerWorkspace', 'chainBoardsPerWorkspace', 'mocksPerCollection']);
+export type SyncRowLimitKey = z.infer<typeof SyncRowLimitKey>;
+
+export const SyncRefusedRow = z.object({
+  table: SyncTable,
+  rowId: uuid,
+  limit: SyncRowLimitKey,
+  max: z.number(),
+  plan: z.string(),
+});
+export type SyncRefusedRow = z.infer<typeof SyncRefusedRow>;
 
 // Each applied change gets a new revision number assigned by the server.
 export const SyncPushOutput = z.object({
@@ -100,6 +117,10 @@ export const SyncPushOutput = z.object({
       revision: z.string(),
     }),
   ),
+  // F8-03: rows refused by a plan limit (only when the push sent
+  // `refusals: true`). Refused rows are not in `applied`. A refused
+  // `collection` row was applied without its `mocks` growth.
+  refused: z.array(SyncRefusedRow).optional(),
 });
 export type SyncPushOutput = z.infer<typeof SyncPushOutput>;
 
@@ -174,7 +195,14 @@ export const SseHeartbeatEvent = z.object({
   ts: z.string().datetime(),
 });
 
-export const SseEvent = z.discriminatedUnion('type', [SseChangeEvent, SseHeartbeatEvent]);
+// F8-04: the plan state of an account that bills this workspace changed
+// (webhook, seats, membership). No payload: the client refreshes its
+// workspace list once. Older desktops ignore unknown types.
+export const SseAccountEvent = z.object({
+  type: z.literal('account'),
+});
+
+export const SseEvent = z.discriminatedUnion('type', [SseChangeEvent, SseHeartbeatEvent, SseAccountEvent]);
 export type SseEvent = z.infer<typeof SseEvent>;
 
 // ─────────────────────────────────────────────────────────

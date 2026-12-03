@@ -47,11 +47,20 @@ export declare const ERROR_CODES: {
     readonly NO_STRIPE_CUSTOMER: "NO_STRIPE_CUSTOMER";
     readonly TEAM_VIEWER_READ_ONLY: "TEAM_VIEWER_READ_ONLY";
     readonly PLAN_LIMIT_EXCEEDED: "PLAN_LIMIT_EXCEEDED";
+    readonly PLAN_READ_ONLY: "PLAN_READ_ONLY";
+    readonly ALREADY_IN_COMPANY: "ALREADY_IN_COMPANY";
+    readonly COMPANY_ROLE: "COMPANY_ROLE";
+    readonly NOT_COMPANY_MEMBER: "NOT_COMPANY_MEMBER";
+    readonly CANNOT_REMOVE_COMPANY_OWNER: "CANNOT_REMOVE_COMPANY_OWNER";
+    readonly GUEST_NOT_ALLOWED: "GUEST_NOT_ALLOWED";
+    readonly INVITE_EXISTS: "INVITE_EXISTS";
+    readonly SUBSCRIPTION_ACTIVE: "SUBSCRIPTION_ACTIVE";
+    readonly TRIAL_ALREADY_USED: "TRIAL_ALREADY_USED";
+    readonly SEATS_BELOW_USED: "SEATS_BELOW_USED";
+    readonly NO_STRIPE_SUBSCRIPTION: "NO_STRIPE_SUBSCRIPTION";
+    readonly PLAN_FEATURE_UNAVAILABLE: "PLAN_FEATURE_UNAVAILABLE";
+    readonly BILLING_UNAVAILABLE: "BILLING_UNAVAILABLE";
+    readonly ORIGIN_NOT_ALLOWED: "ORIGIN_NOT_ALLOWED";
 };
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 export declare const ERROR_MESSAGES_EN: Record<ErrorCode, string>;
-export interface PlanLimits {
-    maxMembers: number;
-    maxWorkspaces: number;
-}
-export declare const PLAN_LIMITS: Record<'FREE' | 'PRO', PlanLimits>;

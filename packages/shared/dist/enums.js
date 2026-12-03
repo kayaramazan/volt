@@ -1,7 +1,7 @@
 "use strict";
 // Shared enums + constants used across desktop and backend.
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.PLAN_LIMITS = exports.ERROR_MESSAGES_EN = exports.ERROR_CODES = exports.SYNC_SSE_HEARTBEAT_MS = exports.SYNC_PULL_INTERVAL_MS = exports.SYNC_PUSH_DEBOUNCE_MS = exports.RESPONSE_BODY_MAX_BYTES = exports.PLATFORMS = exports.TEAM_ROLES = exports.API_KEY_PLACEMENTS = exports.AUTH_TYPES = exports.RAW_BODY_LANGUAGES = exports.BODY_TYPES = exports.HTTP_METHODS = void 0;
+exports.ERROR_MESSAGES_EN = exports.ERROR_CODES = exports.SYNC_SSE_HEARTBEAT_MS = exports.SYNC_PULL_INTERVAL_MS = exports.SYNC_PUSH_DEBOUNCE_MS = exports.RESPONSE_BODY_MAX_BYTES = exports.PLATFORMS = exports.TEAM_ROLES = exports.API_KEY_PLACEMENTS = exports.AUTH_TYPES = exports.RAW_BODY_LANGUAGES = exports.BODY_TYPES = exports.HTTP_METHODS = void 0;
 exports.HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 exports.BODY_TYPES = ['none', 'raw', 'form', 'urlencoded', 'binary'];
 exports.RAW_BODY_LANGUAGES = ['json', 'xml', 'html', 'text', 'javascript'];
@@ -63,6 +63,32 @@ exports.ERROR_CODES = {
     TEAM_VIEWER_READ_ONLY: 'TEAM_VIEWER_READ_ONLY',
     // Plan limits (paid tier)
     PLAN_LIMIT_EXCEEDED: 'PLAN_LIMIT_EXCEEDED',
+    // F8-04: the workspace's account lapsed past grace; writes refused, reads work.
+    PLAN_READ_ONLY: 'PLAN_READ_ONLY',
+    // F8-01 companies
+    // The user already belongs to a company (one company per user). Accept and
+    // create answer 409 with `company` (the user's own company name).
+    ALREADY_IN_COMPANY: 'ALREADY_IN_COMPANY',
+    // The caller's company role does not allow this (e.g. a MEMBER creating a team).
+    COMPANY_ROLE: 'COMPANY_ROLE',
+    NOT_COMPANY_MEMBER: 'NOT_COMPANY_MEMBER',
+    // The company owner cannot leave or be removed; transfer ownership first.
+    CANNOT_REMOVE_COMPANY_OWNER: 'CANNOT_REMOVE_COMPANY_OWNER',
+    // Adding someone from another company to a team (no new guests).
+    GUEST_NOT_ALLOWED: 'GUEST_NOT_ALLOWED',
+    // A pending invite for this address already exists in the company.
+    INVITE_EXISTS: 'INVITE_EXISTS',
+    // Company delete needs the paid subscription to be cancelled first.
+    SUBSCRIPTION_ACTIVE: 'SUBSCRIPTION_ACTIVE',
+    // F8-02 billing
+    TRIAL_ALREADY_USED: 'TRIAL_ALREADY_USED',
+    SEATS_BELOW_USED: 'SEATS_BELOW_USED',
+    NO_STRIPE_SUBSCRIPTION: 'NO_STRIPE_SUBSCRIPTION',
+    // F8-08: the plan has no audit log.
+    PLAN_FEATURE_UNAVAILABLE: 'PLAN_FEATURE_UNAVAILABLE',
+    // F8 review: Stripe unreachable (503); web login from a non-web Origin (403).
+    BILLING_UNAVAILABLE: 'BILLING_UNAVAILABLE',
+    ORIGIN_NOT_ALLOWED: 'ORIGIN_NOT_ALLOWED',
 };
 exports.ERROR_MESSAGES_EN = {
     INVALID_CREDENTIALS: 'Incorrect email or password.',
@@ -95,9 +121,20 @@ exports.ERROR_MESSAGES_EN = {
     NO_STRIPE_CUSTOMER: 'This team has no Stripe customer yet.',
     TEAM_VIEWER_READ_ONLY: 'Viewers cannot modify team data.',
     PLAN_LIMIT_EXCEEDED: 'Your plan limit has been reached — upgrade to add more.',
+    PLAN_READ_ONLY: 'This workspace is read-only because of your plan.',
+    ALREADY_IN_COMPANY: 'You are already in a company. A person can belong to one company. Leave it first.',
+    COMPANY_ROLE: 'Only company owners and admins can do this.',
+    NOT_COMPANY_MEMBER: 'You are not a member of this company.',
+    CANNOT_REMOVE_COMPANY_OWNER: 'The company owner cannot leave or be removed. Transfer ownership first.',
+    GUEST_NOT_ALLOWED: 'This person is in another company and cannot be added as a guest.',
+    INVITE_EXISTS: 'This address already has an invite.',
+    SUBSCRIPTION_ACTIVE: 'Cancel the subscription first.',
+    TRIAL_ALREADY_USED: 'The trial has already been used for this account.',
+    SEATS_BELOW_USED: 'Seats cannot be lower than the number in use.',
+    NO_STRIPE_SUBSCRIPTION: 'This account has no paid subscription yet.',
+    PLAN_FEATURE_UNAVAILABLE: 'This feature is not part of your plan.',
+    BILLING_UNAVAILABLE: 'Billing is temporarily unavailable. Try again in a few minutes.',
+    ORIGIN_NOT_ALLOWED: 'Sign in from the Volt website.',
 };
-exports.PLAN_LIMITS = {
-    FREE: { maxMembers: 5, maxWorkspaces: 3 },
-    PRO: { maxMembers: 100, maxWorkspaces: 25 },
-};
+// Plan limits live in ./plans.ts (F8-03); PLAN_LIMITS is re-exported from there.
 //# sourceMappingURL=enums.js.map

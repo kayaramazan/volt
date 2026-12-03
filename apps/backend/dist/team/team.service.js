@@ -5,51 +5,101 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
     else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
     return c > 3 && r && Object.defineProperty(target, key, r), r;
 };
+var __metadata = (this && this.__metadata) || function (k, v) {
+    if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
+};
+var __param = (this && this.__param) || function (paramIndex, decorator) {
+    return function (target, key) { decorator(target, key, paramIndex); }
+};
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.TeamService = void 0;
+exports.TeamService = exports.emailsMatch = void 0;
+exports.withGuestFlag = withGuestFlag;
 const common_1 = require("@nestjs/common");
 const nanoid_1 = require("nanoid");
 const db_1 = require("@volt/db");
-const shared_1 = require("@volt/shared");
 const app_error_1 = require("../common/app.error");
+const rate_limit_1 = require("../common/rate-limit");
+const mail_service_1 = require("../mail/mail.service");
+const entitlement_service_1 = require("../entitlements/entitlement.service");
+const company_service_1 = require("../company/company.service");
 const INVITE_EXPIRY_DAYS = 7;
+var company_service_2 = require("../company/company.service");
+Object.defineProperty(exports, "emailsMatch", { enumerable: true, get: function () { return company_service_2.emailsMatch; } });
+const MEMBER_USER_SELECT = {
+    id: true,
+    name: true,
+    email: true,
+    organizationMembership: { select: { organizationId: true } },
+};
+/**
+ * Additive `guest` flag on team member rows (F8 defect round 1): true when the
+ * team belongs to a company and the member is not in that company. The
+ * membership used to compute it is not sent.
+ */
+function withGuestFlag(teamOrgId, members) {
+    return members.map(({ user: { organizationMembership, ...user }, ...m }) => ({
+        ...m,
+        user,
+        guest: !!teamOrgId && organizationMembership?.organizationId !== teamOrgId,
+    }));
+}
 let TeamService = class TeamService {
     auditLog = new common_1.Logger('TeamAudit');
-    /** Best-effort audit hook — never blocks the user-visible mutation.
+    /** Resend: 1 per invite per 60 s, 20 per owner per hour (bounded, no timer). */
+    // Low volume: 2k keys each keeps the worst case around 0.3 MB.
+    resendPerInvite = new rate_limit_1.FixedWindowLimiter({ max: 1, windowMs: 60_000, maxKeys: 2_000 });
+    resendPerOwner = new rate_limit_1.FixedWindowLimiter({
+        max: 20,
+        windowMs: 60 * 60 * 1000,
+        maxKeys: 2_000,
+    });
+    mail;
+    entitlements;
+    companies;
+    // `mail` and `entitlements` are always injected by Nest (both modules are
+    // global), `companies` via CompanyModule; the fallbacks keep direct
+    // `new TeamService()` construction in tests working.
+    constructor(mail, entitlements, companies) {
+        this.mail = mail ?? mail_service_1.MailService.disabled();
+        this.entitlements = entitlements ?? new entitlement_service_1.EntitlementService();
+        this.companies = companies ?? new company_service_1.CompanyService(this.mail, undefined, this.entitlements);
+    }
+    /** Best-effort audit hook — never fails the user-visible mutation (errors
+     *  are logged). Awaited (one indexed insert) so the row lands before the
+     *  call returns instead of racing later writes.
      *  Kept inline here to avoid a circular DI between TeamModule and
      *  AuditModule (which itself imports TeamModule for the assertOwner
      *  guard on /teams/:id/audit-log). */
     async audit(teamId, actorId, action, metadata = {}) {
         try {
+            // F8-08: team rows carry their company so the company log sees them.
+            const team = await db_1.prisma.team.findUnique({ where: { id: teamId }, select: { organizationId: true } });
             await db_1.prisma.auditLogEntry.create({
-                data: { teamId, actorId, action, metadata },
+                data: { teamId, organizationId: team?.organizationId ?? null, actorId, action, metadata },
             });
         }
         catch (e) {
             this.auditLog.warn(`failed to write audit entry: ${e.message}`);
         }
     }
+    /**
+     * POST /teams (old and new desktops, F8-01): company OWNER/ADMIN → the
+     * team joins their company; no company → a company with the team's name
+     * is created (7-day trial); company MEMBER → 403 COMPANY_ROLE. Audited
+     * by the company service in the same transaction.
+     */
     async create(userId, name) {
-        const team = await db_1.prisma.$transaction(async (tx) => {
-            const team = await tx.team.create({
-                data: { name, ownerId: userId },
-            });
-            await tx.teamMember.create({
-                data: { teamId: team.id, userId, role: db_1.TeamRole.OWNER },
-            });
-            return team;
-        });
-        void this.audit(team.id, userId, db_1.AuditAction.TEAM_CREATED, { name });
-        return team;
+        return this.companies.createTeamForCaller(userId, name);
     }
     async list(userId) {
-        return db_1.prisma.team.findMany({
+        const teams = await db_1.prisma.team.findMany({
             where: { members: { some: { userId } } },
             include: {
-                members: { include: { user: { select: { id: true, name: true, email: true } } } },
+                members: { include: { user: { select: MEMBER_USER_SELECT } } },
                 _count: { select: { members: true } },
             },
         });
+        return teams.map((t) => ({ ...t, members: withGuestFlag(t.organizationId, t.members) }));
     }
     async getDetail(userId, teamId) {
         const membership = await db_1.prisma.teamMember.findFirst({
@@ -57,11 +107,11 @@ let TeamService = class TeamService {
         });
         if (!membership)
             throw new app_error_1.AppError('NOT_TEAM_MEMBER', 404);
-        return db_1.prisma.team.findUniqueOrThrow({
+        const team = await db_1.prisma.team.findUniqueOrThrow({
             where: { id: teamId },
             include: {
                 members: {
-                    include: { user: { select: { id: true, name: true, email: true } } },
+                    include: { user: { select: MEMBER_USER_SELECT } },
                     orderBy: { joinedAt: 'asc' },
                 },
                 invites: {
@@ -69,9 +119,22 @@ let TeamService = class TeamService {
                 },
             },
         });
+        const out = { ...team, members: withGuestFlag(team.organizationId, team.members) };
+        // Invite codes are bearer secrets: only owners (who can resend or copy
+        // the link anyway) get them. Others see who is invited, not the code.
+        if (membership.role === db_1.TeamRole.OWNER)
+            return out;
+        return {
+            ...out,
+            invites: team.invites.map(({ code: _code, ...rest }) => rest),
+        };
     }
-    async invite(userId, teamId, email) {
+    async invite(userId, teamId, email, role = 'EDITOR') {
         await this.assertOwner(userId, teamId);
+        if (role === db_1.TeamRole.OWNER) {
+            throw new app_error_1.AppError('NOT_TEAM_OWNER', 400, 'Invites cannot grant the owner role.');
+        }
+        await this.assertVerified(userId);
         // Refuse invite if the email already belongs to a member of this team
         const existingUser = await db_1.prisma.user.findUnique({ where: { email } });
         if (existingUser) {
@@ -82,60 +145,88 @@ let TeamService = class TeamService {
                 throw new app_error_1.AppError('NOT_TEAM_MEMBER', 409, 'User is already a member.');
             }
         }
-        // Plan-limit gate: existing members + still-pending invites must stay
-        // below the cap for the team's current plan. Outstanding invites count
-        // so a free team can't paper over the limit by pre-issuing 50 invites.
-        const usage = await this.memberUsage(teamId);
-        if (usage.totalSlotsUsed >= usage.limit) {
-            throw new app_error_1.AppError('PLAN_LIMIT_EXCEEDED', 402, `${usage.plan} plan is limited to ${usage.limit} members (currently ${usage.members} member${usage.members === 1 ? '' : 's'} + ${usage.pendingInvites} pending invite${usage.pendingInvites === 1 ? '' : 's'}). Upgrade to add more.`);
-        }
         const code = (0, nanoid_1.nanoid)(32);
         const expiresAt = new Date(Date.now() + INVITE_EXPIRY_DAYS * 86_400_000);
-        const invite = await db_1.prisma.teamInvite.create({
-            data: {
-                teamId,
-                email,
-                code,
-                createdBy: userId,
-                expiresAt,
-            },
-        });
-        void this.audit(teamId, userId, db_1.AuditAction.MEMBER_INVITED, { email });
-        return invite;
+        const data = { teamId, email, code, role, createdBy: userId, expiresAt };
+        // Plan-limit gate: members + guests + still-pending invites. Outstanding
+        // invites count so a plan can't be papered over by pre-issuing invites.
+        // A company team counts the company's seats (F8-02); a team without a
+        // company (pre-backfill) keeps its own per-team limit.
+        // The row is committed before the send, so a mail failure never fails
+        // invite creation.
+        const orgId = await this.companyOf(teamId);
+        let invite;
+        if (orgId) {
+            invite = await this.companies.withSeat(orgId, teamId, (tx) => tx.teamInvite.create({ data }));
+        }
+        else {
+            await this.assertLegacySeat(teamId);
+            invite = await db_1.prisma.teamInvite.create({ data });
+        }
+        await this.audit(teamId, userId, db_1.AuditAction.MEMBER_INVITED, { email, role });
+        const mail = await this.sendInviteMail(userId, teamId, invite);
+        return this.inviteOutput(invite, mail);
     }
-    async acceptInvite(userId, code) {
-        const invite = await db_1.prisma.teamInvite.findUnique({ where: { code } });
+    /** Owner only. Hard-deletes a pending invite, freeing its plan slot. */
+    async cancelInvite(actorId, teamId, inviteId) {
+        await this.assertOwner(actorId, teamId);
+        const res = await db_1.prisma.teamInvite.deleteMany({
+            where: { id: inviteId, teamId, acceptedAt: null },
+        });
+        if (res.count === 0)
+            throw new app_error_1.AppError('INVITE_NOT_FOUND', 404);
+    }
+    /** Owner only. Same code, expiry pushed to now + 7 days, mail sent again. */
+    async resendInvite(actorId, teamId, inviteId) {
+        await this.assertOwner(actorId, teamId);
+        const invite = await db_1.prisma.teamInvite.findFirst({ where: { id: inviteId, teamId } });
         if (!invite)
-            throw new app_error_1.AppError('INVITE_EXPIRED', 404);
+            throw new app_error_1.AppError('INVITE_NOT_FOUND', 404);
         if (invite.acceptedAt)
             throw new app_error_1.AppError('INVITE_ALREADY_ACCEPTED', 409);
-        if (invite.expiresAt < new Date())
-            throw new app_error_1.AppError('INVITE_EXPIRED', 410);
-        const result = await db_1.prisma.$transaction(async (tx) => {
-            // Check if user is already a member (race protection)
-            const existing = await tx.teamMember.findFirst({
-                where: { teamId: invite.teamId, userId },
-            });
-            if (existing) {
-                await tx.teamInvite.update({
-                    where: { id: invite.id },
-                    data: { acceptedAt: new Date() },
-                });
-                return { teamId: invite.teamId, alreadyMember: true };
-            }
-            await tx.teamMember.create({
-                data: { teamId: invite.teamId, userId, role: db_1.TeamRole.EDITOR },
-            });
-            await tx.teamInvite.update({
-                where: { id: invite.id },
-                data: { acceptedAt: new Date() },
-            });
-            return { teamId: invite.teamId, alreadyMember: false };
-        });
-        if (!result.alreadyMember) {
-            void this.audit(result.teamId, userId, db_1.AuditAction.MEMBER_JOINED, { inviteCode: code });
+        await this.assertVerified(actorId);
+        // An expired invite no longer holds a plan slot; reviving it must fit.
+        if (invite.expiresAt <= new Date()) {
+            const orgId = await this.companyOf(teamId);
+            if (orgId)
+                await this.companies.withSeat(orgId, teamId, async () => undefined);
+            else
+                await this.assertLegacySeat(teamId);
         }
-        return result;
+        if (this.resendPerInvite.isLimited(invite.id) || this.resendPerOwner.isLimited(actorId)) {
+            throw new app_error_1.AppError('RATE_LIMITED', 429);
+        }
+        this.resendPerInvite.hit(invite.id);
+        this.resendPerOwner.hit(actorId);
+        const updated = await db_1.prisma.teamInvite.update({
+            where: { id: invite.id },
+            data: { expiresAt: new Date(Date.now() + INVITE_EXPIRY_DAYS * 86_400_000) },
+        });
+        const mail = await this.sendInviteMail(actorId, teamId, updated);
+        return this.inviteOutput(updated, mail);
+    }
+    /** Read-only twin of acceptInvite for the desktop confirm step. Exactly
+     *  these four fields (F2 no-leak rule). A company invite without a team
+     *  shows the company name as `teamName`; the one-company block surfaces
+     *  as 409 ALREADY_IN_COMPANY on accept (the web uses /org-invites/:code). */
+    async previewInvite(userId, code, userEmail) {
+        const p = await this.companies.previewInvite(userId, code, userEmail);
+        return {
+            teamName: p.teamName ?? p.company?.name ?? '',
+            inviterName: p.inviterName,
+            role: (p.teamRole ?? 'EDITOR'),
+            expiresAt: p.expiresAt,
+        };
+    }
+    /**
+     * `userEmail` is the signed-in account's email (from the session). The
+     * invite is bound to the address it was sent to, case-insensitively.
+     */
+    async acceptInvite(userId, code, userEmail) {
+        // F8-01: one company per user. A user in another company gets 409
+        // ALREADY_IN_COMPANY (with their company's name) and the invite stays usable.
+        const r = await this.companies.acceptInvite(userId, code, userEmail);
+        return { teamId: r.teamId, alreadyMember: r.alreadyMember, team: r.team, company: r.company };
     }
     async updateMemberRole(actorId, teamId, userId, role) {
         await this.assertOwner(actorId, teamId);
@@ -151,11 +242,14 @@ let TeamService = class TeamService {
         const previous = await db_1.prisma.teamMember.findUnique({
             where: { teamId_userId: { teamId, userId } },
         });
+        // Same clean 404 as removeMember instead of a Prisma P2025 500.
+        if (!previous)
+            throw new app_error_1.AppError('NOT_TEAM_MEMBER', 404);
         const updated = await db_1.prisma.teamMember.update({
             where: { teamId_userId: { teamId, userId } },
             data: { role },
         });
-        void this.audit(teamId, actorId, db_1.AuditAction.MEMBER_ROLE_CHANGED, {
+        await this.audit(teamId, actorId, db_1.AuditAction.MEMBER_ROLE_CHANGED, {
             targetUserId: userId,
             fromRole: previous?.role,
             toRole: role,
@@ -182,13 +276,17 @@ let TeamService = class TeamService {
         await db_1.prisma.teamMember.delete({
             where: { teamId_userId: { teamId, userId } },
         });
-        void this.audit(teamId, actorId, db_1.AuditAction.MEMBER_REMOVED, {
+        await this.audit(teamId, actorId, db_1.AuditAction.MEMBER_REMOVED, {
             targetUserId: userId,
             selfRemoval: actorId === userId,
         });
     }
     async transferOwnership(actorId, teamId, newOwnerId) {
         await this.assertOwner(actorId, teamId);
+        // Promote-then-demote on the same row would leave the team with no OWNER.
+        if (newOwnerId === actorId) {
+            throw new app_error_1.AppError('CANNOT_REMOVE_LAST_OWNER', 400, 'You already own this team. Pick another member.');
+        }
         const newOwnerMember = await db_1.prisma.teamMember.findUnique({
             where: { teamId_userId: { teamId, userId: newOwnerId } },
         });
@@ -209,21 +307,98 @@ let TeamService = class TeamService {
                 data: { role: db_1.TeamRole.EDITOR },
             }),
         ]);
-        void this.audit(teamId, actorId, db_1.AuditAction.OWNERSHIP_TRANSFERRED, {
+        await this.audit(teamId, actorId, db_1.AuditAction.OWNERSHIP_TRANSFERRED, {
             newOwnerId,
             previousOwnerId: actorId,
         });
     }
+    /**
+     * The team row goes; its workspaces don't. In the same transaction every
+     * team workspace moves to the deleting owner and is soft-deleted, so it
+     * sits in the 30-day recovery window (purgeSoftDeleted) instead of being
+     * cascade-destroyed for every member. Exactly one owner stays set.
+     */
     async delete(actorId, teamId) {
         await this.assertOwner(actorId, teamId);
         // Audit BEFORE delete since the team is cascade-deleted along with
         // its audit entries; this record is mostly for monitoring/aggregation.
-        void this.audit(teamId, actorId, db_1.AuditAction.TEAM_DELETED, {});
-        await db_1.prisma.team.delete({ where: { id: teamId } });
+        await this.audit(teamId, actorId, db_1.AuditAction.TEAM_DELETED, {});
+        const now = new Date();
+        await db_1.prisma.$transaction([
+            db_1.prisma.workspace.updateMany({
+                where: { ownerTeamId: teamId, deletedAt: null },
+                data: { ownerTeamId: null, ownerUserId: actorId, deletedAt: now },
+            }),
+            // Already soft-deleted ones keep their original deletedAt.
+            db_1.prisma.workspace.updateMany({
+                where: { ownerTeamId: teamId },
+                data: { ownerTeamId: null, ownerUserId: actorId },
+            }),
+            db_1.prisma.team.delete({ where: { id: teamId } }),
+        ]);
     }
     // ─────────────────────────────────────────────────────────
     // Helpers
     // ─────────────────────────────────────────────────────────
+    /**
+     * When the server sends real email, sending and accepting invites need a
+     * verified address. Without SMTP nobody could verify, so the gate is off.
+     */
+    async assertVerified(userId) {
+        if (!this.mail.configured)
+            return;
+        const user = await db_1.prisma.user.findUnique({
+            where: { id: userId },
+            select: { emailVerifiedAt: true },
+        });
+        if (!user?.emailVerifiedAt)
+            throw new app_error_1.AppError('EMAIL_NOT_VERIFIED', 403);
+    }
+    /** Awaited (the owner waits for the result) but bounded by the SMTP
+     *  timeouts; never throws. */
+    async sendInviteMail(inviterId, teamId, invite) {
+        try {
+            const [team, inviter] = await Promise.all([
+                db_1.prisma.team.findUniqueOrThrow({ where: { id: teamId }, select: { name: true } }),
+                db_1.prisma.user.findUniqueOrThrow({
+                    where: { id: inviterId },
+                    select: { name: true, email: true },
+                }),
+            ]);
+            await this.mail.sendInvite({
+                to: invite.email,
+                teamName: team.name,
+                inviterName: inviter.name,
+                inviterEmail: inviter.email,
+                role: invite.role === db_1.TeamRole.VIEWER ? 'VIEWER' : 'EDITOR',
+                code: invite.code,
+            });
+            return this.mail.configured ? 'sent' : 'disabled';
+        }
+        catch (e) {
+            this.mail.logFailure('invite', e);
+            return this.mail.configured ? 'failed' : 'disabled';
+        }
+    }
+    inviteOutput(invite, mail) {
+        return {
+            ...invite,
+            mail,
+            mailConfigured: this.mail.configured,
+            link: this.mail.link('invite', invite.code),
+        };
+    }
+    async companyOf(teamId) {
+        const t = await db_1.prisma.team.findUnique({ where: { id: teamId }, select: { organizationId: true } });
+        return t?.organizationId ?? null;
+    }
+    /** Pre-F8 per-team limit, for a team the backfill has not given a company yet. */
+    async assertLegacySeat(teamId) {
+        const usage = await this.entitlements.memberUsage(teamId);
+        if (usage.totalSlotsUsed >= usage.limit) {
+            throw new app_error_1.AppError('PLAN_LIMIT_EXCEEDED', 402, `${usage.plan} plan is limited to ${usage.limit} members (currently ${usage.members} member${usage.members === 1 ? '' : 's'} + ${usage.pendingInvites} pending invite${usage.pendingInvites === 1 ? '' : 's'}). Upgrade to add more.`);
+        }
+    }
     async assertMember(userId, teamId) {
         const membership = await db_1.prisma.teamMember.findFirst({
             where: { teamId, userId },
@@ -250,58 +425,15 @@ let TeamService = class TeamService {
         }
         return role;
     }
-    // ─────────────────────────────────────────────────────────
-    // Plan limits
-    // ─────────────────────────────────────────────────────────
-    /** Effective plan for a team — defaults to FREE when no subscription
-     *  row exists yet. Treats any non-active/trialing subscription as FREE
-     *  so a lapsed PRO team falls back to free-tier limits. */
-    async getPlan(teamId) {
-        const sub = await db_1.prisma.subscription.findUnique({ where: { teamId } });
-        if (!sub)
-            return db_1.PlanTier.FREE;
-        return sub.plan;
-    }
-    /** Current member + pending-invite usage for the team's plan. Used by
-     *  invite + workspace-create flows to gate growth. */
-    async memberUsage(teamId) {
-        const plan = await this.getPlan(teamId);
-        const [members, pendingInvites] = await Promise.all([
-            db_1.prisma.teamMember.count({ where: { teamId } }),
-            db_1.prisma.teamInvite.count({
-                where: { teamId, acceptedAt: null, expiresAt: { gt: new Date() } },
-            }),
-        ]);
-        return {
-            plan,
-            limit: shared_1.PLAN_LIMITS[plan].maxMembers,
-            members,
-            pendingInvites,
-            totalSlotsUsed: members + pendingInvites,
-        };
-    }
-    async workspaceUsage(teamId) {
-        const plan = await this.getPlan(teamId);
-        const workspaces = await db_1.prisma.workspace.count({
-            where: { ownerTeamId: teamId, deletedAt: null },
-        });
-        return {
-            plan,
-            limit: shared_1.PLAN_LIMITS[plan].maxWorkspaces,
-            workspaces,
-        };
-    }
-    /** Throws PLAN_LIMIT_EXCEEDED if a new workspace would push the team
-     *  past its workspace cap. */
-    async assertCanAddWorkspace(teamId) {
-        const u = await this.workspaceUsage(teamId);
-        if (u.workspaces >= u.limit) {
-            throw new app_error_1.AppError('PLAN_LIMIT_EXCEEDED', 402, `${u.plan} plan is limited to ${u.limit} workspaces per team (currently ${u.workspaces}). Upgrade to add more.`);
-        }
-    }
 };
 exports.TeamService = TeamService;
 exports.TeamService = TeamService = __decorate([
-    (0, common_1.Injectable)()
+    (0, common_1.Injectable)(),
+    __param(0, (0, common_1.Optional)()),
+    __param(1, (0, common_1.Optional)()),
+    __param(2, (0, common_1.Optional)()),
+    __metadata("design:paramtypes", [mail_service_1.MailService,
+        entitlement_service_1.EntitlementService,
+        company_service_1.CompanyService])
 ], TeamService);
 //# sourceMappingURL=team.service.js.map

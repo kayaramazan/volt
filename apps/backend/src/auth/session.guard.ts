@@ -4,6 +4,7 @@ import type { Request } from 'express';
 import { prisma } from '@volt/db';
 
 import { lucia } from './lucia';
+import { isWebOrigin } from '../common/web-origins';
 import type { RequestWithUser } from '../common/decorators/current-user.decorator';
 
 @Injectable()
@@ -51,27 +52,32 @@ export class SessionGuard implements CanActivate {
   }
 }
 
-function extractSessionId(request: Request): string | null {
-  // 1) Cookie (web / browser-based clients)
-  const cookieHeader = request.headers.cookie;
-  if (cookieHeader) {
-    const cookies = parseCookie(cookieHeader);
-    const fromCookie = cookies['volt_session'];
-    if (fromCookie) return fromCookie;
-  }
-
-  // 2) Authorization: Bearer (desktop)
+/**
+ * Session id from the request (F8-09 order):
+ * 1. Authorization: Bearer (desktop, CLI). Always wins over a cookie.
+ * 2. ?token= only on the SSE stream (EventSource can't send headers).
+ * 3. The `volt_session` cookie, only when Origin exactly matches
+ *    WEB_ORIGINS. Without that Origin the cookie is ignored (CSRF guard).
+ */
+export function extractSessionId(request: Pick<Request, 'headers' | 'url'>): string | null {
   const authHeader = request.headers.authorization;
   if (authHeader?.startsWith('Bearer ')) {
-    return authHeader.slice(7).trim();
+    const token = authHeader.slice(7).trim();
+    if (token) return token;
   }
 
-  // 3) Query string ?token=... only for the SSE stream (EventSource can't send
-  // headers). Elsewhere a token in the URL would end up in logs.
+  // Elsewhere a token in the URL would end up in logs.
   const url = new URL(request.url, 'http://localhost');
   if (url.pathname.endsWith('/sync/stream')) {
     const token = url.searchParams.get('token');
     if (token) return token;
+  }
+
+  const cookieHeader = request.headers.cookie;
+  const origin = request.headers.origin;
+  if (cookieHeader && isWebOrigin(typeof origin === 'string' ? origin : undefined)) {
+    const fromCookie = parseCookie(cookieHeader)[lucia.sessionCookieName];
+    if (fromCookie) return fromCookie;
   }
 
   return null;

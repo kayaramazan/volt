@@ -10,15 +10,18 @@ import { TabStrip } from '@/components/layout/TabStrip';
 import { EmptyState } from '@/components/layout/EmptyState';
 import { ConflictBanner } from '@/components/conflict/ConflictBanner';
 import { ChainBoard } from '@/components/chain/ChainBoard';
-import { useRequest, useRequests } from '@/hooks/useData';
+import { useRequest, useRequests, useSyncStatus, useWorkspaces } from '@/hooks/useData';
 import { useSelection } from '@/stores/selection';
 import { useDrafts } from '@/stores/drafts';
 import { stashDisplayBody } from '@/lib/response-body';
 import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
-import { ReadOnlyContext } from '@/lib/readonly';
+import { ReadOnlyContext, readOnlyCause } from '@/lib/readonly';
+import { planStripsNeeded, planStatusOf } from '@/lib/plan';
 
 // F1-02: viewer-only hint strip, loaded only for view-only workspaces.
 const ReadOnlyHint = lazy(() => import('@/components/readonly/ReadOnlyUi').then((m) => ({ default: m.ReadOnlyHint })));
+// F8-07: plan strips (refusals, plan read-only, grace), loaded only when one applies.
+const PlanStrips = lazy(() => import('@/components/plan/PlanUi').then((m) => ({ default: m.PlanStrips })));
 
 /**
  * Store a send result: metadata goes to the drafts store, the body payload is
@@ -47,6 +50,11 @@ export function Workspace({ workspaceId }: Props) {
   const inFlight = useDrafts((s) => s.inFlight);
   const qc = useQueryClient();
   const readOnly = useWorkspaceReadOnly(workspaceId);
+  const { data: workspaces } = useWorkspaces();
+  const { data: syncStatus } = useSyncStatus();
+  const planReadOnly = readOnlyCause(workspaces, workspaceId) === 'plan';
+  const plan = planStatusOf(syncStatus);
+  const showPlanStrips = planStripsNeeded(plan, workspaces, workspaceId);
 
   // Keep the persisted tab list honest: a request can disappear underneath
   // an open tab (deleted from the sidebar, removed by a sync pull, parent
@@ -71,6 +79,11 @@ export function Workspace({ workspaceId }: Props) {
   return (
     <div className="flex h-full flex-col">
       <ConflictBanner workspaceId={workspaceId} />
+      {showPlanStrips && (
+        <Suspense fallback={null}>
+          <PlanStrips workspaceId={workspaceId} />
+        </Suspense>
+      )}
 
       <PanelGroup direction="horizontal" className="flex-1">
         {sidebarOpen && (
@@ -87,7 +100,7 @@ export function Workspace({ workspaceId }: Props) {
             readOnly ? (
               <div className="flex h-full flex-col">
                 <Suspense fallback={null}>
-                  <ReadOnlyHint />
+                  <ReadOnlyHint plan={planReadOnly} />
                 </Suspense>
                 <div className="min-h-0 flex-1">
                   <ChainBoard workspaceId={workspaceId} />
@@ -100,7 +113,7 @@ export function Workspace({ workspaceId }: Props) {
             <div className="flex h-full flex-col bg-bg">
               {readOnly && (
                 <Suspense fallback={null}>
-                  <ReadOnlyHint />
+                  <ReadOnlyHint plan={planReadOnly} />
                 </Suspense>
               )}
               <TabStrip />

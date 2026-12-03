@@ -20,8 +20,19 @@ export const LoginInput = z.object({
     platform: z.enum(['macos', 'windows', 'linux']),
     appVersion: z.string().min(1).max(40),
   }).optional(),
+  // F8-09: 'web' sets an HttpOnly cookie and leaves the token out of the body.
+  client: z.enum(['desktop', 'web']).optional(),
 });
 export type LoginInput = z.infer<typeof LoginInput>;
+
+// F8-09: desktop -> web sign-in. `to` is a path in the web account area.
+export const WebHandoffInput = z.object({
+  to: z.string().regex(/^\/account\/[A-Za-z0-9/_-]*$/).max(200).optional(),
+});
+export type WebHandoffInput = z.infer<typeof WebHandoffInput>;
+
+export const WebHandoffExchangeInput = z.object({ token: z.string().min(20).max(200) });
+export type WebHandoffExchangeInput = z.infer<typeof WebHandoffExchangeInput>;
 
 export const ChangePasswordInput = z.object({
   currentPassword: z.string().min(1),
@@ -52,7 +63,8 @@ export const TeamSummary = z.object({
 export const DeviceSummary = z.object({
   id: z.string().uuid(),
   label: z.string(),
-  platform: z.enum(['macos', 'windows', 'linux']),
+  // 'web' = a browser session of the web account area (F8-09).
+  platform: z.enum(['macos', 'windows', 'linux', 'web']),
   appVersion: z.string(),
   lastSeenAt: z.string().datetime(),
   current: z.boolean(),

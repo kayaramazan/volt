@@ -1,73 +1,102 @@
-// Billing service — wraps Stripe SDK and the local Subscription mirror.
-// Subscription state is kept locally so we can answer "what plan is this
-// team on?" without a Stripe round-trip; Stripe events flow in via the
-// webhook handler and update the mirror.
+// Team-scoped billing endpoints kept for old desktops (/teams/:id/billing)
+// and the webhook signature check. Since F8-02 a team's billing account is
+// its company's: checkout and portal go to AccountBillingService, and the
+// webhook is handled there (re-fetch, newest fetch wins).
 
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { Stripe } from 'stripe/cjs/stripe.core.js';
-import { prisma, AuditAction, PlanTier, SubscriptionStatus } from '@volt/db';
+import { prisma, AuditAction, SubscriptionStatus } from '@volt/db';
+import type { EffectivePlan } from '@volt/shared';
 
 import { AppError } from '../common/app.error';
 import { AuditService } from '../audit/audit.service';
 import { TeamService } from '../team/team.service';
+import { EntitlementService } from '../entitlements/entitlement.service';
+import { CompanyService } from '../company/company.service';
+import { AccountBillingService } from './account-billing.service';
 import { getStripe, getStripeConfig, isBillingConfigured } from './stripe.client';
 
 @Injectable()
 export class BillingService {
-  private readonly log = new Logger('BillingService');
+  private readonly entitlements: EntitlementService;
+  private readonly accounts: AccountBillingService;
+  private readonly companies: CompanyService;
 
   constructor(
     private readonly teamService: TeamService,
     private readonly auditService: AuditService,
-  ) {}
+    @Optional() entitlements?: EntitlementService,
+    @Optional() accounts?: AccountBillingService,
+    @Optional() companies?: CompanyService,
+  ) {
+    this.entitlements = entitlements ?? new EntitlementService();
+    this.companies = companies ?? new CompanyService(undefined, auditService, this.entitlements);
+    this.accounts = accounts ?? new AccountBillingService(this.companies, this.entitlements, auditService);
+  }
+
+  /** The team's company, for routing old team billing calls (null before the backfill). */
+  private async companyOf(teamId: string): Promise<string | null> {
+    const t = await prisma.team.findUnique({ where: { id: teamId }, select: { organizationId: true } });
+    return t?.organizationId ?? null;
+  }
 
   configured(): boolean {
     return isBillingConfigured();
   }
 
-  /** Returns the local subscription mirror, defaulting to FREE if the team
-   *  has never been billed. Any team member can read this. */
+  /** Old desktops' team billing panel (`/teams/:id/billing`). Any team member
+   *  can read it. Review #5: those desktops test `plan === 'PRO'`, so the plan
+   *  is reported as PRO while the billing account (the team's company) is on a
+   *  paid plan in an active, trial or grace state, FREE otherwise; the seat cap
+   *  and usage are the company's (per team for TEAM_LEGACY_* plans). */
   async getStatus(userId: string, teamId: string) {
     await this.teamService.assertMember(userId, teamId);
-    const sub = await prisma.subscription.findUnique({ where: { teamId } });
-    // Always include current usage so the UI can show "3 / 5 members"
-    // without a second round-trip. Plan-limit enforcement still happens
-    // server-side; this is purely for display.
-    const [memberUsage, wsUsage] = await Promise.all([
-      this.teamService.memberUsage(teamId),
-      this.teamService.workspaceUsage(teamId),
+    const acct = await this.entitlements.forTeam(prisma, teamId);
+    const sub =
+      acct.kind === 'org'
+        ? await prisma.subscription.findUnique({ where: { organizationId: acct.id } })
+        : await prisma.subscription.findUnique({ where: { teamId } });
+    // Usage is included so the UI can show "3 / 5 members" without a second
+    // round-trip. Display only; limits are enforced server-side.
+    const perTeam = acct.kind !== 'org' || this.entitlements.seatScope(acct) === 'team';
+    const [seats, workspaces] = await Promise.all([
+      perTeam ? this.teamSeats(teamId) : this.companies.seatUsage(acct.id),
+      this.entitlements.workspaceCount(prisma, acct, teamId),
     ]);
-    const usage = {
-      members: memberUsage.members,
-      pendingInvites: memberUsage.pendingInvites,
-      maxMembers: memberUsage.limit,
-      workspaces: wsUsage.workspaces,
-      maxWorkspaces: wsUsage.limit,
-    };
-    if (!sub) {
-      return {
-        plan: PlanTier.FREE,
-        status: SubscriptionStatus.ACTIVE,
-        currentPeriodEnd: null as Date | null,
-        cancelAtPeriodEnd: false,
-        configured: this.configured(),
-        usage,
-      };
-    }
     return {
-      plan: sub.plan,
-      status: sub.status,
-      currentPeriodEnd: sub.currentPeriodEnd,
-      cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+      plan: legacyPanelPlan(acct.eff),
+      status: sub?.status ?? SubscriptionStatus.ACTIVE,
+      currentPeriodEnd: sub?.currentPeriodEnd ?? (null as Date | null),
+      cancelAtPeriodEnd: sub?.cancelAtPeriodEnd ?? false,
       configured: this.configured(),
-      usage,
+      usage: {
+        members: seats.members + seats.guests,
+        pendingInvites: seats.pendingInvites,
+        maxMembers: this.entitlements.limit(acct, 'seats'),
+        workspaces,
+        maxWorkspaces: this.entitlements.limit(acct, 'workspaces'),
+      },
     };
+  }
+
+  private async teamSeats(teamId: string) {
+    const [members, used] = await Promise.all([
+      prisma.teamMember.count({ where: { teamId } }),
+      this.companies.teamSeatUsage(prisma, teamId),
+    ]);
+    return { members, guests: 0, pendingInvites: used - members };
   }
 
   /** Creates a Stripe Checkout Session for the team to upgrade to PRO.
    *  Returns the redirect URL the client should open in a browser. */
   async createCheckoutSession(userId: string, teamId: string, email: string) {
     await this.teamService.assertOwner(userId, teamId);
+    // F8-02: old desktops' "Upgrade" buys Business for the team's company
+    // (company owner only, 403 COMPANY_ROLE otherwise), monthly, seats in use.
+    const orgId = await this.companyOf(teamId);
+    if (orgId) {
+      return this.accounts.checkout({ id: userId, email }, 'org', orgId, { plan: 'BUSINESS', interval: 'MONTH' });
+    }
     const cfg = getStripeConfig();
     if (!cfg.proPriceId) {
       throw new AppError(
@@ -110,6 +139,8 @@ export class BillingService {
    *  their payment method / cancel / view invoices. */
   async createPortalSession(userId: string, teamId: string) {
     await this.teamService.assertOwner(userId, teamId);
+    const orgId = await this.companyOf(teamId);
+    if (orgId) return this.accounts.portal(userId, 'org', orgId);
     const cfg = getStripeConfig();
     const sub = await prisma.subscription.findUnique({ where: { teamId } });
     if (!sub?.stripeCustomerId) {
@@ -151,119 +182,10 @@ export class BillingService {
       throw new AppError('INVALID_SIGNATURE', 400, (e as Error).message);
     }
   }
-
-  async handleEvent(event: Stripe.Event): Promise<void> {
-    switch (event.type) {
-      case 'checkout.session.completed': {
-        const session = event.data.object as Stripe.Checkout.Session;
-        const teamId = (session.metadata?.teamId ?? session.client_reference_id) || null;
-        const subId = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id;
-        const customerId = typeof session.customer === 'string' ? session.customer : session.customer?.id;
-        if (teamId && subId) {
-          // Fetch the full subscription so we have status + price + period end.
-          const stripe = getStripe();
-          const sub = await stripe.subscriptions.retrieve(subId);
-          await this.upsertFromStripe(teamId, customerId ?? null, sub);
-          await this.auditService.record(teamId, null, AuditAction.BILLING_PLAN_CHANGED, {
-            event: 'checkout.session.completed',
-            plan: 'PRO',
-          });
-        }
-        return;
-      }
-      case 'customer.subscription.updated':
-      case 'customer.subscription.created': {
-        const sub = event.data.object as Stripe.Subscription;
-        const teamId = sub.metadata?.teamId;
-        if (!teamId) return;
-        const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer.id;
-        await this.upsertFromStripe(teamId, customerId, sub);
-        return;
-      }
-      case 'customer.subscription.deleted': {
-        const sub = event.data.object as Stripe.Subscription;
-        const teamId = sub.metadata?.teamId;
-        if (!teamId) return;
-        await prisma.subscription.updateMany({
-          where: { teamId },
-          data: {
-            plan: PlanTier.FREE,
-            status: SubscriptionStatus.CANCELED,
-            cancelAtPeriodEnd: false,
-            stripeSubscriptionId: null,
-          },
-        });
-        await this.auditService.record(teamId, null, AuditAction.BILLING_CANCELED, {
-          subscriptionId: sub.id,
-        });
-        return;
-      }
-      default:
-        this.log.debug(`unhandled Stripe event ${event.type}`);
-    }
-  }
-
-  // ─────────────────────────────────────────────────────────
-  // Internals
-  // ─────────────────────────────────────────────────────────
-
-  private async upsertFromStripe(
-    teamId: string,
-    customerId: string | null,
-    sub: Stripe.Subscription,
-  ) {
-    const status = mapStripeStatus(sub.status);
-    const plan =
-      status === SubscriptionStatus.ACTIVE || status === SubscriptionStatus.TRIALING
-        ? PlanTier.PRO
-        : PlanTier.FREE;
-    const priceId = sub.items.data[0]?.price?.id ?? null;
-    const periodEndUnix = sub.items.data[0]?.current_period_end ?? null;
-
-    await prisma.subscription.upsert({
-      where: { teamId },
-      update: {
-        status,
-        plan,
-        stripeCustomerId: customerId ?? undefined,
-        stripeSubscriptionId: sub.id,
-        stripePriceId: priceId,
-        currentPeriodEnd: periodEndUnix ? new Date(periodEndUnix * 1000) : null,
-        cancelAtPeriodEnd: sub.cancel_at_period_end,
-      },
-      create: {
-        teamId,
-        status,
-        plan,
-        stripeCustomerId: customerId,
-        stripeSubscriptionId: sub.id,
-        stripePriceId: priceId,
-        currentPeriodEnd: periodEndUnix ? new Date(periodEndUnix * 1000) : null,
-        cancelAtPeriodEnd: sub.cancel_at_period_end,
-      },
-    });
-  }
 }
 
-function mapStripeStatus(s: Stripe.Subscription.Status): SubscriptionStatus {
-  switch (s) {
-    case 'active':
-      return SubscriptionStatus.ACTIVE;
-    case 'trialing':
-      return SubscriptionStatus.TRIALING;
-    case 'past_due':
-      return SubscriptionStatus.PAST_DUE;
-    case 'canceled':
-      return SubscriptionStatus.CANCELED;
-    case 'incomplete':
-      return SubscriptionStatus.INCOMPLETE;
-    case 'incomplete_expired':
-      return SubscriptionStatus.INCOMPLETE_EXPIRED;
-    case 'unpaid':
-      return SubscriptionStatus.UNPAID;
-    case 'paused':
-      return SubscriptionStatus.PAUSED;
-    default:
-      return SubscriptionStatus.ACTIVE;
-  }
+/** The two plans an old desktop knows (review #5). */
+export function legacyPanelPlan(eff: Pick<EffectivePlan, 'plan' | 'state'>): 'PRO' | 'FREE' {
+  const paid = eff.plan === 'PRO' || eff.plan === 'BUSINESS' || eff.plan === 'TEAM_LEGACY_PRO';
+  return paid && eff.state !== 'restricted' ? 'PRO' : 'FREE';
 }

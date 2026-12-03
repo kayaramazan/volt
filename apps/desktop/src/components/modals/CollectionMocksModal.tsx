@@ -7,6 +7,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Trash2, Server } from 'lucide-react';
 
 import { MOCKS_MAX_PER_COLLECTION } from '@volt/shared';
+import { usePlanLimit } from '@/hooks/usePlanLimit';
+import { nearLimitText } from '@/lib/plan';
 
 import { Dialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
@@ -20,8 +22,8 @@ import {
   useStartMockServer,
   useUpdateCollection,
 } from '@/hooks/useData';
-import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
-import { ReadOnlyContext, VIEWER_TOOLTIP } from '@/lib/readonly';
+import { useReadOnlyCause, useWorkspaceReadOnly } from '@/hooks/useReadOnly';
+import { ReadOnlyContext, readOnlyNote } from '@/lib/readonly';
 import { showReadOnlyHint } from '@/stores/readonly';
 import { useModals } from '@/stores/modals';
 import { useSelection } from '@/stores/selection';
@@ -68,6 +70,8 @@ export function CollectionMocksModal() {
   // F1-02 / F3-03: a viewer sees the routes (and can run the server) but
   // cannot change them; the read-only trigger would reject the save anyway.
   const readOnly = useWorkspaceReadOnly(workspaceId);
+  // F8-04: viewer or plan wording for the locked note.
+  const readOnlyText = readOnlyNote(useReadOnlyCause(workspaceId));
 
   const { data: mockStatus } = useMockStatus();
   const startMock = useStartMockServer();
@@ -89,6 +93,9 @@ export function CollectionMocksModal() {
 
   const selected = useMemo(() => mocks.find((m) => m.id === selectedId) ?? null, [mocks, selectedId]);
   const atCap = mocks.length >= MOCKS_MAX_PER_COLLECTION;
+  // F8-07: plan near-limit line in the add row (local count, no fetch).
+  const mocksMax = usePlanLimit(workspaceId, 'mocksPerCollection');
+  const nearMocks = nearLimitText('mocks', mocks.length, mocksMax);
 
   // The last saved list: a refused save (sync caps) rolls the dialog back to it.
   const savedRef = useRef<Mock[]>([]);
@@ -240,7 +247,7 @@ export function CollectionMocksModal() {
                       persist(next, true);
                     }}
                     className="accent-accent"
-                    title={readOnly ? VIEWER_TOOLTIP : m.enabled ? 'Enabled' : 'Disabled'}
+                    title={readOnly ? readOnlyText : m.enabled ? 'Enabled' : 'Disabled'}
                   />
                   <button
                     type="button"
@@ -264,7 +271,7 @@ export function CollectionMocksModal() {
                 </div>
               ))}
               {readOnly ? (
-                <p className="mt-1 px-2 text-[11px] text-text-muted">{VIEWER_TOOLTIP}</p>
+                <p className="mt-1 px-2 text-[11px] text-text-muted">{readOnlyText}</p>
               ) : (
                 <button
                   type="button"
@@ -276,6 +283,7 @@ export function CollectionMocksModal() {
                   <Plus size={11} /> New mock
                 </button>
               )}
+              {!readOnly && nearMocks && <p className="mt-1 px-2 text-[11px] text-text-muted">{nearMocks}</p>}
             </div>
 
             {/* Right — editor */}

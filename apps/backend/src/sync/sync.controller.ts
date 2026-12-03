@@ -40,7 +40,9 @@ export class SyncController {
     @Body(new ZodValidationPipe(SyncPushInput)) input: import('@volt/shared').SyncPushInput,
   ) {
     await this.workspaces.assertRole(user.id, input.workspaceId, 'EDITOR');
-    return this.sync.push(user.id, input.workspaceId, input.baseRevision, input.changes);
+    return this.sync.push(user.id, input.workspaceId, input.baseRevision, input.changes, {
+      refusals: input.refusals,
+    });
   }
 
   @Get('pull')

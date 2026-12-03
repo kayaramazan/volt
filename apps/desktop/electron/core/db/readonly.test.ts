@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   READ_ONLY_ERROR,
+  PLAN_READ_ONLY_MESSAGE,
+  VIEWER_READ_ONLY_MESSAGE,
+  WorkspaceReadOnlyError,
   discardLocalChangesTx,
+  isPlanReadOnlyError,
+  readOnlyErrorFrom,
   ignoreReadOnly,
   isReadOnlyError,
   migrateWorkspaceRole,
@@ -181,5 +186,101 @@ describe('helpers', () => {
     expect(normalizeRole(null)).toBe('OWNER');
     expect(normalizeRole('VIEWER')).toBe('VIEWER');
     expect(normalizeRole('EDITOR')).toBe('EDITOR');
+  });
+});
+
+describe('F8-04 plan read-only (plan_read_only)', () => {
+  const insertReq = (ws: string, id: string, dirty = 1) =>
+    db.prepare(`INSERT INTO api_requests (id, workspace_id, name, dirty) VALUES (?, ?, 'r', ?)`).run(id, ws, dirty);
+
+  it('the trigger message names the cause; viewer wins when both apply (UI D2)', () => {
+    const errOf = (fn: () => unknown) => {
+      try {
+        fn();
+      } catch (e) {
+        return e;
+      }
+      return null;
+    };
+    db.prepare(`UPDATE workspaces SET plan_read_only = 1 WHERE id = ?`).run(EDITOR);
+    const plan = errOf(() => insertReq(EDITOR, 'p1'));
+    expect(isPlanReadOnlyError(plan)).toBe(true);
+    expect(readOnlyErrorFrom(plan).message).toBe(`${READ_ONLY_ERROR}: ${PLAN_READ_ONLY_MESSAGE}`);
+    const viewer = errOf(() => insertReq(VIEWER, 'v1'));
+    expect(isPlanReadOnlyError(viewer)).toBe(false);
+    expect(readOnlyErrorFrom(viewer).message).toBe(`${READ_ONLY_ERROR}: ${VIEWER_READ_ONLY_MESSAGE}`);
+    db.prepare(`UPDATE workspaces SET plan_read_only = 1 WHERE id = ?`).run(VIEWER);
+    expect(isPlanReadOnlyError(errOf(() => insertReq(VIEWER, 'v2')))).toBe(false);
+    // Already mapped errors keep their cause.
+    expect(isPlanReadOnlyError(new WorkspaceReadOnlyError(true))).toBe(true);
+    expect(isPlanReadOnlyError(new WorkspaceReadOnlyError())).toBe(false);
+  });
+
+  it('a plan read-only workspace rejects dirty writes like a viewer; pulls (dirty = 0) still write', () => {
+    db.prepare(`UPDATE workspaces SET plan_read_only = 1 WHERE id = ?`).run(EDITOR);
+    expect(() => insertReq(EDITOR, 'a')).toThrow(READ_ONLY_ERROR);
+    expect(() => insertReq(EDITOR, 'b', 0)).not.toThrow();
+    db.prepare(`UPDATE workspaces SET plan_read_only = 0 WHERE id = ?`).run(EDITOR);
+    expect(() => insertReq(EDITOR, 'c')).not.toThrow();
+  });
+
+  it('an F1-era database (role column and old triggers, no plan_read_only) is upgraded once; rerunning is a no-op', () => {
+    const d2 = new DatabaseSync(path.join(dir, 'f1.db'));
+    d2.exec(`
+      CREATE TABLE workspaces (id TEXT PRIMARY KEY, name TEXT NOT NULL, dirty INTEGER NOT NULL DEFAULT 0,
+        role TEXT NOT NULL DEFAULT 'OWNER');
+      CREATE TABLE collections (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, dirty INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE api_requests (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, dirty INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE environments (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, dirty INTEGER NOT NULL DEFAULT 0);
+      CREATE TRIGGER trg_readonly_api_requests_insert BEFORE INSERT ON api_requests
+        WHEN NEW.dirty = 1 AND (SELECT role FROM workspaces WHERE id = NEW.workspace_id) = 'VIEWER'
+        BEGIN SELECT RAISE(ABORT, '${READ_ONLY_ERROR}'); END;
+      INSERT INTO workspaces (id, name) VALUES ('w', 'W');
+    `);
+    d2.exec(WORKSPACE_GLOBALS_DDL);
+    d2.exec(CHAIN_BOARDS_DDL);
+    migrateWorkspaceRole(asDb(d2));
+    migrateWorkspaceRole(asDb(d2));
+    d2.prepare(`UPDATE workspaces SET plan_read_only = 1 WHERE id = 'w'`).run();
+    expect(() => d2.prepare(`INSERT INTO api_requests (id, workspace_id, dirty) VALUES ('x', 'w', 1)`).run()).toThrow(READ_ONLY_ERROR);
+    d2.prepare(`UPDATE workspaces SET plan_read_only = 0, role = 'VIEWER' WHERE id = 'w'`).run();
+    expect(() => d2.prepare(`INSERT INTO api_requests (id, workspace_id, dirty) VALUES ('y', 'w', 1)`).run()).toThrow(READ_ONLY_ERROR);
+    d2.close();
+  });
+
+  it('a migration cut short after ADD COLUMN (old triggers kept) is repaired on the next run (review 2nd pass #8)', () => {
+    const d3 = new DatabaseSync(path.join(dir, 'cut.db'));
+    d3.exec(`
+      CREATE TABLE workspaces (id TEXT PRIMARY KEY, name TEXT NOT NULL, dirty INTEGER NOT NULL DEFAULT 0,
+        role TEXT NOT NULL DEFAULT 'OWNER', plan_read_only INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE collections (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, dirty INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE api_requests (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, dirty INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE environments (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, dirty INTEGER NOT NULL DEFAULT 0);
+      CREATE TRIGGER trg_readonly_api_requests_insert BEFORE INSERT ON api_requests
+        WHEN NEW.dirty = 1 AND (SELECT role FROM workspaces WHERE id = NEW.workspace_id) = 'VIEWER'
+        BEGIN SELECT RAISE(ABORT, '${READ_ONLY_ERROR}'); END;
+      INSERT INTO workspaces (id, name, plan_read_only) VALUES ('w', 'W', 1);
+    `);
+    d3.exec(WORKSPACE_GLOBALS_DDL);
+    d3.exec(CHAIN_BOARDS_DDL);
+    migrateWorkspaceRole(asDb(d3));
+    expect(() => d3.prepare(`INSERT INTO api_requests (id, workspace_id, dirty) VALUES ('x', 'w', 1)`).run()).toThrow(READ_ONLY_ERROR);
+    const stale = d3
+      .prepare(`SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'trg_readonly_%' AND sql NOT LIKE '%plan_read_only%'`)
+      .all()[0] as { n: number };
+    expect(Number(stale.n)).toBe(0);
+    d3.close();
+  });
+
+  it('a failing migration rolls back as a whole', () => {
+    const d4 = new DatabaseSync(path.join(dir, 'fail.db'));
+    // No api_requests table: creating its trigger fails after ADD COLUMN ran.
+    d4.exec(`CREATE TABLE workspaces (id TEXT PRIMARY KEY, name TEXT NOT NULL, dirty INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE collections (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, dirty INTEGER NOT NULL DEFAULT 0);`);
+    expect(() => migrateWorkspaceRole(asDb(d4))).toThrow();
+    const cols = (d4.prepare(`PRAGMA table_info('workspaces')`).all() as Array<{ name: string }>).map((c) => c.name);
+    expect(cols).not.toContain('plan_read_only');
+    expect(cols).not.toContain('role');
+    d4.close();
   });
 });

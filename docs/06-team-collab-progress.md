@@ -1,7 +1,7 @@
 # Takım Özellikleri — İlerleme
 
 > Yol haritası: `docs/06-team-collab-roadmap.md`. Bu dosyayı PM agent'ı günceller.
-> Son güncelleme: 2026-12-02 (Faz 3 geliştirme ve testler bitti; son doğrulama turunda bulunan 5 açık 3. turda düzeltildi; PR için kullanıcı onayı bekleniyor).
+> Son güncelleme: 2026-12-03 (Faz 3 PR #19 ile main'e alındı; Faz 8 başladı: görev kartları yazıldı, karar notu ve arayüz tarifi bekleniyor).
 
 ## Faz 0 — Hazırlık
 
@@ -391,9 +391,9 @@ Durum: bitti — fonksiyonel ve UI test geçti (senkronizasyon ve sunum mantığ
 - [x] Gizli değerler ve çalışma durumu (mock açık/kapalı, port) sunucuya gitmez
 - [ ] Faz sonu UI tester kaynak ölçümü (bölüm 3.2) bütçe içinde; tablo faz raporunda — bütçe dışı: boşta CPU 60 sn ölçümünde %1,08–1,63 (hedef ≤ %0,5), sakin makinede doğrulanmadı; paketlenmiş .app ölçülmedi
 - [x] `pnpm typecheck`, `pnpm lint`, `pnpm test` ve iki istemcili test yeşil — 2026-12-02 son çalıştırma: masaüstü 625 (43 dosya), backend `test:db` 247 (18 dosya)
-- [ ] Kullanıcı PR'ı onaylamış — PR açılmadı; onay bekleniyor
+- [x] Kullanıcı PR'ı onaylamış — PR #19 kullanıcı onayıyla 2026-12-02'de main'e alındı; masaüstü aynı gün bu bilgisayara kuruldu
 
-Durum: geliştirme ve testler bitti; son doğrulama turunda bulunan 5 düşük/orta önemde açık, kullanıcı onayıyla yapılan 3. turda düzeltildi. Hiçbir şey commit edilmedi, PR açılmadı; kullanıcı PR onayı bekleniyor.
+Durum: geliştirme ve testler bitti; son doğrulama turunda bulunan 5 düşük/orta önemde açık, kullanıcı onayıyla yapılan 3. turda düzeltildi. PR #19 kullanıcı onayıyla 2026-12-02'de main'e alındı; masaüstü aynı gün bu bilgisayara kuruldu.
 
 ### Faz 3 raporu
 
@@ -439,4 +439,242 @@ Açık riskler:
 Dağıtım ve geri alma:
 12. Dağıtım sırası (kullanıcı): 1) `prisma migrate deploy` 2) backend 3) masaüstü sürümü. Geri alma: önce backend, sonra down SQL; sunucu kopyaları silinir, yerel kopyalar her istemcide kalır.
 13. Agent çalıştırmaları: 14 adlandırılmış agent (ana oturum, mimar ×2, geliştirici ×3, fonksiyonel ×4, UI ×2, UI/UX ×1, PM ×1); toplam çalıştırma sayısı ana oturumdan gelmedi.
+
+## Faz 8 — Firma hesabı, faturalama ve plan kısıtları
+
+> Sıra notu: Faz 4–7 atlanmadı; kullanıcı Faz 8'i öne aldı (2026-12-03), çünkü web sitesi (PR #21, `apps/web`) firma hesabı ve planları vaat ediyor. Faz 4–7 sonra gelir (yol haritası bölüm 6).
+> Kullanıcı kararları (2026-12-02): faturalama aylık ve yıllık; firma planında koltuk başına ücret; deneme süresi 7 gün; bir kullanıcı en fazla bir firmaya üye olabilir, bireysel müşteri firmasız çalışmaya devam eder; plan adları, sınır değerleri ve fiyatlar geçicidir (yol haritası bölüm 5, Faz 8 tablosu). Sınırlar F8-03'te tek bir tabloya girilir.
+> Kullanıcı onayı bekleniyor (faz başlamadan): fiyatlar; sınır değerlerinin onayı; plan düşünce ya da ödeme kesilince salt okunura geçmeden önceki ek süre (geçici 14 gün); koltuk sayısı dönem ortasında artınca orantılı ücret; mevcut Free/Pro takımların hangi plana taşınacağı.
+> Faz başı: mimar karar notu (`docs/decisions/F8.md`) ve UI/UX arayüz tarifi (`docs/decisions/F8-ui.md`) bekleniyor. Kullanıcı onayı olmadan geliştirme başlamaz. Dosya listeleri alan düzeyinde yazıldı; mimar notu gelince kesinleşir.
+> Kaynak kuralı: Faz boyunca yeni polling ya da zamanlayıcı yok. Plan ve kullanım bilgisi mevcut oturum ve senkronizasyon yanıtlarıyla gelir; sınır denetimi sunucuda yapılır, istemci yalnızca gösterir.
+
+### F8-01 — Firma modeli ve tek firma kuralı  [arch] [L]
+Bağımlı: yok
+Dosyalar: packages/db/prisma/schema.prisma ve packages/db/prisma/migrations/ (yeni migration, yalnızca ekleme), apps/backend/src/team/, apps/backend/src/workspace/ (ownerTeam ilişkisi), apps/backend/src/company/ (yeni modül), packages/shared/src/enums.ts (firma rolleri)
+Kabul kriterleri:
+- [ ] Mevcut her takım veri kaybı olmadan kendi firmasına taşınır; migration öncesi ve sonrası takım, üye ve workspace sayıları aynıdır
+- [ ] Birden fazla takımda olan mevcut kullanıcı için karar notundaki geçiş kuralı uygulanır ve testle doğrulanır
+- [ ] Zaten bir firmada olan kullanıcı ikinci firmaya eklenemez ya da firma oluşturamaz (409 ya da eşdeğeri); davet kabulünde de aynı kontrol çalışır
+- [ ] Firma rolleri (sahip, yönetici, üye) yetki testinde beklenen sonucu verir; üye firma yönetim işleminde 403 alır
+- [ ] Migration yalnızca ekleme yapar; tekrar çalıştırıldığında veri değişmez
+Karar bekliyor (needs architect): firma ile takım ilişkisi ve yetki devralma (firma yöneticisi tüm takımları görür mü); bireysel kullanıcıdan firmaya geçişte kişisel workspace'lerin durumu; "tek firma" kuralının davet kabulü ve firma oluşturmada zorlanması, zaten firmada olan kullanıcıya davet.
+Kaynak notu: Firma bilgisi mevcut takım yanıtlarında gelir; yeni istek, önbellek veya zamanlayıcı eklenmez.
+Durum: 8a bitti (backend; iki defekt turu, açık kayıt yok)
+
+### F8-02 — Fatura hesabı: abonelik, dönem ve deneme  [arch] [L]
+Bağımlı: F8-01
+Dosyalar: packages/db/prisma/schema.prisma (abonelik ve hesap alanları, yalnızca ekleme), apps/backend/src/billing/ (yeni modül: Stripe, webhook, deneme), apps/backend/src/team/ ve apps/backend/src/company/ (koltuk sayımı), packages/shared/src/enums.ts (dönem ve durum değerleri)
+Kabul kriterleri:
+- [ ] Mevcut takım aboneliği kayıpsız firmaya taşınır; takımın Stripe kayıtları (müşteri, abonelik) değişmez
+- [ ] Bireysel kullanıcı için kişisel abonelik oluşur; hesap sahibi ya bir kullanıcı ya bir firmadır ve bu veritabanı kısıtıyla zorlanır
+- [ ] Aylık ve yıllık dönem seçilebilir; firma planında toplam ücret koltuk sayısıyla orantılıdır (test)
+- [ ] Deneme 7 gün sürer; Free için deneme yoktur; deneme bitişinde durum karar notundaki kurala göre değişir
+- [ ] Yinelenen ya da sıra dışı webhook olayı hesap durumunu bozmaz; aynı olay tekrar işlenince aynı sonuç oluşur
+Karar bekliyor (needs architect): webhook gecikmesinde hangi durumun geçerli sayılacağı; koltuk sayımında bekleyen davetlerin koltuk tutup tutmadığı.
+Karar bekliyor (needs user): fiyatlar (aylık, yıllık, koltuk başına); koltuk sayısı dönem ortasında artınca ücretin orantılı kesilip kesilmeyeceği; mevcut Free/Pro takımların hangi plana taşınacağı.
+Kaynak notu: Stripe olayları yalnızca webhook'ta işlenir; istemci için polling yok, plan bilgisi mevcut yanıtlarla gelir.
+Durum: 8a bitti (backend; canlı Stripe testi yapılmadı, Stripe taklit edildi)
+
+### F8-03 — Plan sınırlarının tek merkezden denetimi  [arch] [L]
+Bağımlı: F8-01, F8-02; geçmiş saklama süresi (F4-01) için geçici tablo değeriyle ilerler, F4 gelince kesinleşir
+Dosyalar: packages/shared/src/plans.ts (yeni, tek sınır tablosu; yer tutucu, mimar kesinleştirir), packages/shared/src/schemas/sync.ts (SYNC_ROW_LIMIT bildirimi), apps/backend/src/sync/sync.service.ts ve sync.controller.ts (push yolu), apps/backend/src/team/, apps/backend/src/workspace/ (üye, takım, workspace sınırları), apps/backend/src/billing/ (plan okuma), apps/backend/test/ (sınır testleri)
+Kabul kriterleri:
+- [ ] Tüm sınırlar tek tablodan okunur; kodun başka yerinde sayısal plan sınırı yazılı değildir (arama kontrolü ya da test); tablo yol haritası Faz 8 tablosundaki satırların tamamını içerir
+- [ ] Her plan sınırı için "sınırda izin verilir, bir fazlası reddedilir" testi yeşil: üye, takım, workspace, workspace başına istek, chain board, koleksiyon başına mock, paylaşılan workspace
+- [ ] Senkronizasyon push'u dahil tüm yazma yolları sınırı sunucuda denetler; denetim artık yalnızca davet ve workspace oluşturmada kalmaz
+- [ ] Sınır aşımı 402 PLAN_LIMIT_EXCEEDED ile döner ve istemci mesajı gösterir; senkronizasyonda aşım genelleştirilmiş SYNC_ROW_LIMIT yoluyla bildirilir
+- [ ] Eski masaüstü sürümü (yeni bildirimi tanımayan) yeni sunucuyla senkronizasyonda hata vermeden çalışmaya devam eder
+Karar bekliyor (needs architect): sınırların senkronizasyon protokolünde nasıl bildirileceği (`SYNC_ROW_LIMIT` yolunun genelleştirilmesi).
+Karar bekliyor (needs user): sınır değerlerinin onayı (geçici tablo).
+Kaynak notu: Sınır denetimi sunucuda; tablo sabit ve küçük bir nesne olarak okunur, istemcide sınır sayısı ya da önbellek büyümesi yok.
+Durum: 8a bitti (backend ve masaüstü); sınır değerleri kullanıcı onayı bekliyor
+
+### F8-04 — Plan düşünce ve ödeme kesilmesinde salt okunur davranış  [arch] [M]
+Bağımlı: F8-02, F8-03
+Dosyalar: apps/backend/src/billing/ (durum geçişi, webhook), apps/backend/src/sync/sync.controller.ts, apps/backend/src/team/ ve apps/backend/src/workspace/ (yazma yolları, F8-03 denetiminden geçer), packages/shared/src/plans.ts (ek süre değeri)
+Kabul kriterleri:
+- [ ] Ödeme kesilince ya da plan düşünce hesap salt okunur olur: yazma istekleri 403 döner, okuma ve pull çalışır
+- [ ] Hiçbir durumda workspace, istek, takım, board ya da senkronizasyon verisi silinmez; düşürme ve kesilme senaryolarında satır sayıları öncekiyle aynıdır
+- [ ] Ek süre boyunca yazma açık kalır; süre bitince salt okunur geçiş olur; süre bitişi istek anında hesaplanır
+- [ ] Plan düşürmede sınırı aşan fazla kaynak silinmez; yeni kaynak oluşturma sınır içine dönene kadar reddedilir (kural karar notunda yazılı)
+- [ ] Gecikmiş ve iptal durumları hesap planına karar notundaki kurala göre yansır ve test edilir
+Karar bekliyor (needs user): ek süre (geçici 14 gün), plan düşünce ya da ödeme kesilince salt okunura geçmeden önce.
+Karar bekliyor (needs architect): webhook gecikmesinde geçerli durum (F8-02 ile ortak).
+Kaynak notu: Durum geçişi webhook ve istek anında hesaplanır; süre bitişi için zamanlayıcı kurulmaz.
+Durum: 8a bitti (backend ve masaüstü); ek süre 14 gün (kullanıcı onayı)
+
+### F8-05 — Firma yönetim ekranı  [ui] [M]
+Bağımlı: F8-01
+Dosyalar: apps/desktop/src/components/modals/ (firma paneli, yeni dosya, tembel yüklenir), apps/desktop/src/hooks/useData.ts (firma sorguları ve mutasyonları), apps/backend/src/company/ (üye, rol, davet ve sahiplik uçları)
+Kabul kriterleri:
+- [ ] Yönetici üyeleri, rolleri, takımları ve bekleyen davetleri tek panelde görür; uzun listeler sayfalı ya da sanallaştırılmış
+- [ ] Üye firmadan çıkarılınca tüm takımlardan da çıkar; işlem tek seferde yapılır ve workspace listesi bir sonraki yanıtta değişir
+- [ ] Sahiplik devri onay adımından sonra tamamlanır; eski sahibin rolü karar notunda yazılıdır
+- [ ] Viewer ve üye rolündeki kullanıcı yönetim düğmelerini görmez; sunucu 403 ile de korur
+- [ ] Panel açılınca tek istek atılır, kapanınca sorgu gcTime ile bellekten düşer; polling, SSE dinleyicisi ya da zamanlayıcı eklenmez
+Karar bekliyor (needs architect): firma yöneticisi tüm takımları görür mü (F8-01 ile ortak).
+Kaynak notu: Panel tembel yüklenir; oturum kapalıyken firma kodu çalışmaz; üye listesi sayfalıdır.
+Durum: 8b'ye taşındı (masaüstü ekranı yapılmadı; içerik web firma sayfalarında)
+
+### F8-06 — Fatura ekranı  [ui] [M]
+Bağımlı: F8-02, F8-03
+Dosyalar: apps/desktop/src/components/modals/ (fatura paneli, yeni dosya, tembel yüklenir), apps/desktop/src/hooks/useData.ts (plan ve fatura sorguları), apps/backend/src/billing/ (portal oturumu, plan değiştirme uçları)
+Kabul kriterleri:
+- [ ] Fatura ekranı plan, kullanım ve sınırları gösterir; sınır değerleri F8-03 tablosundan gelir, arayüzde sabit yazılmaz
+- [ ] Plan yükseltme ve düşürme tamamlanır; düşürmede sınırı aşan kullanım varsa uyarı gösterilir ve veri silinmez
+- [ ] Ödeme yöntemi ve faturalar Stripe portalına yönlendirilir; portal bağlantısı kullanıcı eylemiyle alınır
+- [ ] Viewer, üye ve yetkisi olmayan kullanıcıda fatura ekranı ve düğmeleri görünmez; fatura uçlarında sunucu 403 döner
+- [ ] Fatura ekranı açılınca tek istek atılır; açıkken yenileme zamanlayıcısı yoktur
+Karar bekliyor (needs user): fiyatlar (plan seçici); mevcut Free/Pro takımların hangi plana taşınacağı.
+Karar bekliyor (needs architect): fatura görünürlüğü, yalnızca firma sahibi mi yoksa yönetici de mi görür.
+Kaynak notu: Fatura verisi yalnızca ekran açılınca çekilir; faturalar sayfalıdır; önbellek gcTime ile sınırlıdır.
+Durum: 8b'ye taşındı (masaüstü ekranı yapılmadı; içerik web fatura sayfasında; 8a'da yalnızca Ayarlar > Plan ve "tarayıcıda yönet" bağlantısı var)
+
+### F8-07 — İstemcide sınır görünürlüğü  [ui] [S]
+Bağımlı: F8-03
+Dosyalar: apps/desktop/src/components/ (sınır uyarı bileşeni, yeni; mevcut diyaloglarda kullanılır), apps/desktop/src/hooks/useData.ts (plan ve kullanım alanı), apps/desktop/src/components/modals/TeamsModal.tsx (davet ve workspace oluşturma uyarısı)
+Kabul kriterleri:
+- [ ] Kullanım sınıra yaklaşınca uyarı, sınır aşılınca anlaşılır mesaj ve yükseltme bağlantısı gösterilir
+- [ ] Plan ve kullanım bilgisi mevcut oturum ve senkronizasyon yanıtlarından gelir; istemcide ek istek, polling ya da zamanlayıcı yoktur
+- [ ] Viewer ve yetkisi olmayan kullanıcıda fatura işlemleri ve yükseltme düğmesi görünmez
+- [ ] Salt okunur durumda nedeni ve çözüm yolu gösterilir
+Karar bekliyor (needs architect): yaklaşma eşiği (karar notunda yazılı).
+Kaynak notu: Sınır bilgisi sunucu yanıtında gelir, istemci yalnızca gösterir; uyarı bileşeni yalnızca görünürken render edilir.
+Durum: 8a bitti (masaüstü); bilinen boşluk: takım workspace'i için yakın-sınır satırı yok
+
+### F8-08 — Firma düzeyinde denetim kaydı  [arch] [S]
+Bağımlı: F8-01, F8-03
+Dosyalar: packages/db/prisma/schema.prisma (denetim tablosunun firma kapsamına taşınması, yalnızca ekleme), apps/backend/src/team/ ve apps/backend/src/billing/ (yazım noktaları), apps/backend/src/company/ (sayfalı görüntüleme uçları)
+Kabul kriterleri:
+- [ ] Üye ekleme ve çıkarma, rol değişikliği, plan değişikliği ve fatura işlemleri firma düzeyinde kayda geçer (kim, ne zaman, ne)
+- [ ] Denetim yazımı ana işlemle aynı işlemde yapılır; denetim yazılamazsa ana işlem de geri alınır
+- [ ] Denetim kaydı yalnızca planında denetim kaydı olan firmada görünür; diğer hesaplarda uç 403 döner
+- [ ] Mevcut denetim satırları (varsa) silinmez ve firma kaydına bağlanır
+- [ ] Denetim listesi sayfalıdır; görüntüleme ucu sınırsız satır döndürmez
+Karar bekliyor (needs architect): denetim kaydı saklama süresi ve boyut sınırı (sınır tablosunda değer yok; F8-03 ile birlikte belirlenir).
+Kaynak notu: Denetim yazımı tek satır ekleme; listeleme sayfalıdır, önbellek ve zamanlayıcı yoktur.
+Durum: 8a bitti (backend); saklama süresi (365 gün) yer tutucu, karar bekliyor
+
+### F8-09 — Web hesap alanı  [arch] [ui] [L]
+Bağımlı: F8-01, F8-02, F8-03
+Dosyalar: apps/web/src/app/ (giriş sayfası; genel bakış, üyeler, takımlar, faturalama, ayarlar sayfaları), apps/web/src/components/ (yeni), design/website/ (SignIn, Overview, Members, Teams, Billing, Settings .html taslakları; referans), apps/backend/src/auth/ (web oturumu için mevcut uçlar)
+Kabul kriterleri:
+- [ ] Giriş sayfası (Sign in) ile girilir; girişten sonra firma genel bakış, üyeler, takımlar, faturalama ve ayarlar sayfaları açılır
+- [ ] Sayfalar design/website/ taslaklarıyla uyumludur; açık ve koyu tema ekran görüntüleri faz raporuna eklenir
+- [ ] Firma ve faturalama sayfaları yalnızca açıldığında veri çeker; zamanlayıcı ya da polling yoktur; sayfalar ana sayfa paketine yüklenmez
+- [ ] Rol kısıtları sunucuda uygulanır; viewer ve üye faturalama verisini alamaz (403)
+- [ ] `apps/web` için typecheck, lint ve test yeşildir; web sürümü masaüstü oturumunu etkilemez
+Karar bekliyor (needs architect): web oturum modeli (token saklama, çerez) ve L boyutundaki kartın alt görevlere bölünmesi.
+Kaynak notu: Sayfalar yalnızca ziyaret edildiğinde yüklenir; masaüstüyle ortak çalışma zamanı kodu ve zamanlayıcı yoktur.
+Durum: bekliyor
+
+### F8-10 — Web sitesi metinlerinin güncellenmesi  [ui] [S]
+Bağımlı: F8-03, F8-06, F8-09; yayın öncesi kullanıcı fiyat onayı
+Dosyalar: apps/web/src/content/site.ts, docs/07-website-content.md (bölüm 8 plan tablosu)
+Kabul kriterleri:
+- [ ] `site.ts` ve `docs/07-website-content.md` içindeki plan tablosu, sınırlar, SSS ve "Sign in" bağlantısı F8-03 tablosu ve gerçek davranışla birebir eşleşir; eşleşme listesi faz raporunda
+- [ ] Onaylanmamış fiyatlar yayınlanmaz; taslak olarak işaretlenir
+- [ ] Hiçbir sayfa uygulamada olmayan bir özelliği vaat etmez; Faz 4–7 özellikleri kapsam dışı olarak yazılır
+- [ ] `docs/07-website-content.md` bölüm 8 tablosu güncel ve güncelleme tarihlidir
+- [ ] `apps/web` build ve lint yeşildir
+Karar bekliyor (needs user): fiyatlar ve sınır değerlerinin yayın onayı.
+Kaynak notu: Yalnızca metin ve veri dosyaları değişir; çalışma zamanına ek kod ya da bağımlılık gelmez.
+Durum: bekliyor
+
+## Faz 8 çıkış ölçütleri
+- [ ] Firma açılır
+- [ ] Yönetici üye ekleyip çıkarır ve planı uygulama içinden değiştirir
+- [ ] Bireysel kullanıcı firmasız çalışır
+- [ ] Her plan sınırı için "sınırda izin verilir, bir fazlası reddedilir" testi yeşil
+- [ ] Plan düşürme ve ödeme kesilmesi senaryolarında veri kaybı yok
+- [ ] `pnpm typecheck`, `pnpm lint`, `pnpm test` ve iki istemcili test yeşil
+- [ ] Kaynak ölçüm betiği çalıştırılmış; bölüm 3.2 bütçe tablosu faz raporunda (bellek, boşta CPU, açılış süresi, büyük workspace senkronizasyonu)
+- [ ] Açık ve koyu tema ekran görüntüleri faz raporunda
+- [ ] Mimar incelemesi (`arch` kartları) tamam
+- [ ] Kullanıcı PR'ı onaylamış
+
+Durum: 8a geliştirme ve testler bitti. UI tur 2 büyük ölçüde tamam (iki madde ikinci masaüstü turunda); A/B ölçümü yapıldı, sakin makine ve paketlenmiş .app ölçümü bekliyor; 8b (F8-09, F8-10) ve PR onayı bekliyor.
+
+### Faz 8a raporu
+
+Kapsam: backend ve masaüstü (F8-01..F8-04, F8-07, F8-08 ve web'in ihtiyaç duyduğu uç noktalar). F8-05 ve F8-06 masaüstü ekranı olarak kaldırıldı; içerikleri 8b web sayfalarına taşındı. F8-09 ve F8-10 (8b) başlamadı.
+
+Kart durumları:
+1. F8-01 firma modeli: bitti (backend). Mevcut takımlar kendi firmasına taşındı, hiçbir veri silinmedi. Birden fazla takımın sahibi olanlar tek firmaya bağlandı; diğer takımlardaki üyeler misafir olarak kaldı, yeni misafir eklenemez.
+2. F8-02 fatura hesabı: bitti (backend). Aylık ve yıllık dönem, koltuk ücreti, yerel 7 gün deneme (kart yok). Webhook her olayda Stripe'tan yeniden okunur; eski veri yeni veriyi ezmez.
+3. F8-03 sınırlar: bitti. Tek sınır tablosu `packages/shared/src/plans.ts`, tek denetim servisi `apps/backend/src/entitlements/`. Sınırlar REST ve senkronizasyon push'unda (`refused` bildirimi) denetlenir.
+4. F8-04 salt okunur: bitti. Ödeme kesilmesi ve plan düşürme veri silmez; 14 gün ek süre; ödeme yapmamış hesaplar yalnızca büyüyemez.
+5. F8-05: 8b'ye taşındı (web firma sayfaları).
+6. F8-06: 8b'ye taşındı (web fatura sayfası). Masaüstünde yalnızca "tarayıcıda yönet" bağlantısı.
+7. F8-07: bitti (masaüstü). Boşluk: takım workspace'i için yakın-sınır satırı yok; sınırda 402 kutusu görünür.
+8. F8-08 denetim kaydı: bitti (backend). Firma düzeyinde kayıt; denetim yazımı ana işlemle aynı işlemde; saklama süresi yer tutucu.
+
+Yapılanlar:
+9. Migration altı dosya: enum değerleri, genişletme, FK doğrulama, eşzamanlı dizin, idempotent geriye dönük doldurma, `ever_paid_at`.
+10. Uç noktalar: `/orgs`, `/billing/:kind/:id`, `/auth/web-handoff`, web oturum çerezi (`Origin` kontrolü, `WEB_ORIGINS`). Masaüstü: Ayarlar > Plan, sınır şeridi ve kutuları, salt okunur rozet, `account` SSE olayı (birleştirilmiş yenileme), reddedilen satırlar yerelde ayrılır.
+
+Sapmalar ve kararlar:
+11. Koltuk azaltma: sınır hemen düşer, ücret yenilemede düşer, iade yok. Mimar kabul etti; kullanıcı teyidi açık.
+12. Aylık → yıllık geçiş Stripe portalında hemen ve orantılı uygulanır (yenilemede değil). Ürün teyidi açık.
+13. Lead kararı (kullanıcı teyidi bekliyor): firma yöneticisi (ADMIN) ekip silemez, yalnızca firma sahibi ya da o ekibin sahibi silebilir. Ödeme hiç yapılmamış süresi dolmuş hesaplar salt okunur olmaz, yalnızca büyüyemez.
+14. Eski masaüstü: `refusals` bayrağı yoksa reddedilen satır `applied` içinde onaylanır; döngü oluşmaz. Yeni masaüstü `refused` alır.
+
+Defekt turları:
+15. Backend tur 1: fonksiyonel test D1–D6 (D1 sahip yarışı ve D5 eski takım sınırı orta öncelikli, diğerleri düşük). Mimar ilk inceleme: 3 zorunlu, 9 önerilen düzeltme. Hepsi uygulandı.
+16. Backend tur 2: mimar ikinci inceleme 2 zorunlu (`ever_paid_at`, test veritabanı zaman aşımı) ve önerilen düzeltmeler (koltuk kilidi ve Stripe zaman aşımı, misafir kilidi, masaüstü yeniden gönderme, yerel geçiş atomikliği). Fonksiyonel tur 2 ile D1–D6 kapandı.
+17. Masaüstü UI tur 1: D1–D7 (orta: takım kullanım göstergesi yanlış koltuk üst sınırı; plan dili yazma engellerinde; diğerleri düşük), D8 bilgi. Tur 2'de D1, D3, D5, D6, D7 düzeltildi ve doğrulandı; D4 düzeltildi (düğme tıklaması sürülmedi); D2 MCP `import_collection` hariç düzeltildi.
+
+Açık kalanlar:
+18. Fonksiyonel D7 (düşük): hesap silme ile davet kabulü yarışırsa Postgres kilitlenmesi, bir taraf 500 alır (yeniden denenebilir). Fonksiyonel D8 (düşük): ilk görülen durumu past_due ya da canceled olan ödeyen hesap ödeme kaydını almaz; süre bitince salt okunur olmaz. İkisi için üçüncü backend turu kararı kullanıcıda. Güncelleme (2026-12-03): kullanıcı onayıyla yapılan üçüncü backend turunda ikisi de düzeltildi (D7: iki yolda aynı kilit sırası; D8: geçmiş ödemeyi kanıtlayan ilk durumda ödeme kaydı yazılır), testleri eklendi.
+19. Bilinen boşluklar: takım için yakın-sınır satırı yok; koltuk azaltma ve aylık → yıllık davranışı teyit bekliyor; canlı Stripe testi yok; setSeats kilidi süreç başına (birden fazla backend örneğinde sınır yok); `conflict_log.overwritten_by` RESTRICT, F2'den kalma, bu kullanıcının hesabını silmesini engeller.
+20. Masaüstü: takım workspace'i için yakın-sınır satırı yok; misafir reddetme metni masaüstünden ulaşılamıyor (yalnızca web uç noktası döndürüyor, bilgi düzeyinde); MCP `import_collection` hâlâ görüntüleyici metni gösteriyor (UI D2) ve plan salt okunur workspace'te yeniden adlandırma başarılı (ikinci masaüstü turunda düzeltilecek).
+21. Test kararsızlığı: `mocks-sync` büyük workspace süre testi, tüm paketler birlikte çalışırken yük altında 250 ms üst sınırını aşabiliyor (tek başına 130 ms). Backend test:db bazı çalıştırmalarda yük nedeniyle zaman aşımına uğradı; üç ardışık tam çalıştırma yeşil.
+
+Test sayıları:
+22. Backend test:db: 560/560, 35 dosya (F8 testleri 178: http 70, şirket 23, fatura 50, migration 7, büyük yük 2, tur 2 17, tur 3 9). Backend birim: 85 geçti (12 dosya, DB testleri bu çalıştırmada atlandı). Masaüstü: 674/674, 46 dosya. Typecheck ve lint repo genelinde temiz. Güncelleme (son ağaç, lider doğruladı): backend test:db 561/561, masaüstü 675/675, CLI 11/11; typecheck ve lint temiz.
+23. Büyük workspace (backend, 5.000 istek, 200 değişiklik/push): Business 9,3 sn, en yavaş push 719 ms, en uzun olay döngüsü duraklaması 9 ms, RSS artışı 11 MB. Free (500 sınırı): 2,4 sn, 285 ms, 7 ms, 5 MB.
+
+Dağıtım sırası (kullanıcı):
+24. Deploy öncesi kontroller: `SELECT count(*) FROM audit_log;` (büyük tabloda index süresi); `SELECT count(*) FROM subscriptions WHERE plan='PRO' AND stripe_subscription_id IS NULL AND team_id IS NOT NULL;` (elle verilmiş Pro, `TEAM_LEGACY_PRO` olarak korunur).
+25. `prisma migrate deploy` (sırayla: 20261215100000 enum, 100100 genişletme, 100110 FK doğrulama, 100120 eşzamanlı index, 100200 geriye dönük doldurma, 100300 `ever_paid_at`). Index INVALID kalırsa: `DROP INDEX CONCURRENTLY audit_log_organization_id_created_at_idx;`, `prisma migrate resolve --rolled-back 20261215100120_f8_audit_org_index`, sonra yeniden deploy.
+26. Doldurma sonrası: `SELECT * FROM f8_report_multi_paid_owners;`. Birden fazla ücretli aboneliği olan sahipler otomatik iptal edilmez; Stripe'ta kullanıcı kararı.
+27. Backend ortam değişkenleri: `STRIPE_PRICE_PRO_YEARLY`, `STRIPE_PRICE_BUSINESS_MONTHLY`, `STRIPE_PRICE_BUSINESS_YEARLY`, `WEB_ORIGINS=https://volt.dev`, isteğe bağlı `WEB_APP_URL`. Nginx: API `/api` altında kalmalı (çerez `Path=/api`).
+28. Stripe panosu: webhook olayları `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created|updated|deleted|paused|resumed`, `invoice.paid`, `invoice.payment_failed`. Portal: koltuk miktarı kapalı; iptal, devam, plan geçişi (dört fiyat), ödeme yöntemi açık; düşürmeler dönem sonunda.
+29. Sıra: migration, backend, web (8b), masaüstü. Geri alma: önce backend; eski kod `team_id` alanını okur, yeni tablolar Business aboneliği varken silinmez.
+
+Kullanıcının yapması gerekenler:
+30. Koltuk azaltma ve aylık → yıllık davranışını onaylamak (madde 11–12); madde 13 kararlarını teyit etmek.
+31. D7 ve D8: kullanıcı üçüncü turu onayladı, düzeltildi (kapandı).
+32. Fiyatları ve sınır değerlerini onaylamak (8b yayın öncesi; 8a'da yer tutucu).
+33. Stripe'ta bir kez canlı test yapmak (test modu), panoyu ve portalı yukarıdaki ayarlarla kurmak, ortam değişkenlerini girmek.
+34. 8a PR'ını onaylamak.
+
+Faz 8a UI tur 2 ve kaynak ölçümleri
+
+UI tur 2 (masaüstü, dev derlemesi):
+- Defektler: D1, D3, D5, D6, D7 düzeltildi ve doğrulandı. D4 düzeltildi (düğme tıklaması sürülmedi). D2 düzeltildi; kalan tek madde MCP `import_collection` metni (IPC içe aktarma doğru). İkinci masaüstü turunda bu metin ve plan salt okunur workspace'te yeniden adlandırmanın tutarlılığı (şu an sahip için başarılı) birlikte düzeltilecek. Güncelleme: ikinci masaüstü turunda `import_collection` metni düzeltildi (9 MCP yazma aracı testte; UI testçisi ekranda yeniden sürmedi); yeniden adlandırmayı sunucu da kabul ettiği için masaüstü değiştirilmedi.
+- Sınır görünürlüğü: takım workspace'i için yakın-sınır satırı yok (95/100 ile doğrulandı); 100/100 workspace kutusu ve 10/10 takım kutusu çalışıyor.
+- Misafir: rozet çalışıyor. Misafir reddetme metni masaüstünden ulaşılamıyor (takım daveti 201 döner; GUEST_NOT_ALLOWED yalnızca web uç noktasında). Bilgi düzeyinde.
+- 5.000 istek, Free sınırı 500: 5.000 yerelde 1,4 sn'de oluştu; senkronizasyon 7 sn'de oturdu. Sunucu 500, reddedilen 4.500 yerelde kaldı; en uzun kare aralığı 26 ms, uzun görev yok.
+- Salt okunur plan durumunda gönderme, açma ve kopyalama çalışıyor; dışa aktarma yerel kaydetme penceresine kadar çalışıyor.
+
+Kaynak ölçümü (bu dal ile main dev derlemesi, aynı oturum, sıra değişimli; arka plan yükü 7–22):
+
+| Ölçü | n (dal + main) | Dal | Main | Fark | Karar |
+|---|---|---|---|---|---|
+| Boşta bellek, oturum kapalı (20 sn bekleme) | 5 + 5 | 192 MB | 191 MB | +%0,5 | içinde |
+| Boşta bellek, oturum açık (30 sn) | 10 + 10 | 222 MB | 222 MB | %0 | içinde |
+| Boşta CPU, oturum açık (30 sn CPU zamanı farkı) | 10 + 10 | %2,03 | %1,93 | +0,10 puan | gürültü içinde; mutlak değer %0,5 bütçesinin üstünde, main'de de |
+| Açılış, mevcut profil (ikinci ve sonraki) | 10 + 10 | 558 ms | 563 ms | −%1 | içinde |
+| Açılış, yeni profil (ilk çalıştırma, migration'lar dahil) | 5 + 5; 12 + 12 | 1258 ms; 631 ms | 1181 ms; 561 ms | +77 ms (+%6,5); +70 ms (+%12,5) | bütçe dışı; tek seferlik ilk açılış maliyeti |
+
+Yorum: ilk açılış farkı yeni migration'dan geliyor (`plan_read_only` sütunu ve tetikleyiciler). Normal yeniden açılışta fark yok. Bütçe ilk açılışı da kapsıyorsa +70 ms aşılıyor; kabul ya da migration'ı hafifletme kararı kullanıcıda. Boşta bellek ve oturum açıkken boşta CPU main ile aynı.
+
+Bekleyen ölçümler:
+- Boşta CPU ≤ %0,5: sakin makinede ve paketlenmiş .app üzerinde, her iki dalda ölçülecek.
+- Paketlenmiş .app: bellek ve açılış süresi.
+- Teams penceresi 20 aç/kapa: tur 1'de +%12 (renderer +7 MB) izlendi; GPU ayrımıyla tekrar ölçülecek.
+- 5.000 istekli ilk senkronizasyon (Faz 0 senaryosu): bu turda yalnızca Free sınırı senaryosu ölçüldü; ilk senkronizasyon tekrar ölçülecek.
+
+Agent çalıştırmaları: ana oturumdan sayı gelmedi.
 

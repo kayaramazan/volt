@@ -11,18 +11,21 @@ exports.collectionChainFor = collectionChainFor;
 const VAR_RE = /\{\{\s*([\w.-]+)\s*\}\}/g;
 function buildVarMap(ctx) {
     const m = new Map();
-    // Globals → env → collection chain (deepest last so it overrides).
+    // Same precedence as the desktop resolver: globals < collection chain
+    // (root first, so deeper wins) < environment. Disabled variables are skipped.
     for (const [k, v] of Object.entries(ctx.globals)) {
-        if (v != null)
+        if (v != null && k)
             m.set(k, typeof v === 'string' ? v : JSON.stringify(v));
-    }
-    if (ctx.environment) {
-        for (const v of ctx.environment.variables)
-            m.set(v.key, v.value);
     }
     for (const c of [...ctx.collectionChain].reverse()) {
         for (const v of c.variables)
-            m.set(v.key, v.value);
+            if (v.key && v.enabled !== false)
+                m.set(v.key, v.value);
+    }
+    if (ctx.environment) {
+        for (const v of ctx.environment.variables)
+            if (v.key && v.enabled !== false)
+                m.set(v.key, v.value);
     }
     return m;
 }
@@ -43,14 +46,19 @@ function resolveRequest(req, ctx) {
     const warnings = [];
     const vars = buildVarMap(ctx);
     const subst = substituteWith(vars, warnings);
-    // Headers (skip disabled, subst key + value)
+    // Headers: folder headers (root → deepest) first, then the request's own;
+    // a later header replaces an earlier one with the same name (any casing).
     const headers = {};
-    for (const h of req.headers ?? []) {
+    const rows = [
+        ...[...ctx.collectionChain].reverse().flatMap((c) => c.headers ?? []),
+        ...(req.headers ?? []),
+    ];
+    for (const h of rows) {
         if (h.enabled === false)
             continue;
         if (!h.key)
             continue;
-        headers[subst(h.key)] = subst(h.value);
+        setHeaderCI(headers, subst(h.key), subst(h.value));
     }
     // URL + query params
     let url = subst(req.url);
@@ -64,7 +72,7 @@ function resolveRequest(req, ctx) {
     // and falls back to no body so the CLI still sends *something*.
     const bodyOut = resolveBody(req, subst, warnings);
     // Auth — Bearer/Basic/API key map to headers (or to query for apiKey w/ placement=query).
-    applyAuth(req, headers, url, subst, warnings);
+    applyAuth(effectiveAuth(req.auth, ctx.collectionChain), headers, url, subst, warnings);
     // Pre/post scripts — explicitly unsupported in this build.
     if (req.preRequestScript?.trim() || req.postResponseScript?.trim()) {
         warnings.push({
@@ -127,8 +135,25 @@ function resolveBody(req, subst, warnings) {
     });
     return { type: 'none' };
 }
-function applyAuth(req, headers, _url, subst, warnings) {
-    const auth = req.auth;
+function setHeaderCI(headers, name, value) {
+    const lower = name.toLowerCase();
+    for (const k of Object.keys(headers))
+        if (k.toLowerCase() === lower)
+            delete headers[k];
+    headers[name] = value;
+}
+/** `inherit` → nearest ancestor folder's auth (chain is direct parent first). */
+function effectiveAuth(auth, chain) {
+    if (auth?.type !== 'inherit')
+        return auth;
+    for (const c of chain) {
+        if (c.auth?.type && c.auth.type !== 'inherit')
+            return c.auth;
+    }
+    return { type: 'none' };
+}
+function applyAuth(authIn, headers, _url, subst, warnings) {
+    const auth = authIn;
     const t = auth?.type ?? 'none';
     if (t === 'none')
         return;

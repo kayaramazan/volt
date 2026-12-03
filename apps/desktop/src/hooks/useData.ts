@@ -54,7 +54,11 @@ export function useCreateWorkspace() {
     mutationFn: (input: { name: string; teamId?: string }) =>
       voltApi['workspace:create'](input),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['workspaces'] }),
-    onError: reportError('Could not create workspace'),
+    // F8-07: a plan limit is shown in the modal's error box, not as a toast.
+    onError: (err) => {
+      if (String(err instanceof Error ? err.message : err).includes('VOLT_ERR:PLAN_LIMIT_EXCEEDED')) return;
+      reportError('Could not create workspace')(err);
+    },
   });
 }
 

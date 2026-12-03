@@ -42,6 +42,19 @@ export function getStripeConfig(): StripeConfig {
   };
 }
 
+/** Test seam: replaces the Stripe client (no network in tests). Pass null to reset. */
+export function setStripeClientForTests(client: unknown): void {
+  _client = client as StripeNS | null;
+}
+
+/** Base URL of the web account area (Stripe success/cancel and portal return). */
+export function webAppUrl(): string {
+  const explicit = process.env.WEB_APP_URL;
+  if (explicit) return explicit.replace(/\/+$/, '');
+  const first = (process.env.WEB_ORIGINS ?? '').split(',').map((s) => s.trim()).find(Boolean);
+  return first ?? 'https://volt.dev';
+}
+
 export function getStripe(): StripeNS {
   if (_client) return _client;
   const cfg = getStripeConfig();

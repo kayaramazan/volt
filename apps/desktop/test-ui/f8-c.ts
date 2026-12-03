@@ -1,0 +1,11 @@
+import './f8-env';
+import { asUser, shot, sleep, text, closeAll, openTeams, st, sql, setTheme, setSub } from './f8-lib';
+(async () => { const s = st(); const who = process.argv[2];
+  setSub({ org: s.org }, { plan: 'BUSINESS', status: 'ACTIVE', seats: 4 });
+  const { page: p } = await asUser(who); await sleep(2000); await openTeams(p);
+  console.log(who, 'usage:', (await text(p)).match(/MEMBERS\s+\d+\/\d+/)?.[0]);
+  await p.locator('input[placeholder="Invite by email"]').first().fill(`new-${Date.now()}@example.com`, { timeout: 8000 }); await p.keyboard.press('Enter'); await sleep(2500);
+  console.log(who, 'alerts:', JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('[role=alert]')].map((e: any) => e.innerText.replace(/\n+/g, ' | ')))));
+  await shot(p, `teams-seats-full-${who}-light`); await closeAll(p); await setTheme(p, 'dark'); await openTeams(p); await p.locator('input[placeholder="Invite by email"]').first().fill(`new2-${Date.now()}@example.com`, { timeout: 8000 }); await p.keyboard.press('Enter'); await sleep(2500); await shot(p, `teams-seats-full-${who}-dark`);
+  setSub({ org: s.org }, { plan: 'BUSINESS', status: 'ACTIVE', seats: 10 });
+  process.exit(0); })();

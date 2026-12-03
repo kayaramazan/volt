@@ -1450,11 +1450,11 @@ export declare const GrpcOpenStreamContract: {
     }, "strip", z.ZodTypeAny, {
         ok: true;
         connectionId: string;
-        mode: "server" | "client" | "bidi";
+        mode: "client" | "server" | "bidi";
     }, {
         ok: true;
         connectionId: string;
-        mode: "server" | "client" | "bidi";
+        mode: "client" | "server" | "bidi";
     }>, z.ZodObject<{
         ok: z.ZodLiteral<false>;
         errorCode: z.ZodString;
@@ -1829,16 +1829,16 @@ export declare const McpInfoContract: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             description: string;
+            readOnly: boolean;
             title: string;
             inputSchema: Record<string, unknown>;
-            readOnly: boolean;
             destructive: boolean;
         }, {
             name: string;
             description: string;
+            readOnly: boolean;
             title: string;
             inputSchema: Record<string, unknown>;
-            readOnly: boolean;
             destructive: boolean;
         }>, "many">;
         clients: z.ZodArray<z.ZodObject<{
@@ -1853,6 +1853,7 @@ export declare const McpInfoContract: {
             closed: z.ZodBoolean;
             active: z.ZodBoolean;
         }, "strip", z.ZodTypeAny, {
+            active: boolean;
             name: string;
             sessionId: string;
             lastSeenAt: number;
@@ -1862,8 +1863,8 @@ export declare const McpInfoContract: {
             connectedAt: number;
             callCount: number;
             closed: boolean;
-            active: boolean;
         }, {
+            active: boolean;
             name: string;
             sessionId: string;
             lastSeenAt: number;
@@ -1873,7 +1874,6 @@ export declare const McpInfoContract: {
             connectedAt: number;
             callCount: number;
             closed: boolean;
-            active: boolean;
         }>, "many">;
         calls: z.ZodArray<z.ZodObject<{
             id: z.ZodNumber;
@@ -1919,12 +1919,13 @@ export declare const McpInfoContract: {
         tools: {
             name: string;
             description: string;
+            readOnly: boolean;
             title: string;
             inputSchema: Record<string, unknown>;
-            readOnly: boolean;
             destructive: boolean;
         }[];
         clients: {
+            active: boolean;
             name: string;
             sessionId: string;
             lastSeenAt: number;
@@ -1934,7 +1935,6 @@ export declare const McpInfoContract: {
             connectedAt: number;
             callCount: number;
             closed: boolean;
-            active: boolean;
         }[];
         calls: {
             at: number;
@@ -1958,12 +1958,13 @@ export declare const McpInfoContract: {
         tools: {
             name: string;
             description: string;
+            readOnly: boolean;
             title: string;
             inputSchema: Record<string, unknown>;
-            readOnly: boolean;
             destructive: boolean;
         }[];
         clients: {
+            active: boolean;
             name: string;
             sessionId: string;
             lastSeenAt: number;
@@ -1973,7 +1974,6 @@ export declare const McpInfoContract: {
             connectedAt: number;
             callCount: number;
             closed: boolean;
-            active: boolean;
         }[];
         calls: {
             at: number;
@@ -2162,6 +2162,7 @@ export declare const WorkspaceListContract: {
             currentRevision: z.ZodEffects<z.ZodUnion<[z.ZodBigInt, z.ZodNumber, z.ZodString]>, string, string | number | bigint>;
             createdAt: z.ZodString;
             role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
+            readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
@@ -2170,6 +2171,7 @@ export declare const WorkspaceListContract: {
             ownerTeamId: string | null;
             currentRevision: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+            readOnly?: "plan" | undefined;
         }, {
             name: string;
             id: string;
@@ -2178,6 +2180,7 @@ export declare const WorkspaceListContract: {
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+            readOnly?: "plan" | undefined;
         }>, "many">;
         team: z.ZodArray<z.ZodObject<{
             id: z.ZodString;
@@ -2187,6 +2190,7 @@ export declare const WorkspaceListContract: {
             currentRevision: z.ZodEffects<z.ZodUnion<[z.ZodBigInt, z.ZodNumber, z.ZodString]>, string, string | number | bigint>;
             createdAt: z.ZodString;
             role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
+            readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
@@ -2195,6 +2199,7 @@ export declare const WorkspaceListContract: {
             ownerTeamId: string | null;
             currentRevision: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+            readOnly?: "plan" | undefined;
         }, {
             name: string;
             id: string;
@@ -2203,17 +2208,9 @@ export declare const WorkspaceListContract: {
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+            readOnly?: "plan" | undefined;
         }>, "many">;
     }, "strip", z.ZodTypeAny, {
-        personal: {
-            name: string;
-            id: string;
-            createdAt: string;
-            ownerUserId: string | null;
-            ownerTeamId: string | null;
-            currentRevision: string;
-            role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
-        }[];
         team: {
             name: string;
             id: string;
@@ -2222,17 +2219,19 @@ export declare const WorkspaceListContract: {
             ownerTeamId: string | null;
             currentRevision: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+            readOnly?: "plan" | undefined;
+        }[];
+        personal: {
+            name: string;
+            id: string;
+            createdAt: string;
+            ownerUserId: string | null;
+            ownerTeamId: string | null;
+            currentRevision: string;
+            role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+            readOnly?: "plan" | undefined;
         }[];
     }, {
-        personal: {
-            name: string;
-            id: string;
-            createdAt: string;
-            ownerUserId: string | null;
-            ownerTeamId: string | null;
-            currentRevision: string | number | bigint;
-            role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
-        }[];
         team: {
             name: string;
             id: string;
@@ -2241,6 +2240,17 @@ export declare const WorkspaceListContract: {
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+            readOnly?: "plan" | undefined;
+        }[];
+        personal: {
+            name: string;
+            id: string;
+            createdAt: string;
+            ownerUserId: string | null;
+            ownerTeamId: string | null;
+            currentRevision: string | number | bigint;
+            role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+            readOnly?: "plan" | undefined;
         }[];
     }>;
 };
@@ -2263,6 +2273,7 @@ export declare const WorkspaceCreateContract: {
         currentRevision: z.ZodEffects<z.ZodUnion<[z.ZodBigInt, z.ZodNumber, z.ZodString]>, string, string | number | bigint>;
         createdAt: z.ZodString;
         role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
+        readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
@@ -2271,6 +2282,7 @@ export declare const WorkspaceCreateContract: {
         ownerTeamId: string | null;
         currentRevision: string;
         role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+        readOnly?: "plan" | undefined;
     }, {
         name: string;
         id: string;
@@ -2279,6 +2291,7 @@ export declare const WorkspaceCreateContract: {
         ownerTeamId: string | null;
         currentRevision: string | number | bigint;
         role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+        readOnly?: "plan" | undefined;
     }>;
 };
 export declare const WidgetFavoritesContract: {
@@ -2390,6 +2403,7 @@ export declare const WorkspaceRenameContract: {
         currentRevision: z.ZodEffects<z.ZodUnion<[z.ZodBigInt, z.ZodNumber, z.ZodString]>, string, string | number | bigint>;
         createdAt: z.ZodString;
         role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
+        readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
@@ -2398,6 +2412,7 @@ export declare const WorkspaceRenameContract: {
         ownerTeamId: string | null;
         currentRevision: string;
         role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+        readOnly?: "plan" | undefined;
     }, {
         name: string;
         id: string;
@@ -2406,6 +2421,7 @@ export declare const WorkspaceRenameContract: {
         ownerTeamId: string | null;
         currentRevision: string | number | bigint;
         role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+        readOnly?: "plan" | undefined;
     }>;
 };
 export declare const WorkspaceDeleteContract: {
@@ -2482,8 +2498,8 @@ export declare const CollectionListContract: {
             body: z.ZodDefault<z.ZodString>;
             delayMs: z.ZodDefault<z.ZodNumber>;
         }, "strip", z.ZodTypeAny, {
-            name: string;
             status: number;
+            name: string;
             id: string;
             enabled: boolean;
             method: string;
@@ -2497,8 +2513,8 @@ export declare const CollectionListContract: {
             delayMs: number;
         }, {
             id: string;
-            name?: string | undefined;
             status?: number | undefined;
+            name?: string | undefined;
             enabled?: boolean | undefined;
             method?: string | undefined;
             headers?: {
@@ -2671,8 +2687,8 @@ export declare const CollectionListContract: {
         sortOrder: number;
         parentId: string | null;
         mocks: {
-            name: string;
             status: number;
+            name: string;
             id: string;
             enabled: boolean;
             method: string;
@@ -2741,8 +2757,8 @@ export declare const CollectionListContract: {
         revision?: string | undefined;
         mocks?: {
             id: string;
-            name?: string | undefined;
             status?: number | undefined;
+            name?: string | undefined;
             enabled?: boolean | undefined;
             method?: string | undefined;
             headers?: {
@@ -2820,8 +2836,8 @@ export declare const CollectionCreateContract: {
             body: z.ZodDefault<z.ZodString>;
             delayMs: z.ZodDefault<z.ZodNumber>;
         }, "strip", z.ZodTypeAny, {
-            name: string;
             status: number;
+            name: string;
             id: string;
             enabled: boolean;
             method: string;
@@ -2835,8 +2851,8 @@ export declare const CollectionCreateContract: {
             delayMs: number;
         }, {
             id: string;
-            name?: string | undefined;
             status?: number | undefined;
+            name?: string | undefined;
             enabled?: boolean | undefined;
             method?: string | undefined;
             headers?: {
@@ -3009,8 +3025,8 @@ export declare const CollectionCreateContract: {
         sortOrder: number;
         parentId: string | null;
         mocks: {
-            name: string;
             status: number;
+            name: string;
             id: string;
             enabled: boolean;
             method: string;
@@ -3079,8 +3095,8 @@ export declare const CollectionCreateContract: {
         revision?: string | undefined;
         mocks?: {
             id: string;
-            name?: string | undefined;
             status?: number | undefined;
+            name?: string | undefined;
             enabled?: boolean | undefined;
             method?: string | undefined;
             headers?: {
@@ -3144,8 +3160,8 @@ export declare const CollectionUpdateContract: {
             body: z.ZodDefault<z.ZodString>;
             delayMs: z.ZodDefault<z.ZodNumber>;
         }, "strip", z.ZodTypeAny, {
-            name: string;
             status: number;
+            name: string;
             id: string;
             enabled: boolean;
             method: string;
@@ -3159,8 +3175,8 @@ export declare const CollectionUpdateContract: {
             delayMs: number;
         }, {
             id: string;
-            name?: string | undefined;
             status?: number | undefined;
+            name?: string | undefined;
             enabled?: boolean | undefined;
             method?: string | undefined;
             headers?: {
@@ -3331,8 +3347,8 @@ export declare const CollectionUpdateContract: {
         sortOrder?: number | undefined;
         parentId?: string | null | undefined;
         mocks?: {
-            name: string;
             status: number;
+            name: string;
             id: string;
             enabled: boolean;
             method: string;
@@ -3398,8 +3414,8 @@ export declare const CollectionUpdateContract: {
         parentId?: string | null | undefined;
         mocks?: {
             id: string;
-            name?: string | undefined;
             status?: number | undefined;
+            name?: string | undefined;
             enabled?: boolean | undefined;
             method?: string | undefined;
             headers?: {
@@ -3462,8 +3478,8 @@ export declare const CollectionUpdateContract: {
             body: z.ZodDefault<z.ZodString>;
             delayMs: z.ZodDefault<z.ZodNumber>;
         }, "strip", z.ZodTypeAny, {
-            name: string;
             status: number;
+            name: string;
             id: string;
             enabled: boolean;
             method: string;
@@ -3477,8 +3493,8 @@ export declare const CollectionUpdateContract: {
             delayMs: number;
         }, {
             id: string;
-            name?: string | undefined;
             status?: number | undefined;
+            name?: string | undefined;
             enabled?: boolean | undefined;
             method?: string | undefined;
             headers?: {
@@ -3651,8 +3667,8 @@ export declare const CollectionUpdateContract: {
         sortOrder: number;
         parentId: string | null;
         mocks: {
-            name: string;
             status: number;
+            name: string;
             id: string;
             enabled: boolean;
             method: string;
@@ -3721,8 +3737,8 @@ export declare const CollectionUpdateContract: {
         revision?: string | undefined;
         mocks?: {
             id: string;
-            name?: string | undefined;
             status?: number | undefined;
+            name?: string | undefined;
             enabled?: boolean | undefined;
             method?: string | undefined;
             headers?: {
@@ -3811,8 +3827,8 @@ export declare const CollectionDuplicateContract: {
             body: z.ZodDefault<z.ZodString>;
             delayMs: z.ZodDefault<z.ZodNumber>;
         }, "strip", z.ZodTypeAny, {
-            name: string;
             status: number;
+            name: string;
             id: string;
             enabled: boolean;
             method: string;
@@ -3826,8 +3842,8 @@ export declare const CollectionDuplicateContract: {
             delayMs: number;
         }, {
             id: string;
-            name?: string | undefined;
             status?: number | undefined;
+            name?: string | undefined;
             enabled?: boolean | undefined;
             method?: string | undefined;
             headers?: {
@@ -4000,8 +4016,8 @@ export declare const CollectionDuplicateContract: {
         sortOrder: number;
         parentId: string | null;
         mocks: {
-            name: string;
             status: number;
+            name: string;
             id: string;
             enabled: boolean;
             method: string;
@@ -4070,8 +4086,8 @@ export declare const CollectionDuplicateContract: {
         revision?: string | undefined;
         mocks?: {
             id: string;
-            name?: string | undefined;
             status?: number | undefined;
+            name?: string | undefined;
             enabled?: boolean | undefined;
             method?: string | undefined;
             headers?: {
@@ -10868,11 +10884,11 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             ok: true;
             connectionId: string;
-            mode: "server" | "client" | "bidi";
+            mode: "client" | "server" | "bidi";
         }, {
             ok: true;
             connectionId: string;
-            mode: "server" | "client" | "bidi";
+            mode: "client" | "server" | "bidi";
         }>, z.ZodObject<{
             ok: z.ZodLiteral<false>;
             errorCode: z.ZodString;
@@ -10992,16 +11008,16 @@ export declare const IPC: {
             }, "strip", z.ZodTypeAny, {
                 name: string;
                 description: string;
+                readOnly: boolean;
                 title: string;
                 inputSchema: Record<string, unknown>;
-                readOnly: boolean;
                 destructive: boolean;
             }, {
                 name: string;
                 description: string;
+                readOnly: boolean;
                 title: string;
                 inputSchema: Record<string, unknown>;
-                readOnly: boolean;
                 destructive: boolean;
             }>, "many">;
             clients: z.ZodArray<z.ZodObject<{
@@ -11016,6 +11032,7 @@ export declare const IPC: {
                 closed: z.ZodBoolean;
                 active: z.ZodBoolean;
             }, "strip", z.ZodTypeAny, {
+                active: boolean;
                 name: string;
                 sessionId: string;
                 lastSeenAt: number;
@@ -11025,8 +11042,8 @@ export declare const IPC: {
                 connectedAt: number;
                 callCount: number;
                 closed: boolean;
-                active: boolean;
             }, {
+                active: boolean;
                 name: string;
                 sessionId: string;
                 lastSeenAt: number;
@@ -11036,7 +11053,6 @@ export declare const IPC: {
                 connectedAt: number;
                 callCount: number;
                 closed: boolean;
-                active: boolean;
             }>, "many">;
             calls: z.ZodArray<z.ZodObject<{
                 id: z.ZodNumber;
@@ -11082,12 +11098,13 @@ export declare const IPC: {
             tools: {
                 name: string;
                 description: string;
+                readOnly: boolean;
                 title: string;
                 inputSchema: Record<string, unknown>;
-                readOnly: boolean;
                 destructive: boolean;
             }[];
             clients: {
+                active: boolean;
                 name: string;
                 sessionId: string;
                 lastSeenAt: number;
@@ -11097,7 +11114,6 @@ export declare const IPC: {
                 connectedAt: number;
                 callCount: number;
                 closed: boolean;
-                active: boolean;
             }[];
             calls: {
                 at: number;
@@ -11121,12 +11137,13 @@ export declare const IPC: {
             tools: {
                 name: string;
                 description: string;
+                readOnly: boolean;
                 title: string;
                 inputSchema: Record<string, unknown>;
-                readOnly: boolean;
                 destructive: boolean;
             }[];
             clients: {
+                active: boolean;
                 name: string;
                 sessionId: string;
                 lastSeenAt: number;
@@ -11136,7 +11153,6 @@ export declare const IPC: {
                 connectedAt: number;
                 callCount: number;
                 closed: boolean;
-                active: boolean;
             }[];
             calls: {
                 at: number;
@@ -11502,6 +11518,7 @@ export declare const IPC: {
                 currentRevision: z.ZodEffects<z.ZodUnion<[z.ZodBigInt, z.ZodNumber, z.ZodString]>, string, string | number | bigint>;
                 createdAt: z.ZodString;
                 role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
+                readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
             }, "strip", z.ZodTypeAny, {
                 name: string;
                 id: string;
@@ -11510,6 +11527,7 @@ export declare const IPC: {
                 ownerTeamId: string | null;
                 currentRevision: string;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+                readOnly?: "plan" | undefined;
             }, {
                 name: string;
                 id: string;
@@ -11518,6 +11536,7 @@ export declare const IPC: {
                 ownerTeamId: string | null;
                 currentRevision: string | number | bigint;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+                readOnly?: "plan" | undefined;
             }>, "many">;
             team: z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
@@ -11527,6 +11546,7 @@ export declare const IPC: {
                 currentRevision: z.ZodEffects<z.ZodUnion<[z.ZodBigInt, z.ZodNumber, z.ZodString]>, string, string | number | bigint>;
                 createdAt: z.ZodString;
                 role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
+                readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
             }, "strip", z.ZodTypeAny, {
                 name: string;
                 id: string;
@@ -11535,6 +11555,7 @@ export declare const IPC: {
                 ownerTeamId: string | null;
                 currentRevision: string;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+                readOnly?: "plan" | undefined;
             }, {
                 name: string;
                 id: string;
@@ -11543,17 +11564,9 @@ export declare const IPC: {
                 ownerTeamId: string | null;
                 currentRevision: string | number | bigint;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+                readOnly?: "plan" | undefined;
             }>, "many">;
         }, "strip", z.ZodTypeAny, {
-            personal: {
-                name: string;
-                id: string;
-                createdAt: string;
-                ownerUserId: string | null;
-                ownerTeamId: string | null;
-                currentRevision: string;
-                role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
-            }[];
             team: {
                 name: string;
                 id: string;
@@ -11562,17 +11575,19 @@ export declare const IPC: {
                 ownerTeamId: string | null;
                 currentRevision: string;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+                readOnly?: "plan" | undefined;
+            }[];
+            personal: {
+                name: string;
+                id: string;
+                createdAt: string;
+                ownerUserId: string | null;
+                ownerTeamId: string | null;
+                currentRevision: string;
+                role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+                readOnly?: "plan" | undefined;
             }[];
         }, {
-            personal: {
-                name: string;
-                id: string;
-                createdAt: string;
-                ownerUserId: string | null;
-                ownerTeamId: string | null;
-                currentRevision: string | number | bigint;
-                role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
-            }[];
             team: {
                 name: string;
                 id: string;
@@ -11581,6 +11596,17 @@ export declare const IPC: {
                 ownerTeamId: string | null;
                 currentRevision: string | number | bigint;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+                readOnly?: "plan" | undefined;
+            }[];
+            personal: {
+                name: string;
+                id: string;
+                createdAt: string;
+                ownerUserId: string | null;
+                ownerTeamId: string | null;
+                currentRevision: string | number | bigint;
+                role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+                readOnly?: "plan" | undefined;
             }[];
         }>;
     };
@@ -11603,6 +11629,7 @@ export declare const IPC: {
             currentRevision: z.ZodEffects<z.ZodUnion<[z.ZodBigInt, z.ZodNumber, z.ZodString]>, string, string | number | bigint>;
             createdAt: z.ZodString;
             role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
+            readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
@@ -11611,6 +11638,7 @@ export declare const IPC: {
             ownerTeamId: string | null;
             currentRevision: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+            readOnly?: "plan" | undefined;
         }, {
             name: string;
             id: string;
@@ -11619,6 +11647,7 @@ export declare const IPC: {
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+            readOnly?: "plan" | undefined;
         }>;
     };
     readonly 'workspace:rename': {
@@ -11640,6 +11669,7 @@ export declare const IPC: {
             currentRevision: z.ZodEffects<z.ZodUnion<[z.ZodBigInt, z.ZodNumber, z.ZodString]>, string, string | number | bigint>;
             createdAt: z.ZodString;
             role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
+            readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
@@ -11648,6 +11678,7 @@ export declare const IPC: {
             ownerTeamId: string | null;
             currentRevision: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+            readOnly?: "plan" | undefined;
         }, {
             name: string;
             id: string;
@@ -11656,6 +11687,7 @@ export declare const IPC: {
             ownerTeamId: string | null;
             currentRevision: string | number | bigint;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
+            readOnly?: "plan" | undefined;
         }>;
     };
     readonly 'workspace:delete': {
@@ -11732,8 +11764,8 @@ export declare const IPC: {
                 body: z.ZodDefault<z.ZodString>;
                 delayMs: z.ZodDefault<z.ZodNumber>;
             }, "strip", z.ZodTypeAny, {
-                name: string;
                 status: number;
+                name: string;
                 id: string;
                 enabled: boolean;
                 method: string;
@@ -11747,8 +11779,8 @@ export declare const IPC: {
                 delayMs: number;
             }, {
                 id: string;
-                name?: string | undefined;
                 status?: number | undefined;
+                name?: string | undefined;
                 enabled?: boolean | undefined;
                 method?: string | undefined;
                 headers?: {
@@ -11921,8 +11953,8 @@ export declare const IPC: {
             sortOrder: number;
             parentId: string | null;
             mocks: {
-                name: string;
                 status: number;
+                name: string;
                 id: string;
                 enabled: boolean;
                 method: string;
@@ -11991,8 +12023,8 @@ export declare const IPC: {
             revision?: string | undefined;
             mocks?: {
                 id: string;
-                name?: string | undefined;
                 status?: number | undefined;
+                name?: string | undefined;
                 enabled?: boolean | undefined;
                 method?: string | undefined;
                 headers?: {
@@ -12070,8 +12102,8 @@ export declare const IPC: {
                 body: z.ZodDefault<z.ZodString>;
                 delayMs: z.ZodDefault<z.ZodNumber>;
             }, "strip", z.ZodTypeAny, {
-                name: string;
                 status: number;
+                name: string;
                 id: string;
                 enabled: boolean;
                 method: string;
@@ -12085,8 +12117,8 @@ export declare const IPC: {
                 delayMs: number;
             }, {
                 id: string;
-                name?: string | undefined;
                 status?: number | undefined;
+                name?: string | undefined;
                 enabled?: boolean | undefined;
                 method?: string | undefined;
                 headers?: {
@@ -12259,8 +12291,8 @@ export declare const IPC: {
             sortOrder: number;
             parentId: string | null;
             mocks: {
-                name: string;
                 status: number;
+                name: string;
                 id: string;
                 enabled: boolean;
                 method: string;
@@ -12329,8 +12361,8 @@ export declare const IPC: {
             revision?: string | undefined;
             mocks?: {
                 id: string;
-                name?: string | undefined;
                 status?: number | undefined;
+                name?: string | undefined;
                 enabled?: boolean | undefined;
                 method?: string | undefined;
                 headers?: {
@@ -12394,8 +12426,8 @@ export declare const IPC: {
                 body: z.ZodDefault<z.ZodString>;
                 delayMs: z.ZodDefault<z.ZodNumber>;
             }, "strip", z.ZodTypeAny, {
-                name: string;
                 status: number;
+                name: string;
                 id: string;
                 enabled: boolean;
                 method: string;
@@ -12409,8 +12441,8 @@ export declare const IPC: {
                 delayMs: number;
             }, {
                 id: string;
-                name?: string | undefined;
                 status?: number | undefined;
+                name?: string | undefined;
                 enabled?: boolean | undefined;
                 method?: string | undefined;
                 headers?: {
@@ -12581,8 +12613,8 @@ export declare const IPC: {
             sortOrder?: number | undefined;
             parentId?: string | null | undefined;
             mocks?: {
-                name: string;
                 status: number;
+                name: string;
                 id: string;
                 enabled: boolean;
                 method: string;
@@ -12648,8 +12680,8 @@ export declare const IPC: {
             parentId?: string | null | undefined;
             mocks?: {
                 id: string;
-                name?: string | undefined;
                 status?: number | undefined;
+                name?: string | undefined;
                 enabled?: boolean | undefined;
                 method?: string | undefined;
                 headers?: {
@@ -12712,8 +12744,8 @@ export declare const IPC: {
                 body: z.ZodDefault<z.ZodString>;
                 delayMs: z.ZodDefault<z.ZodNumber>;
             }, "strip", z.ZodTypeAny, {
-                name: string;
                 status: number;
+                name: string;
                 id: string;
                 enabled: boolean;
                 method: string;
@@ -12727,8 +12759,8 @@ export declare const IPC: {
                 delayMs: number;
             }, {
                 id: string;
-                name?: string | undefined;
                 status?: number | undefined;
+                name?: string | undefined;
                 enabled?: boolean | undefined;
                 method?: string | undefined;
                 headers?: {
@@ -12901,8 +12933,8 @@ export declare const IPC: {
             sortOrder: number;
             parentId: string | null;
             mocks: {
-                name: string;
                 status: number;
+                name: string;
                 id: string;
                 enabled: boolean;
                 method: string;
@@ -12971,8 +13003,8 @@ export declare const IPC: {
             revision?: string | undefined;
             mocks?: {
                 id: string;
-                name?: string | undefined;
                 status?: number | undefined;
+                name?: string | undefined;
                 enabled?: boolean | undefined;
                 method?: string | undefined;
                 headers?: {
@@ -13060,8 +13092,8 @@ export declare const IPC: {
                 body: z.ZodDefault<z.ZodString>;
                 delayMs: z.ZodDefault<z.ZodNumber>;
             }, "strip", z.ZodTypeAny, {
-                name: string;
                 status: number;
+                name: string;
                 id: string;
                 enabled: boolean;
                 method: string;
@@ -13075,8 +13107,8 @@ export declare const IPC: {
                 delayMs: number;
             }, {
                 id: string;
-                name?: string | undefined;
                 status?: number | undefined;
+                name?: string | undefined;
                 enabled?: boolean | undefined;
                 method?: string | undefined;
                 headers?: {
@@ -13249,8 +13281,8 @@ export declare const IPC: {
             sortOrder: number;
             parentId: string | null;
             mocks: {
-                name: string;
                 status: number;
+                name: string;
                 id: string;
                 enabled: boolean;
                 method: string;
@@ -13319,8 +13351,8 @@ export declare const IPC: {
             revision?: string | undefined;
             mocks?: {
                 id: string;
-                name?: string | undefined;
                 status?: number | undefined;
+                name?: string | undefined;
                 enabled?: boolean | undefined;
                 method?: string | undefined;
                 headers?: {
@@ -18643,12 +18675,12 @@ export declare const SyncStateChangedEvent: z.ZodObject<{
     state: z.ZodEnum<["offline", "syncing", "synced", "conflict", "error"]>;
     pendingChanges: z.ZodNumber;
 }, "strip", z.ZodTypeAny, {
-    type: "sync:stateChanged";
     state: "error" | "offline" | "syncing" | "synced" | "conflict";
+    type: "sync:stateChanged";
     pendingChanges: number;
 }, {
-    type: "sync:stateChanged";
     state: "error" | "offline" | "syncing" | "synced" | "conflict";
+    type: "sync:stateChanged";
     pendingChanges: number;
 }>;
 export declare const ConflictDetectedEvent: z.ZodObject<{
@@ -18688,12 +18720,12 @@ export declare const MainEvent: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
     state: z.ZodEnum<["offline", "syncing", "synced", "conflict", "error"]>;
     pendingChanges: z.ZodNumber;
 }, "strip", z.ZodTypeAny, {
-    type: "sync:stateChanged";
     state: "error" | "offline" | "syncing" | "synced" | "conflict";
+    type: "sync:stateChanged";
     pendingChanges: number;
 }, {
-    type: "sync:stateChanged";
     state: "error" | "offline" | "syncing" | "synced" | "conflict";
+    type: "sync:stateChanged";
     pendingChanges: number;
 }>, z.ZodObject<{
     type: z.ZodLiteral<"sync:conflictDetected">;

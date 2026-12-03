@@ -8,13 +8,22 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+var __param = (this && this.__param) || function (paramIndex, decorator) {
+    return function (target, key) { decorator(target, key, paramIndex); }
+};
 var SyncService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.SyncService = void 0;
+exports.SyncService = exports.SYNC_PUSH_TX_TIMEOUT_MS = void 0;
 const common_1 = require("@nestjs/common");
 const db_1 = require("@volt/db");
+const shared_1 = require("@volt/shared");
 const app_error_1 = require("../common/app.error");
 const sync_stream_service_1 = require("./sync-stream.service");
+const scrub_variables_1 = require("./scrub-variables");
+const registry_1 = require("./registry");
+const entitlement_service_1 = require("../entitlements/entitlement.service");
+/** Returned by applyChange: the row was refused and not written. */
+const REFUSED = 'refused';
 /**
  * Sync engine — implements last-write-wins with monotonic per-workspace revision.
  *
@@ -42,10 +51,17 @@ const sync_stream_service_1 = require("./sync-stream.service");
  * same baseRevision will be serialized; the second will see updated
  * currentRevision and get a 409.
  */
+/**
+ * Interactive transaction timeout for a push. A 200-change chunk is ~600
+ * queries; Prisma's 5 s default is too tight under advisory-lock contention
+ * (docs/decisions/F0.5.md P-01). A timeout surfaces as 5xx, which clients
+ * retry with backoff.
+ */
+exports.SYNC_PUSH_TX_TIMEOUT_MS = 15_000;
 let SyncService = SyncService_1 = class SyncService {
     streams;
     logger = new common_1.Logger(SyncService_1.name);
-    async push(userId, workspaceId, baseRevision, changes) {
+    async push(userId, workspaceId, baseRevision, changes, opts = {}) {
         const baseRev = BigInt(baseRevision);
         const result = await db_1.prisma.$transaction(async (tx) => {
             // Acquire advisory lock — serializes concurrent pushes for this workspace.
@@ -57,6 +73,11 @@ let SyncService = SyncService_1 = class SyncService {
                 where: { id: workspaceId },
                 select: { currentRevision: true },
             });
+            // F8-04: a lapsed account's over-cap workspace takes no writes. Checked
+            // before the revision so a read-only client does not loop on 409s.
+            const { account, ws } = await this.entitlements.forWorkspace(tx, workspaceId);
+            await this.entitlements.assertWritable(tx, account, ws);
+            const ctx = { account, refusals: !!opts.refusals, refused: [], live: new Map() };
             if (workspace.currentRevision !== baseRev) {
                 throw new app_error_1.AppError('REVISION_CONFLICT', 409, 'Your workspace is out of date. Pull latest changes first.', {
                     workspaceId,
@@ -68,8 +89,11 @@ let SyncService = SyncService_1 = class SyncService {
             let revisionCounter = workspace.currentRevision;
             const applied = [];
             for (const change of changes) {
-                revisionCounter += 1n;
-                await this.applyChange(tx, workspaceId, userId, change, revisionCounter);
+                const rev = revisionCounter + 1n;
+                // A refused row is skipped: no revision, not in `applied`.
+                if ((await this.applyChange(tx, workspaceId, userId, change, rev, ctx)) === REFUSED)
+                    continue;
+                revisionCounter = rev;
                 applied.push({
                     table: change.table,
                     rowId: change.rowId,
@@ -81,35 +105,46 @@ let SyncService = SyncService_1 = class SyncService {
                 where: { id: workspaceId },
                 data: { currentRevision: revisionCounter },
             });
-            return { newRevision: revisionCounter, applied };
-        });
+            return { newRevision: revisionCounter, applied, refused: ctx.refused, moved: revisionCounter !== baseRev };
+        }, { timeout: exports.SYNC_PUSH_TX_TIMEOUT_MS });
         // Notify SSE subscribers (outside the transaction — after commit)
-        this.streams.broadcastChange(workspaceId, result.newRevision);
+        if (result.moved)
+            this.streams.broadcastChange(workspaceId, result.newRevision);
         return {
             newRevision: result.newRevision.toString(),
             applied: result.applied,
+            ...(opts.refusals ? { refused: result.refused } : {}),
         };
     }
-    async pull(workspaceId, sinceStr) {
+    /**
+     * `tables` (F3-00): which SyncTables to return. Omitted = the legacy three,
+     * exactly what desktops older than F3 receive.
+     */
+    async pull(workspaceId, sinceStr, tables) {
         const since = BigInt(sinceStr);
+        const wanted = new Set(tables ?? shared_1.LEGACY_SYNC_TABLES);
+        // F3-03: collection `mocks` only for desktops that name the tables (F3+).
+        // A pull without `tables` gets exactly the pre-F3 payload.
+        const withMocks = tables !== undefined;
+        const none = Promise.resolve([]);
+        const where = { workspaceId, revision: { gt: since } };
         const workspace = await db_1.prisma.workspace.findUniqueOrThrow({
             where: { id: workspaceId },
             select: { currentRevision: true },
         });
-        // Four parallel queries — one per syncable table.
+        // One query per requested table, in parallel.
+        const registry = registry_1.SERVER_SYNC_REGISTRY.filter((d) => wanted.has(d.table));
+        const docsP = Promise.all(registry.map((d) => d.model(db_1.prisma).findMany({ where, orderBy: { revision: 'asc' } })));
         const [collections, requests, environments, history] = await Promise.all([
-            db_1.prisma.collection.findMany({
-                where: { workspaceId, revision: { gt: since } },
-                orderBy: { revision: 'asc' },
-            }),
-            db_1.prisma.apiRequest.findMany({
-                where: { workspaceId, revision: { gt: since } },
-                orderBy: { revision: 'asc' },
-            }),
-            db_1.prisma.environment.findMany({
-                where: { workspaceId, revision: { gt: since } },
-                orderBy: { revision: 'asc' },
-            }),
+            wanted.has('collection')
+                ? db_1.prisma.collection.findMany({ where, orderBy: { revision: 'asc' } })
+                : none,
+            wanted.has('request')
+                ? db_1.prisma.apiRequest.findMany({ where, orderBy: { revision: 'asc' } })
+                : none,
+            wanted.has('environment')
+                ? db_1.prisma.environment.findMany({ where, orderBy: { revision: 'asc' } })
+                : none,
             // History is device-private (snapshots carry resolved auth headers and
             // tokens). Never hand it to other members, including rows uploaded by
             // older desktop builds.
@@ -117,10 +152,11 @@ let SyncService = SyncService_1 = class SyncService {
         ]);
         // Merge by revision asc into a single ordered stream.
         const fetched = [
-            ...collections.map((c) => this.collectionToChange(c)),
+            ...collections.map((c) => this.collectionToChange(c, withMocks)),
             ...requests.map((r) => this.requestToChange(r)),
             ...environments.map((e) => this.environmentToChange(e)),
             ...history.map((h) => this.historyToChange(h)),
+            ...(await docsP).flatMap((rows, i) => rows.map((row) => this.docToChange(registry[i].table, row))),
         ].sort((a, b) => {
             const ar = BigInt(a.revision);
             const br = BigInt(b.revision);
@@ -129,7 +165,22 @@ let SyncService = SyncService_1 = class SyncService {
         return {
             currentRevision: workspace.currentRevision.toString(),
             changes: fetched,
+            syncVersion: shared_1.SYNC_VERSION,
         };
+    }
+    /**
+     * F8-04: tell open desktops of an account that its plan state changed
+     * (webhook, seat change, member change). Callers: billing and company
+     * services, after their write commits. One indexed query, no timer.
+     */
+    async notifyAccountChanged(target) {
+        const where = 'userId' in target
+            ? { ownerUserId: target.userId, deletedAt: null }
+            : 'organizationId' in target
+                ? { deletedAt: null, ownerTeam: { organizationId: target.organizationId } }
+                : { ownerTeamId: target.teamId, deletedAt: null };
+        const rows = await db_1.prisma.workspace.findMany({ where, select: { id: true } });
+        return this.streams.broadcastAccount(rows.map((r) => r.id));
     }
     async listConflicts(workspaceId) {
         return db_1.prisma.conflictLog.findMany({
@@ -140,14 +191,23 @@ let SyncService = SyncService_1 = class SyncService {
         });
     }
     /**
+     * Load a conflict entry. Unknown id → 404 WORKSPACE_NOT_FOUND (same answer
+     * as a workspace the caller can't access). Callers must then authorize
+     * against `conflict.workspaceId` before restoring.
+     */
+    async findConflict(conflictId) {
+        const conflict = await db_1.prisma.conflictLog.findUnique({ where: { id: conflictId } });
+        if (!conflict)
+            throw new app_error_1.AppError('WORKSPACE_NOT_FOUND', 404);
+        return conflict;
+    }
+    /**
      * Restore an overwritten row by reapplying its previous state as a new change.
      * The "winner" of the original conflict is overwritten in turn — recorded
-     * as a fresh conflict entry.
+     * as a fresh conflict entry. The caller must have authorized EDITOR on
+     * `conflict.workspaceId` (see findConflict).
      */
-    async restoreConflict(userId, conflictId) {
-        const conflict = await db_1.prisma.conflictLog.findUniqueOrThrow({
-            where: { id: conflictId },
-        });
+    async restoreConflict(userId, conflict) {
         // Build a synthetic upsert change from the previous state.
         const change = {
             op: 'upsert',
@@ -160,23 +220,61 @@ let SyncService = SyncService_1 = class SyncService {
             where: { id: conflict.workspaceId },
             select: { currentRevision: true },
         });
-        return this.push(userId, conflict.workspaceId, workspace.currentRevision.toString(), [change]);
+        const out = await this.push(userId, conflict.workspaceId, workspace.currentRevision.toString(), [change], { refusals: true });
+        // A row the plan refused was not restored at all: say so (a collection
+        // whose mocks were refused is restored without the extra mocks).
+        const refused = out.refused?.[0];
+        if (refused && out.applied.length === 0) {
+            throw new app_error_1.AppError('PLAN_LIMIT_EXCEEDED', 402, undefined, {
+                details: { limit: refused.limit, max: refused.max, used: refused.max, plan: refused.plan, upgradable: true },
+            });
+        }
+        return out;
     }
     // ─────────────────────────────────────────────────────────
     // Internals
     // ─────────────────────────────────────────────────────────
-    constructor(streams) {
+    entitlements;
+    constructor(streams, entitlements) {
         this.streams = streams;
+        this.entitlements = entitlements ?? new entitlement_service_1.EntitlementService();
     }
-    async applyChange(tx, workspaceId, userId, change, newRevision) {
+    async applyChange(tx, workspaceId, userId, change, newRevision, ctx) {
         if (change.op === 'delete') {
-            await this.deleteRow(tx, workspaceId, userId, change.table, change.rowId, newRevision);
+            await this.deleteRow(tx, workspaceId, userId, change.table, change.rowId, newRevision, ctx);
             return;
         }
         // upsert
-        await this.upsertRow(tx, workspaceId, userId, change.table, change.rowId, change.data, newRevision);
+        return this.upsertRow(tx, workspaceId, userId, change.table, change.rowId, change.data, newRevision, ctx);
     }
-    async upsertRow(tx, workspaceId, userId, table, rowId, data, newRevision) {
+    /**
+     * F8-03: may one more live row be added under `key`? Counts the live rows
+     * once per push (inside the transaction, so earlier changes of the batch
+     * are included), then tracks them in memory. Grows the count when allowed.
+     */
+    async admitRow(tx, ctx, key, max, countLive) {
+        if (max === Number.POSITIVE_INFINITY)
+            return true;
+        let live = ctx.live.get(key);
+        if (live === undefined)
+            live = await countLive();
+        if (live >= max) {
+            ctx.live.set(key, live);
+            return false;
+        }
+        ctx.live.set(key, live + 1);
+        return true;
+    }
+    /** A live row of `key` was deleted: one less, if this push counted them. */
+    releaseRow(ctx, key) {
+        const live = ctx.live.get(key);
+        if (live !== undefined)
+            ctx.live.set(key, Math.max(0, live - 1));
+    }
+    refuse(ctx, table, rowId, limit, max) {
+        ctx.refused.push({ table, rowId, limit, max, plan: ctx.account.eff.limits });
+    }
+    async upsertRow(tx, workspaceId, userId, table, rowId, data, newRevision, ctx) {
         switch (table) {
             case 'collection': {
                 const existing = await tx.collection.findUnique({ where: { id: rowId } });
@@ -185,6 +283,27 @@ let SyncService = SyncService_1 = class SyncService {
                 }
                 if (existing) {
                     await this.logConflict(tx, workspaceId, userId, 'collection', existing);
+                }
+                // F3-03: `mocks` is validated (caps included) when present; a push
+                // from an older desktop omits it and keeps the stored list.
+                let mocks;
+                if (data.mocks !== undefined) {
+                    // Technical caps first (F3-03: a 400 the desktop never triggers).
+                    const parsed = shared_1.CollectionMocks.safeParse(data.mocks);
+                    if (!parsed.success) {
+                        throw new app_error_1.AppError('VALIDATION_ERROR', 400, parsed.error.errors[0]?.message ?? 'Invalid mocks.');
+                    }
+                    // F8-03: only growth past the plan cap is refused. The stored list
+                    // stays and the rest of the row applies; a list already over the
+                    // cap (from a bigger plan) may still be edited or shrunk.
+                    const max = this.entitlements.limit(ctx.account, 'mocksPerCollection');
+                    const had = Array.isArray(existing?.mocks) ? existing.mocks.length : 0;
+                    if (parsed.data.length > max && parsed.data.length > had) {
+                        this.refuse(ctx, 'collection', rowId, 'mocksPerCollection', max);
+                    }
+                    else {
+                        mocks = parsed.data;
+                    }
                 }
                 await tx.collection.upsert({
                     where: { id: rowId },
@@ -195,7 +314,10 @@ let SyncService = SyncService_1 = class SyncService {
                         name: data.name ?? 'Untitled',
                         description: data.description ?? '',
                         sortOrder: data.sortOrder ?? 0,
-                        variables: data.variables ?? [],
+                        variables: (0, scrub_variables_1.scrubVariables)(data.variables ?? []),
+                        auth: data.auth ?? { type: 'inherit' },
+                        headers: data.headers ?? [],
+                        mocks: mocks ?? [],
                         revision: newRevision,
                     },
                     update: {
@@ -203,7 +325,10 @@ let SyncService = SyncService_1 = class SyncService {
                         name: data.name ?? existing?.name ?? 'Untitled',
                         description: data.description ?? existing?.description ?? '',
                         sortOrder: data.sortOrder ?? existing?.sortOrder ?? 0,
-                        variables: data.variables ?? existing?.variables ?? [],
+                        variables: (0, scrub_variables_1.scrubVariables)(data.variables ?? existing?.variables ?? []),
+                        auth: data.auth ?? existing?.auth ?? { type: 'inherit' },
+                        headers: data.headers ?? existing?.headers ?? [],
+                        mocks: mocks ?? existing?.mocks ?? [],
                         revision: newRevision,
                         deletedAt: null,
                     },
@@ -214,6 +339,21 @@ let SyncService = SyncService_1 = class SyncService {
                 const existing = await tx.apiRequest.findUnique({ where: { id: rowId } });
                 if (existing && existing.workspaceId !== workspaceId) {
                     throw new app_error_1.AppError('WORKSPACE_NOT_FOUND', 403);
+                }
+                if (!existing || existing.deletedAt) {
+                    const max = this.entitlements.limit(ctx.account, 'requestsPerWorkspace');
+                    const ok = await this.admitRow(tx, ctx, 'requestsPerWorkspace', max, () => tx.apiRequest.count({ where: { workspaceId, deletedAt: null } }));
+                    if (!ok) {
+                        if (ctx.refusals) {
+                            // New desktop: left out of `applied`, listed in `refused`, parked there.
+                            this.refuse(ctx, 'request', rowId, 'requestsPerWorkspace', max);
+                            return REFUSED;
+                        }
+                        // Older desktop (review #1): acknowledge like `history` and write
+                        // nothing, so its dirty flag clears and it does not resend the row
+                        // on every push tick. The row stays on that device only.
+                        return;
+                    }
                 }
                 if (existing) {
                     await this.logConflict(tx, workspaceId, userId, 'request', existing);
@@ -277,13 +417,13 @@ let SyncService = SyncService_1 = class SyncService {
                         workspaceId,
                         name: data.name ?? 'Environment',
                         sortOrder: data.sortOrder ?? 0,
-                        variables: data.variables ?? [],
+                        variables: (0, scrub_variables_1.scrubVariables)(data.variables ?? []),
                         revision: newRevision,
                     },
                     update: {
                         name: data.name ?? existing?.name ?? 'Environment',
                         sortOrder: data.sortOrder ?? existing?.sortOrder ?? 0,
-                        variables: data.variables ?? existing?.variables ?? [],
+                        variables: (0, scrub_variables_1.scrubVariables)(data.variables ?? existing?.variables ?? []),
                         revision: newRevision,
                         deletedAt: null,
                     },
@@ -296,9 +436,53 @@ let SyncService = SyncService_1 = class SyncService {
                 // dirty flags clear) but drop the data.
                 break;
             }
+            default: {
+                // F3-00: registry tables (globals, …).
+                const desc = (0, registry_1.serverDescriptorFor)(table);
+                if (!desc)
+                    throw new app_error_1.AppError('VALIDATION_ERROR', 400, `Table ${table} is not synced by this server.`);
+                if (desc.rowIdRule && !desc.rowIdRule(rowId, workspaceId)) {
+                    throw new app_error_1.AppError('VALIDATION_ERROR', 400, `Invalid row id for ${table}.`);
+                }
+                const parsed = desc.parse.safeParse(data);
+                if (!parsed.success) {
+                    throw new app_error_1.AppError('VALIDATION_ERROR', 400, parsed.error.errors[0]?.message ?? 'Invalid input.');
+                }
+                const model = desc.model(tx);
+                const existing = await model.findUnique({ where: { id: rowId } });
+                if (existing && existing.workspaceId !== workspaceId) {
+                    throw new app_error_1.AppError('WORKSPACE_NOT_FOUND', 403, 'Row belongs to another workspace.');
+                }
+                // R3: an overwrite by the row's last writer is not a conflict (every
+                // autosave would otherwise copy up to 512 KB into conflict_log).
+                if (existing && existing.updatedBy !== userId) {
+                    await this.logConflict(tx, workspaceId, userId, table, this.withoutWriter(existing));
+                }
+                // A new (or un-deleted) row counts against the live-row cap: the plan
+                // limit (F8-03), never above the technical cap of the descriptor.
+                if (desc.planLimit && (!existing || existing.deletedAt)) {
+                    const key = desc.planLimit;
+                    const max = Math.min(this.entitlements.limit(ctx.account, key), desc.maxLivePerWorkspace?.max ?? Number.POSITIVE_INFINITY);
+                    const ok = await this.admitRow(tx, ctx, key, max, () => model.count({ where: { workspaceId, deletedAt: null } }));
+                    if (!ok) {
+                        if (ctx.refusals) {
+                            this.refuse(ctx, table, rowId, key, max);
+                            return REFUSED;
+                        }
+                        // Older desktops: the F3 400 they handle (park this row, resend the rest).
+                        throw new app_error_1.AppError('SYNC_ROW_LIMIT', 400, desc.maxLivePerWorkspace?.message(max), { table, rowId });
+                    }
+                }
+                await model.upsert({
+                    where: { id: rowId },
+                    create: { id: rowId, workspaceId, ...desc.toData(parsed.data), revision: newRevision, updatedBy: userId },
+                    update: { ...desc.toData(parsed.data, existing), revision: newRevision, deletedAt: null, updatedBy: userId },
+                });
+                break;
+            }
         }
     }
-    async deleteRow(tx, workspaceId, userId, table, rowId, newRevision) {
+    async deleteRow(tx, workspaceId, userId, table, rowId, newRevision, ctx) {
         // Soft delete + log conflict if there's prior state worth restoring.
         switch (table) {
             case 'collection': {
@@ -316,6 +500,8 @@ let SyncService = SyncService_1 = class SyncService {
                 const existing = await tx.apiRequest.findUnique({ where: { id: rowId } });
                 if (!existing || existing.workspaceId !== workspaceId)
                     return;
+                if (!existing.deletedAt)
+                    this.releaseRow(ctx, 'requestsPerWorkspace');
                 await this.logConflict(tx, workspaceId, userId, 'request', existing);
                 await tx.apiRequest.update({
                     where: { id: rowId },
@@ -344,7 +530,32 @@ let SyncService = SyncService_1 = class SyncService {
                 });
                 break;
             }
+            default: {
+                // F3-00: registry tables.
+                const desc = (0, registry_1.serverDescriptorFor)(table);
+                if (!desc)
+                    throw new app_error_1.AppError('VALIDATION_ERROR', 400, `Table ${table} is not synced by this server.`);
+                const model = desc.model(tx);
+                const existing = await model.findUnique({ where: { id: rowId } });
+                if (!existing || existing.workspaceId !== workspaceId)
+                    return;
+                if (desc.planLimit && !existing.deletedAt)
+                    this.releaseRow(ctx, desc.planLimit);
+                if (existing.updatedBy !== userId) {
+                    await this.logConflict(tx, workspaceId, userId, table, this.withoutWriter(existing));
+                }
+                await model.update({
+                    where: { id: rowId },
+                    data: { deletedAt: new Date(), revision: newRevision, updatedBy: userId },
+                });
+                break;
+            }
         }
+    }
+    /** Registry row as conflict previous state: the writer column is bookkeeping, not content. */
+    withoutWriter(row) {
+        const { updatedBy: _w, ...rest } = row;
+        return rest;
     }
     async logConflict(tx, workspaceId, overwrittenBy, table, previousState) {
         await tx.conflictLog.create({
@@ -367,7 +578,7 @@ let SyncService = SyncService_1 = class SyncService {
             return v;
         }));
     }
-    collectionToChange(c) {
+    collectionToChange(c, withMocks) {
         if (c.deletedAt) {
             return {
                 op: 'delete',
@@ -388,6 +599,9 @@ let SyncService = SyncService_1 = class SyncService {
                 description: c.description,
                 sortOrder: c.sortOrder,
                 variables: c.variables,
+                auth: c.auth,
+                headers: c.headers,
+                ...(withMocks ? { mocks: c.mocks } : {}),
             },
         };
     }
@@ -479,6 +693,14 @@ let SyncService = SyncService_1 = class SyncService {
             },
         };
     }
+    /** F3-00: registry row → pull change (soft-deleted rows become deletes). */
+    docToChange(table, row) {
+        const revision = row.revision.toString();
+        if (row.deletedAt)
+            return { op: 'delete', table, rowId: row.id, revision };
+        const desc = (0, registry_1.serverDescriptorFor)(table);
+        return { op: 'upsert', table, rowId: row.id, revision, data: desc.toWire(row) };
+    }
     /**
      * Convert a workspace UUID string to a stable bigint for pg_advisory_lock.
      * Uses Postgres hashtext() which returns int4, then casts via SQL.
@@ -496,6 +718,8 @@ let SyncService = SyncService_1 = class SyncService {
 exports.SyncService = SyncService;
 exports.SyncService = SyncService = SyncService_1 = __decorate([
     (0, common_1.Injectable)(),
-    __metadata("design:paramtypes", [sync_stream_service_1.SyncStreamService])
+    __param(1, (0, common_1.Optional)()),
+    __metadata("design:paramtypes", [sync_stream_service_1.SyncStreamService,
+        entitlement_service_1.EntitlementService])
 ], SyncService);
 //# sourceMappingURL=sync.service.js.map

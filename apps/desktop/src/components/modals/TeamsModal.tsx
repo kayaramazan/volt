@@ -1,5 +1,5 @@
 import { lazy, Suspense, useRef, useState, type FormEvent } from 'react';
-import { Plus, Mail, Check, Copy, CreditCard, ExternalLink, History, Loader2 } from 'lucide-react';
+import { Plus, Mail, Check, Copy, History, Loader2 } from 'lucide-react';
 
 import { Dialog } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
@@ -9,9 +9,8 @@ import {
   useAcceptInvite,
   useAuthStatus,
   useCreateTeam,
+  useSyncStatus,
   useTeamAdmin,
-  useOpenBillingPortal,
-  useStartBillingCheckout,
   useTeamAuditLog,
   useTeamBilling,
   useTeams,
@@ -23,9 +22,24 @@ import { toast } from '@/stores/toasts';
 import { inviteResultView, inviteSendError, isValidEmail, type InviteResultView } from '@/lib/auth-flow';
 import { viewerRole } from '@/lib/team-permissions';
 import type { InviteResult } from '@/lib/team-admin-types';
+import {
+  companyErrorText,
+  COMPANY_ERRORS,
+  limitAction,
+  limitErrorText,
+  parseVoltError,
+  planStatusOf,
+  type PlanEntry,
+} from '@/lib/plan';
 
 // F2-01/02: member panel lives in its own lazy chunk.
 const TeamMembersPanel = lazy(() => import('./TeamMembersPanel'));
+// F8-07: plan line and limit boxes (lazy plan module).
+const TeamsPlanLine = lazy(() => import('@/components/plan/PlanUi').then((m) => ({ default: m.TeamsPlanLine })));
+const LimitErrorBox = lazy(() => import('@/components/plan/PlanUi').then((m) => ({ default: m.LimitErrorBox })));
+
+/** A refused action with its plan action (A2 "Hit"). */
+type LimitBox = { text: string; action: PlanEntry | null };
 
 type TeamRow = {
   id: string;
@@ -61,18 +75,35 @@ export function TeamsModal() {
   const [acceptCode, setAcceptCode] = useState('');
   const [acceptResult, setAcceptResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [createLimit, setCreateLimit] = useState<LimitBox | null>(null);
+  const [inviteLimit, setInviteLimit] = useState<Record<string, LimitBox | null>>({});
+  const { data: syncStatus } = useSyncStatus();
+  const account = planStatusOf(syncStatus)?.account ?? null;
+  const company = account?.company;
+  const canCreateTeam = !company || company.role !== 'MEMBER';
   const acceptInputRef = useRef<HTMLInputElement>(null);
 
   async function submitCreate(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setCreateLimit(null);
     const name = newTeamName.trim();
     if (!name) return;
     try {
       await create.mutateAsync({ name });
       setNewTeamName('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      const e = parseVoltError(err);
+      if (e.code === 'PLAN_LIMIT_EXCEEDED') {
+        setCreateLimit({
+          text: limitErrorText(e.details, e.message, 'company'),
+          action: limitAction(e.details?.limit, account, 'company'),
+        });
+      } else if (companyErrorText(e)) {
+        setError(companyErrorText(e)!);
+      } else {
+        setError(e.message || (err instanceof Error ? err.message : String(err)));
+      }
     }
   }
 
@@ -85,6 +116,7 @@ export function TeamsModal() {
       return;
     }
     setInviteError((prev) => ({ ...prev, [teamId]: '' }));
+    setInviteLimit((prev) => ({ ...prev, [teamId]: null }));
     try {
       const result = (await teamAdmin.mutateAsync({
         op: 'invite',
@@ -95,12 +127,19 @@ export function TeamsModal() {
       setInviteResult((prev) => ({ ...prev, [teamId]: inviteResultView(email, result) }));
       setInviteEmail((prev) => ({ ...prev, [teamId]: '' }));
     } catch (err) {
-      const raw = err instanceof Error ? err.message : String(err);
-      const code = /VOLT_ERR:([A-Z_]+)/.exec(raw)?.[1];
-      setInviteError((prev) => ({
-        ...prev,
-        [teamId]: inviteSendError(code, raw.replace(/^.*VOLT_ERR:[A-Z_]+\|/, '')),
-      }));
+      const e = parseVoltError(err);
+      if (e.code === 'PLAN_LIMIT_EXCEEDED') {
+        setInviteLimit((prev) => ({
+          ...prev,
+          [teamId]: {
+            text: limitErrorText(e.details, e.message, 'company'),
+            action: limitAction(e.details?.limit, account, 'company'),
+          },
+        }));
+        return;
+      }
+      const text = companyErrorText(e) ?? inviteSendError(e.code ?? undefined, e.message);
+      setInviteError((prev) => ({ ...prev, [teamId]: text }));
     }
   }
 
@@ -117,7 +156,10 @@ export function TeamsModal() {
       setAcceptCode('');
     } catch (err) {
       // Keep the pasted code so it can be fixed without re-pasting.
-      setError(inviteErrorMessage(err));
+      const e = parseVoltError(err);
+      setError(
+        e.code === 'ALREADY_IN_COMPANY' ? companyErrorText(e)! : inviteErrorMessage(err),
+      );
       acceptInputRef.current?.focus();
     }
   }
@@ -136,8 +178,13 @@ export function TeamsModal() {
   return (
     <Dialog open={isOpen} onOpenChange={(v) => !v && close()} title="Teams" className="max-w-3xl">
       <div className="space-y-5">
+        <Suspense fallback={null}>
+          <TeamsPlanLine
+            ownsLegacyTeam={!company && ((teams as TeamRow[] | undefined) ?? []).some((t) => viewerRole(t, authStatus?.email) === 'OWNER')}
+          />
+        </Suspense>
         {error && (
-          <div className="rounded-md border border-error/30 bg-error/10 px-3 py-2 text-xs text-error">
+          <div role="alert" className="rounded-md border border-error/30 bg-error/10 px-3 py-2 text-xs text-error">
             {error}
           </div>
         )}
@@ -147,18 +194,37 @@ export function TeamsModal() {
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
             Create a team
           </h3>
-          <form onSubmit={submitCreate} className="flex gap-2">
-            <Input
-              value={newTeamName}
-              onChange={(e) => setNewTeamName(e.target.value)}
-              placeholder="Team name (e.g. Acme Backend)"
-              className="flex-1"
-            />
-            <Button type="submit" variant="primary" disabled={create.isPending || !newTeamName.trim()}>
-              <Plus size={12} />
-              Create
-            </Button>
-          </form>
+          {canCreateTeam ? (
+            <>
+              <form onSubmit={submitCreate} className="flex gap-2">
+                <Input
+                  value={newTeamName}
+                  onChange={(e) => setNewTeamName(e.target.value)}
+                  placeholder="Team name (e.g. Acme Backend)"
+                  className="flex-1"
+                />
+                <Button type="submit" variant="primary" disabled={create.isPending || !newTeamName.trim()}>
+                  <Plus size={12} />
+                  Create
+                </Button>
+              </form>
+              {account && !company && (
+                <p className="mt-1 text-[11px] text-text-muted">
+                  Creating a team also creates a company with this name. You become its owner and a 7-day trial
+                  starts.
+                </p>
+              )}
+              {createLimit && (
+                <div className="mt-2">
+                  <Suspense fallback={null}>
+                    <LimitErrorBox text={createLimit.text} action={createLimit.action} />
+                  </Suspense>
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="text-xs text-text-muted">{COMPANY_ERRORS.COMPANY_ROLE}</p>
+          )}
         </section>
 
         {/* Existing teams */}
@@ -228,6 +294,13 @@ export function TeamsModal() {
                         </Button>
                       </div>
                       {inviteError[t.id] && <p className="mt-1 text-[11px] text-error">{inviteError[t.id]}</p>}
+                      {inviteLimit[t.id] && (
+                        <div className="mt-2">
+                          <Suspense fallback={null}>
+                            <LimitErrorBox text={inviteLimit[t.id]!.text} action={inviteLimit[t.id]!.action} />
+                          </Suspense>
+                        </div>
+                      )}
                       {inviteResult[t.id] && <InviteResultBox view={inviteResult[t.id]!} />}
                     </>
                   )}
@@ -236,8 +309,8 @@ export function TeamsModal() {
                     <TeamMembersPanel team={t} email={authStatus?.email} />
                   </Suspense>
 
-                  {/* Billing + audit are owner-visible details for the team. */}
-                  <TeamBillingPanel teamId={t.id} />
+                  {/* F8: plan and billing live on the web; usage stays here. */}
+                  <TeamUsage teamId={t.id} />
                   <TeamAuditLogPanel teamId={t.id} />
                 </li>
               ))}
@@ -317,12 +390,7 @@ function InviteResultBox({ view }: { view: InviteResultView }) {
   );
 }
 
-interface BillingStatus {
-  plan: 'FREE' | 'PRO';
-  status: string;
-  currentPeriodEnd: string | null;
-  cancelAtPeriodEnd: boolean;
-  configured: boolean;
+interface TeamUsageStatus {
   usage?: {
     members: number;
     pendingInvites: number;
@@ -332,115 +400,20 @@ interface BillingStatus {
   };
 }
 
-function TeamBillingPanel({ teamId }: { teamId: string }) {
-  const { data: status, isLoading } = useTeamBilling(teamId);
-  const startCheckout = useStartBillingCheckout();
-  const openPortal = useOpenBillingPortal();
-  const [error, setError] = useState<string | null>(null);
-
-  // Always render the shell so the team card height doesn't jump when the
-  // billing query resolves a moment after the team list itself.
-  if (isLoading || !status) {
-    return (
-      <div className="mt-3 rounded border border-border bg-bg-elevated p-2 text-[11px] text-text-muted">
-        <div className="flex items-center gap-2">
-          <Loader2 size={11} className="animate-spin" />
-          Loading billing…
-        </div>
-      </div>
-    );
-  }
-  const b = status as BillingStatus;
-  const isPro = b.plan === 'PRO';
-
+/** Seats and workspaces in use (existing UsageIndicator); billing moved to the web (F8-07). */
+function TeamUsage({ teamId }: { teamId: string }) {
+  const { data } = useTeamBilling(teamId);
+  const u = (data as TeamUsageStatus | undefined)?.usage;
+  if (!u) return null;
   return (
-    <div className="mt-3 rounded border border-border bg-bg-elevated p-2">
-      <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-        <CreditCard size={11} />
-        Billing
-      </div>
-      {!b.configured ? (
-        <p className="text-[11px] text-text-muted">
-          Billing isn’t enabled on this server (Stripe keys aren’t configured).
-        </p>
-      ) : (
-        <div className="space-y-2">
-          <div className="flex items-center gap-2 text-xs">
-            <span
-              className={cn(
-                'rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase',
-                isPro ? 'bg-accent/20 text-accent' : 'bg-bg text-text-muted',
-              )}
-            >
-              {b.plan}
-            </span>
-            <span className="text-text-muted">
-              {b.status.toLowerCase().replace('_', ' ')}
-            </span>
-            {b.currentPeriodEnd && (
-              <span className="text-text-muted">
-                {b.cancelAtPeriodEnd ? 'Cancels' : 'Renews'} {new Date(b.currentPeriodEnd).toLocaleDateString()}
-              </span>
-            )}
-          </div>
-          {b.usage && (
-            <div className="flex items-center gap-3 text-[11px] text-text-muted">
-              <UsageIndicator
-                label="Members"
-                used={b.usage.members + b.usage.pendingInvites}
-                limit={b.usage.maxMembers}
-                tooltip={`${b.usage.members} joined · ${b.usage.pendingInvites} pending invite${b.usage.pendingInvites === 1 ? '' : 's'}`}
-              />
-              <UsageIndicator
-                label="Workspaces"
-                used={b.usage.workspaces}
-                limit={b.usage.maxWorkspaces}
-              />
-            </div>
-          )}
-          {error && (
-            <p className="rounded border border-error/30 bg-error/10 px-2 py-1 text-[11px] text-error">{error}</p>
-          )}
-          <div className="flex items-center gap-2">
-            {!isPro && (
-              <Button
-                size="sm"
-                variant="primary"
-                disabled={startCheckout.isPending}
-                onClick={async () => {
-                  setError(null);
-                  try {
-                    await startCheckout.mutateAsync({ teamId });
-                  } catch (e) {
-                    setError((e as Error).message);
-                  }
-                }}
-              >
-                {startCheckout.isPending ? <Loader2 size={11} className="animate-spin" /> : <ExternalLink size={11} />}
-                Upgrade to Pro
-              </Button>
-            )}
-            {isPro && (
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={openPortal.isPending}
-                onClick={async () => {
-                  setError(null);
-                  try {
-                    await openPortal.mutateAsync({ teamId });
-                  } catch (e) {
-                    setError((e as Error).message);
-                  }
-                }}
-              >
-                <ExternalLink size={11} />
-                Manage billing
-              </Button>
-            )}
-          </div>
-        </div>
-      )}
+    <div className="mt-3 flex items-center gap-3 text-[11px] text-text-muted">
+      <UsageIndicator
+        label="Members"
+        used={u.members + u.pendingInvites}
+        limit={u.maxMembers}
+        tooltip={`${u.members} joined · ${u.pendingInvites} pending invite${u.pendingInvites === 1 ? '' : 's'}`}
+      />
+      <UsageIndicator label="Workspaces" used={u.workspaces} limit={u.maxWorkspaces} />
     </div>
   );
 }
