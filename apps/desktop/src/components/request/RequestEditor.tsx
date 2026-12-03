@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/Button';
 import { HighlightedInput } from '@/components/ui/HighlightedInput';
 import { Select } from '@/components/ui/Select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
+import { LastEditedLine } from '@/components/history/LastEdited';
+import type { EditMeta } from '@/lib/change-history';
 import { KeyValueEditor } from './KeyValueEditor';
 import { BodyEditor, type Body } from './BodyEditor';
 import { AuthEditor } from './AuthEditor';
@@ -38,7 +40,7 @@ import {
   useUpdateRequest,
   useWorkspaces,
 } from '@/hooks/useData';
-import { useDrafts, draftBaselines, isDraftDirty } from '@/stores/drafts';
+import { useDrafts, draftBaselines, isDraftDirty, rebaseDraft } from '@/stores/drafts';
 import { useModals } from '@/stores/modals';
 import { useSelection } from '@/stores/selection';
 import { useHotkey } from '@/hooks/useHotkey';
@@ -364,7 +366,19 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
       setRemoteChange(null);
       return;
     }
-    // Local edits AND a remote change: don't clobber either side silently.
+    // Local edits AND a remote change (F4-review DS3): groups the user did
+    // not touch follow the new row, so Save writes only the user's edits and
+    // never reverts what a merge took from a teammate. Only a group both
+    // sides changed asks which version to keep.
+    if (baseline !== undefined) {
+      const rebased = rebaseDraft(current, JSON.parse(baseline) as object, fromSaved);
+      if (JSON.stringify(rebased.draft) !== currentJson) setDraft(requestId, rebased.draft);
+      draftBaselines.set(requestId, nextJson);
+      if (!rebased.overlap) {
+        setRemoteChange(null);
+        return;
+      }
+    }
     setRemoteChange({ requestId, next: fromSaved });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestId, saved]);
@@ -699,7 +713,7 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
               type="button"
               className="rounded px-2 py-0.5 hover:bg-amber-500/20"
               onClick={() => {
-                // Keep my edits; Save will intentionally overwrite theirs.
+                // Keep my edits; Save overwrites theirs in the overlapping groups only.
                 draftBaselines.set(requestId, JSON.stringify(remoteChange.next));
                 setRemoteChange(null);
               }}
@@ -799,6 +813,17 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
           Code
         </Button>
       </div>
+      {/* F4-02: "Last edited by" from the synced row; opens the history panel. */}
+      {!isExampleMode && saved && (
+        <LastEditedLine
+          meta={saved as EditMeta}
+          workspaceId={workspaceId}
+          table="request"
+          rowId={requestId}
+          name={saved.name}
+          className="mx-3 my-1"
+        />
+      )}
 
       {/* Tabs */}
       <ReadOnlyContext.Provider value={readOnly}>

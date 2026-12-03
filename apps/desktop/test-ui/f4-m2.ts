@@ -1,0 +1,13 @@
+import './f4-env';
+import fs from 'node:fs';
+import { connect, shot, sleep, volt, evalp, clickIn, dialogText, SCRATCH, closeAll } from './f4-lib';
+(async () => { const sd = JSON.parse(fs.readFileSync(`${SCRATCH}/seed.json`, 'utf8'));
+  const A = (await connect('A')).page, B = (await connect('B')).page;
+  console.log('A banner:', await evalp(A, `[...document.querySelectorAll('[role=status]')].map(x=>x.innerText).join('||')`));
+  await shot(B, 'm2-B-banner');
+  await clickIn(B, 'button', '^Review'); await sleep(900); console.log('modal:', (await dialogText(B)).replace(/\n+/g, ' | ')); await shot(B, 'm2-B-conflicts-modal');
+  const ok = await clickIn(B, '[role=dialog] button', 'Restore'); console.log('clicked restore', ok); await sleep(2500);
+  console.log('after: banner', await evalp(B, `[...document.querySelectorAll('[role=status]')].map(x=>x.innerText).join('||')`), 'dialog', (await dialogText(B)).slice(0, 80));
+  await closeAll(B); const b: any = (await volt(B, 'apiRequest:get', { id: sd.req })).v; console.log('B url now', b.url); await sleep(4000);
+  const a: any = (await volt(A, 'apiRequest:get', { id: sd.req })).v; console.log('A url now', a.url); await shot(B, 'm2-B-after-restore');
+  process.exit(0); })();

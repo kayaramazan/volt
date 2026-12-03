@@ -117,6 +117,11 @@ export function formatDate(iso: string | null | undefined): string {
   return Number.isNaN(d.getTime()) ? '' : DATE.format(d);
 }
 
+/** "Billing period" row value; null hides the row (no subscription interval, e.g. a plan that ended). */
+export function billingPeriodLabel(interval: string | null | undefined): string | null {
+  return interval === 'YEAR' ? 'Yearly' : interval === 'MONTH' ? 'Monthly' : null;
+}
+
 export function formatDateTime(iso: string): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? '' : DATE_TIME.format(d);

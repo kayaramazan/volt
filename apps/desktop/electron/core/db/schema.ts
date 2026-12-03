@@ -93,6 +93,11 @@ export const collections = sqliteTable(
     deletedAt: integer('deleted_at'), // soft delete
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
+    // F4-02 "Last edited by": the server's updatedBy/updatedAt from the pull
+    // (and our own push acks). Null = never synced / old server.
+    updatedBy: text('updated_by'),
+    updatedByName: text('updated_by_name'),
+    editedAt: integer('edited_at'),
   },
   (t) => ({
     workspaceIdx: index('collections_workspace_idx').on(t.workspaceId, t.updatedAt),
@@ -135,6 +140,13 @@ export const apiRequests = sqliteTable(
     deletedAt: integer('deleted_at'),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
+    // F4-04: field groups this device changed while dirty (request-merge.ts);
+    // NULL = the whole row.
+    dirtyFields: text('dirty_fields'),
+    // F4-02 "Last edited by" (see collections).
+    updatedBy: text('updated_by'),
+    updatedByName: text('updated_by_name'),
+    editedAt: integer('edited_at'),
   },
   (t) => ({
     workspaceIdx: index('requests_workspace_idx').on(t.workspaceId, t.updatedAt),

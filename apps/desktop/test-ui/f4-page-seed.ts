@@ -1,0 +1,12 @@
+import './f4-env';
+import fs from 'node:fs';
+import { connect, sleep, volt, SCRATCH } from './f4-lib';
+import { sql as q } from './f8-lib';
+(async () => { const sd = JSON.parse(fs.readFileSync(`${SCRATCH}/seed.json`, 'utf8')); const s = JSON.parse(fs.readFileSync(`${SCRATCH}/state.json`, 'utf8'));
+  const A = (await connect('A')).page;
+  const r: any = (await volt(A, 'apiRequest:create', { workspaceId: sd.ws, collectionId: sd.col, name: 'Paging test', method: 'GET', url: 'https://api.example.com/p' })).v;
+  await volt(A, 'sync:force', { workspaceId: sd.ws }); await sleep(2500);
+  const N = +(process.argv[2] ?? 620);
+  q(`insert into change_log (workspace_id, "table", row_id, revision, op, actor_id, at, fields, before, omitted) select '${sd.ws}','request','${r.id}', 100000+g, 'update', case when g%2=0 then '${s.A.id}'::uuid else '${s.B.id}'::uuid end, now() - (g * interval '3 hours'), array['name'], jsonb_build_object('name','Name '||g), '{}' from generate_series(1,${N}) g`);
+  console.log('paging req', r.id); fs.writeFileSync(`${SCRATCH}/seed-page.json`, JSON.stringify({ req: r.id }));
+  process.exit(0); })();

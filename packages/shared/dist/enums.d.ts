@@ -61,6 +61,9 @@ export declare const ERROR_CODES: {
     readonly PLAN_FEATURE_UNAVAILABLE: "PLAN_FEATURE_UNAVAILABLE";
     readonly BILLING_UNAVAILABLE: "BILLING_UNAVAILABLE";
     readonly ORIGIN_NOT_ALLOWED: "ORIGIN_NOT_ALLOWED";
+    readonly HISTORY_UNAVAILABLE: "HISTORY_UNAVAILABLE";
+    readonly HISTORY_STALE: "HISTORY_STALE";
+    readonly HISTORY_NOT_FOUND: "HISTORY_NOT_FOUND";
 };
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 export declare const ERROR_MESSAGES_EN: Record<ErrorCode, string>;

@@ -1,0 +1,12 @@
+import './f4-env';
+import fs from 'node:fs';
+import { connect, volt, sleep, SCRATCH } from './f4-lib';
+(async () => { const { page: a, browser } = await connect('A');
+  const wl: any = (await volt(a, 'workspace:list')).v; const ws = wl.team[0]; console.log('ws', ws.id, ws.name);
+  for (const c of ((await volt(a, 'collection:list', { workspaceId: ws.id })).v as any[])) await volt(a, 'collection:delete', { id: c.id });
+  const col: any = (await volt(a, 'collection:create', { workspaceId: ws.id, name: 'Payments', parentId: null })).v;
+  const rr: any = await volt(a, 'apiRequest:create', { workspaceId: ws.id, collectionId: col.id, name: 'Get invoice', method: 'GET', url: 'https://api.example.com/invoices/1', headers: [{ id: 'h1', key: 'Accept', value: 'application/json', enabled: true }], queryParams: [{ id: 'q1', key: 'expand', value: 'lines', enabled: true }] });
+  console.log(JSON.stringify(rr).slice(0, 300)); const r = rr.v;
+  fs.writeFileSync(`${SCRATCH}/seed.json`, JSON.stringify({ ws: ws.id, col: col.id, req: r.id }));
+  await volt(a, 'sync:force', { workspaceId: ws.id }); await sleep(3000);
+  await browser.close(); process.exit(0); })();

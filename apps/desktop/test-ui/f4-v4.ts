@@ -1,0 +1,11 @@
+import './f4-env';
+import { connect, shot, sleep, evalp, dialogText, openPanelFromLine, closeAll, setTheme } from './f4-lib';
+(async () => { const { page: p } = await connect('B'); const cdp = await p.context().newCDPSession(p);
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 600, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(800);
+  await shot(p, 'v4-narrow-line');
+  console.log('line trunc: ', await evalp(p, `(()=>{const b=[...document.querySelectorAll('button')].find(x=>/Last edited by/.test(x.innerText)); const r=b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.right), innerWidth]})()`));
+  await openPanelFromLine(p); await shot(p, 'v4-narrow-list'); await p.evaluate(`document.querySelectorAll('[role=dialog] li > button')[4].click()`); await sleep(900); await shot(p, 'v4-narrow-row');
+  console.log('narrow dialog', await evalp(p, `(()=>{const r=document.querySelector('[role=dialog]').getBoundingClientRect(); return [Math.round(r.left),Math.round(r.width), innerWidth, document.documentElement.scrollWidth]})()`));
+  await closeAll(p);
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 700, deviceScaleFactor: 1, mobile: false }); await sleep(500); await cdp.send('Emulation.clearDeviceMetricsOverride');
+  await setTheme(p, 'light'); process.exit(0); })();

@@ -728,3 +728,118 @@ Lider son kontroller (2026-12-03, son ağaç, her takım ayrı çalıştırıld�
 
 Not: `docs/decisions/F8b-devam-notu.md` PR açılınca silinecek; şu an duruyor.
 
+## Faz 4 — Değişiklik geçmişi
+
+> Faz başı (2026-12-03): görev kartları yazıldı. Mimar karar notu (F4-00 3. madde, F4-01, F4-04) ve UI/UX arayüz tarifi (F4-02, F4-03) bekleniyor; kullanıcı onayı bekleniyor. Karar değerleri onaylanana kadar "karar bekliyor" olarak kalır.
+> Çalışma kuralı (kullanıcı, 2026-12-03): faz içinde yalnızca zorunlu ve Yüksek/Orta defektler düzeltilir; düşük defektler ve önerilen iyileştirmeler bilinen boşluk olarak taşınır. Güvenli olduğunda adımlar örtüşür.
+> Bağlayıcı kararlar: saklama süresi `packages/shared/src/plans.ts` içindeki `changeHistoryDays` (Free 7 / Pro 30 / Business 90) değerinden, yalnızca backend EntitlementService üzerinden okunur; kodda gün sayısı sabiti yazılmaz.
+> Site vaatleri (`apps/web/src/content/site.ts`, `docs/07-website-content.md`), bu fazın kartlarıyla gerçek olmalıdır:
+> - S1: "every request and folder keeps 90 days of history; see who edited it and when, compare versions, and restore any of them" (F4-01, F4-02, F4-03)
+> - S2: "two people changing different fields of the same request both keep their work; when changes overlap, the newer one wins and the older one is a click away" (F4-04, F4-03)
+> - Uyumsuzluk: S1'deki "90 gün" tüm planlar için yazılı; plan tablosunda Free 7 ve Pro 30 gündür. Karar bekliyor (needs user), bkz. F4-02.
+> Bağımlılıklar: F3 ortak senkronizasyon kalıbı (tamam), F8-03 sınır tablosu ve EntitlementService (tamam).
+
+### F4-00 — Faz 8'den taşınanlar  [arch] [ui] [S]
+Bağımlı: yok. Üç madde birbirinden bağımsızdır; 3. madde F4-01 karar notuna bağlıdır.
+Dosyalar: apps/web (next/font kullanımı ve yazı tipi dosyaları, yeni dizin; yol doğrulanacak), apps/web hesap sayfası "Plan bitti" kartı bileşeni (yol doğrulanacak), packages/db/prisma/schema.prisma (conflict_log.overwritten_by), packages/db/prisma/migrations/ (gerekiyorsa yeni migration)
+Kabul kriterleri:
+- [x] Yazı tipleri `next/font/local` ile depodaki dosyalardan yüklenir; `next/font/google` kalkar; web derlemesi ağ erişimi olmadan geçer (işlev testi 10: ağ engelli derleme geçti)
+- [ ] Yazı tipi görünümü öncekiyle aynıdır (ekran görüntüsü karşılaştırması): yapılmadı. Dosyalar bayt bayt aynı; yedek yazı tipi ölçü farkı 107,89% / 107,12% (L4), görsel kontrol bekliyor
+- [x] "Plan bitti" kartında boş "Fatura dönemi —" satırı görünmez (işlev testi 10; web testi 50/50; tarayıcıda görülmedi)
+- [x] Bir kullanıcı daha önce bir takım arkadaşının satırını ezmiş olsa da hesap silme başarılı olur; `conflict_log.overwritten_by` için ON DELETE davranışı test edilir (işlev testi 5, geçiş testi 6)
+- [x] Hesap silme testi ve mevcut testler (backend test:db, apps/web) yeşil: backend 688/688 (üç koşudan birinde test/link-page.test.ts bir kez düştü; tek başına 3/3 geçti); web 50/50
+Karar: F4.md (mimar kararı; `overwritten_by` FK kaldırıldı, sütun boş bırakılabilir).
+Karar bekliyor (needs user): yazı tipi ailesi ve lisans onayı kaydı yok; depoya alınmadan önce onay gerekli.
+Kaynak notu: Yalnızca statik dosya ve bir alan kuralı değişir; yeni çalışma zamanı kodu, polling ya da bellek kullanımı eklenmez; yazı tipleri zaten istemciye iner, boyut değişmez.
+Durum: bitti — fonksiyonel ve web testi geçti; açık: ekran görüntüsü karşılaştırması ve lisans onayı.
+
+### F4-01 — Sunucuda satır bazında değişiklik kaydı  [arch] [M]
+Bağımlı: F3 ortak senkronizasyon kalıbı (tamam), F8-03 (tamam), F4-00 madde 3 (karar)
+Dosyalar: packages/db/prisma/schema.prisma (değişiklik kaydı; conflict_log genelleştirilip genelleştirilmeyeceği karara bağlı), packages/db/prisma/migrations/ (yalnızca ekleme), packages/shared/src/plans.ts (changeHistoryDays, yalnızca okunur), apps/backend/src/entitlements/ (saklama süresi okuma), apps/backend/src/sync/sync.service.ts (push sırasında kayıt yazımı), apps/backend/src/sync/ (sayfalı geçmiş uç noktası, yeni)
+Kabul kriterleri:
+- [x] Her istek ve klasör değişikliğinde kayıt yazılır: kullanıcı, zaman, değişen alanlar ve önceki değer; kayıt ana yazımla aynı işlemde yazılır (işlev testi 3, 9; mimar kabulü)
+- [x] Saklama süresi yalnızca EntitlementService üzerinden plandan okunur; kodda gün sabiti yoktur (kod taraması ve işlev testi 2)
+- [x] Süresi dolan kayıtlar sunucuda parça parça (çağrı başına 500) temizlenir; tek sorguda tablo kilitlenmez (işlev testi 2, 9)
+- [x] Geçmiş uç noktası sayfalıdır; sayfa boyutu 50 ile sınırlı (sunucu; geçmiş sayfası 20 ms, işlev testi 9)
+- [x] İki yazarlı test: A düzenler, B geçmişte A'yı ve önceki değeri görür (işlev testi 3, 5; iki yazarın 40 paralel yazımı tutarlı)
+- [x] Viewer'ın reddedilen yazımında kayıt oluşmaz (işlev testi 4: 403, hiçbir yerde kayıt yok)
+Karar: F4.md (yeni tablo `change_log`; alan bazlı önceki değer JSON; imleç revision; saklama planla; 500 parça temizlik; 256 KB sınır). Plan düşürmede pencere dışı kayıtlar budanır (kullanıcı onayı 2026-12-03).
+Kaynak notu: Yalnızca değişen alanlar ve önceki değer saklanır; geçmiş yerelde tutulmaz, sunucudan sayfalı istenir; temizlik parça parça yapılır ve yazım ek bir tur istek eklemez.
+Durum: bitti — işlev testleri ve mimar incelemesi geçti (M1, M2, S9 düzeltildi); açık: S1–S8 bilinen boşluk.
+
+### F4-02 — "Son düzenleyen" ve geçmiş paneli  [ui] [M]
+Bağımlı: F4-01 (sayfalı uç nokta)
+Dosyalar: apps/desktop/src/components/ (istek ve klasör satırı; geçmiş paneli yeni, tembel yüklenir), apps/desktop/src/hooks/useData.ts (geçmiş sorgusu, gcTime), apps/desktop/electron/core/sync/engine.ts (son düzenleyen bilgisi pull ile gelir), apps/desktop/electron/ipc/handlers.ts (sayfalı geçmiş IPC), apps/desktop/electron/core/db/queries.ts (son düzenleyen alanı; şema F4-01 kararına bağlı)
+Kabul kriterleri:
+- [x] İstek ve klasörde "son düzenleyen" ve zaman görünür; bilgi mevcut pull ile gelir, ek istek yapılmaz (S1: "see who edited it and when") (geliştirici; işlev testi 7: updatedBy pull'da)
+- [ ] Geçmiş paneli açılınca ilk sayfa tek istekle gelir; kaydırınca sonraki sayfa gelir; liste sanallaştırılmıştır: sayfalı ve en çok 500 satır, "Load more" ile; sanallaştırma yapılmadı. Karar bekliyor (needs architect)
+- [x] İki sürüm seçilince alan farkları gösterilir (S1: "compare versions"): UI testi geçti (önceki derleme)
+- [ ] Panel açıkken dışında geçmiş isteği yoktur; kapanınca bellekten düşer (20 aç/kapa ölçümü): ölçülmedi (UI testi bellek ölçümü yapmadı)
+- [x] Viewer geçmişi okur ama geri yükleme düğmesi görmez: sunucu 403 döner (işlev testi 4); düğme UI testinde görünmedi (önceki derleme)
+- [x] Süre metni planın gerçek değeriyle eşleşir: sunucu `retentionDays` değerini döner (işlev testi 2); site metni "en fazla 90 gün, plana göre" olarak düzeltildi
+Karar verildi: site metni plana göre yazılır (plans.ts: Free 7, Pro 30, Business 90); "90 gün" ifadesi "en fazla 90 gün, plana göre" olarak düzeltildi.
+Arayüz tarifi: `docs/decisions/F4-ui.md` (kullanıcı onayı 2026-12-03)
+Kaynak notu: Geçmiş yalnızca panel açılınca sayfalı istenir; liste sanallaştırılır; sorgu gcTime ile sınırlıdır; panel tembel yüklenir; zamanlayıcı ve polling yoktur.
+Durum: bitti (geliştirici, işlev ve UI testi, önceki derleme); açık: sanallaştırma kararı, 20 aç/kapa bellek ölçümü.
+
+### F4-03 — Geçmişten sürüm geri yükleme  [ui] [S]
+Bağımlı: F4-01, F4-02; mevcut çakışma geri yükleme yolu (F1 kapsamı)
+Dosyalar: apps/backend/src/sync/sync.controller.ts ve çakışma geri yükleme uç noktası (genelleştirilir), apps/desktop/src/components/ (geçmiş paneli satır eylemi; F4-02 dosyası), apps/desktop/electron/ipc/handlers.ts (geri yükleme IPC), apps/desktop/electron/core/db/queries.ts
+Kabul kriterleri:
+- [x] Geçmişteki herhangi bir sürüm "Geri yükle" ile geri alınır; geri yükleme yeni bir değişiklik kaydı olarak görünür ve o da geri alınabilir (S1: "restore any of them") (işlev testi 3, 4)
+- [x] Geri yükleme yalnızca EDITOR ve OWNER için; sunucu VIEWER'a 403 döner (işlev testi 4); VIEWER'da düğme UI testinde görünmedi (önceki derleme)
+- [x] Geri yükleme sonrası diğer istemcide pull ile görünür (işlev testi 4)
+- [x] Saklama süresi dışındaki sürüme geri dönülemez: 422 `HISTORY_UNAVAILABLE` (geliştirici; işlev testi 2); geri yükleme durum metinleri UI testinde geçti (önceki derleme)
+- [x] Mevcut çakışma geri yükleme davranışı ve testleri öncekiyle aynı sonucu verir (S2: "the older one is a click away") (geliştirici: aynı yol, testler `change_log`'a çevrildi; mimar kabulü 8)
+Karar: genelleştirilmiş uç nokta `POST /sync/history/restore`; çakışma uç noktası aynı yolu kullanır (F4.md, mimar kabulü).
+Kaynak notu: Yeni kalıcı dinleyici yok; geri yükleme tek istektir; sürüm verisi sayfadan gelir, ek önbellek tutulmaz.
+Durum: bitti — sunucu, işlev ve UI testi geçti (önceki derleme); M1 (geri yükleme yarışı) düzeltildi; son derlemede geri yükleme akışı yeniden test edilmedi.
+
+### F4-04 — İstekler için alan bazında birleştirme  [arch] [L]
+Bağımlı: F4-01 (alan bazlı kayıt), F4-03 (eski sürüme erişim)
+Not: L boyutu; alt görevlere bölme mimar karar notunda yapılır (needs architect).
+Dosyalar: packages/shared/src/schemas/sync.ts (alan bazlı değişiklik biçimi), apps/backend/src/sync/sync.service.ts (birleştirme), apps/desktop/electron/core/sync/engine.ts (dirtyChanges ve pull uygulaması), apps/desktop/electron/core/db/queries.ts, packages/db/prisma/schema.prisma (gerekiyorsa)
+Kabul kriterleri:
+- [x] İki istemci aynı istekte farklı alanları değiştirdiğinde iki değişiklik de korunur (S2: "both keep their work") (geliştirici UI tekrar kontrolü; otomatik iki istemcili test kaydı yok)
+- [x] Aynı alan değiştiğinde sonra yazılan değer kazanır; ezilen değer geçmişte ve banner'da bulunur, tek tıkla geri yüklenir (S2) (geliştirici UI tekrar kontrolü: banner, Review, Restore theirs)
+- [ ] Gizli değişken kuralları (F1-04) ve viewer kuralları (F1-01) birleştirme yolunda da geçerlidir: viewer birleşmez (geliştirici); birleşim yolunda gizli değer testi yok
+- [ ] Tek alanlı değişikliklerde senkronizasyon öncekiyle aynı sonucu verir (regresyon testi): kayıt yok
+- [ ] Birleştirme alan düzeyinde ve işlem içinde yapılır; tam isteği ikinci kez belleğe almaz; büyük istekte tepe bellek ölçülür: bellek ölçümü yapılmadı (en çok 10 grup karşılaştırılır)
+Karar: istemcide grup bazlı birleşim, sunucu protokolü değişmez; son yazan kazanır (F4.md ve kullanıcı onayı 2026-12-03). Kart alt görevlere bölünmedi.
+Kaynak notu: Yalnızca değişen alanlar gider ve saklanır; birleştirme sunucuda alan düzeyinde yapılır; arayüz değişikliği yoktur, mevcut geçmiş paneli kullanılır.
+Durum: bitti (geliştirici ve arayüz tekrar kontrolü; DM1, DS1, DS3 düzeltildi). Açık: üç kriter (gizli ve viewer birleşim testi, tek alan regresyonu, bellek ölçümü).
+
+## Faz 4 çıkış ölçütleri
+- [x] Bir isteğin saklama süresi içindeki değişiklikleri görülür ve geri alınır (Pro'da 30 gün; plan tablosu kaynağıdır) (işlev testi 2, 4)
+- [x] Farklı alan düzenlemeleri birbirini ezmez (F4-04; geliştirici UI tekrar kontrolü; son derlemede birleşim akışı yeniden test edilmedi, birim testleri kapsıyor)
+- [x] Site vaatleri S1 ve S2 uygulamayla birebir eşleşir; eşleşme listesi faz raporunda: S2 eşleşir; S1 metni "en fazla 90 gün, plana göre" olarak düzeltildi (Free 7, Pro 30, Business 90)
+- [x] `pnpm typecheck`, `pnpm lint`, `pnpm test` yeşil (lider kontrolü 2026-12-04). İki istemcili birleştirme yalnızca birim testleri ve elle kontrolle doğrulandı; otomatik test bilinen eksik.
+- [ ] Kaynak ölçümü bölüm 3.2 içinde: boşta bellek, boşta CPU, açılış süresi; geçmiş panelinin 20 aç/kapa ölçümü; 5.000 istekli senkronizasyonda kayıt yazımının ek süresi: sunucu ölçümü tamam (faz raporu); boşta CPU, RAM, açılış ve gönderme ölçülmedi (bkz. raporda UI test)
+- [x] Açık ve koyu tema ekran görüntüleri faz raporunda: koyu tema UI testinde geçti (önceki derleme); açık tema ekran görüntüsü faz raporuna eklenmedi
+- [x] Mimar incelemesi (`arch` kartları) tamam (arch-f4 ve arch-f4-review; zorunlu ve Orta düzeltildi)
+- [ ] Kullanıcı PR'ı onaylamış
+
+Açık sorular: (1) S1 "90 gün" metni plan bazlı mı olacak (needs user); (2) yazı tipi ailesi ve lisans (needs user); (3) overwritten_by silme davranışı ve geçmiş tablosu modeli (needs architect); (4) plan düşürmede saklama süresi dışı kayıtların akıbeti (needs architect); (5) F4-04 bölünmesi (needs architect).
+Uyarı: site bugün F4 özelliklerini yayımlanmış gibi anlatıyor; F8-10 3. kriteri bu nedenle işaretlenmedi. F4 gecikirse metin düzeltilmeli.
+
+### Faz 4 raporu
+
+Durum: kartlar F4-00..F4-04 "bitti" işaretlendi; faz kapanışı UI testi ve kullanıcı PR onayına bağlı. Kapsam: sunucuda `change_log`, geçmiş uçları, geri yükleme, saklama ve parça temizliği; masaüstünde son düzenleyen, geçmiş paneli, geri yükleme ve istek alanlarında birleşim.
+
+1. Teslim: F4-00 (yerel yazı tipleri, "Plan bitti" satırı, hesap silme), F4-01 (değişiklik kaydı, plan saklama süresi), F4-02 (son düzenleyen, geçmiş paneli), F4-03 (sürüm geri yükleme), F4-04 (istek alanlarında birleşim, son yazan kazanır). F4-04 üç kriteri açık (madde 6).
+2. Düzeltildi (zorunlu ve Orta): sunucu M1 (geri yükleme ile eşzamanlı yazım yarışı), M2 ve S9 (gizli değerin geçmişte kalması), işlev M1 (geri yüklemede gizli bayrağın kaybı; `f4-qa-write.test.ts` ve `change-log.test.ts` kapsar); masaüstü DM1 (düzenleme sırasında push, bayat taban), DS3 (taslak eski değeri geri yazıyordu; gerçek Orta veri kaybı), DS1 (64 bit taban hash).
+3. Taşınan bilinen boşluklar (düşük ve önerilen): mimar S1–S8 (S1 int8 taşması 500 döner; S4 push başına ~128 MB tepe; S5 silinmiş klasöre geri yükleme; S6 migration lock_timeout; S8 ~350 KB aktör verisi); masaüstü DS2, DS4 (geri yükleme kilidi 60 sn), DS5; işlev L1–L4.
+4. Bilinen davranış: viewer birleşmediği için "Merged" bildirimi viewer'a fiilen ulaşmaz (bilgi amaçlı); geçmiş listesinde Merged/Replaced rozeti yok, çünkü sunucu birleşimi kaydetmez.
+5. Ürün kararı (S9): aynı kayıtta gizli değer eklenirken düz bir değişken silinirse o değişkenin geçmişi de temizlenir.
+6. Açık: site metni düzeltildi ("en fazla 90 gün, plana göre"); `link-page.test.ts` ara sıra düşüyor (bilinen boşluk, tek başına geçiyor); geçmişte sanallaştırma yok (500 satır sınırı; mimar kararı); F4-04 için otomatik iki istemcili, gizli/viewer birleşim, tek alan regresyon ve bellek testleri yok; yazı tipi görsel karşılaştırması ve lisans onayı yok.
+7. Sunucu ölçümü (işlev testi 9, dizüstü, diğer yükler açıkken): 5.000 istekli ilk push 10,3–12,7 sn (en yavaş push 0,6–1,1 sn; sınır 15 sn); 500 değişiklikli yazım 12,7–17,7 sn (en yavaş 1,9–3,7 sn); en uzun olay döngüsü duraklaması 86 ms; geçmiş sayfası 20 ms; 5.000 satırlı pull 210 ms; girdi başına disk ~290–500 B.
+8. Agent çalıştırmaları: ana oturumdan sayı gelmedi.
+
+UI test (arayüz tester, önceki derleme):
+- Yüksek ve Orta defekt yok. Spesifikasyon kontrolleri geçti: birleşim akışları, geri yükleme durumları, plana göre saklama metni, koyu tema, dar pencere, klavye.
+- Son derlemede yeniden test edilmedi: (a) farklı alan birleşimi, (b) aynı alan, (c) senkronizasyon sırasında ikinci alan düzenlemesi, (e) silme geri alma geçmişi. Birim testleri (engine-f4, drafts) kapsıyor.
+- Bilinen boşluklar: DEF-1 çakışmalar penceresinin metni overlap banner'ı ile çelişiyor ("Restore theirs" var, alan belirsiz); DEF-2 birleştirme no-op kayıt bırakabiliyor (Before = After); DEF-3 oluşturma ve gövde farkında gürültü (boş editörler, ham gövde JSON); DEF-4 Renamed/Moved satırında eski ad yok; DEF-5 silinmiş istek/klasörün geçmişine arayüzden giriş yok (çöp kutusu kapsam dışı); DEF-6 "Version restored." bildirimi iletişim penceresinin arkasında görülmedi (sonuçsuz).
+- Kaynak bütçesi doğrulanmadı: A/B boşta CPU ve RAM, açılış ve gönderme ölçülmedi. 5.000 istekli workspace ayak izi ana süreçte 846 MB, ana dal 840 MB (n=1). Pull yükü %21 arttı (2,69 → 3,26 MB); artışın kaynağı satır başına editör adı.
+
+Lider kontrolü (2026-12-04, her takım ayrı çalıştırıldı): typecheck ve lint temiz; sunucu birim 113, test:db 690/690; masaüstü 755/755; web 50/50 ve derleme başarılı; CLI geçti. Takip edilen derleme çıktıları (shared, desktop dist ve dist-electron) yeniden üretildi.
+

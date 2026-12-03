@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 
 import { MOCKS_MAX_PER_COLLECTION, MOCK_BODY_MAX_BYTES, type FetchedChange, type SyncPushInput } from '@volt/shared';
 import { SyncService } from '../src/sync/sync.service';
+import { ChangeHistoryService } from '../src/sync/change-history.service';
 import { SyncStreamService } from '../src/sync/sync-stream.service';
 import { SyncController } from '../src/sync/sync.controller';
 import { WorkspaceService } from '../src/workspace/workspace.service';
@@ -157,7 +158,7 @@ describe.skipIf(!dbTestsEnabled())('F3-03 mocks sync', () => {
     expect(upsertData(p3.changes)?.mocks).toEqual([mock('get', { status: 404, delayMs: 20 })]);
   });
 
-  it('a push from an old desktop that omits `mocks` does not erase them; an overwrite keeps the old list in the conflict log', async () => {
+  it('a push from an old desktop that omits `mocks` does not erase them; an overwrite keeps the old list in the change log', async () => {
     await push(alice, '0', [coll({ mocks: [mock('keep')] })]);
     await push(bob, '1', [coll({ name: 'Renamed' })]); // pre-F3 desktop: no mocks field
     expect(await stored()).toEqual([mock('keep')]);
@@ -169,10 +170,13 @@ describe.skipIf(!dbTestsEnabled())('F3-03 mocks sync', () => {
     expect((await prisma.collection.findUniqueOrThrow({ where: { id: other } })).mocks).toEqual([]);
     // Restore of the overwritten state brings the mocks back with it.
     await push(alice, '3', [coll({ mocks: [] })]);
-    const conflict = (await prisma.conflictLog.findMany({ where: { rowId: collId }, orderBy: { overwrittenAt: 'desc' } }))[0]!;
-    expect((conflict.previousState as { mocks: unknown }).mocks).toEqual([mock('keep')]);
-    await sync.restoreConflict(alice.id, conflict);
+    const entry = (await prisma.changeLog.findMany({ where: { rowId: collId }, orderBy: { revision: 'desc' } }))[0]!;
+    expect(entry.fields).toContain('mocks');
+    expect((entry.before as { mocks: unknown }).mocks).toEqual([mock('keep')]);
+    await new ChangeHistoryService(sync).restore(alice.id, wsId, 'collection', collId, (entry.revision - 1n).toString());
     expect(await stored()).toEqual([mock('keep')]);
+    expect((await prisma.collection.findUniqueOrThrow({ where: { id: collId } })).name).toBe('Renamed');
+    expect(await prisma.conflictLog.count()).toBe(0);
   });
 
   it('viewer push changing mocks → 403 TEAM_VIEWER_READ_ONLY, nothing written; the viewer still pulls them', async () => {

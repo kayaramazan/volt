@@ -22,6 +22,7 @@ import { formatRelativeTime, cn } from '@/lib/util';
 import { conflictLabel } from '@/components/conflict/ConflictBanner';
 import { useChain } from '@/stores/chain';
 import { toast } from '@/stores/toasts';
+import { groupLabels, mergeRecordLabel, mergeReplacedGroups, stripMergeKeys } from '@/lib/change-history';
 
 const LABELLED_TABLES = new Set(['chain_board', 'globals']);
 
@@ -107,8 +108,12 @@ function ConflictRowView({
   onDismiss: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const prevName = nameFromState(conflict.previousState);
-  const prevJson = useStableJson(conflict.previousState);
+  // F4-04: a merge overlap record holds the teammate's value our newer edit replaced.
+  const replaced = mergeReplacedGroups(conflict.previousState);
+  const prevName = replaced ? mergeRecordLabel(conflict.previousState) : nameFromState(conflict.previousState);
+  const prevJson = useStableJson(
+    replaced ? stripMergeKeys(conflict.previousState as Record<string, unknown>) : conflict.previousState,
+  );
 
   return (
     <div className="rounded border border-border bg-bg-elevated">
@@ -145,7 +150,9 @@ function ConflictRowView({
       {expanded && (
         <div className="border-t border-border p-2">
           <p className="mb-1 text-[11px] text-text-muted">
-            Your version (before the overwrite):
+            {replaced
+              ? `${conflict.overwrittenByName || 'A teammate'}'s ${groupLabels(replaced)} (replaced by your newer edit):`
+              : 'Your version (before the overwrite):'}
           </p>
           <div className={cn('flex min-h-[8rem] flex-col rounded border border-border')}>
             <CodeEditor value={prevJson} language="json" readOnly className="min-h-[8rem]" />
@@ -167,14 +174,18 @@ function ConflictRowView({
           variant="primary"
           disabled={restoring}
           onClick={onRestore}
-          title="Re-apply your version locally so the next push sends it back to the server"
+          title={
+            replaced
+              ? 'Bring their value back; your edit stays in the change history'
+              : 'Re-apply your version locally so the next push sends it back to the server'
+          }
         >
           {restoring ? (
             <Loader2 size={11} className="animate-spin" />
           ) : (
             <RotateCcw size={11} />
           )}
-          Restore mine
+          {replaced ? 'Restore theirs' : 'Restore mine'}
         </Button>
       </div>
     </div>

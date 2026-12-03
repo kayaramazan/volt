@@ -296,7 +296,358 @@ export declare const SyncPullInput: z.ZodObject<{
     tables?: string | undefined;
 }>;
 export type SyncPullInput = z.infer<typeof SyncPullInput>;
+/** Tables with server change history: every SyncTable except `history`. */
+export declare const HistoryTable: z.ZodEnum<["collection", "request", "environment", "globals", "chain_board"]>;
+export type HistoryTable = z.infer<typeof HistoryTable>;
+export declare const ChangeOp: z.ZodEnum<["create", "update", "delete", "restore"]>;
+export type ChangeOp = z.infer<typeof ChangeOp>;
+/** Entries per history page (newest first). */
+export declare const HISTORY_PAGE_SIZE = 50;
+/** Field values in the entry detail are cut to this many bytes of JSON unless `full` is asked. */
+export declare const HISTORY_FIELD_PREVIEW_BYTES: number;
+/** Name shown for an author whose account was deleted. */
+export declare const DELETED_USER_NAME = "Deleted user";
+/** Who made a change. `deleted`: the account no longer exists. */
+export declare const HistoryActor: z.ZodObject<{
+    id: z.ZodString;
+    name: z.ZodString;
+    deleted: z.ZodOptional<z.ZodLiteral<true>>;
+}, "strip", z.ZodTypeAny, {
+    name: string;
+    id: string;
+    deleted?: true | undefined;
+}, {
+    name: string;
+    id: string;
+    deleted?: true | undefined;
+}>;
+export type HistoryActor = z.infer<typeof HistoryActor>;
+export declare const ChangeLogEntry: z.ZodObject<{
+    /** Revision this change produced; also the page cursor. */
+    revision: z.ZodString;
+    op: z.ZodEnum<["create", "update", "delete", "restore"]>;
+    /** Changed field names (server column names, camelCase). */
+    fields: z.ZodArray<z.ZodString, "many">;
+    /** Fields whose previous value is not stored (over the size cap or purged). */
+    omitted: z.ZodArray<z.ZodString, "many">;
+    actor: z.ZodNullable<z.ZodObject<{
+        id: z.ZodString;
+        name: z.ZodString;
+        deleted: z.ZodOptional<z.ZodLiteral<true>>;
+    }, "strip", z.ZodTypeAny, {
+        name: string;
+        id: string;
+        deleted?: true | undefined;
+    }, {
+        name: string;
+        id: string;
+        deleted?: true | undefined;
+    }>>;
+    at: z.ZodString;
+}, "strip", z.ZodTypeAny, {
+    at: string;
+    fields: string[];
+    revision: string;
+    op: "delete" | "create" | "update" | "restore";
+    omitted: string[];
+    actor: {
+        name: string;
+        id: string;
+        deleted?: true | undefined;
+    } | null;
+}, {
+    at: string;
+    fields: string[];
+    revision: string;
+    op: "delete" | "create" | "update" | "restore";
+    omitted: string[];
+    actor: {
+        name: string;
+        id: string;
+        deleted?: true | undefined;
+    } | null;
+}>;
+export type ChangeLogEntry = z.infer<typeof ChangeLogEntry>;
+export declare const ChangeHistoryInput: z.ZodObject<{
+    workspaceId: z.ZodString;
+    table: z.ZodEnum<["collection", "request", "environment", "globals", "chain_board"]>;
+    rowId: z.ZodString;
+    /** `nextCursor` of the previous page; entries with a lower revision follow. */
+    cursor: z.ZodOptional<z.ZodString>;
+}, "strip", z.ZodTypeAny, {
+    workspaceId: string;
+    table: "request" | "collection" | "environment" | "globals" | "chain_board";
+    rowId: string;
+    cursor?: string | undefined;
+}, {
+    workspaceId: string;
+    table: "request" | "collection" | "environment" | "globals" | "chain_board";
+    rowId: string;
+    cursor?: string | undefined;
+}>;
+export type ChangeHistoryInput = z.infer<typeof ChangeHistoryInput>;
+export declare const ChangeHistoryPage: z.ZodObject<{
+    /** From the row's `updated_by` / `updated_at`; null before F4 or for unknown rows. */
+    lastEditedBy: z.ZodNullable<z.ZodObject<{
+        id: z.ZodString;
+        name: z.ZodString;
+        deleted: z.ZodOptional<z.ZodLiteral<true>>;
+    }, "strip", z.ZodTypeAny, {
+        name: string;
+        id: string;
+        deleted?: true | undefined;
+    }, {
+        name: string;
+        id: string;
+        deleted?: true | undefined;
+    }>>;
+    lastEditedAt: z.ZodNullable<z.ZodString>;
+    /** The plan's `changeHistoryDays` (grace keeps the paid value). */
+    retentionDays: z.ZodNumber;
+    plan: z.ZodString;
+    accountKind: z.ZodEnum<["user", "org", "team"]>;
+    entries: z.ZodArray<z.ZodObject<{
+        /** Revision this change produced; also the page cursor. */
+        revision: z.ZodString;
+        op: z.ZodEnum<["create", "update", "delete", "restore"]>;
+        /** Changed field names (server column names, camelCase). */
+        fields: z.ZodArray<z.ZodString, "many">;
+        /** Fields whose previous value is not stored (over the size cap or purged). */
+        omitted: z.ZodArray<z.ZodString, "many">;
+        actor: z.ZodNullable<z.ZodObject<{
+            id: z.ZodString;
+            name: z.ZodString;
+            deleted: z.ZodOptional<z.ZodLiteral<true>>;
+        }, "strip", z.ZodTypeAny, {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        }, {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        }>>;
+        at: z.ZodString;
+    }, "strip", z.ZodTypeAny, {
+        at: string;
+        fields: string[];
+        revision: string;
+        op: "delete" | "create" | "update" | "restore";
+        omitted: string[];
+        actor: {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        } | null;
+    }, {
+        at: string;
+        fields: string[];
+        revision: string;
+        op: "delete" | "create" | "update" | "restore";
+        omitted: string[];
+        actor: {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        } | null;
+    }>, "many">;
+    nextCursor: z.ZodNullable<z.ZodString>;
+}, "strip", z.ZodTypeAny, {
+    plan: string;
+    entries: {
+        at: string;
+        fields: string[];
+        revision: string;
+        op: "delete" | "create" | "update" | "restore";
+        omitted: string[];
+        actor: {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        } | null;
+    }[];
+    lastEditedBy: {
+        name: string;
+        id: string;
+        deleted?: true | undefined;
+    } | null;
+    lastEditedAt: string | null;
+    retentionDays: number;
+    accountKind: "team" | "user" | "org";
+    nextCursor: string | null;
+}, {
+    plan: string;
+    entries: {
+        at: string;
+        fields: string[];
+        revision: string;
+        op: "delete" | "create" | "update" | "restore";
+        omitted: string[];
+        actor: {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        } | null;
+    }[];
+    lastEditedBy: {
+        name: string;
+        id: string;
+        deleted?: true | undefined;
+    } | null;
+    lastEditedAt: string | null;
+    retentionDays: number;
+    accountKind: "team" | "user" | "org";
+    nextCursor: string | null;
+}>;
+export type ChangeHistoryPage = z.infer<typeof ChangeHistoryPage>;
+export declare const ChangeEntryInput: z.ZodObject<{
+    workspaceId: z.ZodString;
+    table: z.ZodEnum<["collection", "request", "environment", "globals", "chain_board"]>;
+    rowId: z.ZodString;
+    revision: z.ZodString;
+    /** 'Show all': no per-field preview cap. */
+    full: z.ZodEffects<z.ZodOptional<z.ZodUnion<[z.ZodBoolean, z.ZodEnum<["1", "true", "0", "false"]>]>>, boolean, boolean | "0" | "1" | "true" | "false" | undefined>;
+}, "strip", z.ZodTypeAny, {
+    workspaceId: string;
+    revision: string;
+    table: "request" | "collection" | "environment" | "globals" | "chain_board";
+    rowId: string;
+    full: boolean;
+}, {
+    workspaceId: string;
+    revision: string;
+    table: "request" | "collection" | "environment" | "globals" | "chain_board";
+    rowId: string;
+    full?: boolean | "0" | "1" | "true" | "false" | undefined;
+}>;
+export type ChangeEntryInput = z.input<typeof ChangeEntryInput>;
+export declare const ChangeEntryDetail: z.ZodObject<{
+    entry: z.ZodObject<{
+        /** Revision this change produced; also the page cursor. */
+        revision: z.ZodString;
+        op: z.ZodEnum<["create", "update", "delete", "restore"]>;
+        /** Changed field names (server column names, camelCase). */
+        fields: z.ZodArray<z.ZodString, "many">;
+        /** Fields whose previous value is not stored (over the size cap or purged). */
+        omitted: z.ZodArray<z.ZodString, "many">;
+        actor: z.ZodNullable<z.ZodObject<{
+            id: z.ZodString;
+            name: z.ZodString;
+            deleted: z.ZodOptional<z.ZodLiteral<true>>;
+        }, "strip", z.ZodTypeAny, {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        }, {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        }>>;
+        at: z.ZodString;
+    }, "strip", z.ZodTypeAny, {
+        at: string;
+        fields: string[];
+        revision: string;
+        op: "delete" | "create" | "update" | "restore";
+        omitted: string[];
+        actor: {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        } | null;
+    }, {
+        at: string;
+        fields: string[];
+        revision: string;
+        op: "delete" | "create" | "update" | "restore";
+        omitted: string[];
+        actor: {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        } | null;
+    }>;
+    /** Values before this change; null on create. */
+    before: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    /** Values right after this change; null on delete. */
+    after: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    /** Paths like 'before.body' whose value is the first 20 KB of its JSON text (a string). */
+    truncated: z.ZodArray<z.ZodString, "many">;
+    /** Fields whose value is not stored (size cap or flip-to-secret purge). */
+    unavailable: z.ZodArray<z.ZodString, "many">;
+}, "strip", z.ZodTypeAny, {
+    entry: {
+        at: string;
+        fields: string[];
+        revision: string;
+        op: "delete" | "create" | "update" | "restore";
+        omitted: string[];
+        actor: {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        } | null;
+    };
+    before: Record<string, unknown> | null;
+    after: Record<string, unknown> | null;
+    truncated: string[];
+    unavailable: string[];
+}, {
+    entry: {
+        at: string;
+        fields: string[];
+        revision: string;
+        op: "delete" | "create" | "update" | "restore";
+        omitted: string[];
+        actor: {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        } | null;
+    };
+    before: Record<string, unknown> | null;
+    after: Record<string, unknown> | null;
+    truncated: string[];
+    unavailable: string[];
+}>;
+export type ChangeEntryDetail = z.infer<typeof ChangeEntryDetail>;
+export declare const RestoreRowInput: z.ZodObject<{
+    workspaceId: z.ZodString;
+    table: z.ZodEnum<["collection", "request", "environment", "globals", "chain_board"]>;
+    rowId: z.ZodString;
+    /** Restore the row's content as of this revision. */
+    asOf: z.ZodString;
+    /** The row revision the client last saw: 409 HISTORY_STALE when it moved. */
+    expectedRevision: z.ZodOptional<z.ZodString>;
+}, "strip", z.ZodTypeAny, {
+    workspaceId: string;
+    table: "request" | "collection" | "environment" | "globals" | "chain_board";
+    rowId: string;
+    asOf: string;
+    expectedRevision?: string | undefined;
+}, {
+    workspaceId: string;
+    table: "request" | "collection" | "environment" | "globals" | "chain_board";
+    rowId: string;
+    asOf: string;
+    expectedRevision?: string | undefined;
+}>;
+export type RestoreRowInput = z.infer<typeof RestoreRowInput>;
 export declare const FetchedChange: z.ZodDiscriminatedUnion<"op", [z.ZodObject<{
+    updatedBy: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+        id: z.ZodString;
+        name: z.ZodString;
+        deleted: z.ZodOptional<z.ZodLiteral<true>>;
+    }, "strip", z.ZodTypeAny, {
+        name: string;
+        id: string;
+        deleted?: true | undefined;
+    }, {
+        name: string;
+        id: string;
+        deleted?: true | undefined;
+    }>>>;
+    updatedAt: z.ZodOptional<z.ZodString>;
     op: z.ZodLiteral<"upsert">;
     table: z.ZodEnum<["collection", "request", "environment", "history", "globals", "chain_board"]>;
     rowId: z.ZodString;
@@ -308,13 +659,39 @@ export declare const FetchedChange: z.ZodDiscriminatedUnion<"op", [z.ZodObject<{
     table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
     rowId: string;
     data: Record<string, unknown>;
+    updatedBy?: {
+        name: string;
+        id: string;
+        deleted?: true | undefined;
+    } | null | undefined;
+    updatedAt?: string | undefined;
 }, {
     revision: string;
     op: "upsert";
     table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
     rowId: string;
     data: Record<string, unknown>;
+    updatedBy?: {
+        name: string;
+        id: string;
+        deleted?: true | undefined;
+    } | null | undefined;
+    updatedAt?: string | undefined;
 }>, z.ZodObject<{
+    updatedBy: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+        id: z.ZodString;
+        name: z.ZodString;
+        deleted: z.ZodOptional<z.ZodLiteral<true>>;
+    }, "strip", z.ZodTypeAny, {
+        name: string;
+        id: string;
+        deleted?: true | undefined;
+    }, {
+        name: string;
+        id: string;
+        deleted?: true | undefined;
+    }>>>;
+    updatedAt: z.ZodOptional<z.ZodString>;
     op: z.ZodLiteral<"delete">;
     table: z.ZodEnum<["collection", "request", "environment", "history", "globals", "chain_board"]>;
     rowId: z.ZodString;
@@ -324,16 +701,42 @@ export declare const FetchedChange: z.ZodDiscriminatedUnion<"op", [z.ZodObject<{
     op: "delete";
     table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
     rowId: string;
+    updatedBy?: {
+        name: string;
+        id: string;
+        deleted?: true | undefined;
+    } | null | undefined;
+    updatedAt?: string | undefined;
 }, {
     revision: string;
     op: "delete";
     table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
     rowId: string;
+    updatedBy?: {
+        name: string;
+        id: string;
+        deleted?: true | undefined;
+    } | null | undefined;
+    updatedAt?: string | undefined;
 }>]>;
 export type FetchedChange = z.infer<typeof FetchedChange>;
 export declare const SyncPullOutput: z.ZodObject<{
     currentRevision: z.ZodString;
     changes: z.ZodArray<z.ZodDiscriminatedUnion<"op", [z.ZodObject<{
+        updatedBy: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+            id: z.ZodString;
+            name: z.ZodString;
+            deleted: z.ZodOptional<z.ZodLiteral<true>>;
+        }, "strip", z.ZodTypeAny, {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        }, {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        }>>>;
+        updatedAt: z.ZodOptional<z.ZodString>;
         op: z.ZodLiteral<"upsert">;
         table: z.ZodEnum<["collection", "request", "environment", "history", "globals", "chain_board"]>;
         rowId: z.ZodString;
@@ -345,13 +748,39 @@ export declare const SyncPullOutput: z.ZodObject<{
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
         data: Record<string, unknown>;
+        updatedBy?: {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        } | null | undefined;
+        updatedAt?: string | undefined;
     }, {
         revision: string;
         op: "upsert";
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
         data: Record<string, unknown>;
+        updatedBy?: {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        } | null | undefined;
+        updatedAt?: string | undefined;
     }>, z.ZodObject<{
+        updatedBy: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+            id: z.ZodString;
+            name: z.ZodString;
+            deleted: z.ZodOptional<z.ZodLiteral<true>>;
+        }, "strip", z.ZodTypeAny, {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        }, {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        }>>>;
+        updatedAt: z.ZodOptional<z.ZodString>;
         op: z.ZodLiteral<"delete">;
         table: z.ZodEnum<["collection", "request", "environment", "history", "globals", "chain_board"]>;
         rowId: z.ZodString;
@@ -361,11 +790,23 @@ export declare const SyncPullOutput: z.ZodObject<{
         op: "delete";
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
+        updatedBy?: {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        } | null | undefined;
+        updatedAt?: string | undefined;
     }, {
         revision: string;
         op: "delete";
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
+        updatedBy?: {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        } | null | undefined;
+        updatedAt?: string | undefined;
     }>]>, "many">;
     syncVersion: z.ZodOptional<z.ZodNumber>;
 }, "strip", z.ZodTypeAny, {
@@ -376,11 +817,23 @@ export declare const SyncPullOutput: z.ZodObject<{
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
         data: Record<string, unknown>;
+        updatedBy?: {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        } | null | undefined;
+        updatedAt?: string | undefined;
     } | {
         revision: string;
         op: "delete";
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
+        updatedBy?: {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        } | null | undefined;
+        updatedAt?: string | undefined;
     })[];
     syncVersion?: number | undefined;
 }, {
@@ -391,11 +844,23 @@ export declare const SyncPullOutput: z.ZodObject<{
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
         data: Record<string, unknown>;
+        updatedBy?: {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        } | null | undefined;
+        updatedAt?: string | undefined;
     } | {
         revision: string;
         op: "delete";
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
+        updatedBy?: {
+            name: string;
+            id: string;
+            deleted?: true | undefined;
+        } | null | undefined;
+        updatedAt?: string | undefined;
     })[];
     syncVersion?: number | undefined;
 }>;

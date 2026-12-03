@@ -1,0 +1,14 @@
+import './f4-env';
+import { connect, shot, sleep, evalp, dialogText, openPanelFromLine, closeAll, flag, clickIn } from './f4-lib';
+(async () => { const p = (await connect('B')).page; const T = async () => (await dialogText(p)).replace(/\n+/g, ' | ');
+  await p.evaluate(() => [...document.querySelectorAll('*')].filter((x) => x.children.length === 0 && /^Fetch invoice$/.test(x.textContent!.trim())).forEach((x) => (x as HTMLElement).click())); await sleep(700);
+  flag('B', 'drop', true); await evalp(p, `window.volt['sync:force']({})`); await sleep(4000);
+  console.log('pill', await evalp(p, `document.body.innerText.match(/Offline|Synced|Syncing|Sync error/)?.[0]`));
+  await openPanelFromLine(p); console.log('OFFLINE open:', await T()); await shot(p, 't10-offline-open'); await closeAll(p);
+  flag('B', 'drop', false); await evalp(p, `window.volt['sync:force']({})`); await sleep(3000);
+  await openPanelFromLine(p); await sleep(800); await p.evaluate(`document.querySelectorAll('[role=dialog] li > button')[3].click()`); await sleep(1000);
+  flag('B', 'drop', true); await evalp(p, `window.volt['sync:force']({})`); await sleep(4000);
+  console.log('pill', await evalp(p, `document.body.innerText.match(/Offline|Synced|Syncing|Sync error/)?.[0]`));
+  const t = await T(); console.log('LOADED THEN OFFLINE:', t.slice(0, 60), '...', t.slice(-260)); await shot(p, 't10-loaded-offline');
+  console.log('restore btn disabled?', await evalp(p, `(()=>{const b=[...document.querySelectorAll('[role=dialog] button')].find(b=>/Restore this version/.test(b.innerText)); return b? b.disabled+' title='+b.title : 'none'})()`));
+  flag('B', 'drop', false); await closeAll(p); process.exit(0); })();

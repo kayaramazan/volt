@@ -116,7 +116,8 @@ import {
   type ScriptTestResult,
 } from '../core/scripts/runner';
 import { forceSync, getSyncStatus, notifyDirty, startSync, stopSync, refreshRemoteWorkspaces } from '../core/sync/engine';
-import { discardWorkspaceChanges } from '../core/sync/engine';
+import { discardWorkspaceChanges, restoreFromHistory } from '../core/sync/engine';
+import { createHistoryClient } from '../core/history';
 import { isReadOnlyError, readOnlyErrorFrom } from '../core/db/readonly';
 import { globalValueText } from '../core/db/globals';
 import { runImport } from '../core/import/run';
@@ -176,6 +177,57 @@ export function registerIpcHandlers() {
   }
   registerReadOnlyHandlers();
   registerPlanHandlers();
+  registerHistoryHandlers();
+}
+
+// F4-02/F4-03: desktop-only channel (not in the shared contract) for the
+// change history panel. Pages and entry diffs go through authedFetch and are
+// never stored; `abort` cancels a request when the panel closes.
+const historyClient = createHistoryClient({ authedFetch, signedIn: () => !!currentUser() });
+const uuidStr = z.string().uuid();
+const HistoryInput = z.discriminatedUnion('op', [
+  z.object({
+    op: z.literal('list'),
+    key: z.string().max(64),
+    workspaceId: uuidStr,
+    table: z.enum(['request', 'collection']),
+    rowId: uuidStr,
+    cursor: z.string().regex(/^\d{1,19}$/).nullish(),
+  }),
+  z.object({
+    op: z.literal('entry'),
+    key: z.string().max(64),
+    workspaceId: uuidStr,
+    table: z.enum(['request', 'collection']),
+    rowId: uuidStr,
+    revision: z.string().regex(/^\d{1,19}$/),
+    full: z.boolean().optional(),
+  }),
+  z.object({ op: z.literal('abort'), key: z.string().max(64) }),
+  z.object({
+    op: z.literal('restore'),
+    workspaceId: uuidStr,
+    table: z.enum(['request', 'collection']),
+    rowId: uuidStr,
+    asOf: z.string().regex(/^\d{1,19}$/),
+  }),
+]);
+
+/** Sign-out: nothing of the panel keeps running. */
+export function abortHistoryRequests() {
+  historyClient.abortAll();
+}
+
+function registerHistoryHandlers() {
+  ipcMain.handle('changeHistory:call', async (_event, rawInput) => {
+    const input = HistoryInput.parse(rawInput ?? {});
+    console.log(`[ipc] <- changeHistory:call ${input.op}`);
+    if (input.op === 'restore') {
+      const { op: _op, ...rest } = input;
+      return restoreFromHistory(rest);
+    }
+    return historyClient.call(input);
+  });
 }
 
 // F8-07: desktop-only channel (not in the shared contract): open the web
@@ -837,6 +889,8 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
         loggedIn: user !== null,
         email: user?.email ?? null,
         name: user?.name ?? null,
+        // F4-02 (desktop-only field): "Last edited by you".
+        userId: user?.id ?? null,
       };
     }
     case 'auth:login': {
@@ -862,6 +916,7 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
     case 'auth:logout': {
       bodyCache.clear();
       stopSync();
+      abortHistoryRequests(); // F4-02: a page still loading is dropped
       deepLinks.onLogout();
       await authLogout();
       return { ok: true as const };

@@ -151,6 +151,112 @@ export const SyncPullInput = z.object({
 });
 export type SyncPullInput = z.infer<typeof SyncPullInput>;
 
+// ─────────────────────────────────────────────────────────
+// F4: change history (docs/decisions/F4.md)
+// ─────────────────────────────────────────────────────────
+
+/** Tables with server change history: every SyncTable except `history`. */
+export const HistoryTable = z.enum(['collection', 'request', 'environment', 'globals', 'chain_board']);
+export type HistoryTable = z.infer<typeof HistoryTable>;
+
+export const ChangeOp = z.enum(['create', 'update', 'delete', 'restore']);
+export type ChangeOp = z.infer<typeof ChangeOp>;
+
+/** Entries per history page (newest first). */
+export const HISTORY_PAGE_SIZE = 50;
+/** Field values in the entry detail are cut to this many bytes of JSON unless `full` is asked. */
+export const HISTORY_FIELD_PREVIEW_BYTES = 20 * 1024;
+/** Name shown for an author whose account was deleted. */
+export const DELETED_USER_NAME = 'Deleted user';
+
+/** Who made a change. `deleted`: the account no longer exists. */
+export const HistoryActor = z.object({
+  id: uuid,
+  name: z.string(),
+  deleted: z.literal(true).optional(),
+});
+export type HistoryActor = z.infer<typeof HistoryActor>;
+
+const revisionStr = z.string().regex(/^\d{1,19}$/);
+
+export const ChangeLogEntry = z.object({
+  /** Revision this change produced; also the page cursor. */
+  revision: z.string(),
+  op: ChangeOp,
+  /** Changed field names (server column names, camelCase). */
+  fields: z.array(z.string()),
+  /** Fields whose previous value is not stored (over the size cap or purged). */
+  omitted: z.array(z.string()),
+  actor: HistoryActor.nullable(),
+  at: z.string(),
+});
+export type ChangeLogEntry = z.infer<typeof ChangeLogEntry>;
+
+export const ChangeHistoryInput = z.object({
+  workspaceId: uuid,
+  table: HistoryTable,
+  rowId: uuid,
+  /** `nextCursor` of the previous page; entries with a lower revision follow. */
+  cursor: revisionStr.optional(),
+});
+export type ChangeHistoryInput = z.infer<typeof ChangeHistoryInput>;
+
+export const ChangeHistoryPage = z.object({
+  /** From the row's `updated_by` / `updated_at`; null before F4 or for unknown rows. */
+  lastEditedBy: HistoryActor.nullable(),
+  lastEditedAt: z.string().nullable(),
+  /** The plan's `changeHistoryDays` (grace keeps the paid value). */
+  retentionDays: z.number().int(),
+  plan: z.string(),
+  accountKind: z.enum(['user', 'org', 'team']),
+  entries: z.array(ChangeLogEntry),
+  nextCursor: z.string().nullable(),
+});
+export type ChangeHistoryPage = z.infer<typeof ChangeHistoryPage>;
+
+export const ChangeEntryInput = z.object({
+  workspaceId: uuid,
+  table: HistoryTable,
+  rowId: uuid,
+  revision: revisionStr,
+  /** 'Show all': no per-field preview cap. */
+  full: z
+    .union([z.boolean(), z.enum(['1', 'true', '0', 'false'])])
+    .optional()
+    .transform((v) => v === true || v === '1' || v === 'true'),
+});
+export type ChangeEntryInput = z.input<typeof ChangeEntryInput>;
+
+export const ChangeEntryDetail = z.object({
+  entry: ChangeLogEntry,
+  /** Values before this change; null on create. */
+  before: z.record(z.unknown()).nullable(),
+  /** Values right after this change; null on delete. */
+  after: z.record(z.unknown()).nullable(),
+  /** Paths like 'before.body' whose value is the first 20 KB of its JSON text (a string). */
+  truncated: z.array(z.string()),
+  /** Fields whose value is not stored (size cap or flip-to-secret purge). */
+  unavailable: z.array(z.string()),
+});
+export type ChangeEntryDetail = z.infer<typeof ChangeEntryDetail>;
+
+export const RestoreRowInput = z.object({
+  workspaceId: uuid,
+  table: HistoryTable,
+  rowId: uuid,
+  /** Restore the row's content as of this revision. */
+  asOf: revisionStr,
+  /** The row revision the client last saw: 409 HISTORY_STALE when it moved. */
+  expectedRevision: revisionStr.optional(),
+});
+export type RestoreRowInput = z.infer<typeof RestoreRowInput>;
+
+/** F4: last writer of a pulled row (absent from older backends). */
+const rowEditMeta = {
+  updatedBy: HistoryActor.nullable().optional(),
+  updatedAt: z.string().optional(),
+};
+
 // A "fetched" change includes the new revision and full row state.
 export const FetchedChange = z.discriminatedUnion('op', [
   z.object({
@@ -159,12 +265,14 @@ export const FetchedChange = z.discriminatedUnion('op', [
     rowId: uuid,
     revision: z.string(),
     data: z.record(z.unknown()),
+    ...rowEditMeta,
   }),
   z.object({
     op: z.literal('delete'),
     table: SyncTable,
     rowId: uuid,
     revision: z.string(),
+    ...rowEditMeta,
   }),
 ]);
 export type FetchedChange = z.infer<typeof FetchedChange>;

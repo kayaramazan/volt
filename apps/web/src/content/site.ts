@@ -108,7 +108,7 @@ export const teamBlocks = [
   },
   {
     title: 'See who changed what.',
-    body: 'Every request and folder keeps 90 days of history. See who edited it and when, compare versions, and restore any of them.',
+    body: `Every request and folder keeps its history, up to ${PLANS.BUSINESS.changeHistoryDays} days depending on your plan. See who edited it and when, compare versions, and restore any of them.`,
   },
   {
     title: "Edits that don't collide.",

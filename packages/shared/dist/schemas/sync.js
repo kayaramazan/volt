@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.RestoreConflictInput = exports.ListConflictsOutput = exports.ListConflictsInput = exports.ConflictLogEntry = exports.SseEvent = exports.SseAccountEvent = exports.SseHeartbeatEvent = exports.SseChangeEvent = exports.SyncPullOutput = exports.FetchedChange = exports.SyncPullInput = exports.SyncPushConflict = exports.SyncPushOutput = exports.SyncRefusedRow = exports.SyncRowLimitKey = exports.SyncPushInput = exports.PUSH_MAX_CHANGES = exports.PUSH_SINGLE_CHANGE_MAX_BYTES = exports.SYNC_PUSH_BODY_LIMIT_BYTES = exports.PUSH_CHUNK_MAX_BYTES = exports.PUSH_CHUNK_MAX_CHANGES = exports.SyncChange = exports.WorkspaceGlobalsData = exports.GLOBALS_MAX_BYTES = exports.GLOBALS_MAX_VARIABLES = exports.MOCKS_MIN_SERVER = exports.SYNC_VERSION = exports.LEGACY_SYNC_TABLES = exports.SyncTable = void 0;
+exports.RestoreConflictInput = exports.ListConflictsOutput = exports.ListConflictsInput = exports.ConflictLogEntry = exports.SseEvent = exports.SseAccountEvent = exports.SseHeartbeatEvent = exports.SseChangeEvent = exports.SyncPullOutput = exports.FetchedChange = exports.RestoreRowInput = exports.ChangeEntryDetail = exports.ChangeEntryInput = exports.ChangeHistoryPage = exports.ChangeHistoryInput = exports.ChangeLogEntry = exports.HistoryActor = exports.DELETED_USER_NAME = exports.HISTORY_FIELD_PREVIEW_BYTES = exports.HISTORY_PAGE_SIZE = exports.ChangeOp = exports.HistoryTable = exports.SyncPullInput = exports.SyncPushConflict = exports.SyncPushOutput = exports.SyncRefusedRow = exports.SyncRowLimitKey = exports.SyncPushInput = exports.PUSH_MAX_CHANGES = exports.PUSH_SINGLE_CHANGE_MAX_BYTES = exports.SYNC_PUSH_BODY_LIMIT_BYTES = exports.PUSH_CHUNK_MAX_BYTES = exports.PUSH_CHUNK_MAX_CHANGES = exports.SyncChange = exports.WorkspaceGlobalsData = exports.GLOBALS_MAX_BYTES = exports.GLOBALS_MAX_VARIABLES = exports.MOCKS_MIN_SERVER = exports.SYNC_VERSION = exports.LEGACY_SYNC_TABLES = exports.SyncTable = void 0;
 const zod_1 = require("zod");
 const workspace_1 = require("./workspace");
 const uuid = zod_1.z.string().uuid();
@@ -122,6 +122,90 @@ exports.SyncPullInput = zod_1.z.object({
         .transform((s) => (s === undefined ? undefined : s.split(',').map((t) => t.trim()).filter(Boolean)))
         .pipe(zod_1.z.array(exports.SyncTable).max(10).optional()),
 });
+// ─────────────────────────────────────────────────────────
+// F4: change history (docs/decisions/F4.md)
+// ─────────────────────────────────────────────────────────
+/** Tables with server change history: every SyncTable except `history`. */
+exports.HistoryTable = zod_1.z.enum(['collection', 'request', 'environment', 'globals', 'chain_board']);
+exports.ChangeOp = zod_1.z.enum(['create', 'update', 'delete', 'restore']);
+/** Entries per history page (newest first). */
+exports.HISTORY_PAGE_SIZE = 50;
+/** Field values in the entry detail are cut to this many bytes of JSON unless `full` is asked. */
+exports.HISTORY_FIELD_PREVIEW_BYTES = 20 * 1024;
+/** Name shown for an author whose account was deleted. */
+exports.DELETED_USER_NAME = 'Deleted user';
+/** Who made a change. `deleted`: the account no longer exists. */
+exports.HistoryActor = zod_1.z.object({
+    id: uuid,
+    name: zod_1.z.string(),
+    deleted: zod_1.z.literal(true).optional(),
+});
+const revisionStr = zod_1.z.string().regex(/^\d{1,19}$/);
+exports.ChangeLogEntry = zod_1.z.object({
+    /** Revision this change produced; also the page cursor. */
+    revision: zod_1.z.string(),
+    op: exports.ChangeOp,
+    /** Changed field names (server column names, camelCase). */
+    fields: zod_1.z.array(zod_1.z.string()),
+    /** Fields whose previous value is not stored (over the size cap or purged). */
+    omitted: zod_1.z.array(zod_1.z.string()),
+    actor: exports.HistoryActor.nullable(),
+    at: zod_1.z.string(),
+});
+exports.ChangeHistoryInput = zod_1.z.object({
+    workspaceId: uuid,
+    table: exports.HistoryTable,
+    rowId: uuid,
+    /** `nextCursor` of the previous page; entries with a lower revision follow. */
+    cursor: revisionStr.optional(),
+});
+exports.ChangeHistoryPage = zod_1.z.object({
+    /** From the row's `updated_by` / `updated_at`; null before F4 or for unknown rows. */
+    lastEditedBy: exports.HistoryActor.nullable(),
+    lastEditedAt: zod_1.z.string().nullable(),
+    /** The plan's `changeHistoryDays` (grace keeps the paid value). */
+    retentionDays: zod_1.z.number().int(),
+    plan: zod_1.z.string(),
+    accountKind: zod_1.z.enum(['user', 'org', 'team']),
+    entries: zod_1.z.array(exports.ChangeLogEntry),
+    nextCursor: zod_1.z.string().nullable(),
+});
+exports.ChangeEntryInput = zod_1.z.object({
+    workspaceId: uuid,
+    table: exports.HistoryTable,
+    rowId: uuid,
+    revision: revisionStr,
+    /** 'Show all': no per-field preview cap. */
+    full: zod_1.z
+        .union([zod_1.z.boolean(), zod_1.z.enum(['1', 'true', '0', 'false'])])
+        .optional()
+        .transform((v) => v === true || v === '1' || v === 'true'),
+});
+exports.ChangeEntryDetail = zod_1.z.object({
+    entry: exports.ChangeLogEntry,
+    /** Values before this change; null on create. */
+    before: zod_1.z.record(zod_1.z.unknown()).nullable(),
+    /** Values right after this change; null on delete. */
+    after: zod_1.z.record(zod_1.z.unknown()).nullable(),
+    /** Paths like 'before.body' whose value is the first 20 KB of its JSON text (a string). */
+    truncated: zod_1.z.array(zod_1.z.string()),
+    /** Fields whose value is not stored (size cap or flip-to-secret purge). */
+    unavailable: zod_1.z.array(zod_1.z.string()),
+});
+exports.RestoreRowInput = zod_1.z.object({
+    workspaceId: uuid,
+    table: exports.HistoryTable,
+    rowId: uuid,
+    /** Restore the row's content as of this revision. */
+    asOf: revisionStr,
+    /** The row revision the client last saw: 409 HISTORY_STALE when it moved. */
+    expectedRevision: revisionStr.optional(),
+});
+/** F4: last writer of a pulled row (absent from older backends). */
+const rowEditMeta = {
+    updatedBy: exports.HistoryActor.nullable().optional(),
+    updatedAt: zod_1.z.string().optional(),
+};
 // A "fetched" change includes the new revision and full row state.
 exports.FetchedChange = zod_1.z.discriminatedUnion('op', [
     zod_1.z.object({
@@ -130,12 +214,14 @@ exports.FetchedChange = zod_1.z.discriminatedUnion('op', [
         rowId: uuid,
         revision: zod_1.z.string(),
         data: zod_1.z.record(zod_1.z.unknown()),
+        ...rowEditMeta,
     }),
     zod_1.z.object({
         op: zod_1.z.literal('delete'),
         table: exports.SyncTable,
         rowId: uuid,
         revision: zod_1.z.string(),
+        ...rowEditMeta,
     }),
 ]);
 exports.SyncPullOutput = zod_1.z.object({

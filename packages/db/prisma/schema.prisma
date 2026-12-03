@@ -5,7 +5,8 @@
 // - Team / TeamMember / TeamInvite for sharing
 // - revision integer on every syncable row (engine of last-write-wins)
 // - Workspace.currentRevision (monotonic counter per workspace)
-// - ConflictLog (30-day retention of overwritten state)
+// - ChangeLog (F4: per-row change history, plan retention)
+// - ConflictLog (F4: no new writes; read-only until a contract migration drops it)
 
 generator client {
   provider = "prisma-client-js"
@@ -39,7 +40,6 @@ model User {
   memberships            TeamMember[]
   personalWorkspaces     Workspace[]         @relation("WorkspaceOwner")
   invitesSent            TeamInvite[]        @relation("InviteCreator")
-  conflictsCaused        ConflictLog[]       @relation("ConflictAuthor")
   // F8-01: at most one company per user (unique on organization_members.user_id).
   organizationMembership OrganizationMember?
   ownedOrganizations     Organization[]      @relation("OrganizationOwner")
@@ -249,6 +249,7 @@ model Workspace {
   environments Environment[]
   history      HistoryEntry[]
   conflicts    ConflictLog[]
+  changeLog    ChangeLog[]
   globals      WorkspaceGlobals?
   chainBoards  ChainBoard[]
 
@@ -278,6 +279,8 @@ model Collection {
   headers     Json      @default("[]") // folder headers sent with every request below
   mocks       Json      @default("[]") // F3-03: MockDefinition[]; absent in a push = keep
   revision    BigInt
+  /// F4: last writer (no FK, so account deletion keeps the row); "last edited by".
+  updatedBy   String?   @map("updated_by") @db.Uuid
   deletedAt   DateTime? @map("deleted_at")
   createdAt   DateTime  @default(now()) @map("created_at")
   updatedAt   DateTime  @updatedAt @map("updated_at")
@@ -309,6 +312,8 @@ model ApiRequest {
   examples           Json      @default("[]") // RequestExample[]
   sortOrder          Int       @default(0) @map("sort_order")
   revision           BigInt
+  /// F4: last writer (no FK, so account deletion keeps the row); "last edited by".
+  updatedBy          String?   @map("updated_by") @db.Uuid
   deletedAt          DateTime? @map("deleted_at")
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
@@ -327,6 +332,8 @@ model Environment {
   sortOrder   Int       @default(0) @map("sort_order")
   variables   Json      @default("[]") // [{ key, value, secretRef? }]
   revision    BigInt
+  /// F4: last writer (no FK, so account deletion keeps the row); "last edited by".
+  updatedBy   String?   @map("updated_by") @db.Uuid
   deletedAt   DateTime? @map("deleted_at")
   createdAt   DateTime  @default(now()) @map("created_at")
   updatedAt   DateTime  @updatedAt @map("updated_at")
@@ -412,7 +419,39 @@ model HistoryEntry {
 }
 
 // ─────────────────────────────────────────────────────────
-// Conflict log (30-day retention, viewable by user)
+// Change log (F4, docs/decisions/F4.md): one entry per changed row per push,
+// written in the push transaction. Only previous values of changed fields.
+// Retention = plan changeHistoryDays, pruned in bounded batches (no timer).
+// ─────────────────────────────────────────────────────────
+
+model ChangeLog {
+  id          BigInt   @id @default(autoincrement())
+  workspaceId String   @map("workspace_id") @db.Uuid
+  table       String // SyncTable minus 'history'
+  rowId       String   @map("row_id") @db.Uuid
+  /// Revision this change produced (moves up when an entry is coalesced); the page cursor.
+  revision    BigInt
+  op          String // create | update | delete | restore
+  /// No FK: a deleted account reads as "Deleted user".
+  actorId     String?  @map("actor_id") @db.Uuid
+  at          DateTime @default(now())
+  /// Changed field names (list view, payload-free).
+  fields      String[]
+  /// { field: previousValue } for changed fields; null on a fresh create.
+  before      Json?
+  /// Fields whose previous value is not stored (over 256 KB, or purged on a flip to secret).
+  omitted     String[]
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, rowId, revision(sort: Desc)])
+  @@index([workspaceId, at])
+  @@map("change_log")
+}
+
+// ─────────────────────────────────────────────────────────
+// Conflict log: F4 stopped writing it; old rows stay readable until a
+// contract migration drops the table. No FK on overwritten_by (account delete).
 // ─────────────────────────────────────────────────────────
 
 model ConflictLog {
@@ -422,11 +461,10 @@ model ConflictLog {
   rowId         String   @map("row_id") @db.Uuid
   // The state that was overwritten — full snapshot of the row's fields.
   previousState Json     @map("previous_state")
-  overwrittenBy String   @map("overwritten_by") @db.Uuid
+  overwrittenBy String?  @map("overwritten_by") @db.Uuid
   overwrittenAt DateTime @default(now()) @map("overwritten_at")
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  author    User      @relation("ConflictAuthor", fields: [overwrittenBy], references: [id])
 
   @@index([workspaceId, overwrittenAt])
   @@map("conflict_log")

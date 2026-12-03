@@ -29,6 +29,8 @@ type ModalKind =
   | { kind: 'plugins' }
   | { kind: 'mcp' }
   | { kind: 'conflicts'; workspaceId: string }
+  // F4-02: change history of a request or folder (lazy dialog).
+  | { kind: 'change-history'; workspaceId: string; table: 'request' | 'collection'; rowId: string; name: string }
   | {
       kind: 'codegen';
       title: string;

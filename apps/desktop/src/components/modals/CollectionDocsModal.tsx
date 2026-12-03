@@ -11,6 +11,8 @@ import { useSelection } from '@/stores/selection';
 import { useModals } from '@/stores/modals';
 import { cn } from '@/lib/util';
 import { useEffectiveTheme } from '@/stores/theme';
+import { LastEditedLine } from '@/components/history/LastEdited';
+import type { EditMeta } from '@/lib/change-history';
 
 type ViewMode = 'edit' | 'split' | 'preview';
 
@@ -83,6 +85,17 @@ export function CollectionDocsModal() {
         <p className="text-xs text-text-muted">Collection not found.</p>
       ) : (
         <div className="flex h-[32rem] flex-col">
+          {/* F4-02: "Last edited by" in the folder settings header; opens the history panel. */}
+          {workspaceId && (
+            <LastEditedLine
+              meta={collection as EditMeta}
+              workspaceId={workspaceId}
+              table="collection"
+              rowId={collection.id}
+              name={collection.name}
+              className="mb-1"
+            />
+          )}
           {/* Mode toggle */}
           <div className="mb-2 flex items-center gap-1 self-end rounded-md border border-border bg-bg-elevated p-0.5 text-xs">
             <ModeButton current={mode} value="edit" onClick={setMode}>

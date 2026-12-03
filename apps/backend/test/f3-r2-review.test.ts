@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { SyncService } from '../src/sync/sync.service';
+import { ChangeHistoryService } from '../src/sync/change-history.service';
 import { SyncStreamService } from '../src/sync/sync-stream.service';
 import { SyncController } from '../src/sync/sync.controller';
 import { WorkspaceService } from '../src/workspace/workspace.service';
@@ -21,6 +22,7 @@ const board = (ids: string[]) => ({ nodes: ids.map(node), edges: [], stopOnFailu
 describe.skipIf(!dbTestsEnabled())('F3 round 2: R3 writer column and migration SQL', () => {
   const streams = new SyncStreamService();
   const sync = new SyncService(streams);
+  const history = new ChangeHistoryService(sync);
   const ctl = new SyncController(sync, streams, new WorkspaceService(new TeamService(MailService.disabled())));
   let alice: RequestUser;
   let bob: RequestUser;
@@ -33,7 +35,10 @@ describe.skipIf(!dbTestsEnabled())('F3 round 2: R3 writer column and migration S
   const cur = async () => (await prisma.workspace.findUniqueOrThrow({ where: { id: wsId } })).currentRevision.toString();
   const push = async (user: RequestUser, changes: unknown[]) =>
     ctl.push(user, { workspaceId: wsId, baseRevision: await cur(), changes } as never);
-  const logs = (table: string) => prisma.conflictLog.findMany({ where: { workspaceId: wsId, table } });
+  // F4: the change log replaced conflict_log writes (which must stay empty).
+  const logs = (table: string) => prisma.changeLog.findMany({ where: { workspaceId: wsId, table }, orderBy: { revision: 'asc' } });
+  const undo = (table: 'globals' | 'chain_board', rowId: string, revision: bigint) =>
+    history.restore(alice.id, wsId, table, rowId, (revision - 1n).toString());
 
   beforeEach(async () => {
     await prisma.$executeRawUnsafe('TRUNCATE users, teams, workspaces CASCADE');
@@ -49,22 +54,24 @@ describe.skipIf(!dbTestsEnabled())('F3 round 2: R3 writer column and migration S
     await prisma.$disconnect();
   });
 
-  it('globals: updated_by is set; one user\'s repeated saves write no conflict_log row; another user\'s overwrite writes exactly one and it restores', async () => {
+  it('globals: updated_by is set; one user\'s repeated saves coalesce into one entry; another user\'s overwrite starts one and undoing it restores', async () => {
     const g = (v: string) => ({ op: 'upsert', table: 'globals', rowId: wsId, data: { id: wsId, variables: [{ key: 'k', value: v, enabled: true, secret: false }] } });
     for (let i = 1; i <= 4; i++) await push(alice, [g(`a${i}`)]);
-    expect(await logs('globals')).toHaveLength(0);
+    expect((await logs('globals')).map((l) => l.op)).toEqual(['create', 'update']);
     expect((await prisma.workspaceGlobals.findUniqueOrThrow({ where: { id: wsId } })).updatedBy).toBe(alice.id);
     await push(bob, [g('bob')]);
-    const l = await logs('globals');
-    expect(l).toHaveLength(1);
-    expect(JSON.stringify(l[0]!.previousState)).toContain('a4');
-    await push(bob, [g('bob2')]); // same writer again: still one
-    expect(await logs('globals')).toHaveLength(1);
-    await sync.restoreConflict(alice.id, l[0]!);
+    let l = await logs('globals');
+    expect(l).toHaveLength(3);
+    expect(JSON.stringify(l[2]!.before)).toContain('a4');
+    await push(bob, [g('bob2')]); // same writer again: coalesced
+    l = await logs('globals');
+    expect(l).toHaveLength(3);
+    await undo('globals', wsId, l[2]!.revision);
     expect(JSON.stringify((await prisma.workspaceGlobals.findUniqueOrThrow({ where: { id: wsId } })).variables)).toContain('a4');
+    expect(await prisma.conflictLog.count()).toBe(0);
   });
 
-  it('a row written before updated_by had a value (NULL): the next overwrite is logged once, restore works, the writer is then recorded', async () => {
+  it('a row written before updated_by had a value (NULL): the next write is logged, undo works, the writer is then recorded', async () => {
     const id = randomUUID();
     const rev = (await prisma.workspace.update({ where: { id: wsId }, data: { currentRevision: { increment: 1 } } })).currentRevision;
     await prisma.chainBoard.create({ data: { id, workspaceId: wsId, name: 'old', board: board(['o1']), revision: rev } });
@@ -74,32 +81,43 @@ describe.skipIf(!dbTestsEnabled())('F3 round 2: R3 writer column and migration S
     const up = (n: string) => ({ op: 'upsert', table: 'chain_board', rowId: id, data: { id, name: n, board: board([n]) } });
     await push(alice, [up('new1')]);
     let l = await logs('chain_board');
-    expect(l).toHaveLength(1); // NULL writer != alice: logged, not silently lost
-    expect((l[0]!.previousState as { name: string }).name).toBe('old');
+    expect(l).toHaveLength(1);
+    expect((l[0]!.before as { name: string }).name).toBe('old');
     await push(alice, [up('new2')]);
-    expect(await logs('chain_board')).toHaveLength(1); // alice is the recorded writer now
+    l = await logs('chain_board');
+    expect(l).toHaveLength(1); // coalesced: older before kept
+    expect((l[0]!.before as { name: string }).name).toBe('old');
     expect((await prisma.chainBoard.findUniqueOrThrow({ where: { id } })).updatedBy).toBe(alice.id);
-    await sync.restoreConflict(alice.id, l[0]!);
+    await undo('chain_board', id, l[0]!.revision);
     expect((await prisma.chainBoard.findUniqueOrThrow({ where: { id } })).name).toBe('old');
 
     await push(alice, [{ op: 'upsert', table: 'globals', rowId: wsId, data: { id: wsId, variables: [] } }]);
     l = await logs('globals');
     expect(l).toHaveLength(1);
-    await sync.restoreConflict(alice.id, l[0]!);
+    await undo('globals', wsId, l[0]!.revision);
     expect(JSON.stringify((await prisma.workspaceGlobals.findUniqueOrThrow({ where: { id: wsId } })).variables)).toContain('old');
   });
 
-  it('a delete by the last writer logs nothing; by another user logs once, restorable, and the writer column never leaks into previous_state', async () => {
+  it('every delete is logged (op delete), restorable, and the writer column never leaks into before', async () => {
     const id = randomUUID();
     await push(alice, [{ op: 'upsert', table: 'chain_board', rowId: id, data: { id, name: 'x', board: board(['a']) } }]);
     await push(alice, [{ op: 'delete', table: 'chain_board', rowId: id }]);
-    expect(await logs('chain_board')).toHaveLength(0);
     await push(alice, [{ op: 'upsert', table: 'chain_board', rowId: id, data: { id, name: 'x2', board: board(['a']) } }]);
     await push(bob, [{ op: 'delete', table: 'chain_board', rowId: id }]);
     const l = await logs('chain_board');
-    expect(l).toHaveLength(1);
-    expect(l[0]!.previousState).not.toHaveProperty('updatedBy');
-    expect(l[0]!.previousState).not.toHaveProperty('updated_by');
+    expect(l.map((x) => [x.op, x.actorId])).toEqual([
+      ['create', alice.id],
+      ['delete', alice.id],
+      ['create', alice.id],
+      ['delete', bob.id],
+    ]);
+    for (const x of l) {
+      expect(x.before ?? {}).not.toHaveProperty('updatedBy');
+      expect(x.before ?? {}).not.toHaveProperty('updated_by');
+    }
+    await undo('chain_board', id, l[3]!.revision);
+    expect(await prisma.chainBoard.findUniqueOrThrow({ where: { id } })).toMatchObject({ name: 'x2', deletedAt: null });
+    expect(await prisma.conflictLog.count()).toBe(0);
   });
 
   // Round 3 #5 (was a defect): the foreign keys are inline in CREATE TABLE IF NOT EXISTS, so a second run is a no-op.

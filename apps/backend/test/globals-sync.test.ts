@@ -11,6 +11,7 @@ import {
   type SyncPushInput,
 } from '@volt/shared';
 import { SyncService } from '../src/sync/sync.service';
+import { ChangeHistoryService } from '../src/sync/change-history.service';
 import { SyncStreamService } from '../src/sync/sync-stream.service';
 import { SyncController } from '../src/sync/sync.controller';
 import { WorkspaceService } from '../src/workspace/workspace.service';
@@ -116,24 +117,30 @@ describe.skipIf(!dbTestsEnabled())('F3-01 globals sync', () => {
         rowId: wsId,
         revision: '1',
         data: { id: wsId, variables: [{ key: 'host', value: 'team.test' }, { key: 'region', value: 'eu' }] },
+        // F4: last writer rides along in the pull.
+        updatedBy: { id: alice.id, name: alice.name },
+        updatedAt: expect.any(String),
       },
     ]);
 
-    // B edits on top (last write wins, A's version goes to the conflict log).
+    // B edits on top (last write wins, A's version stays in the change log).
     await push(bob, '1', [globals([{ key: 'host', value: 'team.test' }])]);
     const p2 = await ctl.pull(alice, wsId, '1', 'globals');
     expect(p2.changes.map((c) => (c.op === 'upsert' ? c.data.variables : null))).toEqual([
       [{ key: 'host', value: 'team.test' }],
     ]);
-    const conflicts = await prisma.conflictLog.findMany({ where: { workspaceId: wsId } });
-    expect(conflicts.map((c) => [c.table, c.rowId])).toEqual([['globals', wsId]]);
+    const entries = await prisma.changeLog.findMany({ where: { workspaceId: wsId }, orderBy: { revision: 'asc' } });
+    expect(entries.map((c) => [c.table, c.rowId, c.op])).toEqual([['globals', wsId, 'create'], ['globals', wsId, 'update']]);
+    expect(await prisma.conflictLog.count()).toBe(0);
 
     await push(alice, '2', [{ op: 'delete', table: 'globals', rowId: wsId }]);
     const p3 = await ctl.pull(bob, wsId, '2', 'globals');
-    expect(p3.changes).toEqual([{ op: 'delete', table: 'globals', rowId: wsId, revision: '3' }]);
+    expect(p3.changes).toEqual([
+      { op: 'delete', table: 'globals', rowId: wsId, revision: '3', updatedBy: { id: alice.id, name: alice.name }, updatedAt: expect.any(String) },
+    ]);
 
-    // Restore works on the registry table like on any other.
-    const restored = await sync.restoreConflict(alice.id, conflicts[0]!);
+    // Restore (F4 history: the version A created) works on the registry table like on any other.
+    const restored = await new ChangeHistoryService(sync).restore(alice.id, wsId, 'globals', wsId, '1');
     expect(restored.applied[0]).toMatchObject({ table: 'globals', rowId: wsId });
     const row = await prisma.workspaceGlobals.findUniqueOrThrow({ where: { id: wsId } });
     expect(row.deletedAt).toBeNull();
@@ -446,9 +453,11 @@ describe.skipIf(!dbTestsEnabled())('F3-01 two clients end to end (functional tes
     expect(A.globals().token).toBe(SECRET); // A's value untouched by everything
 
     const log = await prisma.$queryRawUnsafe<Array<{ n: bigint }>>(
-      `SELECT count(*) AS n FROM conflict_log WHERE previous_state::text LIKE '%S3CR3T%'`,
+      `SELECT (SELECT count(*) FROM conflict_log WHERE previous_state::text LIKE '%S3CR3T%')
+            + (SELECT count(*) FROM change_log WHERE coalesce(before::text, '') LIKE '%S3CR3T%') AS n`,
     );
     expect(Number(log[0]!.n)).toBe(0);
+    expect(await prisma.changeLog.count({ where: { workspaceId: wsId } })).toBeGreaterThan(0);
     for (const d of [A, B]) expect(d.bodies.join('')).not.toMatch(/S3CR3T/);
   });
 

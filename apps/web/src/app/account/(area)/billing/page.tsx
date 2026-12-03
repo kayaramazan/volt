@@ -12,6 +12,7 @@ import { useLoad } from '@/lib/account/useLoad';
 import {
   errorMessage,
   formatCount,
+  billingPeriodLabel,
   formatDate,
   formatMax,
   permissions,
@@ -197,6 +198,7 @@ function BillingBody({
     }
   }
 
+  const period = billingPeriodLabel(s.interval);
   const nextDate =
     s.state === 'trial' && s.trialEndsAt
       ? ['Trial ends', formatDate(s.trialEndsAt)]
@@ -222,11 +224,13 @@ function BillingBody({
             </h2>
             <Badge tone={badge.tone}>{badge.label}</Badge>
           </div>
-          <div className="flex flex-col gap-2">
-            <Row label="Billing period">{s.interval === 'YEAR' ? 'Yearly' : s.interval === 'MONTH' ? 'Monthly' : '—'}</Row>
-            {price && <Row label="Price">{price}</Row>}
-            {nextDate && <Row label={nextDate[0]!}>{nextDate[1]}</Row>}
-          </div>
+          {(period || price || nextDate) && (
+            <div className="flex flex-col gap-2">
+              {period && <Row label="Billing period">{period}</Row>}
+              {price && <Row label="Price">{price}</Row>}
+              {nextDate && <Row label={nextDate[0]!}>{nextDate[1]}</Row>}
+            </div>
+          )}
           {s.canManage && live && (
             <div className="flex flex-col gap-1.5">
               <button type="button" className="btn-ghost self-start border-accent-strong-border" disabled={portalBusy} onClick={() => void portal()}>
