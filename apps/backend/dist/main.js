@@ -9,6 +9,9 @@ const common_1 = require("@nestjs/common");
 const helmet_1 = __importDefault(require("helmet"));
 const app_module_1 = require("./app.module");
 const global_exception_filter_1 = require("./common/filters/global-exception.filter");
+const body_limit_1 = require("./common/body-limit");
+const mail_service_1 = require("./mail/mail.service");
+const web_origins_1 = require("./common/web-origins");
 // Prisma BigInt columns (currentRevision, revision, etc.) can't be JSON.stringify'd
 // by default — Express's res.json() throws "Do not know how to serialize a BigInt".
 // Polyfill toJSON globally so any BigInt anywhere serializes as a decimal string.
@@ -25,43 +28,44 @@ async function bootstrap() {
         // BillingController reads `req.rawBody` for /api/webhooks/stripe.
         rawBody: true,
     });
+    // JSON body limit for chunked sync pushes (express default is 100 kB).
+    (0, body_limit_1.configureBodyParsers)(app);
+    // One reverse-proxy hop in production (nginx/conf.d/volt.conf sets
+    // X-Forwarded-For). Needed so per-IP rate limits see the client, not nginx.
+    // Change the hop count if another proxy (CDN, load balancer) is added.
+    app.set('trust proxy', 1);
     app.use((0, helmet_1.default)({
         contentSecurityPolicy: false, // Electron app sets its own CSP
     }));
     const corsOrigins = (process.env.CORS_ORIGINS ?? 'http://localhost:5173')
         .split(',')
         .map((s) => s.trim());
-    app.enableCors({
-        origin: (origin, callback) => {
-            // Allow Electron app:// protocol (origin is "null" or "app://volt")
-            if (!origin || origin === 'null')
-                return callback(null, true);
-            if (corsOrigins.some((o) => o === origin || matchesWildcard(o, origin))) {
-                return callback(null, true);
-            }
-            return callback(new Error(`CORS blocked: ${origin}`));
-        },
-        credentials: true,
-        methods: ['GET', 'POST', 'PATCH', 'DELETE'],
-        allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'Last-Event-ID'],
-    });
+    // The /l link page posts reset / verify forms to its own origin.
+    const publicOrigin = originOf((0, mail_service_1.publicUrlFromEnv)(process.env));
+    if (publicOrigin && !corsOrigins.includes(publicOrigin))
+        corsOrigins.push(publicOrigin);
+    // F8-09: credentials only for WEB_ORIGINS (exact); Electron's "null" and
+    // CORS_ORIGINS get CORS without credentials.
+    app.enableCors((req, cb) => cb(null, (0, web_origins_1.corsOptionsFor)(req.header('origin'), corsOrigins)));
     app.useGlobalPipes(new common_1.ValidationPipe({
         whitelist: true,
         forbidNonWhitelisted: true,
         transform: true,
     }));
     app.useGlobalFilters(new global_exception_filter_1.GlobalExceptionFilter());
-    app.setGlobalPrefix('api', { exclude: ['health'] });
+    app.setGlobalPrefix('api', { exclude: ['health', 'l', 'l/app.js', 'l/app.css'] });
     const port = Number(process.env.PORT ?? 4000);
     await app.listen(port, '0.0.0.0');
     logger.log(`🚀 Volt backend on :${port}`);
-    logger.log(`   CORS origins: ${corsOrigins.join(', ')}`);
+    logger.log(`   CORS origins: ${corsOrigins.join(', ')}; web (credentials): ${[...(0, web_origins_1.webOrigins)()].join(', ') || 'none'}`);
 }
-function matchesWildcard(pattern, value) {
-    if (!pattern.includes('*'))
-        return false;
-    const regex = new RegExp('^' + pattern.replace(/\*/g, '.*') + '$');
-    return regex.test(value);
+function originOf(url) {
+    try {
+        return new URL(url).origin;
+    }
+    catch {
+        return null;
+    }
 }
 bootstrap().catch((err) => {
     console.error('Bootstrap failed:', err);

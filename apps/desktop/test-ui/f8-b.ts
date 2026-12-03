@@ -1,0 +1,10 @@
+import './f8-env';
+import { asUser, shot, sleep, text, closeAll, openTeams, st, api, sql, setTheme } from './f8-lib';
+(async () => { const s = st();
+  const inv = await api('POST', `/teams/${s.teamId}/invite`, s.OWN.token, { email: s.LATE.email, role: 'EDITOR' }); console.log('invite', inv.status, inv.body.code ? 'code' : JSON.stringify(inv.body).slice(0, 150));
+  const code = inv.body.code ?? sql(`select code from team_invites where email='${s.LATE.email}' order by created_at desc limit 1`);
+  const { page: p } = await asUser('LATE'); await sleep(2000); console.log('logged in'); await openTeams(p); console.log('teams open');
+  await p.locator('input[placeholder="Paste invite code"]').fill(code, { timeout: 8000 }); await p.keyboard.press('Enter'); await sleep(2500);
+  console.log('B alerts:', JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('[role=alert]')].map((e: any) => e.innerText))));
+  await shot(p, 'teams-already-in-company-light'); await closeAll(p); await setTheme(p, 'dark'); await openTeams(p); await p.locator('input[placeholder="Paste invite code"]').fill(code, { timeout: 8000 }); await p.keyboard.press('Enter'); await sleep(2500); await shot(p, 'teams-already-in-company-dark');
+  process.exit(0); })();

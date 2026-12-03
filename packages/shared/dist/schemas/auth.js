@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.VerifyEmailInput = exports.ResetPasswordOutput = exports.ResetPasswordInput = exports.ForgotPasswordOutput = exports.ForgotPasswordInput = exports.AuthToken = exports.AUTH_TOKEN_PATTERN = exports.MeOutput = exports.DeviceSummary = exports.TeamSummary = exports.LoginOutput = exports.ChangePasswordInput = exports.LoginInput = exports.RegisterInput = void 0;
+exports.VerifyEmailInput = exports.ResetPasswordOutput = exports.ResetPasswordInput = exports.ForgotPasswordOutput = exports.ForgotPasswordInput = exports.AuthToken = exports.AUTH_TOKEN_PATTERN = exports.MeOutput = exports.DeviceSummary = exports.TeamSummary = exports.LoginOutput = exports.ChangePasswordInput = exports.WebHandoffExchangeInput = exports.WebHandoffInput = exports.LoginInput = exports.RegisterInput = void 0;
 const zod_1 = require("zod");
 // ─────────────────────────────────────────────────────────
 // Auth & registration
@@ -19,7 +19,14 @@ exports.LoginInput = zod_1.z.object({
         platform: zod_1.z.enum(['macos', 'windows', 'linux']),
         appVersion: zod_1.z.string().min(1).max(40),
     }).optional(),
+    // F8-09: 'web' sets an HttpOnly cookie and leaves the token out of the body.
+    client: zod_1.z.enum(['desktop', 'web']).optional(),
 });
+// F8-09: desktop -> web sign-in. `to` is a path in the web account area.
+exports.WebHandoffInput = zod_1.z.object({
+    to: zod_1.z.string().regex(/^\/account\/[A-Za-z0-9/_-]*$/).max(200).optional(),
+});
+exports.WebHandoffExchangeInput = zod_1.z.object({ token: zod_1.z.string().min(20).max(200) });
 exports.ChangePasswordInput = zod_1.z.object({
     currentPassword: zod_1.z.string().min(1),
     newPassword: zod_1.z.string().min(8),
@@ -44,7 +51,8 @@ exports.TeamSummary = zod_1.z.object({
 exports.DeviceSummary = zod_1.z.object({
     id: zod_1.z.string().uuid(),
     label: zod_1.z.string(),
-    platform: zod_1.z.enum(['macos', 'windows', 'linux']),
+    // 'web' = a browser session of the web account area (F8-09).
+    platform: zod_1.z.enum(['macos', 'windows', 'linux', 'web']),
     appVersion: zod_1.z.string(),
     lastSeenAt: zod_1.z.string().datetime(),
     current: zod_1.z.boolean(),

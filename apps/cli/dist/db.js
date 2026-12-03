@@ -21,6 +21,8 @@ exports.listGlobals = listGlobals;
 const node_fs_1 = __importDefault(require("node:fs"));
 const better_sqlite3_1 = __importDefault(require("better-sqlite3"));
 const paths_1 = require("./paths");
+const local_values_1 = require("./local-values");
+const workspaces_1 = require("./workspaces");
 let _db = null;
 function openDb() {
     if (_db)
@@ -52,37 +54,31 @@ function safeJson(s, fallback) {
     }
 }
 function listWorkspaces() {
-    const db = openDb();
-    const rows = db
-        .prepare(`SELECT id, name, active_environment_id AS activeEnvironmentId
-       FROM workspaces
-       WHERE deleted_at IS NULL
-       ORDER BY name`)
-        .all();
-    return rows;
+    return (0, workspaces_1.queryWorkspaces)(openDb());
 }
 function findWorkspaceByName(name) {
-    const db = openDb();
-    const row = db
-        .prepare(`SELECT id, name, active_environment_id AS activeEnvironmentId
-       FROM workspaces
-       WHERE deleted_at IS NULL AND LOWER(name) = LOWER(?)
-       LIMIT 1`)
-        .get(name);
-    return row ?? null;
+    return (0, workspaces_1.queryWorkspaceByName)(openDb(), name);
 }
 function listCollections(workspaceId) {
     const db = openDb();
     const rows = db
-        .prepare(`SELECT id, workspace_id AS workspaceId, parent_id AS parentId, name, variables
-       FROM collections
+        .prepare(
+    // SELECT * — auth/headers only exist once the desktop app has migrated
+    // the DB (v7); older DBs simply lack them.
+    `SELECT * FROM collections
        WHERE workspace_id = ? AND deleted_at IS NULL
        ORDER BY sort_order, name`)
         .all(workspaceId);
-    return rows.map((r) => ({
-        ...r,
+    // F1-04: this device's values (secrets, script writes) override the shared ones.
+    return (0, local_values_1.applyLocalValues)(db, 'collection', rows.map((r) => ({
+        id: r.id,
+        workspaceId: r.workspace_id,
+        parentId: r.parent_id,
+        name: r.name,
         variables: safeJson(r.variables, []),
-    }));
+        auth: safeJson(r.auth ?? '', { type: 'inherit' }),
+        headers: safeJson(r.headers ?? '', []),
+    })));
 }
 function listRequests(workspaceId) {
     const db = openDb();
@@ -134,14 +130,22 @@ function listEnvironments(workspaceId) {
        WHERE workspace_id = ? AND deleted_at IS NULL
        ORDER BY name`)
         .all(workspaceId);
-    return rows.map((r) => ({
+    // F1-04: this device's values (secrets, script writes) override the shared ones.
+    return (0, local_values_1.applyLocalValues)(db, 'environment', rows.map((r) => ({
         ...r,
         variables: safeJson(r.variables, []),
-    }));
+    })));
 }
-/** Read app_state.value JSON-decoded for all keys with the given prefix. */
-function listGlobals() {
+/**
+ * Globals of a workspace (F3-01): its shared list plus this device's values.
+ * A database from a desktop build before F3-01 has no `workspace_globals`
+ * table; then the legacy app-wide `app_state` globals are read.
+ */
+function listGlobals(workspaceId) {
     const db = openDb();
+    const perWorkspace = (0, local_values_1.readWorkspaceGlobals)(db, workspaceId);
+    if (perWorkspace)
+        return perWorkspace;
     const rows = db
         .prepare(`SELECT key, value FROM app_state WHERE key LIKE 'globals.%'`)
         .all();

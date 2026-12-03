@@ -6,7 +6,7 @@
 // Reads return rows with JSON fields already parsed.
 
 import { and, asc, desc, eq, gt, isNull, like, or, sql } from 'drizzle-orm';
-import type { MockDefinition, SyncTable } from '@volt/shared';
+import type { MockDefinition, SyncRefusedRow, SyncTable, WorkspaceAccount } from '@volt/shared';
 
 import { getDb } from './connection';
 import {
@@ -25,6 +25,17 @@ import {
   setLocalGlobal,
 } from './globals';
 import { ackDoc, applyPulledDoc, countDeviceOnlyDocs, countDirtyDocs, listDirtyDocs, parkDoc } from '../sync/registry';
+import {
+  ackRefusedMocks,
+  applyRefusals,
+  clearRefusals,
+  countDeviceOnlyRequests,
+  readAccount,
+  readRefusals,
+  refusedMocksCaps,
+  writeAccount,
+  type PlanRefusals,
+} from '../sync/plan';
 import {
   ackMocksPending,
   applyMocksBackfill as applyMocksBackfillRaw,
@@ -1019,6 +1030,23 @@ export function clearDirtyFlags(
   });
 }
 
+/**
+ * Unpushed rows of a workspace (what the push would send, history excluded):
+ * COUNT queries only, no row bodies. Used by the view-only / plan pending
+ * figures that `sync:status` reads after every edit (review 2nd pass #7).
+ */
+export function countUnpushedRows(workspaceId: string): number {
+  const db = getRawDb();
+  let n = 0;
+  for (const table of ['collections', 'api_requests', 'environments']) {
+    const r = db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE workspace_id = ? AND dirty = 1`).all(workspaceId)[0] as
+      | { n: number }
+      | undefined;
+    n += Number(r?.n ?? 0);
+  }
+  return n + countDirtyDocs(db, workspaceId);
+}
+
 type DbTx = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0];
 
 function countDirtyTx(tx: DbTx, workspaceId: string): number {
@@ -1085,6 +1113,7 @@ export function applyPulledChange(
               d.mocks,
               mocksPending,
               ts,
+              refusedMocksCaps(getRawDb(), workspaceId)[change.rowId],
             )
           : null;
       const mergeOnlyDirty =
@@ -1494,7 +1523,79 @@ export async function importLegacyChainBoards(chains: unknown[]) {
 
 /** Rows that exist only on this device (not dirty, never pushed): device-only boards and mock lists. */
 export function countDeviceOnlyRows(workspaceId: string): number {
-  return countDeviceOnlyDocs(getRawDb(), workspaceId) + countDeviceOnlyMocks(getRawDb(), workspaceId);
+  const db = getRawDb();
+  return (
+    countDeviceOnlyDocs(db, workspaceId) +
+    countDeviceOnlyMocks(db, workspaceId, refusedMocksCaps(db, workspaceId)) +
+    countDeviceOnlyRequests(db, workspaceId)
+  );
+}
+
+// ─────────────────────────────────────────────────────────
+// F8-03/04: plan refusals, plan read-only, account cache (sync/plan.ts)
+// ─────────────────────────────────────────────────────────
+
+export function applyPushRefusals(workspaceId: string, refused: readonly SyncRefusedRow[]): number {
+  invalidateMockRoutes();
+  return applyRefusals(getRawDb(), workspaceId, refused);
+}
+
+export function ackRefusedMocksFor(workspaceId: string, collectionIds: readonly string[]): void {
+  ackRefusedMocks(getRawDb(), workspaceId, collectionIds);
+}
+
+export function refusedMocksCapsFor(workspaceId: string): Record<string, number> {
+  return refusedMocksCaps(getRawDb(), workspaceId);
+}
+
+/** Workspaces with a refusal record: device-only count and the caps hit. A
+ *  record whose rows all synced (or were deleted) is removed here. */
+export function listPlanRefusals(): Array<{ workspaceId: string; count: number; limits: PlanRefusals['limits'] }> {
+  const db = getRawDb();
+  const rows = db.prepare(`SELECT key FROM app_state WHERE key LIKE 'plan.refused.%'`).all() as Array<{ key: string }>;
+  const out: Array<{ workspaceId: string; count: number; limits: PlanRefusals['limits'] }> = [];
+  for (const { key } of rows) {
+    const workspaceId = key.slice('plan.refused.'.length);
+    const rec = readRefusals(db, workspaceId);
+    const count = rec ? countDeviceOnlyRows(workspaceId) : 0;
+    if (!rec || count === 0) {
+      clearRefusals(db, workspaceId);
+      continue;
+    }
+    out.push({ workspaceId, count, limits: rec.limits });
+  }
+  return out;
+}
+
+/** After `freed` request deletes made room: that many requests kept on this
+ *  device go out again, oldest first (the server admits what fits and refuses
+ *  the rest). Only with a refusal record. */
+export function unparkRefusedRequests(workspaceId: string, freed: number): number {
+  const db = getRawDb();
+  if (freed <= 0 || !readRefusals(db, workspaceId)?.limits.requestsPerWorkspace) return 0;
+  const r = db
+    .prepare(
+      `UPDATE api_requests SET dirty = 1 WHERE id IN (
+         SELECT id FROM api_requests
+         WHERE workspace_id = ? AND dirty = 0 AND remote_revision = '0' AND deleted_at IS NULL
+         ORDER BY created_at, id LIMIT ?)`,
+    )
+    .run(workspaceId, Math.floor(freed)) as { changes?: number | bigint };
+  const n = Number(r.changes ?? 0);
+  if (n > 0) markWorkspaceDirty(workspaceId);
+  return n;
+}
+
+export function setWorkspacePlanReadOnly(id: string, planReadOnly: boolean) {
+  getDb().update(workspaces).set({ planReadOnly }).where(eq(workspaces.id, id)).run();
+}
+
+export function readAccountFor(userId: string): WorkspaceAccount | null {
+  return readAccount(getRawDb(), userId);
+}
+
+export function writeAccountFor(userId: string, account: WorkspaceAccount | null): boolean {
+  return writeAccount(getRawDb(), userId, account);
 }
 
 /** Push refused a registry row for a per-workspace cap: keep it on this device (see parkDoc). */

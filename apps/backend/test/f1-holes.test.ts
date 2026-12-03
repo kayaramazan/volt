@@ -11,6 +11,7 @@ import { SyncController } from '../src/sync/sync.controller';
 import { WorkspaceService } from '../src/workspace/workspace.service';
 import { WorkspaceController } from '../src/workspace/workspace.controller';
 import { TeamService } from '../src/team/team.service';
+import { EntitlementService } from '../src/entitlements/entitlement.service';
 import { MailService } from '../src/mail/mail.service';
 import { TeamController } from '../src/team/team.controller';
 import { AuditController } from '../src/audit/audit.controller';
@@ -411,10 +412,10 @@ describe.skipIf(!dbTestsEnabled())('F1 backend hole hunt', () => {
       expect(await prisma.teamMember.findFirst({ where: { teamId, userId: outsider.id } })).toBeNull();
     });
     it('H4d member-limit gate unchanged: mismatch attempts do not consume a slot; FREE cap still enforced on invite()', async () => {
-      const usageBefore = await teams.memberUsage(teamId);
+      const usageBefore = await new EntitlementService().memberUsage(teamId);
       const inv = await prisma.teamInvite.create({ data: { teamId, email: 'x@volt.test', code: randomUUID(), createdBy: owner.id, expiresAt: new Date(Date.now() + 1e8) } });
       await errOf(teams.acceptInvite(outsider.id, inv.code, outsider.email));
-      const usageAfter = await teams.memberUsage(teamId);
+      const usageAfter = await new EntitlementService().memberUsage(teamId);
       expect(usageAfter.members).toBe(usageBefore.members);
       expect(usageAfter.pendingInvites).toBe(usageBefore.pendingInvites + 1);
       // fill to cap

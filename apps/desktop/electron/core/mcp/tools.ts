@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { BrowserWindow } from 'electron';
 import { nanoid } from 'nanoid';
+import { isReadOnlyError, readOnlyErrorFrom } from '../db/readonly';
 import { z } from 'zod';
 import {
   collectInheritedHeaders,
@@ -53,6 +54,13 @@ import { beginCapture, endCapture } from './capture';
 import { callChainOp } from './chain-bridge';
 
 export class ToolInputError extends Error {}
+
+/** Text an MCP tool failure is reported with (F1-02 viewer / F8-04 plan wording). */
+export function toolErrorMessage(e: unknown): string {
+  if (e instanceof ToolInputError) return `Invalid arguments: ${e.message}`;
+  if (isReadOnlyError(e)) return readOnlyErrorFrom(e).message;
+  return (e as Error).message;
+}
 
 type Json = Record<string, unknown>;
 

@@ -54,6 +54,9 @@ export const workspaces = sqliteTable(
     // F1-02: caller's role from GET /api/workspaces. Local-only and personal
     // workspaces stay OWNER. VIEWER makes trg_readonly_<table> reject dirty writes.
     role: text('role').$type<'OWNER' | 'EDITOR' | 'VIEWER'>().notNull().default('OWNER'),
+    // F8-04: `readOnly: 'plan'` from GET /api/workspaces (the billing account
+    // lapsed past grace). The same triggers reject dirty writes, like VIEWER.
+    planReadOnly: integer('plan_read_only', { mode: 'boolean' }).notNull().default(false),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },

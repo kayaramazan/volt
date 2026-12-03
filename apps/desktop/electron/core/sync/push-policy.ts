@@ -79,7 +79,9 @@ export function* packChunks(
 export function buildPushBody(workspaceId: string, baseRevision: string, chunk: SerializedChange[]): string {
   return (
     `{"workspaceId":${JSON.stringify(workspaceId)},"baseRevision":${JSON.stringify(baseRevision)},` +
-    `"changes":[${chunk.map((c) => c.json).join(',')}]}`
+    // F8-03: this build parks rows refused for a plan limit; older servers
+    // strip the unknown key.
+    `"changes":[${chunk.map((c) => c.json).join(',')}],"refusals":true}`
   );
 }
 

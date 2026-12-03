@@ -3,8 +3,17 @@
 // rules with 403s.
 
 import type { TeamAdminCall, TeamMember, TeamSummary, TeamRoleValue } from './team-admin-types';
+import { companyErrorText, parseVoltError } from '@/lib/plan';
 
 export const MEMBER_PAGE_SIZE = 25;
+
+/** F8-ui A5: tooltip of the muted "Guest" badge. */
+export const GUEST_TOOLTIP = "Guest: belongs to another company. Keeps access and uses a seat. Can't be added to new teams.";
+
+/** A missing flag (old server) means not a guest. */
+export function isGuest(m: Pick<TeamMember, 'guest'>): boolean {
+  return m.guest === true;
+}
 
 export function normalizeRole(role: string | undefined | null): TeamRoleValue | null {
   const r = role?.toUpperCase();
@@ -84,7 +93,10 @@ const ERRORS: Record<string, string> = {
 
 /** Maps a team-admin failure to user copy; `fallback` is the spec's generic line. */
 export function teamAdminErrorMessage(err: unknown, fallback: string): string {
-  const raw = err instanceof Error ? err.message : String(err);
+  // F8-07: drop the optional "\nVOLT_DETAILS:<json>" line main appends.
+  const company = companyErrorText(parseVoltError(err));
+  if (company) return company;
+  const raw = (err instanceof Error ? err.message : String(err)).replace(/\nVOLT_DETAILS:.*$/, '');
   const m = /VOLT_ERR:([A-Z_]+)(?:\|([\s\S]*))?/.exec(raw);
   if (!m) return fallback;
   const code = m[1]!;

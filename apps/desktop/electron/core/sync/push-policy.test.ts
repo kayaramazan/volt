@@ -74,7 +74,8 @@ describe('buildPushBody', () => {
       { op: 'delete', table: 'collection', rowId: 'b' },
     ];
     const body = buildPushBody('ws', '42', changes.map((c) => serializeChange(c, 'l')));
-    expect(JSON.parse(body)).toEqual({ workspaceId: 'ws', baseRevision: '42', changes });
+    // F8-03: `refusals: true` asks the server for per-row plan refusals.
+    expect(JSON.parse(body)).toEqual({ workspaceId: 'ws', baseRevision: '42', changes, refusals: true });
   });
 
   it('measures bytes as UTF-8', () => {

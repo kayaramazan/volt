@@ -15,10 +15,14 @@ import type { Request } from 'express';
 import { SessionGuard } from '../auth/session.guard';
 import { CurrentUser, type RequestUser } from '../common/decorators/current-user.decorator';
 import { BillingService } from './billing.service';
+import { AccountBillingService } from './account-billing.service';
 
 @Controller()
 export class BillingController {
-  constructor(private readonly billing: BillingService) {}
+  constructor(
+    private readonly billing: BillingService,
+    private readonly accounts: AccountBillingService,
+  ) {}
 
   // ── Team-scoped endpoints (auth required) ────────────────────────────
   @Get('teams/:id/billing')
@@ -65,7 +69,8 @@ export class BillingController {
       return { received: false, error: 'raw body unavailable' };
     }
     const event = this.billing.verifyWebhook(raw, signature);
-    await this.billing.handleEvent(event);
+    // F8-02: re-fetch from Stripe, newest fetch wins (payload not used).
+    await this.accounts.handleEvent(event);
     return { received: true };
   }
 }

@@ -3,11 +3,14 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import helmet from 'helmet';
+import type { Request } from 'express';
+import type { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
 
 import { AppModule } from './app.module';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
 import { configureBodyParsers } from './common/body-limit';
 import { publicUrlFromEnv } from './mail/mail.service';
+import { corsOptionsFor, webOrigins } from './common/web-origins';
 
 // Prisma BigInt columns (currentRevision, revision, etc.) can't be JSON.stringify'd
 // by default — Express's res.json() throws "Do not know how to serialize a BigInt".
@@ -47,19 +50,11 @@ async function bootstrap() {
   const publicOrigin = originOf(publicUrlFromEnv(process.env));
   if (publicOrigin && !corsOrigins.includes(publicOrigin)) corsOrigins.push(publicOrigin);
 
-  app.enableCors({
-    origin: (origin, callback) => {
-      // Allow Electron app:// protocol (origin is "null" or "app://volt")
-      if (!origin || origin === 'null') return callback(null, true);
-      if (corsOrigins.some((o) => o === origin || matchesWildcard(o, origin))) {
-        return callback(null, true);
-      }
-      return callback(new Error(`CORS blocked: ${origin}`));
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'Last-Event-ID'],
-  });
+  // F8-09: credentials only for WEB_ORIGINS (exact); Electron's "null" and
+  // CORS_ORIGINS get CORS without credentials.
+  app.enableCors((req: Request, cb: (err: Error | null, o: CorsOptions) => void) =>
+    cb(null, corsOptionsFor(req.header('origin'), corsOrigins)),
+  );
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -76,7 +71,7 @@ async function bootstrap() {
   const port = Number(process.env.PORT ?? 4000);
   await app.listen(port, '0.0.0.0');
   logger.log(`🚀 Volt backend on :${port}`);
-  logger.log(`   CORS origins: ${corsOrigins.join(', ')}`);
+  logger.log(`   CORS origins: ${corsOrigins.join(', ')}; web (credentials): ${[...webOrigins()].join(', ') || 'none'}`);
 }
 
 function originOf(url: string): string | null {
@@ -85,12 +80,6 @@ function originOf(url: string): string | null {
   } catch {
     return null;
   }
-}
-
-function matchesWildcard(pattern: string, value: string): boolean {
-  if (!pattern.includes('*')) return false;
-  const regex = new RegExp('^' + pattern.replace(/\*/g, '.*') + '$');
-  return regex.test(value);
 }
 
 bootstrap().catch((err) => {

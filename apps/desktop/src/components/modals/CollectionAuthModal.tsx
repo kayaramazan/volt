@@ -14,8 +14,8 @@ import { KeyValueEditor, type KeyValueRow } from '@/components/request/KeyValueE
 import { collectColChain } from '@/components/request/RequestEditor';
 import { useCollections, useUpdateCollection, useWorkspaces } from '@/hooks/useData';
 import { isTeamWorkspace } from '@/lib/auth-shared-secrets';
-import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
-import { ReadOnlyContext, VIEWER_TOOLTIP } from '@/lib/readonly';
+import { useReadOnlyCause, useWorkspaceReadOnly } from '@/hooks/useReadOnly';
+import { ReadOnlyContext, readOnlyNote } from '@/lib/readonly';
 import { showReadOnlyHint } from '@/stores/readonly';
 import { useModals } from '@/stores/modals';
 import { useSelection } from '@/stores/selection';
@@ -33,6 +33,8 @@ export function CollectionAuthModal() {
   // F1-02: a viewer sees the folder's auth and headers but cannot change them
   // (the trg_readonly_collections trigger would reject the save anyway).
   const readOnly = useWorkspaceReadOnly(workspaceId);
+  // F8-04: viewer or plan wording for the locked note.
+  const readOnlyText = readOnlyNote(useReadOnlyCause(workspaceId));
   // Folder auth syncs with the row: warn editors about typed-in credentials.
   const shared = isTeamWorkspace(useWorkspaces().data, workspaceId) && !readOnly;
 
@@ -173,7 +175,7 @@ export function CollectionAuthModal() {
           </Tabs>
 
           <div className="mt-3 flex items-center justify-end gap-2 border-t border-border pt-3">
-            {readOnly && <span className="mr-auto text-xs text-text-muted">{VIEWER_TOOLTIP}</span>}
+            {readOnly && <span className="mr-auto text-xs text-text-muted">{readOnlyText}</span>}
             <Button variant="ghost" onClick={close}>
               {readOnly ? 'Close' : 'Cancel'}
             </Button>

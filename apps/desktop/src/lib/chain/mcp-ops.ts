@@ -12,7 +12,7 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { rowId } from '@/lib/util';
 import { useChain, chainsOf, type SavedChain } from '@/stores/chain';
-import { HINT_TEXT, isWorkspaceReadOnly } from '@/lib/readonly';
+import { blockedWriteText, isWorkspaceReadOnly, readOnlyCause } from '@/lib/readonly';
 import { useSelection } from '@/stores/selection';
 
 import { startChainRun, stopChainRun } from './execute';
@@ -53,7 +53,7 @@ function current(chainId: string): SavedChain {
 /** F1-02: viewers can list, inspect, open and run chains, never change them. */
 function requireWritable(workspaceId: string, qc: QueryClient) {
   const list = qc.getQueryData<Parameters<typeof isWorkspaceReadOnly>[0]>(['workspaces']);
-  if (isWorkspaceReadOnly(list, workspaceId)) throw new ChainOpError(HINT_TEXT.blocked);
+  if (isWorkspaceReadOnly(list, workspaceId)) throw new ChainOpError(blockedWriteText(readOnlyCause(list, workspaceId)));
 }
 
 function requireIdle(c: SavedChain) {

@@ -8,6 +8,7 @@ import { Lock, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { HINT_TEXT, VIEWER_TOOLTIP } from '@/lib/readonly';
+import { PLAN_READ_ONLY_HINT, planPendingLabel } from '@/lib/plan';
 import { useReadOnlyHint } from '@/stores/readonly';
 import { toast } from '@/stores/toasts';
 import { voltApi } from '@/lib/volt-api';
@@ -16,7 +17,7 @@ import { voltApi } from '@/lib/volt-api';
 export function ViewerBadge() {
   return (
     <span
-      className="flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-[11px] text-text-muted"
+      className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-border px-1.5 py-0.5 text-[11px] text-text-muted"
       title={VIEWER_TOOLTIP}
       aria-label={VIEWER_TOOLTIP}
       role="note"
@@ -27,19 +28,23 @@ export function ViewerBadge() {
   );
 }
 
-/** The one dismissible hint strip at the top of the request editor. */
-export function ReadOnlyHint() {
+/**
+ * The one dismissible hint strip at the top of the request editor. F8-04: in
+ * a plan read-only workspace the plan strip explains the state, so this shows
+ * only after a blocked write, with the plan text.
+ */
+export function ReadOnlyHint({ plan = false }: { plan?: boolean }) {
   const dismissed = useReadOnlyHint((s) => s.dismissed);
   const kind = useReadOnlyHint((s) => s.kind);
   const dismiss = useReadOnlyHint((s) => s.dismiss);
-  if (dismissed) return null;
+  if (dismissed || (plan && kind === 'default')) return null;
   return (
     <div
       role="status"
       className="flex items-center gap-2 border-b border-border bg-bg-elevated px-3 py-1.5 text-xs text-text-muted"
     >
       <Lock size={12} className="shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1 truncate">{HINT_TEXT[kind]}</span>
+      <span className="min-w-0 flex-1 truncate">{plan ? PLAN_READ_ONLY_HINT : HINT_TEXT[kind]}</span>
       <button
         type="button"
         onClick={dismiss}
@@ -55,12 +60,21 @@ export function ReadOnlyHint() {
 
 /**
  * Sync-indicator action for unpushed changes left in viewer workspaces:
- * "N local changes can't sync (view only)" + Discard local changes.
+ * "N local changes can't sync (view only)" + Discard local changes. F8-04:
+ * `plan` uses the plan-limit label for plan read-only workspaces.
  */
-export function ViewOnlyPending({ count, workspaceIds }: { count: number; workspaceIds: string[] }) {
+export function ViewOnlyPending({
+  count,
+  workspaceIds,
+  plan = false,
+}: {
+  count: number;
+  workspaceIds: string[];
+  plan?: boolean;
+}) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const label = `${count} local change${count === 1 ? '' : 's'} can't sync (view only)`;
+  const label = plan ? planPendingLabel(count) : `${count} local change${count === 1 ? '' : 's'} can't sync (view only)`;
   const [confirming, setConfirming] = useState(false);
   const discard = async () => {
     setConfirming(false);

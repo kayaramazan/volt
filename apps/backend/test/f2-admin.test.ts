@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterAll } from 'vitest';
 import { prisma, TeamRole } from '@volt/db';
 import { randomUUID } from 'node:crypto';
 import { TeamService } from '../src/team/team.service';
+import { EntitlementService } from '../src/entitlements/entitlement.service';
 import { TeamController } from '../src/team/team.controller';
 import { WorkspaceService } from '../src/workspace/workspace.service';
 import { WorkspaceController } from '../src/workspace/workspace.controller';
@@ -152,7 +153,7 @@ describe.skipIf(!dbTestsEnabled())('F2 team admin (server rules)', () => {
   });
 
   it('F2-03 plan limit: 402 PLAN_LIMIT_EXCEEDED and workspace is not moved', async () => {
-    const limit = (await teams.memberUsage(teamId)) && (await (teams as never as { workspaceUsage?: (id: string) => Promise<{ limit: number }> }).workspaceUsage?.(teamId))?.limit;
+    const limit = (await new EntitlementService().workspaceUsage(teamId)).limit;
     const cap = limit ?? 3;
     for (let i = 0; i < cap; i++) await prisma.workspace.create({ data: { name: `t${i}`, ownerTeamId: teamId } });
     const mine = await prisma.workspace.create({ data: { name: 'Mine', ownerUserId: editor.id } });

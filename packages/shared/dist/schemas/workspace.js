@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.Environment = exports.Collection = exports.CollectionMocks = exports.MOCKS_TOO_LARGE = exports.MOCKS_MAX_BYTES = exports.MOCK_BODY_MAX_BYTES = exports.MOCKS_MAX_PER_COLLECTION = exports.MockDefinition = exports.Workspace = exports.WorkspaceRole = exports.RenameWorkspaceInput = exports.CreateWorkspaceInput = exports.UpdateMemberRoleInput = exports.AcceptInviteInput = exports.InvitePreviewOutput = exports.InviteOutput = exports.InviteMailResult = exports.InviteTeamMemberInput = exports.InviteRole = exports.CreateTeamInput = exports.Variable = void 0;
+exports.Environment = exports.Collection = exports.CollectionMocks = exports.MOCKS_TOO_LARGE = exports.MOCKS_MAX_BYTES = exports.MOCK_BODY_MAX_BYTES = exports.MOCKS_MAX_PER_COLLECTION = exports.MockDefinition = exports.WorkspaceAccount = exports.CompanyRole = exports.AccountPlan = exports.AccountPlanState = exports.Workspace = exports.WorkspaceRole = exports.RenameWorkspaceInput = exports.CreateWorkspaceInput = exports.UpdateMemberRoleInput = exports.AcceptInviteInput = exports.InvitePreviewOutput = exports.InviteOutput = exports.InviteMailResult = exports.InviteTeamMemberInput = exports.InviteRole = exports.CreateTeamInput = exports.Variable = void 0;
 exports.mocksCapError = mocksCapError;
 const zod_1 = require("zod");
 const request_1 = require("./request");
@@ -92,6 +92,26 @@ exports.Workspace = zod_1.z.object({
     // Optional so responses from an older backend (no role) still parse;
     // the client then keeps its stored role.
     role: exports.WorkspaceRole.optional(),
+    // F8-04: 'plan' = the billing account lapsed past grace and this workspace
+    // is over its cap; writes are refused (403 PLAN_READ_ONLY), reads work.
+    readOnly: zod_1.z.literal('plan').optional(),
+});
+// F8-04: plan state of a billing account, as `GET /workspaces` reports it.
+exports.AccountPlanState = zod_1.z.enum(['active', 'trial', 'grace', 'restricted']);
+exports.AccountPlan = zod_1.z.object({
+    plan: zod_1.z.string(),
+    state: exports.AccountPlanState,
+    graceUntil: zod_1.z.string().nullable(),
+    trialEndsAt: zod_1.z.string().nullable().optional(),
+    endsAt: zod_1.z.string().nullable().optional(),
+    /** Restricted with read-only overflow (ever paid); false = growth-only. Absent before UI round 1. */
+    readOnlyOverflow: zod_1.z.boolean().optional(),
+});
+exports.CompanyRole = zod_1.z.enum(['OWNER', 'ADMIN', 'MEMBER']);
+/** Top-level `account` of `GET /workspaces`. Absent from older servers. */
+exports.WorkspaceAccount = zod_1.z.object({
+    personal: exports.AccountPlan,
+    company: exports.AccountPlan.extend({ id: zod_1.z.string(), name: zod_1.z.string(), role: exports.CompanyRole }).optional(),
 });
 // ─────────────────────────────────────────────────────────
 // Collections

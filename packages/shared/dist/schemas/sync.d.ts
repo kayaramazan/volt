@@ -147,6 +147,7 @@ export declare const SyncPushInput: z.ZodObject<{
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
     }>]>, "many">;
+    refusals: z.ZodOptional<z.ZodBoolean>;
 }, "strip", z.ZodTypeAny, {
     workspaceId: string;
     baseRevision: string;
@@ -160,6 +161,7 @@ export declare const SyncPushInput: z.ZodObject<{
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
     })[];
+    refusals?: boolean | undefined;
 }, {
     workspaceId: string;
     baseRevision: string;
@@ -173,8 +175,32 @@ export declare const SyncPushInput: z.ZodObject<{
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
     })[];
+    refusals?: boolean | undefined;
 }>;
 export type SyncPushInput = z.infer<typeof SyncPushInput>;
+/** Plan limit keys a sync push can hit (subset of PlanLimitKey). */
+export declare const SyncRowLimitKey: z.ZodEnum<["requestsPerWorkspace", "chainBoardsPerWorkspace", "mocksPerCollection"]>;
+export type SyncRowLimitKey = z.infer<typeof SyncRowLimitKey>;
+export declare const SyncRefusedRow: z.ZodObject<{
+    table: z.ZodEnum<["collection", "request", "environment", "history", "globals", "chain_board"]>;
+    rowId: z.ZodString;
+    limit: z.ZodEnum<["requestsPerWorkspace", "chainBoardsPerWorkspace", "mocksPerCollection"]>;
+    max: z.ZodNumber;
+    plan: z.ZodString;
+}, "strip", z.ZodTypeAny, {
+    plan: string;
+    table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
+    rowId: string;
+    limit: "requestsPerWorkspace" | "chainBoardsPerWorkspace" | "mocksPerCollection";
+    max: number;
+}, {
+    plan: string;
+    table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
+    rowId: string;
+    limit: "requestsPerWorkspace" | "chainBoardsPerWorkspace" | "mocksPerCollection";
+    max: number;
+}>;
+export type SyncRefusedRow = z.infer<typeof SyncRefusedRow>;
 export declare const SyncPushOutput: z.ZodObject<{
     newRevision: z.ZodString;
     applied: z.ZodArray<z.ZodObject<{
@@ -190,6 +216,25 @@ export declare const SyncPushOutput: z.ZodObject<{
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
     }>, "many">;
+    refused: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        table: z.ZodEnum<["collection", "request", "environment", "history", "globals", "chain_board"]>;
+        rowId: z.ZodString;
+        limit: z.ZodEnum<["requestsPerWorkspace", "chainBoardsPerWorkspace", "mocksPerCollection"]>;
+        max: z.ZodNumber;
+        plan: z.ZodString;
+    }, "strip", z.ZodTypeAny, {
+        plan: string;
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
+        rowId: string;
+        limit: "requestsPerWorkspace" | "chainBoardsPerWorkspace" | "mocksPerCollection";
+        max: number;
+    }, {
+        plan: string;
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
+        rowId: string;
+        limit: "requestsPerWorkspace" | "chainBoardsPerWorkspace" | "mocksPerCollection";
+        max: number;
+    }>, "many">>;
 }, "strip", z.ZodTypeAny, {
     newRevision: string;
     applied: {
@@ -197,6 +242,13 @@ export declare const SyncPushOutput: z.ZodObject<{
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
     }[];
+    refused?: {
+        plan: string;
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
+        rowId: string;
+        limit: "requestsPerWorkspace" | "chainBoardsPerWorkspace" | "mocksPerCollection";
+        max: number;
+    }[] | undefined;
 }, {
     newRevision: string;
     applied: {
@@ -204,6 +256,13 @@ export declare const SyncPushOutput: z.ZodObject<{
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
     }[];
+    refused?: {
+        plan: string;
+        table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
+        rowId: string;
+        limit: "requestsPerWorkspace" | "chainBoardsPerWorkspace" | "mocksPerCollection";
+        max: number;
+    }[] | undefined;
 }>;
 export type SyncPushOutput = z.infer<typeof SyncPushOutput>;
 export declare const SyncPushConflict: z.ZodObject<{
@@ -364,6 +423,13 @@ export declare const SseHeartbeatEvent: z.ZodObject<{
     type: "heartbeat";
     ts: string;
 }>;
+export declare const SseAccountEvent: z.ZodObject<{
+    type: z.ZodLiteral<"account">;
+}, "strip", z.ZodTypeAny, {
+    type: "account";
+}, {
+    type: "account";
+}>;
 export declare const SseEvent: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
     type: z.ZodLiteral<"change">;
     workspaceId: z.ZodString;
@@ -385,6 +451,12 @@ export declare const SseEvent: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
 }, {
     type: "heartbeat";
     ts: string;
+}>, z.ZodObject<{
+    type: z.ZodLiteral<"account">;
+}, "strip", z.ZodTypeAny, {
+    type: "account";
+}, {
+    type: "account";
 }>]>;
 export type SseEvent = z.infer<typeof SseEvent>;
 export declare const ConflictLogEntry: z.ZodObject<{

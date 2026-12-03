@@ -22,12 +22,20 @@ import { useModals } from '@/stores/modals';
 import { voltApi } from '@/lib/volt-api';
 import { useMcpInfo } from '@/components/modals/McpModal';
 import { lazy, Suspense } from 'react';
-import { isWorkspaceReadOnly } from '@/lib/readonly';
+import { readOnlyCause } from '@/lib/readonly';
+import { planStatusOf, syncTooltipPlanLine } from '@/lib/plan';
 
 // F1-02: viewer-only UI, loaded only when a viewer workspace is shown.
 const ViewerBadge = lazy(() => import('@/components/readonly/ReadOnlyUi').then((m) => ({ default: m.ViewerBadge })));
 const ViewOnlyPending = lazy(() =>
   import('@/components/readonly/ReadOnlyUi').then((m) => ({ default: m.ViewOnlyPending })),
+);
+// F8-07: plan read-only badge, loaded only when a plan read-only workspace is shown.
+const PlanReadOnlyBadge = lazy(() =>
+  import('@/components/plan/PlanUi').then((m) => ({ default: m.PlanReadOnlyBadge })),
+);
+const TrialToastWatcher = lazy(() =>
+  import('@/components/plan/PlanUi').then((m) => ({ default: m.TrialToastWatcher })),
 );
 /** Desktop-only sync status field (F1-02), not in the shared contract. */
 type ViewOnlyStatus = { viewOnlyPending?: { count: number; workspaceIds: string[] } };
@@ -67,8 +75,15 @@ export function TopBar() {
     })),
   ];
   // Only once the list is loaded: personal workspaces never show the badge.
-  const isViewer = !!workspaces && isWorkspaceReadOnly(workspaces, workspaceId);
+  const cause = readOnlyCause(workspaces, workspaceId);
+  const isViewer = cause === 'viewer';
   const viewOnlyPending = (syncStatus as ViewOnlyStatus | undefined)?.viewOnlyPending;
+  // F8-03/04: plan read-only pending edits and rows kept on this device.
+  const plan = planStatusOf(syncStatus);
+  const planPending = plan?.pending;
+  const refusedCount = plan?.refused.reduce((n, r) => n + r.count, 0) ?? 0;
+  const trialing = plan?.account?.personal.state === 'trial' || plan?.account?.company?.state === 'trial';
+  const lockedPending = (viewOnlyPending?.count ?? 0) + (planPending?.count ?? 0);
 
   const envOptions = [
     { value: '', label: 'No environment' },
@@ -104,6 +119,16 @@ export function TopBar() {
         {isViewer && (
           <Suspense fallback={null}>
             <ViewerBadge />
+          </Suspense>
+        )}
+        {trialing && (
+          <Suspense fallback={null}>
+            <TrialToastWatcher />
+          </Suspense>
+        )}
+        {cause === 'plan' && (
+          <Suspense fallback={null}>
+            <PlanReadOnlyBadge />
           </Suspense>
         )}
 
@@ -165,12 +190,21 @@ export function TopBar() {
         </Button>
 
         {/* View-only pending changes replace the "Synced" pill; real errors still show. */}
-        {!(authStatus?.loggedIn && (viewOnlyPending?.count ?? 0) > 0 && syncStatus?.state === 'synced') && (
-          <SyncIndicator status={syncStatus} loggedIn={authStatus?.loggedIn ?? false} />
+        {!(authStatus?.loggedIn && lockedPending > 0 && syncStatus?.state === 'synced') && (
+          <SyncIndicator
+            status={syncStatus}
+            loggedIn={authStatus?.loggedIn ?? false}
+            planLine={refusedCount > 0 ? syncTooltipPlanLine(refusedCount) : null}
+          />
         )}
         {authStatus?.loggedIn && viewOnlyPending && viewOnlyPending.count > 0 && (
           <Suspense fallback={null}>
             <ViewOnlyPending count={viewOnlyPending.count} workspaceIds={viewOnlyPending.workspaceIds} />
+          </Suspense>
+        )}
+        {authStatus?.loggedIn && planPending && planPending.count > 0 && (
+          <Suspense fallback={null}>
+            <ViewOnlyPending plan count={planPending.count} workspaceIds={planPending.workspaceIds} />
           </Suspense>
         )}
         <MockIndicator />
@@ -202,9 +236,12 @@ export function TopBar() {
 function SyncIndicator({
   status,
   loggedIn,
+  planLine = null,
 }: {
   status: { state?: string; pendingChanges?: number } | undefined;
   loggedIn: boolean;
+  /** F8-03: permanent tooltip line for rows kept on this device (never turns red). */
+  planLine?: string | null;
 }) {
   const { workspaceId } = useSelection();
   const { open: openModal } = useModals();
@@ -253,7 +290,7 @@ function SyncIndicator({
       title={
         isConflict
           ? 'Click to review and resolve conflicts.'
-          : `${c.label}${pending ? ` · ${pending} pending` : ''}. Click to force sync.`
+          : `${c.label}${pending ? ` · ${pending} pending` : ''}. Click to force sync.${planLine ? `\n${planLine}` : ''}`
       }
     >
       {c.icon}

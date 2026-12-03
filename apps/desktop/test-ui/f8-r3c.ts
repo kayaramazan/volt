@@ -1,0 +1,15 @@
+import './f8-env';
+import { connect, shot, sleep, text, closeAll, st, api, setTheme } from './f8-lib';
+const alerts = (p: any) => p.evaluate(() => [...document.querySelectorAll('[role=alert]')].map((e: any) => e.innerText.replace(/\n+/g, ' | ')));
+(async () => { const s = st(); const { page: p } = await connect();
+  const pick = async () => { await p.evaluate(() => { const sel = [...document.querySelectorAll('[role=dialog] select')].find((x) => [...(x as HTMLSelectElement).options].some((o) => o.text === 'Acme Co')) as HTMLSelectElement; const o = [...sel.options].find((o) => o.text === 'Acme Co')!; const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!; set.call(sel, o.value); sel.dispatchEvent(new Event('change', { bubbles: true })); }); await sleep(500); };
+  await pick(); console.log('team selected 95/100:', (await text(p)).replace(/\n+/g, ' / ').slice(-260)); await shot(p, 'r2-teamws-near-95');
+  await closeAll(p);
+  for (let i = 95; i < 100; i++) await api('POST', '/workspaces', s.OWN.token, { name: 'bulk' + i, teamId: s.teamId });
+  await p.reload(); await sleep(4000); await p.evaluate('window.__name=(f)=>f');
+  await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /new workspace/i.test(x.title || '')) as HTMLElement; b?.click(); }); await sleep(800); await pick();
+  console.log('team selected 100/100:', (await text(p)).replace(/\n+/g, ' / ').slice(-260));
+  await p.locator('input[placeholder="My API project"]').fill('OneTooMany'); await p.keyboard.press('Enter'); await sleep(2500);
+  console.log('hit alerts:', JSON.stringify(await alerts(p))); await shot(p, 'r2-teamws-hit-light'); await closeAll(p); await setTheme(p, 'dark');
+  await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /new workspace/i.test(x.title || '')) as HTMLElement; b?.click(); }); await sleep(800); await pick(); await p.locator('input[placeholder="My API project"]').fill('OneTooMany'); await p.keyboard.press('Enter'); await sleep(2500); await shot(p, 'r2-teamws-hit-dark');
+  process.exit(0); })();

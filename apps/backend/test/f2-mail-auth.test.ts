@@ -9,6 +9,7 @@ import { AuthService } from '../src/auth/auth.service';
 import { hashAuthToken } from '../src/auth/auth-token';
 import { lucia } from '../src/auth/lucia';
 import { TeamService } from '../src/team/team.service';
+import { EntitlementService } from '../src/entitlements/entitlement.service';
 import { TeamController } from '../src/team/team.controller';
 import { MailService } from '../src/mail/mail.service';
 import type { MailMessage, MailTransport } from '../src/mail/mail.transport';
@@ -404,10 +405,10 @@ describe.skipIf(!dbTestsEnabled())('F2-04/05 mail, tokens, invites', () => {
       });
       expect(await errOf(ctlOn.cancelInvite(owner, other.id, inv.id))).toEqual({ code: 'INVITE_NOT_FOUND', status: 404 });
       expect(await errOf(ctlOn.cancelInvite(owner, teamId, randomUUID()))).toEqual({ code: 'INVITE_NOT_FOUND', status: 404 });
-      expect((await teamsOn.memberUsage(teamId)).pendingInvites).toBe(1);
+      expect((await new EntitlementService().memberUsage(teamId)).pendingInvites).toBe(1);
       await ctlOn.cancelInvite(owner, teamId, inv.id);
       expect(await prisma.teamInvite.count()).toBe(0);
-      expect((await teamsOn.memberUsage(teamId)).pendingInvites).toBe(0);
+      expect((await new EntitlementService().memberUsage(teamId)).pendingInvites).toBe(0);
     });
 
     it('resend: same code, expiry pushed, mail again; 1 per invite per 60 s -> 429', async () => {

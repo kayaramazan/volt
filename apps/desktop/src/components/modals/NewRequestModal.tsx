@@ -5,7 +5,9 @@ import { Dialog } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Button } from '@/components/ui/Button';
-import { useCreateRequest } from '@/hooks/useData';
+import { useCreateRequest, useRequests } from '@/hooks/useData';
+import { usePlanLimit } from '@/hooks/usePlanLimit';
+import { nearLimitText } from '@/lib/plan';
 import { useModals } from '@/stores/modals';
 import { useSelection } from '@/stores/selection';
 import { cn, methodColorClass } from '@/lib/util';
@@ -68,6 +70,10 @@ export function NewRequestModal() {
 
   const { workspaceId, selectRequest } = useSelection();
   const createRequest = useCreateRequest();
+  // F8-07: "{used} of {max} requests" near the cap (local count, cached list).
+  const requestMax = usePlanLimit(workspaceId, 'requestsPerWorkspace');
+  const { data: requests } = useRequests(isOpen && requestMax !== null ? workspaceId : null);
+  const nearRequests = isOpen && requests ? nearLimitText('requests', requests.length, requestMax) : null;
 
   const [kind, setKind] = useState<Kind>('http');
   const [name, setName] = useState('');
@@ -268,6 +274,7 @@ export function NewRequestModal() {
           </>
         )}
 
+        {nearRequests && <p className="text-[11px] text-text-muted">{nearRequests}</p>}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="ghost" type="button" onClick={close}>
             Cancel

@@ -76,7 +76,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22  # backend tests load the desktop sync engine, which needs node:sqlite
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile

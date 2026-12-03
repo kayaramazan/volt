@@ -15,7 +15,8 @@ const MESSAGES: Record<string, string> = {
 const GENERIC = "Couldn't join the team. Check your connection and try again.";
 
 export function inviteErrorMessage(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err);
+  // F8-07: drop the optional "\nVOLT_DETAILS:<json>" line main appends.
+  const raw = (err instanceof Error ? err.message : String(err)).replace(/\nVOLT_DETAILS:.*$/, '');
   const m = /VOLT_ERR:([A-Z_]+)(?:\|([\s\S]*))?/.exec(raw);
   if (!m) return GENERIC;
   const code = m[1]!;

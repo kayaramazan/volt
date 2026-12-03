@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { HINT_TEXT, isReadOnlyError, isWorkspaceReadOnly, readOnlyMenu } from './readonly';
+import { blockedWriteText, HINT_TEXT, isReadOnlyError, isWorkspaceReadOnly, PLAN_READ_ONLY_HINT, readOnlyCause, readOnlyMenu, readOnlyNote, VIEWER_TOOLTIP } from './readonly';
 import { showReadOnlyHint, useReadOnlyHint } from '@/stores/readonly';
 
 const list = {
@@ -69,5 +69,32 @@ describe('read-only hint store', () => {
     unsub();
     expect(updates).toBe(1);
     expect(useReadOnlyHint.getState()).toMatchObject({ dismissed: false, kind: 'blocked' });
+  });
+});
+
+describe('F8-04 plan read-only', () => {
+  const plan = {
+    personal: [{ id: 'p1', ownerTeamId: null, role: 'OWNER', planReadOnly: true }],
+    team: [
+      { id: 'v1', ownerTeamId: 't', role: 'VIEWER', planReadOnly: true },
+      { id: 'e1', ownerTeamId: 't', role: 'EDITOR', planReadOnly: true },
+    ],
+  };
+  it('personal and team workspaces lock on planReadOnly; viewer stays the cause for a viewer', () => {
+    expect(isWorkspaceReadOnly(plan, 'p1')).toBe(true);
+    expect(readOnlyCause(plan, 'p1')).toBe('plan');
+    expect(readOnlyCause(plan, 'e1')).toBe('plan');
+    expect(readOnlyCause(plan, 'v1')).toBe('viewer');
+    expect(readOnlyCause(list, 'p1')).toBeNull();
+    expect(readOnlyCause(undefined, 'p1')).toBeNull();
+  });
+});
+
+describe('F8-04 read-only wording by cause', () => {
+  it('plan read-only never shows the viewer text', () => {
+    expect(readOnlyNote('plan')).toBe(PLAN_READ_ONLY_HINT);
+    expect(readOnlyNote('viewer')).toBe(VIEWER_TOOLTIP);
+    expect(blockedWriteText('plan')).toBe(PLAN_READ_ONLY_HINT);
+    expect(blockedWriteText('viewer')).toBe(HINT_TEXT.blocked);
   });
 });

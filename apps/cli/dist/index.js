@@ -211,7 +211,7 @@ async function runSend(positional, flags) {
     const { resolved, warnings } = (0, resolve_1.resolveRequest)(req, {
         collectionChain: chain,
         environment: env,
-        globals: (0, db_1.listGlobals)(),
+        globals: (0, db_1.listGlobals)(req.workspaceId),
     });
     if (!flags.json && !flags.bodyOnly) {
         process.stderr.write(`▶ ${resolved.method} ${resolved.url}${env ? `  [env: ${env.name}]` : ''}\n`);

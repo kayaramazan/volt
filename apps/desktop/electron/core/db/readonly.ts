@@ -12,6 +12,11 @@
 // Node's built-in SQLite.
 
 export const READ_ONLY_ERROR = 'WORKSPACE_READ_ONLY';
+/** F8-04: raised instead when the cause is the plan (contains READ_ONLY_ERROR,
+ *  so every existing `isReadOnlyError` check still matches). */
+export const PLAN_READ_ONLY_ERROR = 'WORKSPACE_READ_ONLY_PLAN';
+/** Marker the migration looks for to tell current triggers from older ones. */
+const TRIGGER_MARKER = PLAN_READ_ONLY_ERROR;
 
 /**
  * Tables whose dirty rows are pushed to the team: the legacy three plus the
@@ -38,28 +43,60 @@ export interface ReadOnlyDb {
   };
 }
 
+function triggerName(table: string, event: 'INSERT' | 'UPDATE'): string {
+  return `trg_readonly_${table}_${event.toLowerCase()}`;
+}
+
+// F8-04: a workspace is read-only for a viewer, or when its plan lapsed
+// (`plan_read_only`, from the server's `readOnly: 'plan'`). The cause picks
+// the message (viewer first), so main maps it to the right wording.
 function triggerSql(table: string, event: 'INSERT' | 'UPDATE'): string {
-  const name = `trg_readonly_${table}_${event.toLowerCase()}`;
-  return `CREATE TRIGGER IF NOT EXISTS ${name}
+  return `CREATE TRIGGER IF NOT EXISTS ${triggerName(table, event)}
     BEFORE ${event} ON ${table}
-    WHEN NEW.dirty = 1 AND (SELECT role FROM workspaces WHERE id = NEW.workspace_id) = 'VIEWER'
-    BEGIN SELECT RAISE(ABORT, '${READ_ONLY_ERROR}'); END;`;
+    WHEN NEW.dirty = 1 AND (SELECT role = 'VIEWER' OR plan_read_only = 1 FROM workspaces WHERE id = NEW.workspace_id)
+    BEGIN
+      SELECT RAISE(ABORT, '${READ_ONLY_ERROR}') WHERE (SELECT role FROM workspaces WHERE id = NEW.workspace_id) = 'VIEWER';
+      SELECT RAISE(ABORT, '${PLAN_READ_ONLY_ERROR}');
+    END;`;
 }
 
 /**
  * Local migration: `workspaces.role` (default OWNER; local-only workspaces
- * stay OWNER) plus two read-only triggers per READ_ONLY_TABLES entry (the
- * tables must exist already). Idempotent.
- * Down: DROP TRIGGER trg_readonly_* (the column can stay).
+ * stay OWNER), `workspaces.plan_read_only` (F8-04, default 0) plus two
+ * read-only triggers per READ_ONLY_TABLES entry (the tables must exist
+ * already). Idempotent and rerunnable: it runs in one transaction, and a
+ * trigger whose SQL is not the current one (no plan-specific message: an F1
+ * trigger, an earlier F8 one, or a run cut short) is dropped and recreated,
+ * decided from `sqlite_master` rather than from the column.
+ * Down: DROP TRIGGER trg_readonly_* (the columns can stay).
  */
 export function migrateWorkspaceRole(db: ReadOnlyDb): void {
-  const cols = db.prepare(`PRAGMA table_info('workspaces')`).all() as Array<{ name: string }>;
-  if (!cols.some((c) => c.name === 'role')) {
-    db.exec(`ALTER TABLE workspaces ADD COLUMN role TEXT NOT NULL DEFAULT 'OWNER'`);
-  }
-  for (const table of READ_ONLY_TABLES) {
-    db.exec(triggerSql(table, 'INSERT'));
-    db.exec(triggerSql(table, 'UPDATE'));
+  db.exec('BEGIN');
+  try {
+    const cols = db.prepare(`PRAGMA table_info('workspaces')`).all() as Array<{ name: string }>;
+    if (!cols.some((c) => c.name === 'role')) {
+      db.exec(`ALTER TABLE workspaces ADD COLUMN role TEXT NOT NULL DEFAULT 'OWNER'`);
+    }
+    if (!cols.some((c) => c.name === 'plan_read_only')) {
+      db.exec(`ALTER TABLE workspaces ADD COLUMN plan_read_only INTEGER NOT NULL DEFAULT 0`);
+    }
+    const stale = new Set(
+      (
+        db
+          .prepare(`SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'trg_readonly_%' AND sql NOT LIKE '%${TRIGGER_MARKER}%'`)
+          .all() as Array<{ name: string }>
+      ).map((r) => r.name),
+    );
+    for (const table of READ_ONLY_TABLES) {
+      for (const event of ['INSERT', 'UPDATE'] as const) {
+        if (stale.has(triggerName(table, event))) db.exec(`DROP TRIGGER IF EXISTS ${triggerName(table, event)}`);
+        db.exec(triggerSql(table, event));
+      }
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
   }
 }
 
@@ -70,13 +107,34 @@ export function isReadOnlyError(err: unknown): boolean {
   return msg.includes(READ_ONLY_ERROR);
 }
 
-/** Typed error surfaced through IPC / MCP when a viewer tries to write. */
+/** True when the trigger refused the write because of the plan (F8-04). */
+export function isPlanReadOnlyError(err: unknown): boolean {
+  if (!err) return false;
+  const msg = err instanceof Error ? err.message : String(err);
+  // An error already mapped to text (e.g. an import's errorMessage rethrown by
+  // an MCP tool) keeps its cause through the plan wording.
+  return msg.includes(PLAN_READ_ONLY_ERROR) || msg.includes(PLAN_READ_ONLY_MESSAGE) || (err as { plan?: unknown }).plan === true;
+}
+
+export const VIEWER_READ_ONLY_MESSAGE = 'View-only workspace. Ask a team editor to make changes.';
+export const PLAN_READ_ONLY_MESSAGE = 'This workspace is read-only because of your plan.';
+
+/** Typed error surfaced through IPC / MCP when a write is refused: viewer
+ *  wording by default, plan wording (F8-04) with `plan`. */
 export class WorkspaceReadOnlyError extends Error {
   readonly code = READ_ONLY_ERROR;
-  constructor() {
-    super(`${READ_ONLY_ERROR}: View-only workspace. Ask a team editor to make changes.`);
+  readonly plan: boolean;
+  constructor(plan = false) {
+    super(`${READ_ONLY_ERROR}: ${plan ? PLAN_READ_ONLY_MESSAGE : VIEWER_READ_ONLY_MESSAGE}`);
     this.name = 'WorkspaceReadOnlyError';
+    this.plan = plan;
   }
+}
+
+/** Map a trigger (or already mapped) read-only error to the typed error with
+ *  the wording for its cause. */
+export function readOnlyErrorFrom(err: unknown): WorkspaceReadOnlyError {
+  return new WorkspaceReadOnlyError(isPlanReadOnlyError(err));
 }
 
 /** Run a write that a viewer is allowed to skip (script env writes on send). */

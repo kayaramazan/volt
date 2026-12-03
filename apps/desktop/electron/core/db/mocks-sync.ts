@@ -165,6 +165,8 @@ export function planPulledMocks(
   incoming: unknown,
   pending: MocksPending | null | undefined,
   ts: number,
+  /** F8-03: mocks cap the server refused this collection's list at, if any. */
+  refusedCap?: number,
 ): PulledMocksPlan {
   const mark = pending?.[existing.id];
   const mergeOnlyDirty = !!existing.dirty && !!mark && mark === existing.updatedAt;
@@ -172,8 +174,9 @@ export function planPulledMocks(
   // Older backend (no field): keep ours.
   if (!Array.isArray(incoming)) return keep;
   const isPending = !!pending && mark !== undefined;
-  // A list over the caps is a device-only copy: never overwritten by a pull.
-  if (pushableMocks(existing.mocks) === null) {
+  // A list over the caps (or over the plan cap the server refused it at, F8-03)
+  // is a device-only copy: never overwritten by a pull.
+  if (pushableMocks(existing.mocks) === null || overRefusedCap(existing.mocks, refusedCap)) {
     if (isPending) delete pending[existing.id];
     return { ...keep, pendingChanged: isPending };
   }
@@ -202,7 +205,11 @@ export function planPulledMocks(
  * or invalid legacy data): pushed without `mocks`, so the list exists only
  * here (R4: counts as unpushed when access to the workspace is lost).
  */
-export function countDeviceOnlyMocks(db: LocalSqlDb, workspaceId: string): number {
+export function countDeviceOnlyMocks(
+  db: LocalSqlDb,
+  workspaceId: string,
+  refusedCaps: Record<string, number> = {},
+): number {
   const rows = db
     .prepare(`SELECT id, mocks, dirty FROM collections WHERE workspace_id = ? AND deleted_at IS NULL AND mocks != '[]'`)
     .all(workspaceId) as Array<{ id: string; mocks: string; dirty: number }>;
@@ -218,7 +225,14 @@ export function countDeviceOnlyMocks(db: LocalSqlDb, workspaceId: string): numbe
     return (id) => id in pending;
   };
   const isUnconfirmed = rows.some((r) => !r.dirty) ? unconfirmed() : () => false;
-  return rows.filter((r) => pushableMocks(r.mocks) === null || (!r.dirty && isUnconfirmed(r.id))).length;
+  return rows.filter(
+    (r) => pushableMocks(r.mocks) === null || overRefusedCap(r.mocks, refusedCaps[r.id]) || (!r.dirty && isUnconfirmed(r.id)),
+  ).length;
+}
+
+/** F8-03: the list is longer than the plan cap the server refused it at. */
+export function overRefusedCap(json: string, cap: number | undefined): boolean {
+  return cap !== undefined && parseList(json).length > cap;
 }
 
 function mergeDone(db: LocalSqlDb, workspaceId: string): boolean {

@@ -26,6 +26,16 @@ vi.mock('../db/queries', () => {
   const s = h.state;
   const col = (wsId: string) => ({ id: `c-${wsId}`, dirty: true, parentId: null, name: 'c', description: '', sortOrder: 0, variables: '[]', auth: '{"type":"inherit"}', headers: '[]', deletedAt: null, updatedAt: 1, remoteRevision: '5' });
   return {
+    // F8 plan bookkeeping (no-ops here; engine-plan tests cover it on the real stack).
+    ackRefusedMocksFor: () => {},
+    applyPushRefusals: () => 0,
+    listPlanRefusals: () => [],
+    readAccountFor: () => null,
+    refusedMocksCapsFor: () => ({}),
+    setWorkspacePlanReadOnly: () => {},
+    unparkRefusedRequests: () => 0,
+    countUnpushedRows: () => 0,
+    writeAccountFor: () => false,
     listWorkspaces: () => s.wss.map((w) => ({ ...w, dirty: (s.dirty[w.id] ?? 0) > 0 })),
     listDirtyRows: (id: string) => ({ collections: Array.from({ length: s.dirty[id] ?? 0 }, () => col(id)), requests: [], environments: [], history: [] }),
     clearDirtyFlags: () => {},

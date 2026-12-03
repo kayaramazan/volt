@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.RestoreConflictInput = exports.ListConflictsOutput = exports.ListConflictsInput = exports.ConflictLogEntry = exports.SseEvent = exports.SseHeartbeatEvent = exports.SseChangeEvent = exports.SyncPullOutput = exports.FetchedChange = exports.SyncPullInput = exports.SyncPushConflict = exports.SyncPushOutput = exports.SyncPushInput = exports.PUSH_MAX_CHANGES = exports.PUSH_SINGLE_CHANGE_MAX_BYTES = exports.SYNC_PUSH_BODY_LIMIT_BYTES = exports.PUSH_CHUNK_MAX_BYTES = exports.PUSH_CHUNK_MAX_CHANGES = exports.SyncChange = exports.WorkspaceGlobalsData = exports.GLOBALS_MAX_BYTES = exports.GLOBALS_MAX_VARIABLES = exports.MOCKS_MIN_SERVER = exports.SYNC_VERSION = exports.LEGACY_SYNC_TABLES = exports.SyncTable = void 0;
+exports.RestoreConflictInput = exports.ListConflictsOutput = exports.ListConflictsInput = exports.ConflictLogEntry = exports.SseEvent = exports.SseAccountEvent = exports.SseHeartbeatEvent = exports.SseChangeEvent = exports.SyncPullOutput = exports.FetchedChange = exports.SyncPullInput = exports.SyncPushConflict = exports.SyncPushOutput = exports.SyncRefusedRow = exports.SyncRowLimitKey = exports.SyncPushInput = exports.PUSH_MAX_CHANGES = exports.PUSH_SINGLE_CHANGE_MAX_BYTES = exports.SYNC_PUSH_BODY_LIMIT_BYTES = exports.PUSH_CHUNK_MAX_BYTES = exports.PUSH_CHUNK_MAX_CHANGES = exports.SyncChange = exports.WorkspaceGlobalsData = exports.GLOBALS_MAX_BYTES = exports.GLOBALS_MAX_VARIABLES = exports.MOCKS_MIN_SERVER = exports.SYNC_VERSION = exports.LEGACY_SYNC_TABLES = exports.SyncTable = void 0;
 const zod_1 = require("zod");
 const workspace_1 = require("./workspace");
 const uuid = zod_1.z.string().uuid();
@@ -73,6 +73,19 @@ exports.SyncPushInput = zod_1.z.object({
     baseRevision: zod_1.z.string(), // bigint as string to survive JSON
     // Batched changes — usually 1-20, capped at PUSH_MAX_CHANGES.
     changes: zod_1.z.array(exports.SyncChange).min(1).max(exports.PUSH_MAX_CHANGES),
+    // F8-03: the client handles per-row plan refusals. The server then applies
+    // the rest of the batch and lists refused rows in `refused` instead of
+    // failing the push. Omitted by older desktops.
+    refusals: zod_1.z.boolean().optional(),
+});
+/** Plan limit keys a sync push can hit (subset of PlanLimitKey). */
+exports.SyncRowLimitKey = zod_1.z.enum(['requestsPerWorkspace', 'chainBoardsPerWorkspace', 'mocksPerCollection']);
+exports.SyncRefusedRow = zod_1.z.object({
+    table: exports.SyncTable,
+    rowId: uuid,
+    limit: exports.SyncRowLimitKey,
+    max: zod_1.z.number(),
+    plan: zod_1.z.string(),
 });
 // Each applied change gets a new revision number assigned by the server.
 exports.SyncPushOutput = zod_1.z.object({
@@ -82,6 +95,10 @@ exports.SyncPushOutput = zod_1.z.object({
         rowId: uuid,
         revision: zod_1.z.string(),
     })),
+    // F8-03: rows refused by a plan limit (only when the push sent
+    // `refusals: true`). Refused rows are not in `applied`. A refused
+    // `collection` row was applied without its `mocks` growth.
+    refused: zod_1.z.array(exports.SyncRefusedRow).optional(),
 });
 // 409 conflict response — client must pull then retry.
 exports.SyncPushConflict = zod_1.z.object({
@@ -142,7 +159,13 @@ exports.SseHeartbeatEvent = zod_1.z.object({
     type: zod_1.z.literal('heartbeat'),
     ts: zod_1.z.string().datetime(),
 });
-exports.SseEvent = zod_1.z.discriminatedUnion('type', [exports.SseChangeEvent, exports.SseHeartbeatEvent]);
+// F8-04: the plan state of an account that bills this workspace changed
+// (webhook, seats, membership). No payload: the client refreshes its
+// workspace list once. Older desktops ignore unknown types.
+exports.SseAccountEvent = zod_1.z.object({
+    type: zod_1.z.literal('account'),
+});
+exports.SseEvent = zod_1.z.discriminatedUnion('type', [exports.SseChangeEvent, exports.SseHeartbeatEvent, exports.SseAccountEvent]);
 // ─────────────────────────────────────────────────────────
 // Conflict log
 // ─────────────────────────────────────────────────────────

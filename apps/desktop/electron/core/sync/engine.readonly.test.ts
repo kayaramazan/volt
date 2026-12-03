@@ -69,6 +69,19 @@ vi.mock('../db/queries', () => {
     history: [],
   });
   return {
+    // F8 plan bookkeeping (no-ops here; engine-plan tests cover it on the real stack).
+    ackRefusedMocksFor: () => {},
+    applyPushRefusals: () => 0,
+    listPlanRefusals: () => [],
+    readAccountFor: () => null,
+    refusedMocksCapsFor: () => ({}),
+    setWorkspacePlanReadOnly: () => {},
+    unparkRefusedRequests: () => 0,
+    countUnpushedRows: () => {
+      const d = dirtyRows() as { collections: unknown[]; requests: unknown[]; environments: unknown[]; docs?: unknown[] };
+      return d.collections.length + d.requests.length + d.environments.length + (d.docs?.length ?? 0);
+    },
+    writeAccountFor: () => false,
     listWorkspaces: () => [{ ...s.ws, dirty: s.dirtyRequests > 0 }],
     listDirtyRows: dirtyRows,
     setWorkspaceRole: (_id: string, role: string) => {

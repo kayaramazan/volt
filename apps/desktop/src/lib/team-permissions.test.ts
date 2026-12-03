@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   deleteConfirmed,
+  isGuest,
   memberRowView,
   pageSlice,
   teamAdminErrorMessage,
@@ -107,5 +108,13 @@ describe('errors and invalidation', () => {
     expect(keys({ op: 'leave', teamId: 't' })).toContain('workspaces');
     expect(keys({ op: 'deleteTeam', teamId: 't' })).toContain('workspaces');
     expect(keys({ op: 'moveWorkspace', workspaceId: 'w', teamId: 't' })).toContain('workspaces');
+  });
+});
+
+describe('F8 guest flag', () => {
+  it('a missing flag (old server) is not a guest', () => {
+    expect(isGuest({})).toBe(false);
+    expect(isGuest({ guest: false })).toBe(false);
+    expect(isGuest({ guest: true })).toBe(true);
   });
 });

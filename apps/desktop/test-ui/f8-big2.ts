@@ -1,0 +1,10 @@
+import './f8-env';
+import { connect, shot, sleep, volt, click, text } from './f8-lib';
+(async () => { const { page: p } = await connect(); await p.evaluate('window.__name=(f)=>f');
+  const st: any = (await volt(p, 'sync:status')).v; console.log('refused', JSON.stringify(st.plan.refused));
+  const wl: any = (await volt(p, 'workspace:list')).v; console.log(wl.personal.map((w: any) => [w.name, w.id.slice(0, 8)]));
+  await click(p, 'header button:has(svg.lucide-chevron-down)'); await sleep(500);
+  const items = p.getByText('Big', { exact: true }); console.log('Big items', await items.count());
+  await items.nth(await items.count() - 1).evaluate((e: HTMLElement) => e.click()); await sleep(2500);
+  console.log('strips:', await p.evaluate(() => [...document.querySelectorAll('[role=status]')].map((e: any) => e.innerText)));
+  await shot(p, 'r2-big-strip-dark'); process.exit(0); })();

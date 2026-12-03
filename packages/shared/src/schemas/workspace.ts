@@ -111,7 +111,31 @@ export const Workspace = z.object({
   // Optional so responses from an older backend (no role) still parse;
   // the client then keeps its stored role.
   role: WorkspaceRole.optional(),
+  // F8-04: 'plan' = the billing account lapsed past grace and this workspace
+  // is over its cap; writes are refused (403 PLAN_READ_ONLY), reads work.
+  readOnly: z.literal('plan').optional(),
 });
+
+// F8-04: plan state of a billing account, as `GET /workspaces` reports it.
+export const AccountPlanState = z.enum(['active', 'trial', 'grace', 'restricted']);
+export const AccountPlan = z.object({
+  plan: z.string(),
+  state: AccountPlanState,
+  graceUntil: z.string().nullable(),
+  trialEndsAt: z.string().nullable().optional(),
+  endsAt: z.string().nullable().optional(),
+  /** Restricted with read-only overflow (ever paid); false = growth-only. Absent before UI round 1. */
+  readOnlyOverflow: z.boolean().optional(),
+});
+export type AccountPlan = z.infer<typeof AccountPlan>;
+export const CompanyRole = z.enum(['OWNER', 'ADMIN', 'MEMBER']);
+export type CompanyRole = z.infer<typeof CompanyRole>;
+/** Top-level `account` of `GET /workspaces`. Absent from older servers. */
+export const WorkspaceAccount = z.object({
+  personal: AccountPlan,
+  company: AccountPlan.extend({ id: z.string(), name: z.string(), role: CompanyRole }).optional(),
+});
+export type WorkspaceAccount = z.infer<typeof WorkspaceAccount>;
 
 // ─────────────────────────────────────────────────────────
 // Collections

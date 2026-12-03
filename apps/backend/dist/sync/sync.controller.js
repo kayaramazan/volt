@@ -32,13 +32,15 @@ let SyncController = class SyncController {
         this.workspaces = workspaces;
     }
     async push(user, input) {
-        await this.workspaces.assertAccess(user.id, input.workspaceId);
-        return this.sync.push(user.id, input.workspaceId, input.baseRevision, input.changes);
+        await this.workspaces.assertRole(user.id, input.workspaceId, 'EDITOR');
+        return this.sync.push(user.id, input.workspaceId, input.baseRevision, input.changes, {
+            refusals: input.refusals,
+        });
     }
-    async pull(user, workspaceId, since) {
-        await this.workspaces.assertAccess(user.id, workspaceId);
-        const parsed = shared_1.SyncPullInput.parse({ workspaceId, since: since ?? '0' });
-        return this.sync.pull(parsed.workspaceId, parsed.since);
+    async pull(user, workspaceId, since, tables) {
+        await this.workspaces.assertRole(user.id, workspaceId, 'VIEWER');
+        const parsed = shared_1.SyncPullInput.parse({ workspaceId, since: since ?? '0', tables });
+        return this.sync.pull(parsed.workspaceId, parsed.since, parsed.tables);
     }
     /**
      * SSE stream. The client subscribes to receive `change` and `heartbeat` events
@@ -48,18 +50,22 @@ let SyncController = class SyncController {
      * the session token as ?token= in the URL. SessionGuard accepts this.
      */
     async stream(user, workspaceId) {
-        await this.workspaces.assertAccess(user.id, workspaceId);
+        await this.workspaces.assertRole(user.id, workspaceId, 'VIEWER');
         return this.streams.subscribe(workspaceId).pipe((0, rxjs_1.map)((event) => ({
             type: event.type,
             data: event,
         })));
     }
     async conflicts(user, workspaceId) {
-        await this.workspaces.assertAccess(user.id, workspaceId);
+        await this.workspaces.assertRole(user.id, workspaceId, 'VIEWER');
         return this.sync.listConflicts(workspaceId);
     }
     async restoreConflict(user, id) {
-        return this.sync.restoreConflict(user.id, id);
+        // Load first, then authorize against the conflict's own workspace. An
+        // unknown id and a workspace the caller can't see both answer 404.
+        const conflict = await this.sync.findConflict(id);
+        await this.workspaces.assertRole(user.id, conflict.workspaceId, 'EDITOR');
+        return this.sync.restoreConflict(user.id, conflict);
     }
 };
 exports.SyncController = SyncController;
@@ -77,8 +83,9 @@ __decorate([
     __param(0, (0, current_user_decorator_1.CurrentUser)()),
     __param(1, (0, common_1.Query)('workspaceId', common_1.ParseUUIDPipe)),
     __param(2, (0, common_1.Query)('since')),
+    __param(3, (0, common_1.Query)('tables')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object, String, String]),
+    __metadata("design:paramtypes", [Object, String, String, String]),
     __metadata("design:returntype", Promise)
 ], SyncController.prototype, "pull", null);
 __decorate([

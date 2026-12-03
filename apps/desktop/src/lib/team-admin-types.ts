@@ -20,6 +20,8 @@ export interface TeamMember {
   userId: string;
   role: string;
   user: { id?: string; email: string; name: string };
+  /** F8-01: grandfathered member from another company. Absent on old servers (= false). */
+  guest?: boolean;
 }
 
 export interface TeamSummary {

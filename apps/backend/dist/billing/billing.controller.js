@@ -17,10 +17,13 @@ const common_1 = require("@nestjs/common");
 const session_guard_1 = require("../auth/session.guard");
 const current_user_decorator_1 = require("../common/decorators/current-user.decorator");
 const billing_service_1 = require("./billing.service");
+const account_billing_service_1 = require("./account-billing.service");
 let BillingController = class BillingController {
     billing;
-    constructor(billing) {
+    accounts;
+    constructor(billing, accounts) {
         this.billing = billing;
+        this.accounts = accounts;
     }
     // ── Team-scoped endpoints (auth required) ────────────────────────────
     async getStatus(user, teamId) {
@@ -43,7 +46,8 @@ let BillingController = class BillingController {
             return { received: false, error: 'raw body unavailable' };
         }
         const event = this.billing.verifyWebhook(raw, signature);
-        await this.billing.handleEvent(event);
+        // F8-02: re-fetch from Stripe, newest fetch wins (payload not used).
+        await this.accounts.handleEvent(event);
         return { received: true };
     }
 };
@@ -87,6 +91,7 @@ __decorate([
 ], BillingController.prototype, "webhook", null);
 exports.BillingController = BillingController = __decorate([
     (0, common_1.Controller)(),
-    __metadata("design:paramtypes", [billing_service_1.BillingService])
+    __metadata("design:paramtypes", [billing_service_1.BillingService,
+        account_billing_service_1.AccountBillingService])
 ], BillingController);
 //# sourceMappingURL=billing.controller.js.map

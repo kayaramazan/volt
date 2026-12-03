@@ -36,10 +36,19 @@ let TeamController = class TeamController {
         return this.teams.getDetail(user.id, id);
     }
     invite(user, id, input) {
-        return this.teams.invite(user.id, id, input.email);
+        return this.teams.invite(user.id, id, input.email, input.role);
+    }
+    cancelInvite(user, id, inviteId) {
+        return this.teams.cancelInvite(user.id, id, inviteId);
+    }
+    resendInvite(user, id, inviteId) {
+        return this.teams.resendInvite(user.id, id, inviteId);
+    }
+    previewInvite(user, code) {
+        return this.teams.previewInvite(user.id, code, user.email);
     }
     accept(user, code) {
-        return this.teams.acceptInvite(user.id, code);
+        return this.teams.acceptInvite(user.id, code, user.email);
     }
     updateRole(user, teamId, userId, input) {
         return this.teams.updateMemberRole(user.id, teamId, userId, input.role);
@@ -82,11 +91,39 @@ __decorate([
     (0, common_1.Post)(':id/invite'),
     __param(0, (0, current_user_decorator_1.CurrentUser)()),
     __param(1, (0, common_1.Param)('id', common_1.ParseUUIDPipe)),
-    __param(2, (0, common_1.Body)(new zod_pipe_1.ZodValidationPipe(shared_1.InviteTeamMemberInput.pick({ email: true })))),
+    __param(2, (0, common_1.Body)(new zod_pipe_1.ZodValidationPipe(shared_1.InviteTeamMemberInput.pick({ email: true, role: true })))),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Object, String, Object]),
     __metadata("design:returntype", void 0)
 ], TeamController.prototype, "invite", null);
+__decorate([
+    (0, common_1.Delete)(':id/invites/:inviteId'),
+    (0, common_1.HttpCode)(204),
+    __param(0, (0, current_user_decorator_1.CurrentUser)()),
+    __param(1, (0, common_1.Param)('id', common_1.ParseUUIDPipe)),
+    __param(2, (0, common_1.Param)('inviteId', common_1.ParseUUIDPipe)),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String, String]),
+    __metadata("design:returntype", void 0)
+], TeamController.prototype, "cancelInvite", null);
+__decorate([
+    (0, common_1.Post)(':id/invites/:inviteId/resend'),
+    (0, common_1.HttpCode)(200),
+    __param(0, (0, current_user_decorator_1.CurrentUser)()),
+    __param(1, (0, common_1.Param)('id', common_1.ParseUUIDPipe)),
+    __param(2, (0, common_1.Param)('inviteId', common_1.ParseUUIDPipe)),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String, String]),
+    __metadata("design:returntype", void 0)
+], TeamController.prototype, "resendInvite", null);
+__decorate([
+    (0, common_1.Get)('invite/:code'),
+    __param(0, (0, current_user_decorator_1.CurrentUser)()),
+    __param(1, (0, common_1.Param)('code')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], TeamController.prototype, "previewInvite", null);
 __decorate([
     (0, common_1.Post)('invite/:code/accept'),
     __param(0, (0, current_user_decorator_1.CurrentUser)()),

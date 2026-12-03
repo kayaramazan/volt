@@ -35,6 +35,16 @@ vi.mock('../auth/manager', () => ({
 vi.mock('../db/queries', () => {
   const s = h.state;
   return {
+    // F8 plan bookkeeping (no-ops here; engine-plan tests cover it on the real stack).
+    ackRefusedMocksFor: () => {},
+    applyPushRefusals: () => 0,
+    listPlanRefusals: () => [],
+    readAccountFor: () => null,
+    refusedMocksCapsFor: () => ({}),
+    setWorkspacePlanReadOnly: () => {},
+    unparkRefusedRequests: () => 0,
+    countUnpushedRows: () => 0,
+    writeAccountFor: () => false,
     listWorkspaces: () => [{ ...s.ws, dirty: s.collections.some((c) => c.dirty) }],
     listDirtyRows: () => ({
       collections: s.collections.filter((c) => c.dirty).map((c) => ({ ...c })),

@@ -30,6 +30,16 @@ vi.mock('../db/queries', () => {
   const dirtyOf = <T extends { dirty: boolean }>(rows: T[]) => rows.filter((r) => r.dirty).map((r) => ({ ...r }));
   const rowsOf = (id: string) => s.rows[id] ?? { collections: [], requests: [], environments: [] };
   return {
+    // F8 plan bookkeeping (no-ops here; engine-plan tests cover it on the real stack).
+    ackRefusedMocksFor: () => {},
+    applyPushRefusals: () => 0,
+    listPlanRefusals: () => [],
+    readAccountFor: () => null,
+    refusedMocksCapsFor: () => ({}),
+    setWorkspacePlanReadOnly: () => {},
+    unparkRefusedRequests: () => 0,
+    countUnpushedRows: () => 0,
+    writeAccountFor: () => false,
     listWorkspaces: () =>
       s.wss.map((w) => {
         const r = rowsOf(w.id);

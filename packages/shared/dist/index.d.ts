@@ -1,4 +1,5 @@
 export * from './enums';
+export * from './plans';
 export * from './response-limits';
 export * from './schemas/auth';
 export * from './schemas/workspace';

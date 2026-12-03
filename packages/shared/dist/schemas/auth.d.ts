@@ -29,6 +29,7 @@ export declare const LoginInput: z.ZodObject<{
         platform: "macos" | "windows" | "linux";
         appVersion: string;
     }>>;
+    client: z.ZodOptional<z.ZodEnum<["desktop", "web"]>>;
 }, "strip", z.ZodTypeAny, {
     email: string;
     password: string;
@@ -37,6 +38,7 @@ export declare const LoginInput: z.ZodObject<{
         platform: "macos" | "windows" | "linux";
         appVersion: string;
     } | undefined;
+    client?: "desktop" | "web" | undefined;
 }, {
     email: string;
     password: string;
@@ -45,8 +47,25 @@ export declare const LoginInput: z.ZodObject<{
         platform: "macos" | "windows" | "linux";
         appVersion: string;
     } | undefined;
+    client?: "desktop" | "web" | undefined;
 }>;
 export type LoginInput = z.infer<typeof LoginInput>;
+export declare const WebHandoffInput: z.ZodObject<{
+    to: z.ZodOptional<z.ZodString>;
+}, "strip", z.ZodTypeAny, {
+    to?: string | undefined;
+}, {
+    to?: string | undefined;
+}>;
+export type WebHandoffInput = z.infer<typeof WebHandoffInput>;
+export declare const WebHandoffExchangeInput: z.ZodObject<{
+    token: z.ZodString;
+}, "strip", z.ZodTypeAny, {
+    token: string;
+}, {
+    token: string;
+}>;
+export type WebHandoffExchangeInput = z.infer<typeof WebHandoffExchangeInput>;
 export declare const ChangePasswordInput: z.ZodObject<{
     currentPassword: z.ZodString;
     newPassword: z.ZodString;
@@ -123,20 +142,20 @@ export declare const TeamSummary: z.ZodObject<{
 export declare const DeviceSummary: z.ZodObject<{
     id: z.ZodString;
     label: z.ZodString;
-    platform: z.ZodEnum<["macos", "windows", "linux"]>;
+    platform: z.ZodEnum<["macos", "windows", "linux", "web"]>;
     appVersion: z.ZodString;
     lastSeenAt: z.ZodString;
     current: z.ZodBoolean;
 }, "strip", z.ZodTypeAny, {
     label: string;
-    platform: "macos" | "windows" | "linux";
+    platform: "macos" | "windows" | "linux" | "web";
     appVersion: string;
     id: string;
     lastSeenAt: string;
     current: boolean;
 }, {
     label: string;
-    platform: "macos" | "windows" | "linux";
+    platform: "macos" | "windows" | "linux" | "web";
     appVersion: string;
     id: string;
     lastSeenAt: string;
@@ -162,20 +181,20 @@ export declare const MeOutput: z.ZodObject<{
     devices: z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         label: z.ZodString;
-        platform: z.ZodEnum<["macos", "windows", "linux"]>;
+        platform: z.ZodEnum<["macos", "windows", "linux", "web"]>;
         appVersion: z.ZodString;
         lastSeenAt: z.ZodString;
         current: z.ZodBoolean;
     }, "strip", z.ZodTypeAny, {
         label: string;
-        platform: "macos" | "windows" | "linux";
+        platform: "macos" | "windows" | "linux" | "web";
         appVersion: string;
         id: string;
         lastSeenAt: string;
         current: boolean;
     }, {
         label: string;
-        platform: "macos" | "windows" | "linux";
+        platform: "macos" | "windows" | "linux" | "web";
         appVersion: string;
         id: string;
         lastSeenAt: string;
@@ -184,17 +203,17 @@ export declare const MeOutput: z.ZodObject<{
     emailVerified: z.ZodOptional<z.ZodBoolean>;
     mailConfigured: z.ZodOptional<z.ZodBoolean>;
 }, "strip", z.ZodTypeAny, {
-    email: string;
-    name: string;
-    id: string;
     teams: {
         name: string;
         id: string;
         role: "OWNER" | "EDITOR" | "VIEWER";
     }[];
+    email: string;
+    name: string;
+    id: string;
     devices: {
         label: string;
-        platform: "macos" | "windows" | "linux";
+        platform: "macos" | "windows" | "linux" | "web";
         appVersion: string;
         id: string;
         lastSeenAt: string;
@@ -203,17 +222,17 @@ export declare const MeOutput: z.ZodObject<{
     emailVerified?: boolean | undefined;
     mailConfigured?: boolean | undefined;
 }, {
-    email: string;
-    name: string;
-    id: string;
     teams: {
         name: string;
         id: string;
         role: "OWNER" | "EDITOR" | "VIEWER";
     }[];
+    email: string;
+    name: string;
+    id: string;
     devices: {
         label: string;
-        platform: "macos" | "windows" | "linux";
+        platform: "macos" | "windows" | "linux" | "web";
         appVersion: string;
         id: string;
         lastSeenAt: string;

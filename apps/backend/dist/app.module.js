@@ -17,12 +17,18 @@ const trpc_module_1 = require("./trpc/trpc.module");
 const audit_module_1 = require("./audit/audit.module");
 const billing_module_1 = require("./billing/billing.module");
 const health_controller_1 = require("./common/health.controller");
+const link_page_controller_1 = require("./common/link-page.controller");
+const mail_module_1 = require("./mail/mail.module");
+const entitlements_module_1 = require("./entitlements/entitlements.module");
+const company_module_1 = require("./company/company.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
 exports.AppModule = AppModule = __decorate([
     (0, common_1.Module)({
         imports: [
+            mail_module_1.MailModule,
+            entitlements_module_1.EntitlementsModule,
             auth_module_1.AuthModule,
             user_module_1.UserModule,
             team_module_1.TeamModule,
@@ -31,8 +37,9 @@ exports.AppModule = AppModule = __decorate([
             trpc_module_1.TrpcModule,
             audit_module_1.AuditModule,
             billing_module_1.BillingModule,
+            company_module_1.CompanyModule,
         ],
-        controllers: [health_controller_1.HealthController],
+        controllers: [health_controller_1.HealthController, link_page_controller_1.LinkPageController],
     })
 ], AppModule);
 //# sourceMappingURL=app.module.js.map

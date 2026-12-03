@@ -71,6 +71,7 @@ import { AuthExtInput, runAuthExt } from '../core/auth-ext';
 import { deepLinks, publicFetch } from '../core/deeplink-main';
 import { TeamAdminInput, buildTeamAdminRequest } from '../core/team-admin';
 import { getDbPath } from '../core/db/connection';
+import { ACCOUNT_PATHS, openAccountWeb, voltIpcError, webOrigin } from '../core/plan-web';
 import { authedFetch, currentUser, expireSession, login as authLogin, logout as authLogout, register as authRegister } from '../core/auth/manager';
 import { executeRequest, cancelRequest, isTempResponsePath, type EngineOutput } from '../core/http/engine';
 import { bodyCache } from '../core/http/body-cache';
@@ -116,7 +117,7 @@ import {
 } from '../core/scripts/runner';
 import { forceSync, getSyncStatus, notifyDirty, startSync, stopSync, refreshRemoteWorkspaces } from '../core/sync/engine';
 import { discardWorkspaceChanges } from '../core/sync/engine';
-import { isReadOnlyError, WorkspaceReadOnlyError } from '../core/db/readonly';
+import { isReadOnlyError, readOnlyErrorFrom } from '../core/db/readonly';
 import { globalValueText } from '../core/db/globals';
 import { runImport } from '../core/import/run';
 import { deliverSendOutput } from '../core/mcp/capture';
@@ -165,8 +166,8 @@ export function registerIpcHandlers() {
         // F1-02: a write the read-only trigger rejected is an expected
         // outcome for viewers; the renderer shows the hint strip, no toast.
         if (isReadOnlyError(err)) {
-          console.log(`[ipc] ${channel} rejected: workspace is view-only`);
-          throw new WorkspaceReadOnlyError();
+          console.log(`[ipc] ${channel} rejected: workspace is read-only`);
+          throw readOnlyErrorFrom(err);
         }
         console.error(`[ipc] handler threw for ${channel}:`, err);
         throw err;
@@ -174,6 +175,22 @@ export function registerIpcHandlers() {
     });
   }
   registerReadOnlyHandlers();
+  registerPlanHandlers();
+}
+
+// F8-07: desktop-only channel (not in the shared contract): open the web
+// account area signed in, via the one-time handoff link.
+function registerPlanHandlers() {
+  ipcMain.handle('plan:openAccount', async (_event, rawInput) => {
+    const { to } = z.object({ to: z.enum(ACCOUNT_PATHS) }).parse(rawInput ?? {});
+    console.log('[ipc] <- plan:openAccount');
+    if (!currentUser()) throw new Error('Sign in to open your account.');
+    return openAccountWeb(to, {
+      authedFetch,
+      openExternal: (url) => shell.openExternal(url),
+      webOrigin: webOrigin(app.isPackaged),
+    });
+  });
 }
 
 // F1-02: desktop-only channel (not in the shared IPC contract): drop a viewer
@@ -211,7 +228,7 @@ function registerReadOnlyHandlers() {
     if (!user) throw new Error('Sign in to manage teams.');
     const req = buildTeamAdminRequest(input, user.id);
     const result = await teamApi(req.method, req.path, req.body).catch((e: Error & { code?: string }) => {
-      throw e.code ? new Error(`VOLT_ERR:${e.code}|${e.message}`) : e;
+      throw voltIpcError(e);
     });
     if (req.refreshWorkspaces) {
       await refreshRemoteWorkspaces().catch((e) =>
@@ -588,7 +605,10 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
       // error so the renderer can show it rather than silently creating a
       // workspace that can never sync.
       const id = crypto.randomUUID();
-      const created = (await teamApi('POST', '/api/workspaces', { id, name, teamId })) as {
+      // F8-07: a plan refusal reaches the renderer with its code and details.
+      const created = (await teamApi('POST', '/api/workspaces', { id, name, teamId }).catch((e) => {
+        throw voltIpcError(e);
+      })) as {
         id: string;
       };
       const ws = createWorkspace({
@@ -852,18 +872,22 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
       return teamApi('GET', '/api/teams');
     case 'team:create': {
       const { name } = input as { name: string };
-      return teamApi('POST', '/api/teams', { name });
+      return teamApi('POST', '/api/teams', { name }).catch((e) => {
+        throw voltIpcError(e);
+      });
     }
     case 'team:invite': {
       const { teamId, email } = input as { teamId: string; email: string };
-      return teamApi('POST', `/api/teams/${teamId}/invite`, { email });
+      return teamApi('POST', `/api/teams/${teamId}/invite`, { email }).catch((e) => {
+        throw voltIpcError(e);
+      });
     }
     case 'team:acceptInvite': {
       const { code } = input as { code: string };
       // Errors cross IPC as message text only, so carry the error code in it
       // ("VOLT_ERR:<code>|<message>") for the renderer to map by code.
       const accepted = await teamApi('POST', `/api/teams/invite/${encodeURIComponent(code)}/accept`).catch((e: Error & { code?: string }) => {
-        throw e.code ? new Error(`VOLT_ERR:${e.code}|${e.message}`) : e;
+        throw voltIpcError(e);
       });
       // Pull in the team's workspaces right away instead of on the next tick.
       await refreshRemoteWorkspaces().catch((e) => console.warn('[sync] refresh after invite failed:', (e as Error).message));
@@ -1065,7 +1089,7 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
         return { ok: true };
       } catch (e) {
         // F1-02: viewers get the same read-only error/hint as other writes.
-        if (isReadOnlyError(e)) throw new WorkspaceReadOnlyError();
+        if (isReadOnlyError(e)) throw readOnlyErrorFrom(e);
         return { ok: false, error: (e as Error).message };
       }
     }
@@ -1221,6 +1245,12 @@ async function teamApi(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', pathname: st
   if (!res.ok) {
     const err = new Error(data?.error?.message ?? data?.message ?? `Request failed (${res.status})`);
     (err as Error & { code?: string }).code = data?.error?.code;
+    // F8-03: 402 PLAN_LIMIT_EXCEEDED carries { limit, max, used, plan, upgradable }.
+    if (data?.details !== undefined) (err as Error & { details?: unknown }).details = data.details;
+    // F8: 409 ALREADY_IN_COMPANY names the other company.
+    else if (typeof data?.company === 'string') (err as Error & { details?: unknown }).details = { company: data.company };
+    // F8: 409 GUEST_NOT_ALLOWED names the person.
+    else if (typeof data?.name === 'string') (err as Error & { details?: unknown }).details = { name: data.name };
     throw err;
   }
   return data;
