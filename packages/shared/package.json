@@ -30,6 +30,11 @@
       "types": "./dist/schemas/sync.d.ts",
       "default": "./dist/schemas/sync.js"
     },
+    "./plans": {
+      "source": "./src/plans.ts",
+      "types": "./dist/plans.d.ts",
+      "default": "./dist/plans.js"
+    },
     "./ipc": {
       "source": "./src/ipc/contracts.ts",
       "types": "./dist/ipc/contracts.d.ts",

@@ -506,4 +506,31 @@ describe.skipIf(!dbTestsEnabled())('F8 billing accounts', () => {
     await billing.syncSubscription('sub_t', null);
     expect((await prisma.subscription.findUniqueOrThrow({ where: { userId: w.id } })).everPaidAt).toBeNull();
   });
+  it('8b M1: billing status exposes readOnlyOverflow and everPaid (never paid restricted: false/false; paid lapsed: true/true)', async () => {
+    const o = await mk();
+    const org = await companies.create(o.id, 'Never');
+    // Local trial over, past grace, never paid.
+    clock += 30 * DAY;
+    expect(await billing.status(o.id, 'org', org.id)).toMatchObject({ state: 'restricted', readOnlyOverflow: false, everPaid: false });
+    const p = await mk();
+    const paidOrg = await companies.create(p.id, 'Paid');
+    await prisma.subscription.update({
+      where: { organizationId: paidOrg.id },
+      data: {
+        plan: 'BUSINESS',
+        status: SubscriptionStatus.CANCELED,
+        trialEndsAt: null,
+        stripeSubscriptionId: 'sub_paid',
+        stripeCustomerId: 'cus_paid',
+        everPaidAt: new Date(clock - 60 * DAY),
+        graceUntil: new Date(clock - DAY),
+      },
+    });
+    expect(await billing.status(p.id, 'org', paidOrg.id)).toMatchObject({ state: 'restricted', readOnlyOverflow: true, everPaid: true });
+    // Same fields on the company overview summary.
+    const ov = (await companies.overview(p.id, paidOrg.id)) as Record<string, unknown>;
+    expect(JSON.stringify(ov)).toContain('"everPaid":true');
+    expect((await companies.account({ id: p.id, email: 'p@volt.test', name: 'p' })).company).toMatchObject({ everPaid: true, hasCustomer: true });
+    expect(typeof (await companies.account({ id: p.id, email: 'p@volt.test', name: 'p' })).company!.readOnlyOverflow).toBe('boolean');
+  });
 });

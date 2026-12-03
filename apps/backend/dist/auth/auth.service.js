@@ -49,10 +49,20 @@ let AuthService = AuthService_1 = class AuthService {
     verifyFailByIp = new rate_limit_1.FixedWindowLimiter({ max: 20, windowMs: HOUR_MS });
     /** resend-verification requests per IP. */
     resendByIp = new rate_limit_1.FixedWindowLimiter({ max: 10, windowMs: HOUR_MS, maxKeys: 2_000 });
+    /** register attempts per IP, IPv6 per /64 (8b review). Invited addresses are not counted. */
+    registerByIp = new rate_limit_1.FixedWindowLimiter({ max: 50, windowMs: HOUR_MS, maxKeys: 5_000 });
+    /** Failed logins per IP (8b review): caps credential stuffing across many
+     *  emails and how many accounts one address can lock out. */
+    loginFailByIp = new rate_limit_1.FixedWindowLimiter({ max: 30, windowMs: LOCKOUT_MS });
     constructor(mail) {
         this.mail = mail;
     }
-    async register(input) {
+    async register(input, ip) {
+        // A pending company/team invite to this address is not counted (a whole
+        // office signing up behind one NAT after an invite wave).
+        if (ip && !(await this.hasPendingInvite(input.email)) && !this.registerByIp.hit((0, rate_limit_1.ipKey)(ip)).allowed) {
+            throw rateLimited();
+        }
         const existing = await db_1.prisma.user.findUnique({ where: { email: input.email } });
         if (existing)
             throw new app_error_1.AppError('EMAIL_TAKEN', 409);
@@ -74,7 +84,10 @@ let AuthService = AuthService_1 = class AuthService {
      * Login with optional device info. If `device` is provided, a Device row is
      * upserted (matched by userId + label) and the session is bound to it.
      */
-    async login(input) {
+    async login(input, ip) {
+        // Checked before the per-email lockout, so a blocked address cannot lock more accounts.
+        if (ip && this.loginFailByIp.isLimited((0, rate_limit_1.ipKey)(ip)))
+            throw rateLimited();
         const key = input.email.toLowerCase();
         if (this.loginFailures.isLimited(key)) {
             throw new app_error_1.AppError('ACCOUNT_LOCKED', 429, 'Too many failed attempts. Try again later.');
@@ -83,12 +96,12 @@ let AuthService = AuthService_1 = class AuthService {
             where: { email: input.email, active: true },
         });
         if (!user) {
-            this.recordFailure(key);
+            this.recordFailure(key, ip);
             throw new app_error_1.AppError('INVALID_CREDENTIALS', 401);
         }
         const valid = await argon2_1.default.verify(user.passwordHash, input.password);
         if (!valid) {
-            this.recordFailure(key);
+            this.recordFailure(key, ip);
             throw new app_error_1.AppError('INVALID_CREDENTIALS', 401);
         }
         this.loginFailures.reset(key);
@@ -382,7 +395,15 @@ let AuthService = AuthService_1 = class AuthService {
         await db_1.prisma.session.deleteMany({ where: { deviceId } });
         await db_1.prisma.device.delete({ where: { id: deviceId } });
     }
-    recordFailure(key) {
+    async hasPendingInvite(email) {
+        const n = await db_1.prisma.teamInvite.count({
+            where: { email: { equals: email.trim(), mode: 'insensitive' }, acceptedAt: null, expiresAt: { gt: new Date() } },
+        });
+        return n > 0;
+    }
+    recordFailure(key, ip) {
+        if (ip)
+            this.loginFailByIp.hit((0, rate_limit_1.ipKey)(ip));
         this.loginFailures.hit(key);
         if (this.loginFailures.isLimited(key)) {
             // No address in logs.

@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.FixedWindowLimiter = void 0;
+exports.ipKey = ipKey;
 class FixedWindowLimiter {
     entries = new Map();
     max;
@@ -84,4 +85,24 @@ class FixedWindowLimiter {
     }
 }
 exports.FixedWindowLimiter = FixedWindowLimiter;
+/**
+ * Limiter key for a client address (8b second pass): IPv4 as-is, IPv6 by its
+ * /64 prefix (one subscriber usually holds a whole /64), IPv4-mapped IPv6
+ * (::ffff:a.b.c.d) as the IPv4 address.
+ */
+function ipKey(ip) {
+    const raw = ip.trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/%.*$/, '');
+    if (!raw.includes(':'))
+        return raw;
+    const mapped = /^[0:]*:ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(raw);
+    if (mapped)
+        return mapped[1];
+    const [head, tail] = raw.split('::');
+    const left = head ? head.split(':') : [];
+    const right = tail !== undefined && tail !== '' ? tail.split(':') : [];
+    const groups = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right];
+    if (groups.length !== 8 || groups.some((g) => !/^[0-9a-f]{1,4}$/.test(g)))
+        return raw;
+    return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':')}::/64`;
+}
 //# sourceMappingURL=rate-limit.js.map

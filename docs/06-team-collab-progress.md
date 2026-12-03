@@ -566,7 +566,7 @@ Kabul kriterleri:
 - [ ] `apps/web` için typecheck, lint ve test yeşildir; web sürümü masaüstü oturumunu etkilemez
 Karar bekliyor (needs architect): web oturum modeli (token saklama, çerez) ve L boyutundaki kartın alt görevlere bölünmesi.
 Kaynak notu: Sayfalar yalnızca ziyaret edildiğinde yüklenir; masaüstüyle ortak çalışma zamanı kodu ve zamanlayıcı yoktur.
-Durum: bekliyor
+Durum: 8b bitti; lider son kontrolleri yapıldı; PR onayı bekliyor
 
 ### F8-10 — Web sitesi metinlerinin güncellenmesi  [ui] [S]
 Bağımlı: F8-03, F8-06, F8-09; yayın öncesi kullanıcı fiyat onayı
@@ -579,7 +579,7 @@ Kabul kriterleri:
 - [ ] `apps/web` build ve lint yeşildir
 Karar bekliyor (needs user): fiyatlar ve sınır değerlerinin yayın onayı.
 Kaynak notu: Yalnızca metin ve veri dosyaları değişir; çalışma zamanına ek kod ya da bağımlılık gelmez.
-Durum: bekliyor
+Durum: 8b geliştirme ve testler bitti; 3. kabul kriteri kullanıcı kararıyla sapmalı (işaretlenmedi, bkz. 8b raporu); fiyatlar yer tutucu, kullanıcı onayı bekleniyor
 
 ## Faz 8 çıkış ölçütleri
 - [ ] Firma açılır
@@ -593,7 +593,7 @@ Durum: bekliyor
 - [ ] Mimar incelemesi (`arch` kartları) tamam
 - [ ] Kullanıcı PR'ı onaylamış
 
-Durum: 8a geliştirme ve testler bitti. UI tur 2 büyük ölçüde tamam (iki madde ikinci masaüstü turunda); A/B ölçümü yapıldı, sakin makine ve paketlenmiş .app ölçümü bekliyor; 8b (F8-09, F8-10) ve PR onayı bekliyor.
+Durum: 8a geliştirme ve testler bitti. UI tur 2 büyük ölçüde tamam (iki madde ikinci masaüstü turunda); A/B ölçümü yapıldı, sakin makine ve paketlenmiş .app ölçümü bekliyor. 8b (F8-09, F8-10) geliştirme ve testleri bitti; lider son kontrolleri, üye rolü düzeltmesi ve PR onayı bekliyor.
 
 ### Faz 8a raporu
 
@@ -677,4 +677,54 @@ Bekleyen ölçümler:
 - 5.000 istekli ilk senkronizasyon (Faz 0 senaryosu): bu turda yalnızca Free sınırı senaryosu ölçüldü; ilk senkronizasyon tekrar ölçülecek.
 
 Agent çalıştırmaları: ana oturumdan sayı gelmedi.
+
+### Faz 8b raporu
+
+Kapsam: web hesap alanı (F8-09) ve site metinleri (F8-10). Sunucuda 8b düzeltmeleri de yapıldı (geçiş anahtarı, Secure kuralı, dağıtım uyarısı, IP sınırları, CORS önbellek süresi, faturalama özetinde `readOnlyOverflow` / `everPaid` / `hasCustomer` alanları). Masaüstü 8b'de değişmedi. Çalışma kuralı (kullanıcı, 2026-12-03): faz içinde yalnızca zorunlu ve Yüksek/Orta defektler düzeltilir; Düşük defektler ve önerilen iyileştirmeler bilinen boşluk olarak taşınır.
+
+Kart durumları:
+1. F8-09 web hesap alanı: geliştirme ve testler bitti. Sayfalar: giriş, kayıt, şifremi unuttum, geçiş (`/account/handoff/`), hesap (genel bakış, üyeler, takımlar, fatura, ayarlar, yeni firma). Görünürlük role göre; her uç nokta rolü sunucuda denetler. Üye rolü düzeltmesi sürüyor.
+2. F8-10 site metinleri: geliştirme ve testler bitti. Plan sayıları `@volt/shared/plans` tablosundan okunur; deneme, ek süre, koltuk ve dönem metinleri gerçek davranışa göre; `docs/07-website-content.md` bölüm 8 güncel. Fiyatlar yer tutucu (`[BRACKET]`), kullanıcı onayı bekleniyor.
+
+Kabul kriteri sapması:
+3. F8-10 üçüncü kriter kullanıcı kararıyla sapıyor: site, yol haritası bitmiş gibi yazılı kalıyor (kararın tarihi 2026-12-03, F8-10 kaydında). Kutu işaretlenmedi; bu kriter bu kararla eşleşmez.
+
+Yapılanlar:
+4. Çerçeve koruması: `public/_headers` (`frame-ancestors 'none'`, `X-Frame-Options: DENY`, hesap ve giriş yollarında `Referrer-Policy: no-referrer`) ve uygulama içinde `FrameGuard`: çerçevedeyken hiçbir şey gösterilmez, API çağrısı başlamaz.
+5. Geçiş anahtarı adres parçasında (`/account/handoff/#token=…&to=…`), 60 sn, tek kullanımlık; sayfa token'ı adres çubuğundan ilk işlemde siler. Eski `?token=` biçimi yok sayılır.
+6. Oturum: çerez HttpOnly, SameSite=Lax, Path=/api; web tarafında hiçbir token saklanmaz (localStorage boş). `Secure`, web adresi https ise ya da PUBLIC_URL https ya da NODE_ENV=production ise açılır; karar açılışta loglanır.
+7. Açık yönlendirme: `next` ve `to` yalnızca `/account/...` yollarına izin verir; denenen 10 saldırı biçimi reddedildi.
+8. Dağıtım denetimi: site ile API aynı ana alan adında ve https olmalı; değilse açılışta uyarı loglanır.
+9. Sunucu sınırları: kayıt IP başına 50/saat (davetli e-postalar muaf), hatalı giriş IP başına 30/15 dk; IPv6 /64 ile sayılır. `TRUST_PROXY_HOPS` yapılandırılabilir (CDN arkasında 2). CORS ön uçuş önbelleği 600 sn.
+10. Çıkış: ağ hatasında "Couldn't sign out. Check your connection." gösterilir, sayfada kalınır.
+
+Test ve inceleme:
+11. Mimar 8b ilk geçiş: 1 zorunlu (çerçeve), 6 önerilen; hepsi düzeltildi. İkinci geçiş: zorunlu yok, 3 önerilen düzeltildi.
+12. Test sayıları: web `tsc` temiz, web vitest 43/43; backend `tsc` temiz; `f8b-deploy`, `f8b-ip-limits`, `f8-web-session` 17/17.
+13. Arayüz ve işlev testi (1440 ve 390 px, dört rol, sabit dışa aktarım, açık yönlendirme, çerçeve, 60 sn boşta): tur 1 M1–M3 ve L1–L9. Son turda M2, M3, L1–L5, L7, L9 düzeltildi; L6 ve L8 kullanıcı kararıyla bırakıldı; M1 üye rolü için düzeltme sürüyor. Yeniden çalıştırmada: yetki ve açık yönlendirme 16/16, kayıt ve Pro/Business akışı 24/24 ve 8/8, geçiş 25/26 (tek fark kasıtlı kaldırılan `?token=` kontrolü), çerçeve koruması ve dört rol × sayfa duman testi geçti.
+14. Kaynak (web): 6 hesap sayfası 60 sn açıkken 0 istek, zamanlayıcı yok. Ana sayfa paketi 107 kB; hesap sayfaları 117–124 kB. Hesap alanı istemci tarafında oluşturuluyor ve `noindex`.
+
+Bilinen boşluklar:
+15. UI M1 (üye rolü): düzeltildi. Üye Genel bakışı plan kartını `/orgs/:id` yanıtından kuruyordu ve `readOnlyOverflow`/`everPaid` düşüyordu; artık bütün roller aynı yardımcıdan (`growthOnly`) geçiyor, birim testi eklendi. Geliştirici canlı doğruladı (üye 1440 ve 390 px, yönetici, sahip: "salt okunur" yazısı yok); ayrı test turu açılmadı (yeni çalışma kuralı).
+16. UI L6 (düşük): giriş ve kayıt sayfası açılışında konsolda 401 (oturum yoksa yapılan kontrol). Zararsız; kullanıcı kararıyla bırakıldı.
+17. UI L8 (düşük): aynı adda birden fazla takım oluşturulabiliyor; kullanıcı kararıyla bırakıldı.
+18. Yeni düşük: "Plan bitti" kartında boş "Fatura dönemi —" satırı ve altında geniş boşluk.
+19. Tasarımdan farklar (bildirilmiş): yalnızca koyu tema (sitede açık tema yok); SSO düğmesi, Güvenlik kartı, Ayarlar'da SSO/SCIM/alan adı, CSV dışa aktarma, son etkinlik sütunu, fatura tablosu ve fatura ayrıntıları gizli; üyelerde "Yönet" yerine satır içi rol seçimi ve Kaldır; fatura işlemleri üç portal düğmesi. Koltuk azaltma metni: "Seats are released now; your bill drops at renewal; no refund." Aylık → yıllık geçiş metni portal üzerinden, Stripe'ta hemen uygulanıyor (yenilemede değil) ve ürün teyidi bekliyor.
+20. Kabul edilen riskler (mimar): ortak NAT'ta 30 hatalı giriş aynı adresten tüm girişleri kısa süre keser; e-posta bazlı kilit kötüye kullanımı F2'den kalma, IP sınırı bunu sınırlıyor.
+21. Test edilmeyenler: gerçek Stripe; doğrulama ve sıfırlama e-posta bağlantıları; `/account/invite` ve `/reset-password` (inşa edilmedi; e-posta bağlantıları backend `/l` sayfasına gidiyor); Safari, Firefox, Windows; ekran okuyucu; https altında Secure çerez; yavaş ağ.
+
+Yayın gereksinimleri:
+22. Site ile API aynı ana alan adında ve https (ör. `volt.dev` + `api.volt.dev`); değilse oturum çerezi gönderilmez ve girişten sonra çağrılar 401 döner. `WEB_ORIGINS=https://volt.dev`, `WEB_APP_URL`, `TRUST_PROXY_HOPS` (CDN arkasında 2), derleme zamanında `NEXT_PUBLIC_API_URL=https://api.volt.dev/api`.
+23. Barındırıcı `_headers` dosyasını okumuyorsa README'deki başlıklar elle ayarlanır (çerçeve yasağı ve Referrer-Policy zorunlu).
+
+Kullanıcının yapması gerekenler:
+24. 8a ve 8b PR onayı; commit ve PR yalnızca onaydan sonra.
+25. Aylık → yıllık davranışını ve koltuk azaltma teyidini vermek (madde 19); fiyatları ve alan adını onaylamak; hukuki metinleri incelemek.
+26. main'deki "Deploy Backend" iş akışının 2026-12-02'deki hatasını incelemek (neden henüz bilinmiyor).
+27. Kurulu uygulamanın güncellenmesi ve yayın sırası: geçiş → sunucu → masaüstü.
+28. Stripe'ta dört fiyat, ortam değişkenleri, ek webhook olayları ve portalda koltuk değiştirmeyi kapatmak.
+
+Lider son kontroller (2026-12-03, son ağaç, her takım ayrı çalıştırıldı): `typecheck` 8/8 ve `lint` 5/5 temiz; backend `test:db` 573/573 (37 dosya), backend birim 92; masaüstü 675/675; web 49/49 ve sabit dışa aktarım (19 sayfa, `out/_headers` var); CLI 11/11. İzlenen `dist` çıktıları yeniden derlendi. Bilinen boşluk: web derlemesi `next/font/google` ile yazı tiplerini derleme sırasında Google'dan indiriyor; bir derleme bu adımda takıldı, art arda üç yeniden derleme geçti. Yayın derlemesini ağa bağımlı ve ara sıra kırılgan yapıyor; yazı tiplerini depoya alıp `next/font/local` kullanmak sonraki faza bırakıldı.
+
+Not: `docs/decisions/F8b-devam-notu.md` PR açılınca silinecek; şu an duruyor.
 

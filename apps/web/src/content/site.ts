@@ -3,6 +3,8 @@
 // hides the element that depends on it. Copy comes from
 // docs/07-website-content.md.
 
+import { PLANS, PLAN_GRACE_DAYS, PLAN_TRIAL_DAYS } from '@volt/shared/plans';
+
 export const site = {
   name: 'Volt',
   url: 'https://volt.dev', // [TBD] final domain
@@ -13,8 +15,8 @@ export const site = {
   company: '[YOUR COMPANY]',
   companyAddress: '[ADDRESS]',
   contactEmail: null as string | null, // e.g. 'hello@volt.dev'
-  /** The web account area (sign in, company, billing) is not built yet. */
-  signInUrl: null as string | null,
+  /** Sign in to the web account area (company, members, billing, trial). */
+  signInUrl: '/signin/' as string | null,
   releaseNotesUrl: null as string | null,
   measuredOn: 'Measured on the installed app, Apple Silicon, December 2026.',
 } as const;
@@ -128,7 +130,10 @@ export const teamBlocks = [
 
 export const companyPoints = [
   { title: 'Central member management', body: 'Add and remove people, set roles, and move them between teams.' },
-  { title: 'One bill', body: 'Per-seat pricing, monthly or yearly. Change seats and plans from inside the app.' },
+  {
+    title: 'One bill',
+    body: 'Per-seat pricing, monthly or yearly. Change seats and plans in your account on the web; the app opens it for you.',
+  },
   {
     title: 'Single sign-on',
     body: 'Sign in with your identity provider, provision users with SCIM, and restrict sign-up to your domain.',
@@ -137,13 +142,33 @@ export const companyPoints = [
 ] as const;
 
 // ── Pricing ─────────────────────────────────────────────────────────────
-// Prices and limits are placeholders from the roadmap (phase 8).
+// Every limit on the pricing page comes from PLANS (packages/shared/src/plans.ts,
+// the table the server enforces), through the `@volt/shared/plans` subpath so
+// the bundle gets the plan table only, not zod or the schemas. Prices are
+// unpublished placeholders: keep the [BRACKETS] until they are approved.
+
+export const planLimits = {
+  trialDays: PLAN_TRIAL_DAYS,
+  graceDays: PLAN_GRACE_DAYS,
+  free: PLANS.FREE,
+  pro: PLANS.PRO,
+  business: PLANS.BUSINESS,
+} as const;
+
+const F = planLimits.free;
+const P = planLimits.pro;
+const B = planLimits.business;
+/** 5000 → "5,000" without depending on the build machine's locale. */
+const num = (v: number): string => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+/** A count of 0 renders as a dash. */
+const count = (v: number): string | null => (v > 0 ? num(v) : null);
+const yes = (v: boolean): string | null => (v ? 'Yes' : null);
 
 export type BillingPeriod = 'monthly' | 'yearly';
 
 export const pricing = {
   yearlySaving: '[X]%',
-  trialDays: 7,
+  trialDays: planLimits.trialDays,
   plans: [
     {
       id: 'free',
@@ -155,10 +180,10 @@ export const pricing = {
       highlighted: false,
       points: [
         'Every core feature, fully offline',
-        '3 synced workspaces',
-        '500 requests per workspace',
+        `${num(F.workspaces)} synced workspaces`,
+        `${num(F.requestsPerWorkspace)} requests per workspace`,
         'Sync across your devices',
-        '7 days of change history',
+        `${F.changeHistoryDays} days of change history`,
         'Share links',
       ],
     },
@@ -168,14 +193,14 @@ export const pricing = {
       audience: 'For power users.',
       price: { monthly: '$[MONTHLY PRICE]', yearly: '$[YEARLY PRICE]' },
       unit: { monthly: 'per month', yearly: 'per month, billed yearly' },
-      cta: { label: 'Start 7-day trial', href: '/download/' },
+      cta: { label: `Start ${planLimits.trialDays}-day trial`, href: '/signup/?next=/account/billing/' },
       highlighted: false,
       points: [
         'Everything in Free',
-        '20 synced workspaces',
-        '5,000 requests per workspace',
-        '200 chains per workspace',
-        '30 days of change history',
+        `${num(P.workspaces)} synced workspaces`,
+        `${num(P.requestsPerWorkspace)} requests per workspace`,
+        `${num(P.chainBoardsPerWorkspace)} chains per workspace`,
+        `${P.changeHistoryDays} days of change history`,
         'Published documentation pages',
       ],
     },
@@ -185,14 +210,15 @@ export const pricing = {
       audience: 'For companies.',
       price: { monthly: '$[MONTHLY PRICE]', yearly: '$[YEARLY PRICE]' },
       unit: { monthly: 'per seat / month', yearly: 'per seat / month, billed yearly' },
-      cta: { label: 'Start 7-day trial', href: '/download/' },
+      cta: { label: `Start ${planLimits.trialDays}-day trial`, href: '/signup/?plan=business' },
       highlighted: true,
       points: [
         'Everything in Pro',
-        'Shared team workspaces with roles',
+        `Up to ${num(B.teams)} teams, with shared workspaces and roles`,
+        `${num(B.workspaces)} synced workspaces, ${num(B.requestsPerWorkspace)} requests each`,
         'Comments, mentions and presence',
         'Fork and merge',
-        '90 days of change history',
+        `${B.changeHistoryDays} days of change history`,
         'Company admin and central billing',
         'SSO, SCIM and audit log',
       ],
@@ -200,23 +226,23 @@ export const pricing = {
   ],
   /** `null` renders as a dash. Columns: Free, Pro, Business. */
   comparison: [
-    ['Seats', '1', '1', 'As many as you buy'],
-    ['Synced workspaces', '3', '20', '100'],
-    ['Requests per workspace', '500', '5,000', '20,000'],
-    ['Chains per workspace', '10', '200', '200'],
-    ['Mocks per collection', '20', '100', '100'],
-    ['Change history', '7 days', '30 days', '90 days'],
+    ['Seats', num(F.seats), num(P.seats), `As many as you buy (${num(B.trialSeats)} during the trial)`],
+    ['Synced workspaces', num(F.workspaces), num(P.workspaces), num(B.workspaces)],
+    ['Requests per workspace', num(F.requestsPerWorkspace), num(P.requestsPerWorkspace), num(B.requestsPerWorkspace)],
+    ['Chains per workspace', num(F.chainBoardsPerWorkspace), num(P.chainBoardsPerWorkspace), num(B.chainBoardsPerWorkspace)],
+    ['Mocks per collection', num(F.mocksPerCollection), num(P.mocksPerCollection), num(B.mocksPerCollection)],
+    ['Change history', `${F.changeHistoryDays} days`, `${P.changeHistoryDays} days`, `${B.changeHistoryDays} days`],
     ['Sync across your devices', 'Yes', 'Yes', 'Yes'],
     ['Share links', 'Yes', 'Yes', 'Yes'],
     ['Published documentation pages', null, 'Yes', 'Yes'],
-    ['Shared team workspaces', null, null, 'Yes'],
-    ['Teams', null, null, '10'],
+    ['Shared team workspaces', yes(F.sharedWorkspaces), yes(P.sharedWorkspaces), yes(B.sharedWorkspaces)],
+    ['Teams', count(F.teams), count(P.teams), count(B.teams)],
     ['Roles and folder permissions', null, null, 'Yes'],
     ['Comments, mentions and presence', null, null, 'Yes'],
     ['Fork and merge', null, null, 'Yes'],
     ['Company admin and central billing', null, null, 'Yes'],
     ['SSO, SCIM, domain restriction', null, null, 'Yes'],
-    ['Audit log', null, null, 'Yes'],
+    ['Audit log', yes(F.auditLog), yes(P.auditLog), yes(B.auditLog)],
   ] as ReadonlyArray<readonly [string, string | null, string | null, string | null]>,
   faq: [
     {
@@ -225,21 +251,24 @@ export const pricing = {
     },
     {
       q: 'How does the trial work?',
-      a: 'Seven days of the full plan. No charge until it ends; cancel any time before.',
+      a: `${planLimits.trialDays} days of the full plan, no card needed. Start it from your account on the web; a Business trial includes ${num(B.trialSeats)} seats. One trial per account. If you don't buy, nothing is locked or deleted; you just can't grow past the Free limits.`,
     },
     {
       q: 'How does per-seat billing work?',
-      a: 'You pay for each member of your company. Add or remove seats at any time.',
+      a: 'You pay for each member of your company, and a pending invite holds a seat. Added seats are charged straight away, prorated for the rest of the period. Removed seats free up at once; the bill drops at your next renewal, with no refund for the current period.',
     },
     {
       q: 'What happens if I stop paying?',
-      a: 'Your data stays on your devices. Synced workspaces over the Free limits become read-only until you upgrade or trim them. Nothing is deleted.',
+      a: `Your paid limits stay for ${planLimits.graceDays} days. After that, synced workspaces over the Free limits become read-only until you pay again or trim them. Nothing is deleted. If you never paid, nothing becomes read-only; you just can't grow past the Free limits.`,
     },
     {
       q: 'Can I belong to more than one company?',
       a: 'No. An account belongs to one company at a time; your personal workspaces stay yours either way.',
     },
-    { q: 'Can I switch between monthly and yearly?', a: 'Yes, from the billing screen in the app.' },
+    {
+      q: 'Can I switch between monthly and yearly?',
+      a: 'Yes, in your account on the web. Monthly to yearly applies at once, prorated; yearly to monthly starts at your next renewal.',
+    },
     {
       q: 'Where is my data stored?',
       a: 'On your computer. If you sync, a copy is stored on our servers, encrypted at rest. Secrets and request history are never uploaded.',

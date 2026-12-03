@@ -20,6 +20,16 @@ const config: Config = {
         info: '#38BDF8',
         violet: '#C084FC',
         error: '#EF4444',
+        // Account area (design/website account mock-ups)
+        'error-soft': '#F87171',
+        'error-border': '#7F1D1D',
+        'error-bg': '#1F0B0B',
+        warning: '#FB923C',
+        'warning-border': '#7C2D12',
+        'warning-bg': '#1F1208',
+        'success-border': '#14532D',
+        'success-bg': '#0B1F12',
+        'accent-strong-border': '#5C5417',
       },
       fontFamily: {
         sans: ['var(--font-inter)', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],

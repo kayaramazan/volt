@@ -1,6 +1,7 @@
 import { Lucia, TimeSpan } from 'lucia';
 import { PrismaAdapter } from '@lucia-auth/adapter-prisma';
 import { prisma } from '@volt/db';
+import { sessionCookieSecure } from '../common/deploy-checks';
 
 const adapter = new PrismaAdapter(prisma.session, prisma.user);
 
@@ -13,7 +14,8 @@ export const lucia = new Lucia(adapter, {
     // F8-09: HttpOnly (Lucia default), host-only on the API host, Lax, and
     // only sent to /api. SessionGuard honours it only with a WEB_ORIGINS Origin.
     attributes: {
-      secure: process.env.NODE_ENV === 'production',
+      // 8b review: https web origin or API, or production (common/deploy-checks.ts).
+      secure: sessionCookieSecure(process.env),
       sameSite: 'lax',
       path: '/api',
     },

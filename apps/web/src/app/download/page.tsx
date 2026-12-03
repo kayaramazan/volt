@@ -22,7 +22,7 @@ export default function DownloadPage() {
       <Header current="download" />
       <main id="main">
         <section className="container-site flex flex-col items-center gap-5 pb-[88px] pt-[88px] text-center">
-          <Image src="/icon.png" alt="" width={72} height={72} priority />
+          <Image src="/app-icon.png" alt="" width={72} height={72} priority />
           <h1 className="text-[clamp(36px,4.6vw,60px)] font-bold leading-[1.06] tracking-[-0.03em]">Download Volt</h1>
           <p className="text-[19px] text-text-muted">Free. No account needed.</p>
           <DownloadOptions />

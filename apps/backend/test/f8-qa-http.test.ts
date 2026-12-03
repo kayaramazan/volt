@@ -443,7 +443,7 @@ describe.skipIf(!dbTestsEnabled())('F8 QA HTTP: authorisation, CSRF, handoff, we
       const res = await http().post('/api/auth/web-handoff').set(as(u)).send(to ? { to } : {});
       return res;
     };
-    const tokenOf = (url: string) => new URL(url).searchParams.get('token')!;
+    const tokenOf = (url: string) => new URLSearchParams(new URL(url).hash.slice(1)).get('token')!; // 8b: fragment
     const NO_ORIGIN = Symbol('none');
     const exchange = (token: string, origin: string | symbol = WEB) =>
       http().post('/api/auth/web-handoff/exchange').set(typeof origin === 'symbol' ? {} : { Origin: origin }).send({ token });
@@ -453,7 +453,7 @@ describe.skipIf(!dbTestsEnabled())('F8 QA HTTP: authorisation, CSRF, handoff, we
       const res = await handoff(O, '/account/billing/');
       expect(res.status).toBe(200);
       expect(res.body.expiresInSeconds).toBe(60);
-      expect(res.body.url.startsWith('https://volt.test/account/handoff/?token=')).toBe(true);
+      expect(res.body.url.startsWith('https://volt.test/account/handoff/#token=')).toBe(true);
       const row = await prisma.authToken.findFirstOrThrow({ where: { userId: O.id, purpose: AuthTokenPurpose.WEB_HANDOFF } });
       expect(row.expiresAt.getTime() - row.createdAt.getTime()).toBeGreaterThan(59_000);
       expect(row.expiresAt.getTime() - row.createdAt.getTime()).toBeLessThanOrEqual(60_000);

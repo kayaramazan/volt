@@ -1,0 +1,16 @@
+# Response headers for static hosts that read this file (Cloudflare Pages,
+# Netlify). Any other host must send the same headers (see README.md).
+# F8 review 8b #1: no page may be framed (clickjacking of the account area).
+/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+
+# Account and sign-in pages: never leak their URL (handoff token, next) in a Referer.
+/account/*
+  Referrer-Policy: no-referrer
+/signin/*
+  Referrer-Policy: no-referrer
+/signup/*
+  Referrer-Policy: no-referrer
+/forgot-password/*
+  Referrer-Policy: no-referrer

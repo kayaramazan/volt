@@ -12,6 +12,7 @@ const global_exception_filter_1 = require("./common/filters/global-exception.fil
 const body_limit_1 = require("./common/body-limit");
 const mail_service_1 = require("./mail/mail.service");
 const web_origins_1 = require("./common/web-origins");
+const deploy_checks_1 = require("./common/deploy-checks");
 // Prisma BigInt columns (currentRevision, revision, etc.) can't be JSON.stringify'd
 // by default — Express's res.json() throws "Do not know how to serialize a BigInt".
 // Polyfill toJSON globally so any BigInt anywhere serializes as a decimal string.
@@ -30,10 +31,15 @@ async function bootstrap() {
     });
     // JSON body limit for chunked sync pushes (express default is 100 kB).
     (0, body_limit_1.configureBodyParsers)(app);
-    // One reverse-proxy hop in production (nginx/conf.d/volt.conf sets
-    // X-Forwarded-For). Needed so per-IP rate limits see the client, not nginx.
-    // Change the hop count if another proxy (CDN, load balancer) is added.
-    app.set('trust proxy', 1);
+    // Reverse-proxy hops (default 1: nginx/conf.d/volt.conf sets
+    // X-Forwarded-For). Needed so per-IP rate limits see the client, not the
+    // proxy. TRUST_PROXY_HOPS=2 when a CDN or load balancer sits in front of nginx.
+    const hops = (0, deploy_checks_1.trustProxyHops)(process.env);
+    app.set('trust proxy', hops);
+    logger.log(`   trust proxy hops: ${hops}; session cookie Secure: ${(0, deploy_checks_1.sessionCookieSecure)(process.env)}`);
+    // 8b review: the web session cookie needs web and API on one site; warn once.
+    for (const w of (0, deploy_checks_1.sameSiteWarnings)(process.env))
+        logger.warn(w);
     app.use((0, helmet_1.default)({
         contentSecurityPolicy: false, // Electron app sets its own CSP
     }));

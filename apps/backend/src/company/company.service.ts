@@ -289,6 +289,8 @@ export class CompanyService {
       graceUntil: billing.graceUntil,
       trialEndsAt: billing.trialEndsAt,
       endsAt: billing.endsAt,
+      readOnlyOverflow: billing.readOnlyOverflow,
+      everPaid: billing.everPaid,
     };
     if (!MANAGERS.includes(m.role)) return base;
 
@@ -1034,6 +1036,9 @@ export class CompanyService {
         state: s.state,
         graceUntil: s.graceUntil,
         trialEndsAt: s.trialEndsAt,
+        readOnlyOverflow: s.readOnlyOverflow,
+        everPaid: s.everPaid,
+        hasCustomer: s.hasCustomer,
       };
     }
     return {

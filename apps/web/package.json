@@ -7,10 +7,12 @@
     "dev": "next dev --port 3100",
     "build": "next build",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "lint": "eslint src --max-warnings 0",
     "clean": "rm -rf .next out"
   },
   "dependencies": {
+    "@volt/shared": "workspace:*",
     "next": "^15",
     "react": "^19",
     "react-dom": "^19"
@@ -21,6 +23,7 @@
     "autoprefixer": "^10.4.20",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.15",
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
   }
 }
