@@ -39,4 +39,41 @@
   .card {
     @apply rounded-xl border border-border bg-bg-elevated;
   }
+  /* Account area (design/website account mock-ups) */
+  .btn-ghost {
+    @apply inline-flex min-h-[44px] items-center justify-center rounded-lg border border-border bg-transparent px-[18px] font-medium text-text hover:border-neutral-600 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-danger {
+    @apply inline-flex min-h-[44px] items-center justify-center rounded-lg border border-error-border bg-transparent px-[18px] font-medium text-error-soft hover:bg-error-bg disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-account {
+    @apply inline-flex min-h-[44px] items-center justify-center rounded-lg bg-accent px-[18px] font-semibold text-bg hover:bg-yellow-300 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-row {
+    @apply inline-flex min-h-[44px] items-center justify-center rounded-[7px] border border-border bg-transparent px-3.5 text-[14px] text-text hover:border-neutral-600 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .input {
+    @apply min-h-[44px] rounded-lg border border-border bg-bg px-3.5 py-2.5 text-[15px] text-text placeholder:text-text-muted aria-[invalid=true]:border-error-soft;
+  }
+  .link {
+    @apply underline underline-offset-2 hover:text-accent;
+  }
+  /* Tables become stacked cards on phones; th text is repeated via data-label. */
+  @media (max-width: 639px) {
+    .stack-table thead {
+      @apply sr-only;
+    }
+    .stack-table,
+    .stack-table tbody,
+    .stack-table tr,
+    .stack-table td,
+    .stack-table th[scope='row'] {
+      @apply block w-full;
+    }
+    .stack-table td[data-label]::before,
+    .stack-table th[data-label]::before {
+      content: attr(data-label);
+      @apply block text-[12px] text-text-muted;
+    }
+  }
 }

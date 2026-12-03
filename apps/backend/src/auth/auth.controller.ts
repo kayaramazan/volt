@@ -42,8 +42,8 @@ export class AuthController {
 
   @Post('register')
   @HttpCode(201)
-  async register(@Body(new ZodValidationPipe(RegisterInput)) input: RegisterInput) {
-    return this.auth.register(input);
+  async register(@Body(new ZodValidationPipe(RegisterInput)) input: RegisterInput, @Req() req?: Request) {
+    return this.auth.register(input, req ? clientIp(req) : undefined);
   }
 
   @Post('login')
@@ -58,7 +58,7 @@ export class AuthController {
     if (input.client === 'web' && !isWebOrigin(originOf(req))) {
       throw new AppError('ORIGIN_NOT_ALLOWED', 403);
     }
-    const { sessionId, user, deviceId } = await this.auth.login(input);
+    const { sessionId, user, deviceId } = await this.auth.login(input, req ? clientIp(req) : undefined);
     if (input.client === 'web') {
       // F8-09: the web keeps only the HttpOnly cookie; no token in the body.
       res.setHeader('Set-Cookie', lucia.createSessionCookie(sessionId).serialize());
@@ -146,7 +146,8 @@ export class AuthController {
     const token = await this.auth.createWebHandoff(user.id, user.email);
     if (!token) throw new AppError('RATE_LIMITED', 429);
     const to = input.to ?? '/account/';
-    const url = `${webAppUrl()}/account/handoff/?token=${encodeURIComponent(token)}&to=${encodeURIComponent(to)}`;
+    // 8b review: in the fragment, which never reaches a server log or a Referer.
+    const url = `${webAppUrl()}/account/handoff/#token=${encodeURIComponent(token)}&to=${encodeURIComponent(to)}`;
     return { url, expiresInSeconds: 60 };
   }
 

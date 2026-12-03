@@ -100,7 +100,7 @@ Six blocks, each with a heading, two lines and a screenshot:
 - **Body:** Create a company, add your teams, and manage everyone from one place.
 - **Points:**
   - **Central member management.** Add and remove people, set roles, and move them between teams.
-  - **One bill.** Per-seat pricing, monthly or yearly. Change seats and plans from inside the app.
+  - **One bill.** Per-seat pricing, monthly or yearly. Change seats and plans in your account on the web; the app opens it for you.
   - **Single sign-on.** Sign in with your identity provider (OIDC), provision users with SCIM, and restrict sign-up to your domain.
   - **Audit log.** A record of every membership, role, plan and billing change.
 - **Link:** Talk to us → **[TBD: contact address]**
@@ -127,15 +127,15 @@ Six blocks, each with a heading, two lines and a screenshot:
 
 ### 3.2 Plans
 
-Prices and limits are placeholders from the roadmap (phase 8). **[TBD: all values]**
+Limits match `PLANS` in `packages/shared/src/plans.ts` (as built in phase 8a). On the site every number is built at build time from `PLANS` (imported from `@volt/shared/plans` in `apps/web/src/content/site.ts`), so the site cannot drift from what the server enforces; `apps/web/src/content/site.test.ts` checks the wiring. Prices are unpublished placeholders and stay visibly bracketed. **[TBD: prices; limit values await user approval before launch]**
 
 | | Free | Pro | Business |
 |---|---|---|---|
 | For | Individuals | Power users | Companies |
 | Price, monthly | $0 | $[TBD] | $[TBD] per seat |
 | Price, yearly | $0 | $[TBD] | $[TBD] per seat |
-| Trial | — | 7 days | 7 days |
-| Seats | 1 | 1 | As many as you buy |
+| Trial (no card) | — | 7 days | 7 days, 10 seats |
+| Seats | 1 | 1 | As many as you buy (10 during the trial) |
 | Workspaces | 3 | 20 | 100 |
 | Requests per workspace | 500 | 5,000 | 20,000 |
 | Chains per workspace | 10 | 200 | 200 |
@@ -152,24 +152,26 @@ Prices and limits are placeholders from the roadmap (phase 8). **[TBD: all value
 | Company admin and central billing | — | — | ✓ |
 | SSO (OIDC), SCIM, domain restriction | — | — | ✓ |
 | Audit log | — | — | ✓ |
-| Button | Download | Start free trial | Start free trial |
+| Button | Download | Start 7-day trial | Start 7-day trial |
 
-**Under the table:** "Everything works offline on every plan. Limits apply to synced data only." **[TBD: confirm this is how limits will be enforced]**
+**Under the table:** "Everything works offline on every plan. Limits apply to synced data only." (Confirmed by phase 8a: the server refuses synced rows over a cap; they stay on the device.)
 
-**[TBD]:** which plan gets share links, published docs and fork/merge is a guess; SSO may belong in a separate Enterprise tier.
+**Trial buttons:** Pro links to `/signup/?next=/account/billing/` (personal Billing offers the 7-day Pro trial, `POST /billing/user/me/trial`). Business links to `/signup/?plan=business`: after sign-up (or straight away when already signed in) the person creates a company, which starts the 7-day Business trial, and lands on the company's Billing page. Someone already in a company goes to Billing (owner, admin) or Overview (member). The Free button stays on `/download/`.
+
+**[TBD]:** which plan gets share links, published docs and fork/merge is a guess (not in the plan table yet); SSO may belong in a separate Enterprise tier. Change history days are in the plan table (`changeHistoryDays`) but the feature is phase 4.
 
 ### 3.3 FAQ
 
 - **Do I need an account?** No. Volt works fully without one. You only need an account to sync or to join a team.
-- **How does the trial work?** Seven days of the full plan. No charge until it ends; cancel any time before. **[TBD: card required up front?]**
-- **How does per-seat billing work?** You pay for each member of your company. Add or remove seats at any time. **[TBD: proration]**
+- **How does the trial work?** 7 days of the full plan, no card needed. Start it from your account on the web; a Business trial includes 10 seats. One trial per account. If you don't buy, nothing is locked or deleted; you just can't grow past the Free limits.
+- **How does per-seat billing work?** You pay for each member of your company, and a pending invite holds a seat. Added seats are charged straight away, prorated for the rest of the period. Removed seats free up at once; the bill drops at your next renewal, with no refund for the current period.
 - **Can I belong to more than one company?** No. An account belongs to one company at a time; your personal workspaces stay yours either way.
 - **Do you support single sign-on?** Yes, on Business: OIDC sign-in, SCIM provisioning and domain restriction.
-- **What happens if I stop paying?** Your data stays on your devices. Synced workspaces over the Free limits become read-only until you upgrade or trim them. Nothing is deleted. **[TBD: grace period]**
-- **Can I switch between monthly and yearly?** Yes, from the billing screen in the app.
+- **What happens if I stop paying?** Your paid limits stay for 14 days. After that, synced workspaces over the Free limits become read-only until you pay again or trim them. Nothing is deleted. If you never paid, nothing becomes read-only; you just can't grow past the Free limits.
+- **Can I switch between monthly and yearly?** Yes, in your account on the web. Monthly to yearly applies at once, prorated; yearly to monthly starts at your next renewal.
 - **Where is my data stored?** On your computer. If you sync, a copy is stored on our servers, encrypted at rest. Secrets and history are never uploaded.
 - **Do you offer discounts for students or open source?** **[TBD]**
-- **How do I pay?** Card payments through Stripe. Invoices are available in the app.
+- **How do I pay?** Card payments through Stripe. Payment details and invoices are in your account on the web. *(Not on the site yet.)*
 
 ## 4. Download
 
@@ -213,10 +215,16 @@ Sections to cover; needs a legal review before publishing **[TBD: who reviews]**
 - Who we are **[TBD: legal entity and address]**
 - Accounts and acceptable use
 - Your content stays yours
-- Paid plans: billing period, per-seat charges, trial, renewal, cancellation
+- Paid plans: billing period, per-seat charges, trial, renewal, cancellation. Draft text on the site (matches phase 8a as built):
+  - Plans are billed monthly or yearly, in advance. Company plans are charged per seat.
+  - Paid plans start with a 7-day trial. No card is needed and nothing is charged during the trial; if you do not buy, there is nothing to cancel.
+  - Plans renew automatically until you cancel. You manage your plan, seats and payment details in your account on the web, and you can cancel there at any time.
+  - Seats you add are charged straight away, prorated for the rest of the period. Seats you remove are freed at once; the bill drops from the next renewal, with no refund for the current period. A pending invite holds a seat.
+  - Switching from monthly to yearly applies at once, prorated. Switching from yearly to monthly applies at the next renewal.
+  - If a payment fails or a plan ends, your paid limits stay for 14 days. After that, synced workspaces over the Free limits become read-only until you pay again. We do not delete them.
 - Refunds **[TBD: policy]**
 - Service availability and changes
-- Termination and what happens to data
+- Termination and what happens to data. Site text: "You can delete your account at any time, after cancelling any paid plan and handing over a company you own that has other members." (Phase 8a: account delete answers 409 otherwise.)
 - Liability and governing law **[TBD: jurisdiction]**
 
 ## 6. Assets to produce
@@ -232,25 +240,30 @@ Sections to cover; needs a legal review before publishing **[TBD: who reviews]**
 2. Prices, yearly saving, and whether the plan limits above stand.
 3. Launch timing: the copy assumes the whole roadmap is done. If the site goes live earlier, which unshipped items are hidden (see section 8)?
 4. Public GitHub repo or not (affects footer, release notes, trust copy).
-5. Trial: card up front or not. Grace period and proration.
+5. ~~Trial: card up front or not. Grace period and proration.~~ Decided 2026-12-03 (docs/decisions/F8.md): no card, 7 days, 10 Business trial seats; 14-day grace; added seats prorated at once, removed seats billed less from renewal with no refund; monthly→yearly at once (prorated), yearly→monthly at renewal.
 6. Legal entity, jurisdiction, refund policy, contact email.
 7. Linux targets and system requirements.
 8. Which plan includes share links, published docs, fork/merge; whether SSO sits in Business or a separate Enterprise tier.
 
 ## 8. Claim → roadmap phase
 
-The copy is written for the finished roadmap. Before the site goes live, every row must be shipped or its copy hidden.
+Updated 2026-12-03 (after phase 8a; 8b in progress). The copy is written for the finished roadmap. Before the site goes live, every row must be shipped or its copy hidden.
 
 | Claim on the site | Delivered by | Today |
 |---|---|---|
 | Speed, offline, no telemetry, import, collections, environments, history, scripts, CLI, widget | shipped | ✓ (verify each feature before launch) |
 | Roles, viewers read-only, secrets stay local | Phase 1 | ✓ |
-| Invites, member management in the app | Phase 2 | ✓ |
+| Invites, member management | Phase 2 (app), Phase 8b (web company pages) | ✓ in the app; company pages 8b |
 | Synced globals, chains, mock definitions | Phase 3 | ✓ |
-| Change history, restore, field-level merge | Phase 4 | not built |
+| Plan limits: seats, teams, synced workspaces, requests per workspace, chains, mocks per collection | Phase 8a (`PLANS`, enforced on the server and in sync) | ✓ |
+| Company accounts, one company per account, central member management | Phase 8a (backend) + 8b (web pages) | backend ✓, web 8b |
+| Per-seat billing, monthly/yearly, seat proration, Pro for individuals | Phase 8a (Stripe billing) + 8b (web billing page) | backend ✓ (no live Stripe test yet), web 8b |
+| 7-day trial without a card, 10 Business trial seats, one per account | Phase 8a (local trial) + 8b (start button on the web) | backend ✓, web 8b |
+| 14-day grace, read-only over Free limits, nothing deleted | Phase 8a | ✓ |
+| Audit log of membership, role, plan and billing changes | Phase 8a (backend) + 8b (web view) | backend ✓, web 8b |
+| Manage seats and plans on the web, the app opens it | Phase 8a (desktop link) + 8b (web pages) | desktop link ✓, web 8b |
+| Change history and its 7/30/90 days, restore, field-level merge | Phase 4 (days already in `PLANS`) | not built |
 | Comments, mentions, notifications, presence | Phase 5 | not built |
 | Share links, folder permissions, fork and merge, published docs | Phase 6 | not built |
 | SSO, SCIM, domain restriction | Phase 7 (roadmap: only on customer demand) | not built |
-| Company accounts, per-seat billing, monthly/yearly, trial, plan limits, Pro for individuals | Phase 8 | not built (team-level Free/Pro exists) |
 | Notarized macOS and signed Windows downloads | release prep | not done |
-

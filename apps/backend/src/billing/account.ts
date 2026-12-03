@@ -55,6 +55,11 @@ export interface AccountSummary {
   trialUsed: boolean;
   /** Has a Stripe customer (portal available). */
   hasCustomer: boolean;
+  /** Restricted after a paid plan lapsed: workspaces over the cap are read-only
+   *  (false when never paid: growth is blocked only). */
+  readOnlyOverflow: boolean;
+  /** A charge ever went through (`everPaidAt` set). */
+  everPaid: boolean;
 }
 
 export function summarize(sub: Subscription | null, now = new Date()): AccountSummary {
@@ -71,6 +76,8 @@ export function summarize(sub: Subscription | null, now = new Date()): AccountSu
     cancelAtPeriodEnd: sub?.cancelAtPeriodEnd ?? false,
     trialUsed: !!sub?.trialUsedAt,
     hasCustomer: !!sub?.stripeCustomerId,
+    readOnlyOverflow: eff.readOnlyOverflow,
+    everPaid: !!sub?.everPaidAt,
   };
 }
 

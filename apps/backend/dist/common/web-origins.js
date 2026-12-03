@@ -44,8 +44,9 @@ function corsOptionsFor(origin, allowed, web = webOrigins()) {
     const base = { methods: METHODS, allowedHeaders: HEADERS };
     if (!origin)
         return { ...base, origin: false };
+    // 8b review: browsers cache the preflight for 10 min (default 5 s).
     if (web.has(origin))
-        return { ...base, origin: true, credentials: true };
+        return { ...base, origin: true, credentials: true, maxAge: 600 };
     if (origin === 'null' || allowed.some((o) => o === origin || matchesWildcard(o, origin))) {
         return { ...base, origin: true, credentials: false };
     }

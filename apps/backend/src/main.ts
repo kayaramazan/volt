@@ -11,6 +11,7 @@ import { GlobalExceptionFilter } from './common/filters/global-exception.filter'
 import { configureBodyParsers } from './common/body-limit';
 import { publicUrlFromEnv } from './mail/mail.service';
 import { corsOptionsFor, webOrigins } from './common/web-origins';
+import { sameSiteWarnings, sessionCookieSecure, trustProxyHops } from './common/deploy-checks';
 
 // Prisma BigInt columns (currentRevision, revision, etc.) can't be JSON.stringify'd
 // by default — Express's res.json() throws "Do not know how to serialize a BigInt".
@@ -32,10 +33,14 @@ async function bootstrap() {
   });
   // JSON body limit for chunked sync pushes (express default is 100 kB).
   configureBodyParsers(app);
-  // One reverse-proxy hop in production (nginx/conf.d/volt.conf sets
-  // X-Forwarded-For). Needed so per-IP rate limits see the client, not nginx.
-  // Change the hop count if another proxy (CDN, load balancer) is added.
-  app.set('trust proxy', 1);
+  // Reverse-proxy hops (default 1: nginx/conf.d/volt.conf sets
+  // X-Forwarded-For). Needed so per-IP rate limits see the client, not the
+  // proxy. TRUST_PROXY_HOPS=2 when a CDN or load balancer sits in front of nginx.
+  const hops = trustProxyHops(process.env);
+  app.set('trust proxy', hops);
+  logger.log(`   trust proxy hops: ${hops}; session cookie Secure: ${sessionCookieSecure(process.env)}`);
+  // 8b review: the web session cookie needs web and API on one site; warn once.
+  for (const w of sameSiteWarnings(process.env)) logger.warn(w);
 
   app.use(
     helmet({

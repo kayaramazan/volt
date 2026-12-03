@@ -117,8 +117,13 @@ describe.skipIf(!dbTestsEnabled())('F8-09 web login and handoff (DB)', async () 
 
   it('handoff: 60 s, single use, exchanged only from a web origin', async () => {
     const out = await ctl.webHandoff({ id: user.id, email: user.email, name: user.name }, { to: '/account/billing/' });
-    expect(out.url).toMatch(/\/account\/handoff\/\?token=.+&to=%2Faccount%2Fbilling%2F$/);
-    const token = decodeURIComponent(new URL(out.url).searchParams.get('token')!);
+    // 8b review: the token travels in the fragment (never logged, never a Referer).
+    expect(out.url).toMatch(/\/account\/handoff\/#token=.+&to=%2Faccount%2Fbilling%2F$/);
+    const u = new URL(out.url);
+    expect(u.search).toBe('');
+    const frag = new URLSearchParams(u.hash.slice(1));
+    expect(frag.get('to')).toBe('/account/billing/');
+    const token = frag.get('token')!;
     const reqFrom = (origin?: string) => ({ headers: origin ? { origin } : {} }) as never;
 
     const blocked = await ctl.exchangeWebHandoff({ token }, reqFrom('https://evil.example'), fakeRes() as never).catch((e) => e);

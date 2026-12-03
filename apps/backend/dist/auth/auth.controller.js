@@ -29,8 +29,8 @@ let AuthController = class AuthController {
     constructor(auth) {
         this.auth = auth;
     }
-    async register(input) {
-        return this.auth.register(input);
+    async register(input, req) {
+        return this.auth.register(input, req ? clientIp(req) : undefined);
     }
     async login(input, res, req) {
         // F8 review #4 (login CSRF): the cookie is issued only to a web Origin,
@@ -38,7 +38,7 @@ let AuthController = class AuthController {
         if (input.client === 'web' && !(0, web_origins_1.isWebOrigin)(originOf(req))) {
             throw new app_error_1.AppError('ORIGIN_NOT_ALLOWED', 403);
         }
-        const { sessionId, user, deviceId } = await this.auth.login(input);
+        const { sessionId, user, deviceId } = await this.auth.login(input, req ? clientIp(req) : undefined);
         if (input.client === 'web') {
             // F8-09: the web keeps only the HttpOnly cookie; no token in the body.
             res.setHeader('Set-Cookie', lucia_1.lucia.createSessionCookie(sessionId).serialize());
@@ -82,7 +82,8 @@ let AuthController = class AuthController {
         if (!token)
             throw new app_error_1.AppError('RATE_LIMITED', 429);
         const to = input.to ?? '/account/';
-        const url = `${(0, stripe_client_1.webAppUrl)()}/account/handoff/?token=${encodeURIComponent(token)}&to=${encodeURIComponent(to)}`;
+        // 8b review: in the fragment, which never reaches a server log or a Referer.
+        const url = `${(0, stripe_client_1.webAppUrl)()}/account/handoff/#token=${encodeURIComponent(token)}&to=${encodeURIComponent(to)}`;
         return { url, expiresInSeconds: 60 };
     }
     /** Web landing page: exchanges the token for the session cookie. WEB_ORIGINS only. */
@@ -103,8 +104,9 @@ __decorate([
     (0, common_1.Post)('register'),
     (0, common_1.HttpCode)(201),
     __param(0, (0, common_1.Body)(new zod_pipe_1.ZodValidationPipe(shared_1.RegisterInput))),
+    __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object]),
+    __metadata("design:paramtypes", [Object, Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "register", null);
 __decorate([

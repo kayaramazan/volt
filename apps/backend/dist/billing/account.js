@@ -52,6 +52,8 @@ function summarize(sub, now = new Date()) {
         cancelAtPeriodEnd: sub?.cancelAtPeriodEnd ?? false,
         trialUsed: !!sub?.trialUsedAt,
         hasCustomer: !!sub?.stripeCustomerId,
+        readOnlyOverflow: eff.readOnlyOverflow,
+        everPaid: !!sub?.everPaidAt,
     };
 }
 /** A Stripe subscription that still bills (company delete must wait for it). */

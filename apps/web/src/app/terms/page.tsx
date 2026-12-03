@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { LegalLayout, LegalSection } from '@/components/LegalLayout';
-import { pricing, site } from '@/content/site';
+import { planLimits, pricing, site } from '@/content/site';
 
 // DRAFT. The structure and the product facts are in place; the legal wording
 // (entity, jurisdiction, refunds, liability) needs a lawyer before launch.
@@ -50,13 +50,26 @@ export default function TermsPage() {
         <ul>
           <li>Plans are billed monthly or yearly, in advance. Company plans are charged per seat.</li>
           <li>
-            Paid plans start with a {pricing.trialDays}-day trial. You are not charged if you cancel before it ends.
+            Paid plans start with a {pricing.trialDays}-day trial. No card is needed and nothing is charged during the
+            trial; if you do not buy, there is nothing to cancel.
           </li>
-          <li>Plans renew automatically until you cancel. You can cancel at any time from the billing screen.</li>
           <li>
-            When a plan ends, synced workspaces over the Free limits become read-only. We do not delete them.
+            Plans renew automatically until you cancel. You manage your plan, seats and payment details in your
+            account on the web, and you can cancel there at any time.
           </li>
-          <li>Seats added during a period are charged for the rest of that period. [PRORATION TERMS]</li>
+          <li>
+            Seats you add are charged straight away, prorated for the rest of the period. Seats you remove are freed
+            at once; the bill drops from the next renewal, with no refund for the current period. A pending invite
+            holds a seat.
+          </li>
+          <li>
+            Switching from monthly to yearly applies at once, prorated. Switching from yearly to monthly applies at
+            the next renewal.
+          </li>
+          <li>
+            If a payment fails or a plan ends, your paid limits stay for {planLimits.graceDays} days. After that,
+            synced workspaces over the Free limits become read-only until you pay again. We do not delete them.
+          </li>
         </ul>
       </LegalSection>
 
@@ -73,8 +86,9 @@ export default function TermsPage() {
 
       <LegalSection title="Ending your account">
         <p>
-          You can delete your account at any time. We remove your data from our servers; data on your devices stays
-          with you. We may suspend an account that breaks these terms.
+          You can delete your account at any time, after cancelling any paid plan and handing over a company you own
+          that has other members. We remove your data from our servers; data on your devices stays with you. We may
+          suspend an account that breaks these terms.
         </p>
       </LegalSection>
 
