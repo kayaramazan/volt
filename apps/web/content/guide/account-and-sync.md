@@ -17,6 +17,8 @@ Volt works fully without an account. Sign in only when you want to sync your wor
 
 Volt then shows the banner "Verify your email address to join teams and send invites." Open the link in the email we send you. Use **Resend email** if it did not arrive. You need a verified email to send and accept team invites.
 
+If you chose **Continue offline**, the top bar shows **Sign in to sync** instead. Choose it (or **Sign in** under **Settings → Account**) to open the sign-in screen again; **Continue offline** there takes you back.
+
 ## Reset your password
 
 1. On the sign-in screen choose **Forgot password?**.
@@ -44,7 +46,7 @@ Limits apply to synced workspaces only. A local-only workspace has no cap. When 
 ## Work offline
 
 
-When Volt cannot reach the server, the top bar shows **Offline** (hover text: "Working offline. Data stays on this machine."). Everything you do in the app still works. Edits are saved locally and sent when the connection returns. If a teammate changed the same item in the meantime, see [When two edits collide](/guide/conflicts/).
+When Volt cannot reach the server, the top bar shows **Offline** (hover text: "Offline. Click to force sync."). Everything you do in the app still works. Edits are saved locally and sent when the connection returns. If a teammate changed the same item in the meantime, see [When two edits collide](/guide/conflicts/).
 
 Features that need the server say so when you are offline, for example comments, restoring a version or publishing a page.
 

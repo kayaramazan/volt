@@ -22,7 +22,7 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
 import { restoreBodyPointerEvents } from '@/components/ui/Dialog';
-import { useAuthStatus, useEnvironments, useMockStatus, useSetActiveEnv, useActiveEnv, useSyncStatus, useWorkspaces } from '@/hooks/useData';
+import { requestSignIn, useAuthStatus, useEnvironments, useMockStatus, useSetActiveEnv, useActiveEnv, useSyncStatus, useWorkspaces } from '@/hooks/useData';
 import { useSelection } from '@/stores/selection';
 import { GLOBALS_TARGET } from '@/lib/tabs';
 import { useModals } from '@/stores/modals';
@@ -230,14 +230,17 @@ function SyncIndicator({
   const { open: openModal } = useModals();
 
   if (!loggedIn) {
+    // Offline by choice: invite a sign-in (sync across devices, teams) without nagging.
     return (
-      <div
-        className="flex items-center gap-1 rounded px-1.5 py-1 text-xs text-text-muted"
-        title="Working offline. Data stays on this machine."
+      <button
+        type="button"
+        onClick={requestSignIn}
+        className="flex items-center gap-1.5 rounded-md border border-accent/40 bg-accent/10 px-2 py-1 text-xs font-medium text-accent hover:bg-accent/20"
+        title="Working offline: data stays on this machine. Sign in to sync it across devices and share it with a team."
       >
-        <WifiOff size={12} />
-        <span>Offline</span>
-      </div>
+        <Cloud size={12} />
+        <span>Sign in to sync</span>
+      </button>
     );
   }
   const state = status?.state ?? 'offline';

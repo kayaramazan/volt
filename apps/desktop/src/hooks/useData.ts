@@ -404,6 +404,16 @@ export function useAuthStatus() {
  * cached auth/workspace state. Dispatches a `volt:signed-out` window event
  * so App can reset its in-memory `offlineSkip` state without a reload.
  */
+/**
+ * Opens the sign-in screen from an offline session: drops the "continue
+ * offline" preference and tells App to show the auth gate again. "Continue
+ * offline" there brings the user straight back.
+ */
+export function requestSignIn() {
+  localStorage.removeItem('volt:offline-skip');
+  window.dispatchEvent(new Event('volt:sign-in-requested'));
+}
+
 export function useSignOut() {
   const qc = useQueryClient();
   return async function signOut() {

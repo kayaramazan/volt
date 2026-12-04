@@ -19,6 +19,7 @@ import { pickSection } from '@/lib/pane-nav';
 import { useModals } from '@/stores/modals';
 import { useSelection } from '@/stores/selection';
 import {
+  requestSignIn,
   useAppInfo,
   useAuthStatus,
   useDeleteWorkspace,
@@ -138,8 +139,21 @@ export function SettingsModal() {
                       <p className="text-text-muted">{authStatus?.email}</p>
                     </div>
                   ) : (
-                    <div className="rounded-md border border-border bg-bg p-3 text-xs text-text-muted">
-                      Not signed in. Your data is stored only on this computer.
+                    <div className="flex items-center gap-3 rounded-md border border-border bg-bg p-3 text-xs text-text-muted">
+                      <span className="flex-1">
+                        Not signed in. Your data is stored only on this computer. Sign in to sync it across your
+                        devices and work with a team.
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => {
+                          close();
+                          requestSignIn();
+                        }}
+                      >
+                        Sign in
+                      </Button>
                     </div>
                   )}
                 </section>
