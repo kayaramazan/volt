@@ -53,6 +53,51 @@ export function isDraftDirty(draft: RequestDraft | undefined, saved: unknown, re
 }
 
 /**
+ * Draft fields in the sync merge's field groups (electron/core/db/request-merge.ts):
+ * URL, params and path variables move together, as do body type and body.
+ */
+const DRAFT_GROUPS: ReadonlyArray<readonly string[]> = [
+  ['name'],
+  ['method'],
+  ['url', 'queryParams', 'pathVariables'],
+  ['headers'],
+  ['bodyType', 'body'],
+  ['auth'],
+  ['preRequestScript'],
+  ['postResponseScript'],
+];
+
+/**
+ * A saved row changed under a draft with unsaved edits (F4-04 merge or a
+ * teammate's pull). Groups the user did not touch since `baseline` take the
+ * new saved value, so a later Save does not write back the values the merge
+ * replaced (F4-review DS3); edited groups keep the draft. `overlap` = a group
+ * both the user and the new row changed: the editor asks which to keep.
+ */
+export function rebaseDraft<T extends object>(
+  draft: T,
+  baseline: object,
+  next: object,
+): { draft: T; overlap: boolean } {
+  const d = draft as Record<string, unknown>;
+  const b = baseline as Record<string, unknown>;
+  const n = next as Record<string, unknown>;
+  const same = (x: unknown, y: unknown) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null);
+  const out: Record<string, unknown> = { ...d };
+  let overlap = false;
+  for (const group of DRAFT_GROUPS) {
+    const edited = group.some((k) => !same(d[k], b[k]));
+    const remote = group.some((k) => !same(n[k], b[k]));
+    if (!edited) {
+      for (const k of group) if (k in n) out[k] = n[k];
+    } else if (remote && group.some((k) => !same(d[k], n[k]))) {
+      overlap = true;
+    }
+  }
+  return { draft: out as T, overlap };
+}
+
+/**
  * Per-request snapshot (JSON) of the draft as built from the last saved row
  * the editor showed. Tells "the user edited this" apart from "a teammate
  * changed the row" and from normalisation differences. Module-level so it

@@ -23,6 +23,8 @@ import { startLegacyChainImport } from '@/lib/chain/legacy-import';
 
 const InviteConfirm = lazy(() => import('@/components/modals/InviteConfirm'));
 const ResetConfirm = lazy(() => import('@/components/modals/ResetConfirm'));
+// F4-02: change history panel, a separate chunk loaded only when opened.
+const ChangeHistoryDialog = lazy(() => import('@/components/history/ChangeHistoryDialog'));
 
 // Modals
 import { MoveWorkspaceModal } from '@/components/modals/MoveWorkspaceModal';
@@ -65,6 +67,7 @@ export function App() {
   const { workspaceId, setWorkspaceId, selectRequest, toggleSidebar } = useSelection();
   const { data: workspaces } = useWorkspaces();
   const { open: openModal } = useModals();
+  const historyOpen = useModals((m) => m.current.kind === 'change-history');
 
   const [offlineSkip, setOfflineSkip] = useState<boolean>(() => {
     return localStorage.getItem(OFFLINE_SKIP_KEY) === 'true';
@@ -247,6 +250,11 @@ export function App() {
       <PluginsModal />
       <McpModal />
       <ConflictsModal />
+      {authStatus?.loggedIn && historyOpen && (
+        <Suspense fallback={null}>
+          <ChangeHistoryDialog />
+        </Suspense>
+      )}
       {authStatus?.loggedIn && pendingInvite && (
         <Suspense fallback={null}>
           <InviteConfirm />

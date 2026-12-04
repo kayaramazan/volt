@@ -14,6 +14,8 @@ export interface Toast {
   kind: ToastKind;
   title: string;
   detail?: string;
+  /** Optional link-style action (e.g. F4-04 "View history"); clicking dismisses the toast. */
+  action?: { label: string; onClick: () => void };
 }
 
 interface ToastState {
@@ -50,4 +52,7 @@ export const toast = {
   info: (title: string, detail?: string) => useToasts.getState().push({ kind: 'info', title, detail }),
   success: (title: string, detail?: string) =>
     useToasts.getState().push({ kind: 'success', title, detail }),
+  /** Info toast with one action link. */
+  action: (title: string, action: { label: string; onClick: () => void }) =>
+    useToasts.getState().push({ kind: 'info', title, action }),
 };

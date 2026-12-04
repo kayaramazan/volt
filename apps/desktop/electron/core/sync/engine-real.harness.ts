@@ -16,6 +16,9 @@ export interface Row {
   revision: string;
   op: 'upsert' | 'delete';
   data?: Record<string, unknown>;
+  /** F4: last writer, next to `data` as the backend sends it. */
+  updatedBy?: { id: string; name: string } | null;
+  updatedAt?: string;
 }
 
 export const LEGACY = ['collection', 'request', 'environment'];
@@ -31,9 +34,15 @@ export class FakeServer {
   pushHook: ((body: { changes: Array<{ table: string; rowId: string }> }) => Response | null) | null = null;
   constructor(public version = 3, public workspaces: Array<{ id: string; name: string }> = []) {}
 
-  put(table: string, rowId: string, data: Record<string, unknown>, op: 'upsert' | 'delete' = 'upsert') {
+  put(
+    table: string,
+    rowId: string,
+    data: Record<string, unknown>,
+    op: 'upsert' | 'delete' = 'upsert',
+    meta: Pick<Row, 'updatedBy' | 'updatedAt'> = {},
+  ) {
     this.rev += 1;
-    this.rows.set(`${table}:${rowId}`, { table, rowId, revision: String(this.rev), op, data });
+    this.rows.set(`${table}:${rowId}`, { table, rowId, revision: String(this.rev), op, data, ...meta });
   }
   get(table: string, rowId: string) {
     return this.rows.get(`${table}:${rowId}`);

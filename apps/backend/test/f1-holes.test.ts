@@ -253,7 +253,8 @@ describe.skipIf(!dbTestsEnabled())('F1 backend hole hunt', () => {
         await prisma.$queryRawUnsafe<Array<{ t: string }>>(
           `SELECT (SELECT coalesce(string_agg(variables::text,''),'') FROM environments) ||
                   (SELECT coalesce(string_agg(variables::text,''),'') FROM collections) ||
-                  (SELECT coalesce(string_agg(previous_state::text,''),'') FROM conflict_log) AS t`,
+                  (SELECT coalesce(string_agg(previous_state::text,''),'') FROM conflict_log) ||
+                  (SELECT coalesce(string_agg(before::text,''),'') FROM change_log) AS t`,
         )
       )[0]!.t;
 
@@ -289,14 +290,15 @@ describe.skipIf(!dbTestsEnabled())('F1 backend hole hunt', () => {
       expect(await text()).not.toMatch(/TRPCSECRET|TRPCLOCAL/);
     });
 
-    it('H2c conflict_log never holds plaintext produced after the fix (overwrite then inspect)', async () => {
+    it('H2c the change log (F4; conflict_log before) never holds plaintext produced after the fix (overwrite then inspect)', async () => {
       const env = randomUUID();
       await push(editor, wsId, '0', [{ op: 'upsert', table: 'environment', rowId: env, data: { id: env, name: 'e', variables: [{ key: 'k', value: 'LOGSECRET', secret: true }] } }]);
       await push(owner, wsId, await rev(wsId), [{ op: 'upsert', table: 'environment', rowId: env, data: { id: env, name: 'e', variables: [{ key: 'k', value: 'LOGSECRET2', secret: true }] } }]);
       expect(await text()).not.toMatch(/LOGSECRET/);
-      // restore round-trip
-      const c = await prisma.conflictLog.findFirstOrThrow({ where: { workspaceId: wsId } });
-      await syncCtl.restoreConflict(owner, c.id);
+      // restore round-trip (history restore of the first version)
+      const first = await prisma.changeLog.findFirstOrThrow({ where: { workspaceId: wsId, rowId: env }, orderBy: { revision: 'asc' } });
+      await syncCtl.historyRestore(owner, { workspaceId: wsId, table: 'environment', rowId: env, asOf: first.revision.toString() });
+      expect(await prisma.changeLog.count({ where: { workspaceId: wsId, rowId: env, op: 'restore' } })).toBeLessThanOrEqual(1);
       expect(await text()).not.toMatch(/LOGSECRET/);
     });
 

@@ -197,6 +197,12 @@ export class EntitlementService {
     return PLANS[acct.eff.limits].auditRetentionDays;
   }
 
+  /** F4: change-history retention in days. `eff.limits` keeps the paid plan
+   *  through grace, so a downgrade shortens the window only after grace. */
+  changeHistoryDays(acct: Account): number {
+    return PLANS[acct.eff.limits].changeHistoryDays;
+  }
+
   /** Stripe price id of a plan and interval, from the env key in PLANS. */
   priceIdFor(plan: PlanTierName | PlanTier, interval: 'MONTH' | 'YEAR'): string | null {
     const def = PLANS[plan as PlanTierName];

@@ -25,6 +25,7 @@ describe.skipIf(!dbTestsEnabled())('SyncService — last-write-wins', () => {
   beforeEach(async () => {
     // Clean slate
     await prisma.conflictLog.deleteMany();
+    await prisma.changeLog.deleteMany();
     await prisma.environment.deleteMany();
     await prisma.apiRequest.deleteMany();
     await prisma.collection.deleteMany();
@@ -164,12 +165,13 @@ describe.skipIf(!dbTestsEnabled())('SyncService — last-write-wins', () => {
     const stored = await prisma.apiRequest.findUnique({ where: { id: requestId } });
     expect(stored?.name).toBe('Bob version');
 
-    // Alice's overwritten state is in conflict log
-    const conflicts = await sync.listConflicts(workspaceId);
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]?.rowId).toBe(requestId);
-    expect((conflicts[0]?.previousState as { name: string }).name).toBe('Alice version');
-    expect(conflicts[0]?.overwrittenBy).toBe(userIdB);
+    // F4: Alice's overwritten values are in the change log (only the changed
+    // fields), written by Bob; conflict_log takes no new rows.
+    const entries = await prisma.changeLog.findMany({ where: { workspaceId, rowId: requestId }, orderBy: { revision: 'asc' } });
+    expect(entries.map((e) => [e.op, e.actorId])).toEqual([['create', userIdA], ['update', userIdB]]);
+    expect(entries[1]!.fields).toEqual(['name', 'url']);
+    expect(entries[1]!.before).toEqual({ name: 'Alice version', url: 'https://x' });
+    expect(await sync.listConflicts(workspaceId)).toHaveLength(0);
   });
 
   it('restoreConflict reapplies the overwritten state as a new revision', async () => {
@@ -193,19 +195,24 @@ describe.skipIf(!dbTestsEnabled())('SyncService — last-write-wins', () => {
       },
     ]);
 
-    // Alice restores her version
+    // Alice restores her version from a conflict row written before F4.
+    const old = await prisma.conflictLog.create({
+      data: { workspaceId, table: 'request', rowId: requestId, previousState: { id: requestId, name: 'Alice version', method: 'GET', url: 'https://x' }, overwrittenBy: userIdB },
+    });
     const conflicts = await sync.listConflicts(workspaceId);
     expect(conflicts).toHaveLength(1);
-    await sync.restoreConflict(userIdA, await sync.findConflict(conflicts[0]!.id));
+    expect(conflicts[0]!.author).toMatchObject({ id: userIdB });
+    await sync.restoreConflict(userIdA, await sync.findConflict(old.id));
 
     // Now Alice's version is back
     const stored = await prisma.apiRequest.findUnique({ where: { id: requestId } });
     expect(stored?.name).toBe('Alice version');
     expect(stored?.revision).toBe(3n);
 
-    // And there are now 2 conflict log entries (Bob's was logged when Alice restored)
-    const conflictsAfter = await sync.listConflicts(workspaceId);
-    expect(conflictsAfter).toHaveLength(2);
+    // F4: the restore is a history entry (op restore) holding Bob's values; no new conflict row.
+    const last = await prisma.changeLog.findFirstOrThrow({ where: { workspaceId, rowId: requestId }, orderBy: { revision: 'desc' } });
+    expect(last).toMatchObject({ op: 'restore', actorId: userIdA, before: { name: 'Bob version', url: 'https://y' } });
+    expect(await sync.listConflicts(workspaceId)).toHaveLength(1);
   });
 
   it('delete is a sync operation, logged as conflict', async () => {

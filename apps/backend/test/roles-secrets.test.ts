@@ -183,7 +183,10 @@ describe.skipIf(!dbTestsEnabled())('F1 roles, invites, secrets', () => {
       envId = randomUUID();
       await syncCtl.push(editor, pushInput(wsId, '0', [envChange(envId, 'first')]));
       await syncCtl.push(owner, pushInput(wsId, '1', [envChange(envId, 'second')]));
-      const c = await prisma.conflictLog.findFirstOrThrow({ where: { workspaceId: wsId } });
+      // F4: pushes no longer write conflict_log; rows written before F4 stay restorable.
+      const c = await prisma.conflictLog.create({
+        data: { workspaceId: wsId, table: 'environment', rowId: envId, previousState: envChange(envId, 'first').data, overwrittenBy: editor.id },
+      });
       conflictId = c.id;
     });
 

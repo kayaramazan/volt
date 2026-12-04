@@ -27,6 +27,8 @@ import {
   createWorkspace,
   deleteWorkspaceLocal,
   discardLocalChanges,
+  getCollection,
+  getRequest,
   getState,
   listDirtyRows,
   listWorkspaces,
@@ -48,8 +50,10 @@ import {
   setWorkspaceRemoteRevision,
   setWorkspaceRole,
   updateWorkspaceFromRemote,
+  type PulledMerge,
 } from '../db/queries';
 import { normalizeRole } from '../db/readonly';
+import { groupHashes, type RequestFieldGroup } from '../db/request-merge';
 import { toSharedVariables, type VariableRow } from '../db/variable-local';
 import { MOCKS_BACKFILL_ENTRY, pushableMocks, type MocksPending } from '../db/mocks-sync';
 import { SYNC_REGISTRY, pullTables, type LocalSyncDescriptor, type LocalSyncRow } from './registry';
@@ -631,6 +635,7 @@ function* dirtyChanges(
   sent: Map<string, number>,
   sentMocks: Set<string> = new Set(),
   requestDeletes: Set<string> = new Set(),
+  sentGroups: Map<string, Record<RequestFieldGroup, string>> = new Map(),
 ): Generator<SerializedChange> {
   const dirty: DirtyRows = listDirtyRows(workspaceId);
   // F3-03: mocks go only to a backend that stores them, and only after this
@@ -672,6 +677,9 @@ function* dirtyChanges(
   for (const r of dirty.requests) {
     sent.set(`request:${r.id}`, r.updatedAt);
     if (r.deletedAt) requestDeletes.add(r.id);
+    // F4-review DM1: hashes of the sent values, for the ack's dirty_fields
+    // rebase. Only rows with a group list (NULL = whole row needs none).
+    else if (r.dirtyFields != null) sentGroups.set(r.id, groupHashes(r));
     yield serializeChange<SyncChange>(
       r.deletedAt
         ? { op: 'delete', table: 'request', rowId: r.id }
@@ -768,8 +776,9 @@ async function pushWorkspaceLocked(workspaceId: string): Promise<void> {
       const sent = new Map<string, number>();
       const sentMocks = new Set<string>();
       const requestDeletes = new Set<string>();
+      const sentGroups = new Map<string, Record<RequestFieldGroup, string>>();
 
-      for (const chunk of packChunks(dirtyChanges(workspaceId, sent, sentMocks, requestDeletes), (o) => oversize.push(o))) {
+      for (const chunk of packChunks(dirtyChanges(workspaceId, sent, sentMocks, requestDeletes, sentGroups), (o) => oversize.push(o))) {
         const res = await authedFetch('/api/sync/push', {
           method: 'POST',
           body: buildPushBody(workspaceId, baseRevision, chunk),
@@ -823,13 +832,16 @@ async function pushWorkspaceLocked(workspaceId: string): Promise<void> {
         }
         const mocksAcked = (a: { table: string; rowId: string }) =>
           a.table === 'collection' && sentMocks.has(a.rowId) && !mocksRefused.has(a.rowId);
+        const me = currentUser();
         clearDirtyFlags(
           workspaceId,
           result.applied.map((a) => ({
             ...a,
             updatedAt: sent.get(`${a.table}:${a.rowId}`),
             ...(mocksAcked(a) ? { mocks: true } : {}),
+            ...(a.table === 'request' && sentGroups.has(a.rowId) ? { groups: sentGroups.get(a.rowId) } : {}),
           })),
+          me ? { id: me.id, name: me.name ?? null } : null,
         );
         ackRefusedMocksFor(workspaceId, result.applied.filter(mocksAcked).map((a) => a.rowId));
         // Request deletes made room: as many requests kept on this device go
@@ -838,7 +850,10 @@ async function pushWorkspaceLocked(workspaceId: string): Promise<void> {
         if (freed > 0 && unparkRefusedRequests(workspaceId, freed) > 0) {
           moreAfterRoom = true;
         }
-        for (const c of chunk) sent.delete(`${c.table}:${c.rowId}`);
+        for (const c of chunk) {
+          sent.delete(`${c.table}:${c.rowId}`);
+          if (c.table === 'request') sentGroups.delete(c.rowId);
+        }
         setWorkspaceRemoteRevision(workspaceId, result.newRevision);
         baseRevision = result.newRevision;
         pushedAny = true;
@@ -1077,11 +1092,14 @@ async function pullWorkspaceLocked(workspaceId: string): Promise<void> {
     seedMocksPending(workspaceId);
   }
   const hasNew = data.changes.length > 0 || data.currentRevision !== since;
-  const conflicts = hasNew ? applyChanges(workspaceId, data.changes) : [];
+  const merges: PulledMerge[] = [];
+  const conflicts = hasNew ? applyChanges(workspaceId, data.changes, merges) : [];
   if (hasNew) setWorkspaceRemoteRevision(workspaceId, data.currentRevision);
   // R2: the overwrites just applied are recorded (and the UI told) before the
   // backfill, which may throw "unreachable": otherwise they would be lost.
   if (conflicts.length > 0) recordPulledConflicts(workspaceId, conflicts);
+  // F4-04: one "Merged" notice per pull batch (merges that took a teammate's value).
+  emitMerged(workspaceId, merges);
   // After the regular changes, so its (newer) rows are applied last. A full
   // pull (since=0, e.g. a workspace just joined) already carried every table
   // the backfill would fetch again (R5).
@@ -1114,19 +1132,30 @@ function recordPulledConflicts(workspaceId: string, conflicts: PulledConflict[])
       table: c.table,
       rowId: c.rowId,
       previousState: c.previousState,
-      overwrittenByName: 'A teammate',
-      overwrittenByUserId: '00000000-0000-0000-0000-000000000000',
+      overwrittenByName: c.byName ?? 'A teammate',
+      overwrittenByUserId: c.byUserId ?? '00000000-0000-0000-0000-000000000000',
       overwrittenAt: Date.now(),
     });
-    emitConflict(workspaceId, c.table, c.rowId);
+    emitConflict(workspaceId, c.table, c.rowId, c.byName ?? 'A teammate');
   }
   setState('conflict');
   emitDataChanged(workspaceId);
 }
 
-type PulledConflict = { table: Exclude<SyncTable, 'history'>; rowId: string; previousState: object };
+type PulledConflict = {
+  table: Exclude<SyncTable, 'history'>;
+  rowId: string;
+  previousState: object;
+  /** F4-04: the teammate whose value a merge overwrote (from the pulled row). */
+  byName?: string | null;
+  byUserId?: string | null;
+};
 
-function applyChanges(workspaceId: string, changes: SyncPullOutput['changes']): PulledConflict[] {
+function applyChanges(
+  workspaceId: string,
+  changes: SyncPullOutput['changes'],
+  merges: PulledMerge[] = [],
+): PulledConflict[] {
   const conflicts: PulledConflict[] = [];
   // F3-03: the pending mocks merge, read once per pull (viewers never merge).
   let mocksPending: MocksPending | null = null;
@@ -1141,8 +1170,14 @@ function applyChanges(workspaceId: string, changes: SyncPullOutput['changes']): 
     // History is device-private; ignore any that an older client uploaded.
     if (change.table === 'history') continue;
     const result = applyPulledChange(workspaceId, change, mocksPending);
+    if (result.merge) merges.push(result.merge);
     if (result.conflict) {
-      conflicts.push({ table: change.table, rowId: change.rowId, previousState: result.conflict.previousState });
+      conflicts.push({
+        table: change.table,
+        rowId: change.rowId,
+        previousState: result.conflict.previousState,
+        ...(result.merge ? { byName: result.merge.byName, byUserId: result.merge.byUserId } : {}),
+      });
     }
   }
   return conflicts;
@@ -1446,13 +1481,32 @@ function emitDataChanged(workspaceId: string) {
   for (const d of SYNC_REGISTRY) broadcast({ type: 'data:changed', workspaceId, table: d.table });
 }
 
-function emitConflict(workspaceId: string, table: string, rowId: string) {
+function emitConflict(workspaceId: string, table: string, rowId: string, byName = 'A teammate') {
   broadcast({
     type: 'sync:conflictDetected',
     workspaceId,
     rowId,
     table,
-    overwrittenByName: 'A teammate',
+    overwrittenByName: byName,
+  });
+}
+
+/**
+ * F4-04: one event per pull batch for the "Merged" toast: only merges that
+ * actually took a teammate's value (an overlap-only merge shows the banner).
+ * Desktop-only event type; carries names, never values.
+ */
+function emitMerged(workspaceId: string, merges: readonly PulledMerge[]) {
+  const taken = merges.filter((m) => m.fromRemote.length > 0);
+  if (taken.length === 0) return;
+  const first = taken[0]!;
+  broadcast({
+    type: 'sync:merged',
+    workspaceId,
+    count: taken.length,
+    requestId: first.rowId,
+    requestName: first.name,
+    byName: first.byName,
   });
 }
 
@@ -1513,6 +1567,129 @@ export async function forceSync(workspaceId?: string) {
     await runPushOnce();
     await runPullOnce();
   }
+}
+
+// ─────────────────────────────────────────────────────────
+// F4-03: restore a version from the server change history
+// ─────────────────────────────────────────────────────────
+
+export type RestoreErrorCode =
+  | 'SIGNED_OUT'
+  | 'OFFLINE'
+  | 'VIEWER'
+  | 'PLAN_READ_ONLY'
+  | 'PLAN_LIMIT'
+  | 'CONFLICT'
+  | 'UNAVAILABLE'
+  | 'UNSUPPORTED'
+  | 'PENDING_EDITS'
+  | 'ERROR';
+
+export type RestoreResult = { ok: true } | { ok: false; code: RestoreErrorCode; message?: string };
+
+/** Why a restore cannot start, checked before any request (null = it can). */
+export function restoreBlockedBy(
+  ws: { localOnly: boolean; role: string; planReadOnly?: boolean } | undefined,
+  signedIn: boolean,
+  offline: boolean,
+): RestoreErrorCode | null {
+  if (!signedIn) return 'SIGNED_OUT';
+  if (!ws || ws.localOnly) return 'UNSUPPORTED';
+  if (ws.role === 'VIEWER') return 'VIEWER';
+  if (ws.planReadOnly) return 'PLAN_READ_ONLY';
+  if (offline) return 'OFFLINE';
+  return null;
+}
+
+/** Restore response -> result (402/403/409/422 have their own wording in the panel). */
+export async function restoreResultFor(res: Response): Promise<RestoreResult> {
+  if (res.ok) return { ok: true };
+  let code: string | undefined;
+  let message: string | undefined;
+  try {
+    const body = (await res.json()) as { error?: { code?: string; message?: string } } | null;
+    code = body?.error?.code;
+    message = body?.error?.message;
+  } catch {
+    /* not JSON */
+  }
+  if (res.status === 401) return { ok: false, code: 'SIGNED_OUT' };
+  if (res.status === 402) return { ok: false, code: 'PLAN_LIMIT', message };
+  if (res.status === 403) {
+    if (code === PLAN_READ_ONLY_CODE) return { ok: false, code: 'PLAN_READ_ONLY' };
+    if (code === VIEWER_READ_ONLY_CODE || code === 'FORBIDDEN' || code === 'INSUFFICIENT_ROLE') return { ok: false, code: 'VIEWER' };
+    return { ok: false, code: 'VIEWER', message };
+  }
+  // HISTORY_STALE (row moved since this device saw it) and REVISION_CONFLICT
+  // (a teammate's push raced the restore) read the same: refresh and retry.
+  if (res.status === 409) return { ok: false, code: 'CONFLICT' };
+  if (res.status === 422) return { ok: false, code: 'UNAVAILABLE', message };
+  if (res.status === 404) {
+    // Nest's plain 404 = a server without the route; HISTORY_NOT_FOUND = entry or row gone.
+    if (!code || code === 'HTTP_404') return { ok: false, code: 'UNSUPPORTED' };
+    if (code === 'HISTORY_NOT_FOUND') return { ok: false, code: 'UNAVAILABLE' };
+  }
+  return { ok: false, code: 'ERROR', message };
+}
+
+const RESTORE_TIMEOUT_MS = 60_000;
+
+/**
+ * "Restore this version": under the workspace lock, push this workspace's own
+ * pending edits first (otherwise the restored row would be overwritten by our
+ * dirty fields on the next push), then POST the restore, then pull so the
+ * restored row lands locally. One request each; no retry loop, no timer.
+ */
+export async function restoreFromHistory(input: {
+  workspaceId: string;
+  table: 'request' | 'collection';
+  rowId: string;
+  asOf: string;
+}): Promise<RestoreResult> {
+  const ws = listWorkspaces().find((w) => w.id === input.workspaceId);
+  const blocked = restoreBlockedBy(ws, !!currentSessionToken(), breakerTripped);
+  if (blocked) return { ok: false, code: blocked };
+  return withWorkspaceLock(input.workspaceId, async (): Promise<RestoreResult> => {
+    try {
+      const current = listWorkspaces().find((w) => w.id === input.workspaceId);
+      if (current?.dirty) {
+        await pushWorkspaceLocked(input.workspaceId);
+        pushRetry.delete(input.workspaceId);
+      }
+      // Still unpushed (busy teammates, a refused row): the restore would be undone by it.
+      const row = input.table === 'request' ? getRequest(input.rowId) : getCollection(input.rowId);
+      if (row?.dirty) return { ok: false, code: 'PENDING_EDITS' };
+      // The row version this device has (after our own push): a teammate's
+      // newer write answers 409 HISTORY_STALE instead of being replaced unseen.
+      const expectedRevision = row && row.remoteRevision !== '0' ? row.remoteRevision : undefined;
+      const res = await authedFetch('/api/sync/history/restore', {
+        method: 'POST',
+        body: JSON.stringify({ ...input, ...(expectedRevision ? { expectedRevision } : {}) }),
+        signal: AbortSignal.timeout(RESTORE_TIMEOUT_MS),
+      });
+      const result = await restoreResultFor(res);
+      if (!result.ok) {
+        if (result.code === 'SIGNED_OUT') stopSync();
+        return result;
+      }
+      recordReachable();
+      try {
+        await pullWorkspaceLocked(input.workspaceId);
+      } catch (err) {
+        // Restored on the server; the next pull (SSE or 30 s) brings it here.
+        console.warn('[sync] pull after restore failed:', (err as Error).message);
+      }
+      return { ok: true };
+    } catch (err) {
+      if (isBackendUnreachable(err) || isFetchFailure(err)) return { ok: false, code: 'OFFLINE' };
+      return { ok: false, code: 'ERROR', message: (err as Error).message };
+    }
+  });
+}
+
+function isFetchFailure(err: unknown): boolean {
+  const e = err as { name?: string; message?: string } | null;
+  return e?.name === 'TypeError' && /fetch failed/i.test(e.message ?? '');
 }
 
 /**

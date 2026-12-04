@@ -637,7 +637,9 @@ describe('F3 functional: every collection write path invalidates the mock route 
         const m = /^(?:export )?(?:async )?function (\w+)/.exec(part);
         if (!m || !writes.test(part)) continue;
         seen.push(`${path.basename(f)}:${m[1]}`);
-        if (!part.includes('invalidateMockRoutes()') && m[1] !== 'createCollection' && m[1] !== 'discardLocalChangesTx') offenders.push(`${path.basename(f)}:${m[1]}`);
+        // clearDirtyFlags (F4-02) writes only remote_revision, dirty and the "last edited by" columns of an acked row.
+        const exempt = ['createCollection', 'discardLocalChangesTx', 'clearDirtyFlags'];
+        if (!part.includes('invalidateMockRoutes()') && !exempt.includes(m[1]!)) offenders.push(`${path.basename(f)}:${m[1]}`);
       }
     }
     expect(seen).toEqual(expect.arrayContaining(['queries.ts:updateCollection', 'queries.ts:softDeleteCollection', 'queries.ts:duplicateCollection', 'queries.ts:applyPulledChange', 'mocks-sync.ts:applyMocksBackfill']));

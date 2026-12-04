@@ -19,6 +19,8 @@ import { ReadOnlyContext, readOnlyNote } from '@/lib/readonly';
 import { showReadOnlyHint } from '@/stores/readonly';
 import { useModals } from '@/stores/modals';
 import { useSelection } from '@/stores/selection';
+import { LastEditedLine } from '@/components/history/LastEdited';
+import type { EditMeta } from '@/lib/change-history';
 
 type AuthValue = { type: string; [k: string]: unknown };
 
@@ -125,6 +127,17 @@ export function CollectionAuthModal() {
         <p className="text-xs text-text-muted">Folder not found.</p>
       ) : (
         <div className="flex h-[28rem] flex-col">
+          {/* F4-02: "Last edited by" in the folder settings header; opens the history panel. */}
+          {workspaceId && (
+            <LastEditedLine
+              meta={collection as EditMeta}
+              workspaceId={workspaceId}
+              table="collection"
+              rowId={collection.id}
+              name={collection.name}
+              className="mb-2"
+            />
+          )}
           <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
             <TabsList>
               <TabsTrigger value="auth">

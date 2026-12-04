@@ -30,6 +30,18 @@ export function Toaster() {
           <div className="min-w-0 flex-1">
             <p className="text-text">{t.title}</p>
             {t.detail && <p className="mt-0.5 break-words text-[11px] text-text-muted">{t.detail}</p>}
+            {t.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  dismiss(t.id);
+                  t.action?.onClick();
+                }}
+                className="mt-1 text-[11px] text-accent hover:underline"
+              >
+                {t.action.label}
+              </button>
+            )}
           </div>
           <button
             type="button"

@@ -46,6 +46,10 @@ describe('readOnlyMenu', () => {
     const folder = [{ label: 'Rename' }, { label: 'Auth & headers…' }, { label: 'Delete' }];
     expect(readOnlyMenu(folder, true).map((a) => a.label)).toEqual(['Auth & headers…']);
   });
+  it('lets a viewer open the change history (F4-02: viewers read, restore is hidden)', () => {
+    const row = [{ label: 'Rename' }, { label: 'Change history' }, { label: 'Delete' }];
+    expect(readOnlyMenu(row, true).map((a) => a.label)).toEqual(['Change history']);
+  });
   it('lets a viewer open a collection’s mocks (F3-03: the list renders read-only)', () => {
     const folder = [{ label: 'Rename' }, { label: 'Mocks…' }, { label: 'Delete' }];
     expect(readOnlyMenu(folder, true).map((a) => a.label)).toEqual(['Mocks…']);

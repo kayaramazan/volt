@@ -17,6 +17,8 @@ declare global {
       authExt(input: import('@/lib/auth-ext-types').AuthExtCall): Promise<import('@/lib/auth-ext-types').AuthExtResponse>;
       /** F8-07: open the web account area signed in (one-time handoff link). */
       openAccount(to: '/account/' | '/account/billing/'): Promise<{ handoff: boolean }>;
+      /** F4-02/03: change history pages, entry diffs, restore, abort (nothing stored). */
+      changeHistory(input: import('@/lib/change-history').ChangeHistoryCall): Promise<unknown>;
     };
     voltMeta: {
       channels: string[];

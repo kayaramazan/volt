@@ -32,8 +32,8 @@ const config: Config = {
         'accent-strong-border': '#5C5417',
       },
       fontFamily: {
-        sans: ['var(--font-inter)', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
-        mono: ['var(--font-mono)', 'SF Mono', 'Menlo', 'Consolas', 'monospace'],
+        sans: ['var(--font-inter-ext)', 'var(--font-inter)', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
+        mono: ['var(--font-mono-ext)', 'var(--font-mono)', 'SF Mono', 'Menlo', 'Consolas', 'monospace'],
       },
       maxWidth: { site: '1200px' },
     },

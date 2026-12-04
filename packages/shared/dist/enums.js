@@ -89,6 +89,13 @@ exports.ERROR_CODES = {
     // F8 review: Stripe unreachable (503); web login from a non-web Origin (403).
     BILLING_UNAVAILABLE: 'BILLING_UNAVAILABLE',
     ORIGIN_NOT_ALLOWED: 'ORIGIN_NOT_ALLOWED',
+    // F4 change history: the version cannot be rebuilt (outside retention,
+    // before the row existed, or a value that is not stored) — 422.
+    HISTORY_UNAVAILABLE: 'HISTORY_UNAVAILABLE',
+    // F4: restore with `expectedRevision` while the row changed meanwhile — 409.
+    HISTORY_STALE: 'HISTORY_STALE',
+    // F4: unknown row or history entry (or outside retention) — 404.
+    HISTORY_NOT_FOUND: 'HISTORY_NOT_FOUND',
 };
 exports.ERROR_MESSAGES_EN = {
     INVALID_CREDENTIALS: 'Incorrect email or password.',
@@ -135,6 +142,9 @@ exports.ERROR_MESSAGES_EN = {
     PLAN_FEATURE_UNAVAILABLE: 'This feature is not part of your plan.',
     BILLING_UNAVAILABLE: 'Billing is temporarily unavailable. Try again in a few minutes.',
     ORIGIN_NOT_ALLOWED: 'Sign in from the Volt website.',
+    HISTORY_UNAVAILABLE: 'This version is no longer available.',
+    HISTORY_STALE: 'Someone changed this just now. Reload the history and try again.',
+    HISTORY_NOT_FOUND: 'This history entry was not found.',
 };
 // Plan limits live in ./plans.ts (F8-03); PLAN_LIMITS is re-exported from there.
 //# sourceMappingURL=enums.js.map

@@ -1,0 +1,22 @@
+import './f4-env';
+import fs from 'node:fs';
+import { connect, shot, sleep, evalp, dialogText, openPanelFromLine, closeAll, clickIn, volt, SCRATCH } from './f4-lib';
+(async () => { const sd = JSON.parse(fs.readFileSync(`${SCRATCH}/seed.json`, 'utf8')); const A = (await connect('A')).page; const p = (await connect('B')).page; const T = async () => (await dialogText(p)).replace(/\n+/g, ' | ');
+  const sel = async (pg: any, re: string) => { await pg.evaluate((r: string) => [...document.querySelectorAll('*')].filter((x) => x.children.length === 0 && new RegExp(r).test(x.textContent!.trim())).forEach((x) => (x as HTMLElement).click()), re); await sleep(700); };
+  await sel(p, '^(Fetch|Get) invoice$');
+  // make tab dirty: type in URL? set draft via typing
+  await p.evaluate(`(()=>{const i=[...document.querySelectorAll('input')].find(x=>/api.example.com/.test(x.value)); i&&i.focus()})()`); await p.keyboard.press('End'); await p.keyboard.type('XX'); await sleep(300);
+  await openPanelFromLine(p); await sleep(600);
+  const rs = await evalp<string[]>(p, `[...document.querySelectorAll('[role=dialog] li > button')].map(b=>b.innerText.replace(/\\n+/g,' | '))`); console.log(rs.slice(0, 8));
+  const idx = rs.findIndex((r) => /Name, Method/.test(r)); console.log('restoring entry', idx);
+  await p.evaluate((i: number) => (document.querySelectorAll('[role=dialog] li > button')[i] as HTMLElement).click(), idx); await sleep(1000);
+  await clickIn(p, '[role=dialog] button', 'Restore this version'); await sleep(400); console.log('confirm text:', (await T()).split('Changes in this version').pop()?.slice(0, 330)); await shot(p, 'r2-confirm-dirty');
+  await clickIn(p, '[role=dialog] button', '^Cancel$'); await sleep(300); console.log('focus after cancel', await evalp(p, `document.activeElement.innerText.slice(0,40).replace(/\\n/g,' ')`));
+  await clickIn(p, '[role=dialog] button', 'Restore this version'); await sleep(300); await clickIn(p, '[role=dialog] button', '^Restore$'); await sleep(300); await shot(p, 'r2-busy');
+  await sleep(3000);
+  console.log('toasts', await evalp(p, `[...document.querySelectorAll('[role=status]')].map(x=>x.innerText).join('||')`)); await shot(p, 'r2-after-restore');
+  console.log('top rows', (await evalp<string[]>(p, `[...document.querySelectorAll('[role=dialog] li > button')].slice(0,3).map(b=>b.innerText.replace(/\\n+/g,' | '))`))); console.log('focus after success', await evalp(p, `document.activeElement.innerText.slice(0,50).replace(/\\n/g,' ')`));
+  await closeAll(p); await sleep(500);
+  const b: any = (await volt(p, 'apiRequest:get', { id: sd.req })).v; console.log('B row now', b.name, b.method, b.url); console.log('url input', await evalp(p, `[...document.querySelectorAll('input')].find(x=>/api.example.com/.test(x.value))?.value`));
+  await sleep(3000); const a: any = (await volt(A, 'apiRequest:get', { id: sd.req })).v; console.log('A row now', a.name, a.method);
+  process.exit(0); })();

@@ -54,6 +54,8 @@ const volt = {
   authExt: (input: unknown) => ipcRenderer.invoke('auth:ext', input),
   // F8-07: desktop-only; opens the web account area signed in (handoff).
   openAccount: (to: '/account/' | '/account/billing/') => ipcRenderer.invoke('plan:openAccount', { to }),
+  // F4-02/03: desktop-only; change history pages, entry diffs, restore, abort.
+  changeHistory: (input: unknown) => ipcRenderer.invoke('changeHistory:call', input),
   on(listener: EventListener): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);

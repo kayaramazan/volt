@@ -1,0 +1,14 @@
+import './f4-env';
+import fs from 'node:fs';
+import { api, st, SCRATCH } from './f4-lib';
+import { sql } from './f8-lib';
+(async () => { const s = st(); const pw = s.pw;
+  const mk = async (tag: string) => { const email = `${tag}-${Date.now()}@example.com`; await api('POST', '/auth/register', undefined, { email, name: `User ${tag.toUpperCase()}`, password: pw }); const l = await api('POST', '/auth/login', undefined, { email, password: pw }); return { email, id: l.body.user.id, token: l.body.sessionId }; };
+  const MEAS = await mk('meas'), BIGU = await mk('bigu');
+  const inv = (await api('POST', `/teams/${s.team.id}/invite`, s.A.token, { email: MEAS.email, role: 'EDITOR' })).body; console.log('meas join', (await api('POST', `/teams/invite/${inv.code}/accept`, MEAS.token)).status);
+  const team2 = (await api('POST', '/teams', s.A.token, { name: 'Big Team' })).body; const ws2 = (await api('POST', '/workspaces', s.A.token, { name: 'Big WS', teamId: team2.id })).body;
+  const inv2 = (await api('POST', `/teams/${team2.id}/invite`, s.A.token, { email: BIGU.email, role: 'EDITOR' })).body; console.log('bigu join', (await api('POST', `/teams/invite/${inv2.code}/accept`, BIGU.token)).status);
+  sql(`insert into api_requests (id, workspace_id, collection_id, name, method, url, headers, query_params, body_type, body, auth, sort_order, revision, created_at, updated_at, updated_by) select gen_random_uuid(), '${ws2.id}', null, 'Request '||g, 'GET', 'https://api.example.com/v1/resource/'||g||'?page=1', '[{"id":"h","key":"Accept","value":"application/json","enabled":true}]'::jsonb, '[]'::jsonb, 'none', '{"type":"none"}'::jsonb, '{"type":"none"}'::jsonb, g, g, now(), now(), case when g%2=0 then '${s.A.id}'::uuid else '${s.B.id}'::uuid end from generate_series(1,5000) g`);
+  sql(`update workspaces set current_revision=5000 where id='${ws2.id}'`);
+  console.log('rows', sql(`select count(*) from api_requests where workspace_id='${ws2.id}'`));
+  fs.writeFileSync(`${SCRATCH}/meas.json`, JSON.stringify({ MEAS, BIGU, ws2: ws2.id, team2: team2.id })); process.exit(0); })();

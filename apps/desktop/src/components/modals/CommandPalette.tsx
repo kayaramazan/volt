@@ -1,19 +1,22 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Command } from 'cmdk';
-import { Bot, Globe, Plug, Puzzle, Search, FileText, FolderPlus, Link2, Upload, Settings, LogOut } from 'lucide-react';
+import { Bot, Globe, History, Plug, Puzzle, Search, FileText, FolderPlus, Link2, Upload, Settings, LogOut } from 'lucide-react';
 
 import { useRequests, useCollections, useSignOut } from '@/hooks/useData';
 import { useSelection } from '@/stores/selection';
 import { useModals } from '@/stores/modals';
 import { chainsOf, reportChainError, useChain } from '@/stores/chain';
 import { methodColorClass, cn } from '@/lib/util';
+import { useChangeHistoryOpener } from '@/components/history/LastEdited';
 
 import './command-palette.css';
 
 export function CommandPalette() {
   const { current, close, open } = useModals();
   const isOpen = current.kind === 'command-palette';
-  const { workspaceId, selectRequest, setMainView } = useSelection();
+  const { workspaceId, requestId, selectRequest, setMainView } = useSelection();
+  // F4-02: only where the server keeps history (signed in, cloud workspace).
+  const openHistory = useChangeHistoryOpener(workspaceId);
   const { data: requests } = useRequests(workspaceId);
   const { data: collections } = useCollections(workspaceId);
   const lists = useChain((s) => s.lists);
@@ -23,6 +26,10 @@ export function CommandPalette() {
   );
   const [query, setQuery] = useState('');
   const signOut = useSignOut();
+  const activeRequest = useMemo(
+    () => (requestId ? (requests ?? []).find((r) => r.id === requestId) : undefined),
+    [requests, requestId],
+  );
 
   // Reset query each open
   useEffect(() => {
@@ -135,6 +142,19 @@ export function CommandPalette() {
             <FolderPlus size={13} />
             <span>New collection</span>
           </Command.Item>
+          {openHistory && activeRequest && (
+            <Command.Item
+              value="change history for this request versions restore"
+              onSelect={() => {
+                close();
+                openHistory('request', activeRequest.id, activeRequest.name);
+              }}
+              className="cmd-item"
+            >
+              <History size={13} />
+              <span>Change history for this request</span>
+            </Command.Item>
+          )}
           <Command.Item
             value="import postman insomnia openapi curl har"
             onSelect={() => {

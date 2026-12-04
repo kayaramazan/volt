@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 
 import { CHAIN_BOARD_MAX_NODES, SyncPullInput as SyncPullSchema, SyncPushInput as SyncPushSchema, type SyncPushInput } from '@volt/shared';
 import { SyncService } from '../src/sync/sync.service';
+import { ChangeHistoryService } from '../src/sync/change-history.service';
 import { SyncStreamService } from '../src/sync/sync-stream.service';
 import { SyncController } from '../src/sync/sync.controller';
 import { WorkspaceService } from '../src/workspace/workspace.service';
@@ -61,6 +62,7 @@ const board = (ids: string[]) => ({
 describe.skipIf(!dbTestsEnabled())('F3-02 chain board sync', () => {
   const streams = new SyncStreamService();
   const sync = new SyncService(streams);
+  const history = new ChangeHistoryService(sync);
   const workspaces = new WorkspaceService(new TeamService(MailService.disabled()));
   const ctl = new SyncController(sync, streams, workspaces);
 
@@ -227,7 +229,7 @@ describe.skipIf(!dbTestsEnabled())('F3-02 chain board sync', () => {
     expect(listChainBoards(B.db as never, wsId).map((s) => s.name)).toEqual(['Other']);
   });
 
-  it('an overwritten board lands in the conflict log (server and client) and restore brings it back', async () => {
+  it('an overwritten board lands in the change log (server) and conflict list (client) and restore brings it back', async () => {
     const A = new Device(alice, wsId);
     const B = new Device(bob, wsId);
     const id = A.create('Shared', ['a1']);
@@ -245,10 +247,11 @@ describe.skipIf(!dbTestsEnabled())('F3-02 chain board sync', () => {
     // Both clients see the same result.
     expect(B.get(id)!.board).toEqual(A.get(id)!.board);
 
-    // Server side: B's push overwrote A's pushed version, logged.
-    const logged = await prisma.conflictLog.findMany({ where: { workspaceId: wsId, table: 'chain_board' } });
-    expect(logged).toHaveLength(1);
-    expect((logged[0]!.previousState as { board: unknown }).board).toEqual(board(['a1']));
+    // Server side (F4): B's push overwrote A's pushed version; the change log keeps it.
+    const logged = await prisma.changeLog.findMany({ where: { workspaceId: wsId, table: 'chain_board' }, orderBy: { revision: 'asc' } });
+    expect(logged.map((l) => [l.op, l.actorId])).toEqual([['create', alice.id], ['update', bob.id]]);
+    expect((logged[1]!.before as { board: unknown }).board).toEqual(board(['a1']));
+    expect(await prisma.conflictLog.count()).toBe(0);
 
     // Desktop "Restore mine": the captured board comes back as a dirty edit and wins on push.
     restoreChainBoard(A.db as never, wsId, id, A.conflicts[0]!.previousState as { name: string; board: unknown }, ++A.clock);
@@ -256,8 +259,8 @@ describe.skipIf(!dbTestsEnabled())('F3-02 chain board sync', () => {
     await B.pull();
     expect(B.get(id)).toMatchObject({ name: 'Mine', board: board(['a1', 'a2']) });
 
-    // Server restore from conflict_log works on the registry table too.
-    const restored = await sync.restoreConflict(alice.id, logged[0]!);
+    // Server restore from history works on the registry table too.
+    const restored = await history.restore(alice.id, wsId, 'chain_board', id, logged[0]!.revision.toString());
     expect(restored.applied[0]).toMatchObject({ table: 'chain_board', rowId: id });
     const row = await prisma.chainBoard.findUniqueOrThrow({ where: { id } });
     expect(row.board).toEqual(board(['a1']));
@@ -343,9 +346,9 @@ describe.skipIf(!dbTestsEnabled())('F3-02 chain board sync', () => {
     const row = await prisma.chainBoard.findUniqueOrThrow({ where: { id: boardId } });
     expect(row).toMatchObject({ name: 'B-bob' });
     expect(row.board).toEqual(board(['bob']));
-    const log = await prisma.conflictLog.findMany({ where: { workspaceId: wsId, table: 'chain_board' } });
-    expect(log).toHaveLength(1);
-    expect((log[0]!.previousState as { name: string }).name).toBe('B-alice');
+    const log = await prisma.changeLog.findMany({ where: { workspaceId: wsId, table: 'chain_board' }, orderBy: { revision: 'asc' } });
+    expect(log.map((l) => [l.op, l.actorId])).toEqual([['create', alice.id], ['update', bob.id]]);
+    expect((log[1]!.before as { name: string }).name).toBe('B-alice');
   });
 
   it('server caps at the exact boundary: 300 nodes, 512 KB and a 200-char name are accepted, one more is a 400', async () => {
@@ -381,26 +384,29 @@ describe.skipIf(!dbTestsEnabled())('F3-02 chain board sync', () => {
     expect((await prisma.workspace.findUniqueOrThrow({ where: { id: wsId } })).currentRevision).toBe(2n);
   });
 
-  it('R3: the same user\'s repeated saves (and own delete) write no conflict_log row; another user\'s overwrite or delete does, without the writer column', async () => {
+  it('F4 (replaces R3): the same user\'s saves coalesce into one entry; another user\'s overwrite or delete starts a new one, without the writer column; no conflict_log', async () => {
     const id = randomUUID();
     const cur = async () => (await prisma.workspace.findUniqueOrThrow({ where: { id: wsId } })).currentRevision.toString();
+    const entries = () => prisma.changeLog.findMany({ where: { workspaceId: wsId, rowId: id }, orderBy: { revision: 'asc' } });
     await push(alice, '0', [upsert(id, { name: 'v1', board: board(['a']) })]);
     for (let i = 2; i <= 5; i++) await push(alice, await cur(), [upsert(id, { name: `v${i}`, board: board(['a', `${i}`]) })]);
-    expect(await prisma.conflictLog.count({ where: { workspaceId: wsId } })).toBe(0);
+    let e = await entries();
+    expect(e.map((x) => x.op)).toEqual(['create', 'update']);
+    expect(e[1]!.before).toMatchObject({ name: 'v1' }); // the older value wins
+    expect([...e[1]!.fields].sort()).toEqual(['board', 'name']);
     expect((await prisma.chainBoard.findUniqueOrThrow({ where: { id } })).updatedBy).toBe(alice.id);
 
     await push(bob, await cur(), [upsert(id, { name: 'bob', board: board(['b']) })]);
-    const log = await prisma.conflictLog.findMany({ where: { workspaceId: wsId } });
-    expect(log).toHaveLength(1);
-    expect(log[0]!.previousState).toMatchObject({ name: 'v5' });
-    expect(log[0]!.previousState).not.toHaveProperty('updatedBy');
+    e = await entries();
+    expect(e).toHaveLength(3);
+    expect(e[2]).toMatchObject({ op: 'update', actorId: bob.id });
+    expect(e[2]!.before).toMatchObject({ name: 'v5' });
+    expect(e[2]!.before).not.toHaveProperty('updatedBy');
 
-    await push(bob, await cur(), [{ op: 'delete', table: 'chain_board', rowId: id }]); // own delete
-    expect(await prisma.conflictLog.count({ where: { workspaceId: wsId } })).toBe(1);
-    const other = randomUUID();
-    await push(bob, await cur(), [upsert(other, { name: 'x', board: board([]) })]);
-    await push(alice, await cur(), [{ op: 'delete', table: 'chain_board', rowId: other }]); // someone else's
-    expect(await prisma.conflictLog.count({ where: { workspaceId: wsId } })).toBe(2);
+    await push(bob, await cur(), [{ op: 'delete', table: 'chain_board', rowId: id }]);
+    e = await entries();
+    expect(e.map((x) => x.op)).toEqual(['create', 'update', 'update', 'delete']);
+    expect(await prisma.conflictLog.count()).toBe(0);
   });
 
   it('two devices whose union exceeds 200: the refused boards stay on the second device, the rest syncs; a freed slot lets one sync later', async () => {

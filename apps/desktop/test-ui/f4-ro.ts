@@ -1,0 +1,10 @@
+import './f4-env';
+import { connect, shot, sleep, evalp, dialogText, openPanelFromLine, closeAll, st, flag } from './f4-lib';
+import { setSub } from './f8-lib';
+(async () => { const s = st(); const org = s.team.organizationId; const p = (await connect('B')).page;
+  setSub({ org }, { plan: 'BUSINESS', status: 'UNPAID', graceDays: -2, seats: 5, paid: true }); await sleep(500); await evalp(p, `window.volt['sync:force']({})`); await sleep(3500);
+  await p.evaluate(() => [...document.querySelectorAll('*')].filter((x) => x.children.length === 0 && /^Fetch invoice$/.test(x.textContent!.trim())).forEach((x) => (x as HTMLElement).click())); await sleep(900);
+  await openPanelFromLine(p); await p.evaluate(`document.querySelectorAll('[role=dialog] li > button')[2].click()`); await sleep(900);
+  console.log('PLAN RO:', await evalp(p, `document.querySelector('[role=region]').innerText.replace(/\\n+/g,' | ').slice(-200)`), '| btn', await evalp(p, `(()=>{const b=[...document.querySelectorAll('[role=dialog] button')].find(b=>/Restore this version/.test(b.innerText)); return b? 'disabled='+b.disabled+' title='+b.title:'none'})()`)); await shot(p, 'ro-plan-row'); await closeAll(p);
+  setSub({ org }, { plan: 'BUSINESS', status: 'ACTIVE', seats: 5, paid: true }); await evalp(p, `window.volt['sync:force']({})`); await sleep(2500);
+  process.exit(0); })();

@@ -3,6 +3,7 @@ import { ApiError } from './api';
 import { checkoutState, priceFor, showCheckout, subscriptionBlocksDelete } from './billing';
 import {
   accountBanner,
+  billingPeriodLabel,
   seatOverflow,
   summaryFromOverview,
   auditText,
@@ -292,5 +293,14 @@ describe('audit rows', () => {
     expect(auditType('COMPANY_ROLE_CHANGED')).toBe('Roles');
     expect(auditType('SEATS_CHANGED')).toBe('Billing');
     expect(auditType('TEAM_CREATED')).toBe('Teams');
+  });
+});
+
+describe('billing period row', () => {
+  it('has a value only for a subscription interval; none hides the row', () => {
+    expect(billingPeriodLabel('YEAR')).toBe('Yearly');
+    expect(billingPeriodLabel('MONTH')).toBe('Monthly');
+    expect(billingPeriodLabel(null)).toBeNull();
+    expect(billingPeriodLabel(undefined)).toBeNull();
   });
 });

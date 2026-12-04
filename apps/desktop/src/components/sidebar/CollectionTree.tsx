@@ -1,5 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
-import { BookText, ChevronRight, Copy, Download, FileCode2, FolderPlus, Folder, FileText, FilePlus2, KeyRound, MoreHorizontal, Pencil, Search, Server, Trash2, X, Zap, ZapOff } from 'lucide-react';
+import { BookText, ChevronRight, History, Copy, Download, FileCode2, FolderPlus, Folder, FileText, FilePlus2, KeyRound, MoreHorizontal, Pencil, Search, Server, Trash2, X, Zap, ZapOff } from 'lucide-react';
+
+import { useChangeHistoryOpener, useMe } from '@/components/history/LastEdited';
+import { lastEditedParts, type EditMeta } from '@/lib/change-history';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -95,6 +98,10 @@ interface TreeCtx {
   activeAncestors: Set<string>;
   /** F1-02: view-only workspace (no rename, drag, delete or create). */
   readOnly: boolean;
+  /** F4-02: opens the change history panel; null when there is no server history. */
+  openHistory: ((table: 'request' | 'collection', rowId: string, name: string) => void) | null;
+  /** F4-02: "Last edited by …" for a folder row tooltip, computed on hover. */
+  lastEditedText: (meta: EditMeta) => string | undefined;
 }
 
 const TreeContext = createContext<TreeCtx | null>(null);
@@ -117,6 +124,8 @@ export function CollectionTree({ workspaceId }: Props) {
   const qc = useQueryClient();
   const { open: openModal } = useModals();
   const readOnly = useWorkspaceReadOnly(workspaceId);
+  const openHistory = useChangeHistoryOpener(workspaceId);
+  const { meId, signedIn } = useMe();
   const [dragging, setDragging] = useState<DragPayload | null>(null);
   const [rootDropActive, setRootDropActive] = useState(false);
   const [query, setQuery] = useState('');
@@ -215,6 +224,8 @@ export function CollectionTree({ workspaceId }: Props) {
 
   const ctx: TreeCtx = {
     readOnly,
+    openHistory,
+    lastEditedText: (meta) => lastEditedParts(meta, meId, signedIn)?.text,
     dragging,
     setDragging,
     moveRequest: (requestId, toCollectionId) => {
@@ -656,6 +667,12 @@ function CollectionItem({
             type="button"
             onClick={() => setOpen(!open)}
             onDoubleClick={() => (tree.readOnly ? showReadOnlyHint() : setRenaming(true))}
+            onPointerEnter={(e) => {
+              // F4-02: "Last edited by …" tooltip, computed when hovered.
+              const text = tree.lastEditedText(collection as EditMeta);
+              if (text) e.currentTarget.title = text;
+              else e.currentTarget.removeAttribute('title');
+            }}
             className="flex flex-1 items-center gap-1.5 truncate text-left text-13"
           >
             <ChevronRight
@@ -718,6 +735,15 @@ function CollectionItem({
                   collectionName: collection.name,
                 }),
             },
+            ...(tree.openHistory
+              ? [
+                  {
+                    label: 'Change history',
+                    icon: <History size={13} />,
+                    onClick: () => tree.openHistory?.('collection', collection.id, collection.name),
+                  },
+                ]
+              : []),
             {
               label: 'Delete',
               icon: <Trash2 size={13} />,
@@ -934,6 +960,15 @@ function RequestItem({
               icon: <FilePlus2 size={13} />,
               onClick: () => openModal({ kind: 'add-example', requestId: request.id }),
             },
+            ...(tree.openHistory
+              ? [
+                  {
+                    label: 'Change history',
+                    icon: <History size={13} />,
+                    onClick: () => tree.openHistory?.('request', request.id, request.name),
+                  },
+                ]
+              : []),
             ...(widget?.supported
               ? [
                   {

@@ -72,6 +72,18 @@ import {
   type VariableRow,
 } from './variable-local';
 import {
+  changedGroups,
+  editedAtFrom,
+  nextDirtyFields,
+  overlapValues,
+  parseDirtyFields,
+  planRequestMerge,
+  rebaseDirtyFields,
+  serializeDirtyFields,
+  type RequestCols,
+  type RequestFieldGroup,
+} from './request-merge';
+import {
   apiRequests,
   collections,
   conflictLog,
@@ -330,7 +342,7 @@ export function softDeleteCollection(id: string) {
         .where(and(eq(collections.id, cid), isNull(collections.deletedAt)))
         .run();
       tx.update(apiRequests)
-        .set({ deletedAt: ts, dirty: true, updatedAt: ts })
+        .set({ deletedAt: ts, dirty: true, dirtyFields: null, updatedAt: ts })
         .where(and(eq(apiRequests.collectionId, cid), isNull(apiRequests.deletedAt)))
         .run();
     }
@@ -487,28 +499,44 @@ export function updateRequest(
   const existing = getDb().select().from(apiRequests).where(eq(apiRequests.id, id)).get();
   if (!existing) return null;
 
+  const next = {
+    name: patch.name ?? existing.name,
+    collectionId: patch.collectionId === undefined ? existing.collectionId : patch.collectionId,
+    method: patch.method ?? existing.method,
+    url: patch.url ?? existing.url,
+    headers: patch.headers !== undefined ? JSON.stringify(patch.headers) : existing.headers,
+    queryParams:
+      patch.queryParams !== undefined ? JSON.stringify(patch.queryParams) : existing.queryParams,
+    pathVariables:
+      patch.pathVariables !== undefined
+        ? JSON.stringify(patch.pathVariables)
+        : existing.pathVariables,
+    bodyType: patch.bodyType ?? existing.bodyType,
+    body: patch.body !== undefined ? JSON.stringify(patch.body) : existing.body,
+    auth: patch.auth !== undefined ? JSON.stringify(patch.auth) : existing.auth,
+    preRequestScript: patch.preRequestScript ?? existing.preRequestScript,
+    postResponseScript: patch.postResponseScript ?? existing.postResponseScript,
+    description: patch.description ?? existing.description,
+    examples: patch.examples !== undefined ? JSON.stringify(patch.examples) : existing.examples,
+    sortOrder: patch.sortOrder ?? existing.sortOrder,
+  };
+  // F4-04: the renderer sends full patches, so only groups whose value really
+  // changed are recorded. A move (folder or order) is not merged: whole row.
+  const moved = next.collectionId !== existing.collectionId || next.sortOrder !== existing.sortOrder;
+  const dirtyFields = moved
+    ? null
+    : nextDirtyFields(
+        existing.dirty,
+        parseDirtyFields(existing.dirtyFields),
+        existing,
+        changedGroups(existing, next),
+      );
+
   getDb()
     .update(apiRequests)
     .set({
-      name: patch.name ?? existing.name,
-      collectionId: patch.collectionId === undefined ? existing.collectionId : patch.collectionId,
-      method: patch.method ?? existing.method,
-      url: patch.url ?? existing.url,
-      headers: patch.headers !== undefined ? JSON.stringify(patch.headers) : existing.headers,
-      queryParams:
-        patch.queryParams !== undefined ? JSON.stringify(patch.queryParams) : existing.queryParams,
-      pathVariables:
-        patch.pathVariables !== undefined
-          ? JSON.stringify(patch.pathVariables)
-          : existing.pathVariables,
-      bodyType: patch.bodyType ?? existing.bodyType,
-      body: patch.body !== undefined ? JSON.stringify(patch.body) : existing.body,
-      auth: patch.auth !== undefined ? JSON.stringify(patch.auth) : existing.auth,
-      preRequestScript: patch.preRequestScript ?? existing.preRequestScript,
-      postResponseScript: patch.postResponseScript ?? existing.postResponseScript,
-      description: patch.description ?? existing.description,
-      examples: patch.examples !== undefined ? JSON.stringify(patch.examples) : existing.examples,
-      sortOrder: patch.sortOrder ?? existing.sortOrder,
+      ...next,
+      dirtyFields: serializeDirtyFields(dirtyFields),
       dirty: true,
       updatedAt: now(),
     })
@@ -523,7 +551,7 @@ export function softDeleteRequest(id: string) {
   if (!existing) return;
   getDb()
     .update(apiRequests)
-    .set({ deletedAt: now(), dirty: true, updatedAt: now() })
+    .set({ deletedAt: now(), dirty: true, dirtyFields: null, updatedAt: now() })
     .where(eq(apiRequests.id, id))
     .run();
   markWorkspaceDirty(existing.workspaceId);
@@ -575,6 +603,9 @@ export function duplicateCollection(sourceId: string) {
           headers: row.headers,
           dirty: true,
           remoteRevision: '0',
+          updatedBy: null,
+          updatedByName: null,
+          editedAt: null,
           deletedAt: null,
           createdAt: ts,
           updatedAt: ts,
@@ -597,6 +628,10 @@ export function duplicateCollection(sourceId: string) {
             id: uuid(),
             collectionId: toId,
             dirty: true,
+            dirtyFields: null,
+            updatedBy: null,
+            updatedByName: null,
+            editedAt: null,
             remoteRevision: '0',
             deletedAt: null,
             createdAt: ts,
@@ -988,8 +1023,19 @@ function isCloudWorkspace(workspaceId: string): boolean {
 
 export function clearDirtyFlags(
   workspaceId: string,
-  applied: Array<{ table: string; rowId: string; revision: string; updatedAt?: number; mocks?: boolean }>,
+  applied: Array<{
+    table: string;
+    rowId: string;
+    revision: string;
+    updatedAt?: number;
+    mocks?: boolean;
+    /** F4-review DM1: group hashes of the request values this push sent. */
+    groups?: Partial<Record<RequestFieldGroup, string>>;
+  }>,
+  /** F4-02: the signed-in user; the server row now reads "last edited by" them. */
+  actor?: { id: string; name: string | null } | null,
 ) {
+  const ackedAt = now();
   // After server confirms push, write remoteRevision on the applied rows and
   // clear dirty=0 only where updatedAt still equals the value that was sent:
   // a row edited while the push was in flight stays dirty for the next run.
@@ -1009,8 +1055,40 @@ export function clearDirtyFlags(
         ackDoc(getRawDb(), a); // F3-00: registry tables
         continue;
       }
-      tx.update(table).set({ remoteRevision: a.revision }).where(eq(table.id, a.rowId)).run();
+      // F4-02: "last edited by" columns only (mocks untouched: no route rebuild).
+      const ackMeta = actor ? { updatedBy: actor.id, updatedByName: actor.name, editedAt: ackedAt } : null;
+      if (ackMeta && table === apiRequests) {
+        tx.update(apiRequests).set({ remoteRevision: a.revision, ...ackMeta }).where(eq(apiRequests.id, a.rowId)).run();
+      } else if (ackMeta && table === collections) {
+        tx.update(collections).set({ remoteRevision: a.revision, ...ackMeta }).where(eq(collections.id, a.rowId)).run();
+      } else {
+        tx.update(table).set({ remoteRevision: a.revision }).where(eq(table.id, a.rowId)).run();
+      }
       if (a.updatedAt === undefined) continue; // unknown sent version: keep dirty
+      // F4-04: dirty_fields goes with dirty, on the same updatedAt check.
+      if (table === apiRequests) {
+        const cleared = tx
+          .update(apiRequests)
+          .set({ dirty: false, dirtyFields: null })
+          .where(and(eq(apiRequests.id, a.rowId), eq(apiRequests.updatedAt, a.updatedAt)))
+          .run();
+        // F4-review DM1: edited while the push was in flight. The server now
+        // holds the sent values, so they become the base of each listed group
+        // (a group still equal to what was sent leaves the list); otherwise a
+        // later merge would read a teammate's newer edit as an overlap.
+        if (Number(cleared.changes ?? 0) === 0 && a.groups) {
+          const row = tx.select().from(apiRequests).where(eq(apiRequests.id, a.rowId)).get();
+          if (row?.dirty && row.dirtyFields != null) {
+            const rebased = rebaseDirtyFields(parseDirtyFields(row.dirtyFields), row, a.groups);
+            tx
+              .update(apiRequests)
+              .set({ dirtyFields: serializeDirtyFields(rebased) })
+              .where(eq(apiRequests.id, a.rowId))
+              .run();
+          }
+        }
+        continue;
+      }
       tx
         .update(table)
         .set({ dirty: false })
@@ -1082,10 +1160,10 @@ export function applyPulledChange(
     rowId: string;
     revision: string;
     data?: Record<string, unknown>;
-  },
+  } & PulledEditMeta,
   /** F3-03: pending mocks merge (engine loads it once per pull); mutated and persisted here. */
   mocksPending?: MocksPending | null,
-): { conflict: { previousState: object } | null } {
+): { conflict: { previousState: object } | null; merge?: PulledMerge } {
   // Apply a change received from server pull.
   // If local row has dirty=1 and revision < incoming, this is an overwrite
   // (the conflict log on backend already captured prior state, but we also
@@ -1093,6 +1171,7 @@ export function applyPulledChange(
   const db = getDb();
   return db.transaction((tx) => {
     let conflict: { previousState: object } | null = null;
+    let merge: PulledMerge | undefined;
 
     if (change.table === 'collection') {
       // F3-03: a pulled collection may carry new or changed mocks.
@@ -1153,6 +1232,7 @@ export function applyPulledChange(
               remoteRevision: change.revision,
               deletedAt: null,
               updatedAt: ts,
+              ...editMeta(change),
             })
             .where(eq(collections.id, change.rowId))
             .run();
@@ -1178,6 +1258,7 @@ export function applyPulledChange(
               deletedAt: null,
               createdAt: ts,
               updatedAt: ts,
+              ...editMeta(change),
             })
             .run();
         }
@@ -1188,50 +1269,103 @@ export function applyPulledChange(
         .from(apiRequests)
         .where(eq(apiRequests.id, change.rowId))
         .get();
-      if (existing?.dirty) {
+      const d = change.data ?? {};
+      // F4-04: a dirty row with a group list is merged instead of overwritten
+      // (not in a read-only workspace: its rows can never be pushed).
+      const dirtyList =
+        existing?.dirty && change.op !== 'delete' ? parseDirtyFields(existing.dirtyFields) : null;
+      const mergeable = dirtyList !== null && workspaceWritableTx(tx, workspaceId);
+      if (existing?.dirty && !mergeable) {
         conflict = { previousState: parseRequest(existing) };
       }
       if (change.op === 'delete') {
         tx
           .update(apiRequests)
-          .set({ deletedAt: now(), dirty: false, remoteRevision: change.revision })
+          .set({ deletedAt: now(), dirty: false, dirtyFields: null, remoteRevision: change.revision })
           .where(eq(apiRequests.id, change.rowId))
           .run();
       } else {
-        const d = change.data ?? {};
         if (existing) {
-          tx
-            .update(apiRequests)
-            .set({
-              collectionId: (d.collectionId as string | null) ?? null,
-              name: (d.name as string) ?? existing.name,
-              method: (d.method as string) ?? existing.method,
-              url: (d.url as string) ?? existing.url,
-              headers: JSON.stringify(d.headers ?? []),
-              queryParams: JSON.stringify(d.queryParams ?? []),
-              // Older peers/backends don't send pathVariables; keep ours then.
-              pathVariables:
-                d.pathVariables !== undefined
-                  ? JSON.stringify(d.pathVariables)
-                  : existing.pathVariables,
-              bodyType: (d.bodyType as string) ?? existing.bodyType,
-              body: JSON.stringify(d.body ?? {}),
-              auth: JSON.stringify(d.auth ?? { type: 'none' }),
-              preRequestScript:
-                (d.preRequestScript as string | undefined) ?? existing.preRequestScript ?? '',
-              postResponseScript:
-                (d.postResponseScript as string | undefined) ?? existing.postResponseScript ?? '',
-              description:
-                (d.description as string | undefined) ?? existing.description ?? '',
-              examples: JSON.stringify(d.examples ?? safeJsonParse(existing.examples, [])),
-              sortOrder: (d.sortOrder as number) ?? existing.sortOrder,
-              dirty: false,
-              remoteRevision: change.revision,
-              deletedAt: null,
-              updatedAt: now(),
-            })
-            .where(eq(apiRequests.id, change.rowId))
-            .run();
+          const remote: RequestCols = {
+            name: (d.name as string) ?? existing.name,
+            method: (d.method as string) ?? existing.method,
+            url: (d.url as string) ?? existing.url,
+            headers: JSON.stringify(d.headers ?? []),
+            queryParams: JSON.stringify(d.queryParams ?? []),
+            // Older peers/backends don't send pathVariables; keep ours then.
+            pathVariables:
+              d.pathVariables !== undefined
+                ? JSON.stringify(d.pathVariables)
+                : existing.pathVariables,
+            bodyType: (d.bodyType as string) ?? existing.bodyType,
+            body: JSON.stringify(d.body ?? {}),
+            auth: JSON.stringify(d.auth ?? { type: 'none' }),
+            preRequestScript:
+              (d.preRequestScript as string | undefined) ?? existing.preRequestScript ?? '',
+            postResponseScript:
+              (d.postResponseScript as string | undefined) ?? existing.postResponseScript ?? '',
+            description:
+              (d.description as string | undefined) ?? existing.description ?? '',
+            examples: JSON.stringify(d.examples ?? safeJsonParse(existing.examples, [])),
+          };
+          const placement = {
+            collectionId: (d.collectionId as string | null) ?? null,
+            sortOrder: (d.sortOrder as number) ?? existing.sortOrder,
+          };
+          const meta = editMeta(change);
+          if (mergeable && dirtyList) {
+            const plan = planRequestMerge(existing, remote, dirtyList);
+            tx
+              .update(apiRequests)
+              .set({
+                ...plan.cols,
+                // Not merged: the folder and order always follow the server.
+                ...placement,
+                dirty: true,
+                dirtyFields: serializeDirtyFields(plan.dirtyFields),
+                remoteRevision: change.revision,
+                deletedAt: null,
+                // Moves past the open editor's base even when the clock lags.
+                updatedAt: Math.max(now(), existing.updatedAt + 1),
+                ...meta,
+              })
+              .where(eq(apiRequests.id, change.rowId))
+              .run();
+            merge = {
+              rowId: change.rowId,
+              name: plan.cols.name,
+              byUserId: meta.updatedBy,
+              byName: meta.updatedByName,
+              fromRemote: plan.fromRemote,
+              overlap: plan.overlap,
+            };
+            if (plan.overlap.length > 0) {
+              // The teammate's overwritten values (only the overlapping groups),
+              // so "Restore" in the conflicts modal brings back just those.
+              conflict = {
+                previousState: {
+                  ...overlapValues(remote, plan.overlap),
+                  [MERGE_REPLACED_KEY]: plan.overlap,
+                  [MERGE_LABEL_KEY]: plan.cols.name,
+                },
+              };
+            }
+          } else {
+            tx
+              .update(apiRequests)
+              .set({
+                ...remote,
+                ...placement,
+                dirty: false,
+                dirtyFields: null,
+                remoteRevision: change.revision,
+                deletedAt: null,
+                updatedAt: now(),
+                ...meta,
+              })
+              .where(eq(apiRequests.id, change.rowId))
+              .run();
+          }
         } else {
           tx
             .insert(apiRequests)
@@ -1258,6 +1392,7 @@ export function applyPulledChange(
               deletedAt: null,
               createdAt: now(),
               updatedAt: now(),
+              ...editMeta(change),
             })
             .run();
         }
@@ -1374,8 +1509,52 @@ export function applyPulledChange(
       conflict = applyPulledDoc(getRawDb(), workspaceId, change).conflict;
     }
 
-    return { conflict };
+    return merge ? { conflict, merge } : { conflict };
   });
+}
+
+/** F4-04: what a pull merged into a dirty request (engine: one toast per batch). */
+export interface PulledMerge {
+  rowId: string;
+  name: string;
+  byUserId: string | null;
+  byName: string | null;
+  fromRemote: RequestFieldGroup[];
+  overlap: RequestFieldGroup[];
+}
+
+/** Keys of a merge conflict record's previousState (not request fields). */
+export const MERGE_REPLACED_KEY = '_replaced';
+export const MERGE_LABEL_KEY = '_label';
+
+/**
+ * F4-02: "last edited by" from a pulled change (`updatedBy` {id, name} and
+ * `updatedAt` sit next to `data`). A server without them (pre-F4), or an
+ * unknown writer: null, so the line hides rather than keep a stale "you".
+ */
+function editMeta(change: PulledEditMeta) {
+  const by = change.updatedBy;
+  if (!by || typeof by.id !== 'string') return { updatedBy: null, updatedByName: null, editedAt: null };
+  return {
+    updatedBy: by.id,
+    updatedByName: typeof by.name === 'string' ? by.name : null,
+    editedAt: editedAtFrom(change.updatedAt),
+  };
+}
+
+/** F4: last writer of a pulled row (absent from older backends). */
+export interface PulledEditMeta {
+  updatedBy?: { id: string; name?: string | null } | null;
+  updatedAt?: string | number;
+}
+
+function workspaceWritableTx(tx: DbTx, workspaceId: string): boolean {
+  const ws = tx
+    .select({ role: workspaces.role, planReadOnly: workspaces.planReadOnly })
+    .from(workspaces)
+    .where(eq(workspaces.id, workspaceId))
+    .get();
+  return !!ws && ws.role !== 'VIEWER' && !ws.planReadOnly;
 }
 
 // ─────────────────────────────────────────────────────────
@@ -1575,7 +1754,7 @@ export function unparkRefusedRequests(workspaceId: string, freed: number): numbe
   if (freed <= 0 || !readRefusals(db, workspaceId)?.limits.requestsPerWorkspace) return 0;
   const r = db
     .prepare(
-      `UPDATE api_requests SET dirty = 1 WHERE id IN (
+      `UPDATE api_requests SET dirty = 1, dirty_fields = NULL WHERE id IN (
          SELECT id FROM api_requests
          WHERE workspace_id = ? AND dirty = 0 AND remote_revision = '0' AND deleted_at IS NULL
          ORDER BY created_at, id LIMIT ?)`,
@@ -1769,8 +1948,10 @@ function parseCollection(row: typeof collections.$inferSelect) {
 }
 
 function parseRequest(row: typeof apiRequests.$inferSelect) {
+  // dirty_fields is sync bookkeeping (F4-04); the renderer never needs it.
+  const { dirtyFields: _df, ...rest } = row;
   return {
-    ...row,
+    ...rest,
     headers: safeJsonParse(row.headers, []),
     queryParams: safeJsonParse(row.queryParams, []),
     pathVariables: safeJsonParse(row.pathVariables, []),

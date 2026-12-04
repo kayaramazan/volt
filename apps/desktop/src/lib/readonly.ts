@@ -88,6 +88,8 @@ const READ_ONLY_MENU = new Set([
   'Export',
   'Auth & headers…',
   'Mocks…',
+  // F4-02: viewers read the change history (restore is hidden for them).
+  'Change history',
 ]);
 
 export function readOnlyMenu<T extends { label: string }>(actions: T[], readOnly: boolean): T[] {

@@ -12,6 +12,9 @@ import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { onVoltEvent } from '@/lib/volt-api';
+import { mergedToastText, type MergedEvent } from '@/lib/change-history';
+import { useModals } from '@/stores/modals';
+import { toast } from '@/stores/toasts';
 import { markSessionExpired } from '@/lib/session-expired';
 
 export function useSyncEvents() {
@@ -85,6 +88,22 @@ export function useSyncEvents() {
           // Conflict banner reads conflict log directly via a query (added below)
           qc.invalidateQueries({ queryKey: ['conflicts', e.workspaceId] });
           break;
+        case 'sync:merged': {
+          // F4-04: one toast per sync batch; "View history" opens the panel.
+          const m = event as unknown as MergedEvent;
+          toast.action(mergedToastText(m), {
+            label: 'View history',
+            onClick: () =>
+              useModals.getState().open({
+                kind: 'change-history',
+                workspaceId: m.workspaceId,
+                table: 'request',
+                rowId: m.requestId,
+                name: m.requestName,
+              }),
+          });
+          break;
+        }
       }
     });
     return () => {
