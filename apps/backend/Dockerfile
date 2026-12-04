@@ -1,7 +1,7 @@
 # Multi-stage build for the Volt backend.
 # Same pattern as Masa: monorepo-aware, only ships what's needed.
 
-FROM node:20-alpine AS base
+FROM node:22-alpine AS base
 RUN corepack enable
 WORKDIR /app
 
@@ -26,7 +26,7 @@ RUN pnpm --filter @volt/backend build
 # ─────────────────────────────────────────────────────────
 # Stage 3 — runtime (slim image)
 # ─────────────────────────────────────────────────────────
-FROM node:20-alpine AS runtime
+FROM node:22-alpine AS runtime
 RUN corepack enable
 WORKDIR /app
 

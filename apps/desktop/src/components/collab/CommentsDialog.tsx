@@ -32,7 +32,9 @@ import {
   commentsHidden,
   composerToBody,
   counterText,
+  excludeSelf,
   filterMembers,
+  isNewFromOthers,
   firstCommentPage,
   insertMention,
   isLongBody,
@@ -121,7 +123,7 @@ function CommentsPanel({ target, onClose }: { target: Target; onClose: () => voi
   const [status, setStatus] = useState<ListStatus>({ kind: 'loading' });
   const [moreError, setMoreError] = useState(false);
   const [newCount, setNewCount] = useState(0);
-  const [announce, setAnnounce] = useState('');
+  const lastOwnAt = useRef<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const stickBottom = useRef(true);
   const keepTop = useRef<number | null>(null);
@@ -166,7 +168,7 @@ function CommentsPanel({ target, onClose }: { target: Target; onClose: () => voi
     const off = onVoltEvent((event) => {
       const e = event as unknown as { type?: string; workspaceId?: string; table?: string; rowId?: string };
       if (e.type === 'collab:comments' && e.workspaceId === target.workspaceId && e.table === target.table && e.rowId === target.rowId) {
-        setNewCount((n) => Math.min(n + 1, 99));
+        if (isNewFromOthers(Date.now(), lastOwnAt.current)) setNewCount((n) => Math.min(n + 1, 99));
       }
     });
     return () => {
@@ -204,14 +206,8 @@ function CommentsPanel({ target, onClose }: { target: Target; onClose: () => voi
 
   const showNew = async () => {
     setNewCount(0);
-    setAnnounce('');
     await loadFirst();
   };
-
-  // One polite announcement per batch (the count changes, not each event).
-  useEffect(() => {
-    setAnnounce(newCount > 0 ? `${newCount} new comment${newCount === 1 ? '' : 's'}` : '');
-  }, [newCount]);
 
   const post = useCallback(
     async (body: string, allowSecret: boolean): Promise<CollabResult<CommentItem>> => {
@@ -220,6 +216,7 @@ function CommentsPanel({ target, onClose }: { target: Target; onClose: () => voi
       );
       if (!res) return { ok: false, code: 'ABORTED' };
       if (res.ok) {
+        lastOwnAt.current = Date.now();
         stickBottom.current = true;
         setPager((p) => upsertComment({ ...p, loaded: true }, res.data));
       }
@@ -234,7 +231,10 @@ function CommentsPanel({ target, onClose }: { target: Target; onClose: () => voi
         window.volt.collab({ op: 'comments:update', workspaceId: target.workspaceId, commentId: id, body, allowSecret }),
       );
       if (!res) return { ok: false, code: 'ABORTED' };
-      if (res.ok) setPager((p) => upsertComment(p, res.data));
+      if (res.ok) {
+        lastOwnAt.current = Date.now();
+        setPager((p) => upsertComment(p, res.data));
+      }
       return res;
     },
     [run, target.workspaceId],
@@ -244,8 +244,10 @@ function CommentsPanel({ target, onClose }: { target: Target; onClose: () => voi
     async (id: string) => {
       const res = await run<unknown>('delete', () => window.volt.collab({ op: 'comments:delete', commentId: id }));
       if (!res) return;
-      if (res.ok || res.code === 'NOT_FOUND') setPager((p) => removeComment(p, id));
-      else toast.error(sendErrorText(res.code));
+      if (res.ok || res.code === 'NOT_FOUND') {
+        lastOwnAt.current = Date.now();
+        setPager((p) => removeComment(p, id));
+      } else toast.error(sendErrorText(res.code));
     },
     [run],
   );
@@ -311,18 +313,18 @@ function CommentsPanel({ target, onClose }: { target: Target; onClose: () => voi
           </div>
         )}
 
-        {newCount > 0 && (
-          <button
-            type="button"
-            onClick={() => void showNew()}
-            className="self-center rounded-md border border-border bg-bg px-3 py-1 text-xs text-text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            {newCount} new comment{newCount === 1 ? '' : 's'}
-          </button>
-        )}
-        <span className="sr-only" aria-live="polite">
-          {announce}
-        </span>
+        {/* One polite announcement per batch: the status region holds the visible text, once. */}
+        <div role="status" aria-live="polite" className="self-center">
+          {newCount > 0 && (
+            <button
+              type="button"
+              onClick={() => void showNew()}
+              className="rounded-md border border-border bg-bg px-3 py-1 text-xs text-text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              {newCount} new comment{newCount === 1 ? '' : 's'}
+            </button>
+          )}
+        </div>
 
         {writeBlocked === 'gated' ? (
           <div className="rounded-md border border-border bg-bg px-3 py-2 text-xs text-text-muted">
@@ -574,7 +576,9 @@ function Composer({
   useEffect(() => {
     if (mention) setWantMembers(true);
   }, [mention]);
-  const { data: members, isError: membersFailed } = useMembers(workspaceId, wantMembers);
+  const { data: allMembers, isError: membersFailed } = useMembers(workspaceId, wantMembers);
+  const { meId } = useMe();
+  const members = allMembers ? excludeSelf(allMembers, meId) : allMembers;
   const options: MemberItem[] = mention && members ? filterMembers(members, mention.query) : [];
   const listOpen = !!mention;
 

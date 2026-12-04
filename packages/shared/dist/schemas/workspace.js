@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.Environment = exports.Collection = exports.CollectionMocks = exports.MOCKS_TOO_LARGE = exports.MOCKS_MAX_BYTES = exports.MOCK_BODY_MAX_BYTES = exports.MOCKS_MAX_PER_COLLECTION = exports.MockDefinition = exports.WorkspaceAccount = exports.CompanyRole = exports.AccountPlan = exports.AccountPlanState = exports.Workspace = exports.WorkspaceRole = exports.RenameWorkspaceInput = exports.CreateWorkspaceInput = exports.UpdateMemberRoleInput = exports.AcceptInviteInput = exports.InvitePreviewOutput = exports.InviteOutput = exports.InviteMailResult = exports.InviteTeamMemberInput = exports.InviteRole = exports.CreateTeamInput = exports.Variable = void 0;
 exports.mocksCapError = mocksCapError;
 const zod_1 = require("zod");
+const share_1 = require("./share");
 const request_1 = require("./request");
 const uuid = zod_1.z.string().uuid();
 // Variable: key-value. For `secret: true` the shared `value` is always ""
@@ -99,6 +100,9 @@ exports.Workspace = zod_1.z.object({
     // (Business plan, trial and grace included). Absent from an older backend:
     // the desktop then hides the features.
     collab: zod_1.z.boolean().optional(),
+    // F6: what the plan allows for sharing (publish docs, folder permissions,
+    // forks). Absent from an older backend: the desktop hides the features.
+    share: share_1.WorkspaceShare.optional(),
 });
 // F8-04: plan state of a billing account, as `GET /workspaces` reports it.
 exports.AccountPlanState = zod_1.z.enum(['active', 'trial', 'grace', 'restricted']);

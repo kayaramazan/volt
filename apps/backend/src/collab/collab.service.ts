@@ -161,6 +161,12 @@ export class CollabService {
     const mentions = await this.resolveMentions(workspace.ownerTeamId, input.body);
 
     const { row, recipients } = await prisma.$transaction(async (tx) => {
+      // Serialise posts on one row so the per-row cap holds under concurrency;
+      // the count above is only a cheap early exit.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`comments:${input.workspaceId}:${input.table}:${input.rowId}`}::text))`;
+      if ((await tx.comment.count({ where })) >= COMMENT_MAX_PER_ROW) {
+        throw new AppError('COMMENT_LIMIT', 422);
+      }
       // Earlier commenters on this row (distinct, most recent first), taken
       // before the new row exists so the author never appears.
       const earlier = await tx.comment.groupBy({

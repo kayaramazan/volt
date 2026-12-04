@@ -15,6 +15,8 @@ import { useSelection } from '@/stores/selection';
 import { useDrafts } from '@/stores/drafts';
 import { stashDisplayBody } from '@/lib/response-body';
 import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
+import { useFolderLocks } from '@/hooks/useFolderLocks';
+import { isFolderLocked } from '@/lib/folder-acl';
 import { ReadOnlyContext, readOnlyCause } from '@/lib/readonly';
 import { planStripsNeeded, planStatusOf } from '@/lib/plan';
 
@@ -75,6 +77,10 @@ export function Workspace({ workspaceId }: Props) {
   // if it hasn't been sent yet in this session).
   const response = useDrafts((s) => (requestId ? (s.lastResponses.get(requestId) ?? null) : null));
   const sending = !!(requestId && inFlight.get(requestId));
+  // F6-02: the open request sits in a folder this user may not edit.
+  const folderLocks = useFolderLocks(workspaceId);
+  const activeRequest = requestId ? requests?.find((r) => r.id === requestId) : undefined;
+  const folderLocked = !readOnly && isFolderLocked(folderLocks, (activeRequest as { collectionId?: string | null } | undefined)?.collectionId);
 
   return (
     <div className="flex h-full flex-col">
@@ -111,9 +117,9 @@ export function Workspace({ workspaceId }: Props) {
             )
           ) : (
             <div className="flex h-full flex-col bg-bg">
-              {readOnly && (
+              {(readOnly || folderLocked) && (
                 <Suspense fallback={null}>
-                  <ReadOnlyHint plan={planReadOnly} />
+                  <ReadOnlyHint plan={planReadOnly} folder={folderLocked} />
                 </Suspense>
               )}
               <TabStrip />
@@ -160,11 +166,14 @@ function EditorPane({
   // RequestEditor fills this with its send action so the response viewer's
   // "Send again" (body no longer available) can run the request.
   const sendRef = useRef<(() => void) | null>(null);
-  const readOnly = useWorkspaceReadOnly(workspaceId);
+  const workspaceReadOnly = useWorkspaceReadOnly(workspaceId);
+  const folderLocks = useFolderLocks(workspaceId);
   // Peek at the saved row so we can dispatch on body.type. gRPC requests get a
   // dedicated editor that owns the full pane (no separate ResponseViewer — the
   // gRPC response renders inside its own Response tab).
   const { data: saved } = useRequest(requestId);
+  // F6-02: also read-only inside a folder this user may not edit.
+  const readOnly = workspaceReadOnly || isFolderLocked(folderLocks, (saved as { collectionId?: string | null } | undefined)?.collectionId);
   const isGrpc = (saved?.body as { type?: string } | undefined)?.type === 'grpc';
 
   if (isGrpc) {

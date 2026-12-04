@@ -80,13 +80,13 @@ export declare const ListCommentsInput: z.ZodObject<{
     /** `nextBefore` of the previous page: comments with a smaller createdAt/id follow. */
     before: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
-    workspaceId: string;
     table: "request" | "collection";
+    workspaceId: string;
     rowId: string;
     before?: string | undefined;
 }, {
-    workspaceId: string;
     table: "request" | "collection";
+    workspaceId: string;
     rowId: string;
     before?: string | undefined;
 }>;
@@ -186,14 +186,14 @@ export declare const CreateCommentInput: z.ZodObject<{
     rowId: z.ZodString;
     body: z.ZodString;
 }, "strip", z.ZodTypeAny, {
+    table: "request" | "collection";
     workspaceId: string;
     body: string;
-    table: "request" | "collection";
     rowId: string;
 }, {
+    table: "request" | "collection";
     workspaceId: string;
     body: string;
-    table: "request" | "collection";
     rowId: string;
 }>;
 export type CreateCommentInput = z.infer<typeof CreateCommentInput>;
@@ -254,10 +254,10 @@ export declare const NotificationItem: z.ZodObject<{
     createdAt: z.ZodString;
     readAt: z.ZodNullable<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
+    table: "request" | "collection";
     id: string;
     kind: "mention" | "comment";
     createdAt: string;
-    table: "request" | "collection";
     rowId: string;
     actor: {
         name: string;
@@ -271,10 +271,10 @@ export declare const NotificationItem: z.ZodObject<{
     excerpt: string;
     readAt: string | null;
 }, {
+    table: "request" | "collection";
     id: string;
     kind: "mention" | "comment";
     createdAt: string;
-    table: "request" | "collection";
     rowId: string;
     actor: {
         name: string;
@@ -345,10 +345,10 @@ export declare const NotificationPage: z.ZodObject<{
         createdAt: z.ZodString;
         readAt: z.ZodNullable<z.ZodString>;
     }, "strip", z.ZodTypeAny, {
+        table: "request" | "collection";
         id: string;
         kind: "mention" | "comment";
         createdAt: string;
-        table: "request" | "collection";
         rowId: string;
         actor: {
             name: string;
@@ -362,10 +362,10 @@ export declare const NotificationPage: z.ZodObject<{
         excerpt: string;
         readAt: string | null;
     }, {
+        table: "request" | "collection";
         id: string;
         kind: "mention" | "comment";
         createdAt: string;
-        table: "request" | "collection";
         rowId: string;
         actor: {
             name: string;
@@ -404,12 +404,11 @@ export declare const NotificationPage: z.ZodObject<{
     }>, "many">;
     nextBefore: z.ZodNullable<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
-    nextBefore: string | null;
     items: {
+        table: "request" | "collection";
         id: string;
         kind: "mention" | "comment";
         createdAt: string;
-        table: "request" | "collection";
         rowId: string;
         actor: {
             name: string;
@@ -423,6 +422,7 @@ export declare const NotificationPage: z.ZodObject<{
         excerpt: string;
         readAt: string | null;
     }[];
+    nextBefore: string | null;
     invites: {
         code: string;
         id: string;
@@ -432,12 +432,11 @@ export declare const NotificationPage: z.ZodObject<{
         inviterName: string | null;
     }[];
 }, {
-    nextBefore: string | null;
     items: {
+        table: "request" | "collection";
         id: string;
         kind: "mention" | "comment";
         createdAt: string;
-        table: "request" | "collection";
         rowId: string;
         actor: {
             name: string;
@@ -451,6 +450,7 @@ export declare const NotificationPage: z.ZodObject<{
         excerpt: string;
         readAt: string | null;
     }[];
+    nextBefore: string | null;
     invites: {
         code: string;
         id: string;
@@ -590,14 +590,14 @@ export declare const SseCommentsEvent: z.ZodObject<{
     table: z.ZodEnum<["request", "collection"]>;
     rowId: z.ZodString;
 }, "strip", z.ZodTypeAny, {
+    table: "request" | "collection";
     type: "comments";
     workspaceId: string;
-    table: "request" | "collection";
     rowId: string;
 }, {
+    table: "request" | "collection";
     type: "comments";
     workspaceId: string;
-    table: "request" | "collection";
     rowId: string;
 }>;
 /** Payload-free; sent only to the recipient's own connections. */

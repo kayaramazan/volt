@@ -15,6 +15,7 @@ import { EntitlementsModule } from './entitlements/entitlements.module';
 import { CompanyModule } from './company/company.module';
 import { CollabModule } from './collab/collab.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { DocsModule } from './docs/docs.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     CompanyModule,
     CollabModule,
     NotificationsModule,
+    DocsModule,
   ],
   controllers: [HealthController, LinkPageController],
 })

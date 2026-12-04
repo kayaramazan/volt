@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { WorkspaceShare } from './share';
+
 import { HeaderRow, RequestAuth } from './request';
 
 const uuid = z.string().uuid();
@@ -118,6 +120,9 @@ export const Workspace = z.object({
   // (Business plan, trial and grace included). Absent from an older backend:
   // the desktop then hides the features.
   collab: z.boolean().optional(),
+  // F6: what the plan allows for sharing (publish docs, folder permissions,
+  // forks). Absent from an older backend: the desktop hides the features.
+  share: WorkspaceShare.optional(),
 });
 
 // F8-04: plan state of a billing account, as `GET /workspaces` reports it.

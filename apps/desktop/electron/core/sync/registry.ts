@@ -15,7 +15,10 @@
 //
 // No electron import: runs on node:sqlite in unit tests.
 
-import { CHAIN_BOARD_MAX_BYTES, GLOBALS_MAX_BYTES, SYNC_VERSION, type SyncTable } from '@volt/shared';
+import { CHAIN_BOARD_MAX_BYTES, GLOBALS_MAX_BYTES, type SyncTable } from '@volt/shared';
+
+/** Backend protocol version that introduced the registry tables (F3). Not SYNC_VERSION: that moves with each phase. */
+const REGISTRY_MIN_SERVER = 3;
 
 import { EMPTY_BOARD_JSON, canonicalPulledBoardJson } from '../db/chain-boards';
 
@@ -66,7 +69,7 @@ function sharedVariablesOf(json: unknown): unknown[] {
 export const globalsDescriptor: LocalSyncDescriptor = {
   table: 'globals',
   local: 'workspace_globals',
-  minServer: SYNC_VERSION,
+  minServer: REGISTRY_MIN_SERVER,
   maxBytes: GLOBALS_MAX_BYTES,
   toWire: (row) => ({ id: row.id, variables: sharedVariablesOf(row.variables) }),
   fromWire: (d, existing) => ({
@@ -94,7 +97,7 @@ function parseBoard(json: unknown): unknown {
 export const chainBoardDescriptor: LocalSyncDescriptor = {
   table: 'chain_board',
   local: 'chain_boards',
-  minServer: SYNC_VERSION,
+  minServer: REGISTRY_MIN_SERVER,
   maxBytes: CHAIN_BOARD_MAX_BYTES,
   toWire: (row) => ({ id: row.id, name: row.name, board: parseBoard(row.board) }),
   fromWire: (d, existing) => {

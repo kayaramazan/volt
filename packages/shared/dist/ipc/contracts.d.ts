@@ -191,8 +191,8 @@ export declare const RequestSendContract: {
             ignoreTlsErrors: boolean;
         };
         inFlightId: string;
-        variables?: Record<string, string> | undefined;
         workspaceId?: string | undefined;
+        variables?: Record<string, string> | undefined;
         preRequestScript?: string | undefined;
         postResponseScript?: string | undefined;
         requestId?: string | null | undefined;
@@ -232,8 +232,8 @@ export declare const RequestSendContract: {
             ignoreTlsErrors?: boolean | undefined;
         };
         inFlightId: string;
-        variables?: Record<string, string> | undefined;
         workspaceId?: string | undefined;
+        variables?: Record<string, string> | undefined;
         preRequestScript?: string | undefined;
         postResponseScript?: string | undefined;
         requestId?: string | null | undefined;
@@ -1828,16 +1828,16 @@ export declare const McpInfoContract: {
             destructive: z.ZodBoolean;
         }, "strip", z.ZodTypeAny, {
             name: string;
+            title: string;
             description: string;
             readOnly: boolean;
-            title: string;
             inputSchema: Record<string, unknown>;
             destructive: boolean;
         }, {
             name: string;
+            title: string;
             description: string;
             readOnly: boolean;
-            title: string;
             inputSchema: Record<string, unknown>;
             destructive: boolean;
         }>, "many">;
@@ -1918,9 +1918,9 @@ export declare const McpInfoContract: {
         };
         tools: {
             name: string;
+            title: string;
             description: string;
             readOnly: boolean;
-            title: string;
             inputSchema: Record<string, unknown>;
             destructive: boolean;
         }[];
@@ -1957,9 +1957,9 @@ export declare const McpInfoContract: {
         };
         tools: {
             name: string;
+            title: string;
             description: string;
             readOnly: boolean;
-            title: string;
             inputSchema: Record<string, unknown>;
             destructive: boolean;
         }[];
@@ -2164,6 +2164,19 @@ export declare const WorkspaceListContract: {
             role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
             readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
             collab: z.ZodOptional<z.ZodBoolean>;
+            share: z.ZodOptional<z.ZodObject<{
+                publish: z.ZodBoolean;
+                folderAcl: z.ZodBoolean;
+                forks: z.ZodBoolean;
+            }, "strip", z.ZodTypeAny, {
+                publish: boolean;
+                folderAcl: boolean;
+                forks: boolean;
+            }, {
+                publish: boolean;
+                folderAcl: boolean;
+                forks: boolean;
+            }>>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
@@ -2174,6 +2187,11 @@ export declare const WorkspaceListContract: {
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
             collab?: boolean | undefined;
+            share?: {
+                publish: boolean;
+                folderAcl: boolean;
+                forks: boolean;
+            } | undefined;
         }, {
             name: string;
             id: string;
@@ -2184,6 +2202,11 @@ export declare const WorkspaceListContract: {
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
             collab?: boolean | undefined;
+            share?: {
+                publish: boolean;
+                folderAcl: boolean;
+                forks: boolean;
+            } | undefined;
         }>, "many">;
         team: z.ZodArray<z.ZodObject<{
             id: z.ZodString;
@@ -2195,6 +2218,19 @@ export declare const WorkspaceListContract: {
             role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
             readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
             collab: z.ZodOptional<z.ZodBoolean>;
+            share: z.ZodOptional<z.ZodObject<{
+                publish: z.ZodBoolean;
+                folderAcl: z.ZodBoolean;
+                forks: z.ZodBoolean;
+            }, "strip", z.ZodTypeAny, {
+                publish: boolean;
+                folderAcl: boolean;
+                forks: boolean;
+            }, {
+                publish: boolean;
+                folderAcl: boolean;
+                forks: boolean;
+            }>>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
@@ -2205,6 +2241,11 @@ export declare const WorkspaceListContract: {
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
             collab?: boolean | undefined;
+            share?: {
+                publish: boolean;
+                folderAcl: boolean;
+                forks: boolean;
+            } | undefined;
         }, {
             name: string;
             id: string;
@@ -2215,6 +2256,11 @@ export declare const WorkspaceListContract: {
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
             collab?: boolean | undefined;
+            share?: {
+                publish: boolean;
+                folderAcl: boolean;
+                forks: boolean;
+            } | undefined;
         }>, "many">;
     }, "strip", z.ZodTypeAny, {
         team: {
@@ -2227,6 +2273,11 @@ export declare const WorkspaceListContract: {
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
             collab?: boolean | undefined;
+            share?: {
+                publish: boolean;
+                folderAcl: boolean;
+                forks: boolean;
+            } | undefined;
         }[];
         personal: {
             name: string;
@@ -2238,6 +2289,11 @@ export declare const WorkspaceListContract: {
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
             collab?: boolean | undefined;
+            share?: {
+                publish: boolean;
+                folderAcl: boolean;
+                forks: boolean;
+            } | undefined;
         }[];
     }, {
         team: {
@@ -2250,6 +2306,11 @@ export declare const WorkspaceListContract: {
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
             collab?: boolean | undefined;
+            share?: {
+                publish: boolean;
+                folderAcl: boolean;
+                forks: boolean;
+            } | undefined;
         }[];
         personal: {
             name: string;
@@ -2261,6 +2322,11 @@ export declare const WorkspaceListContract: {
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
             collab?: boolean | undefined;
+            share?: {
+                publish: boolean;
+                folderAcl: boolean;
+                forks: boolean;
+            } | undefined;
         }[];
     }>;
 };
@@ -2285,6 +2351,19 @@ export declare const WorkspaceCreateContract: {
         role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
         readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
         collab: z.ZodOptional<z.ZodBoolean>;
+        share: z.ZodOptional<z.ZodObject<{
+            publish: z.ZodBoolean;
+            folderAcl: z.ZodBoolean;
+            forks: z.ZodBoolean;
+        }, "strip", z.ZodTypeAny, {
+            publish: boolean;
+            folderAcl: boolean;
+            forks: boolean;
+        }, {
+            publish: boolean;
+            folderAcl: boolean;
+            forks: boolean;
+        }>>;
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
@@ -2295,6 +2374,11 @@ export declare const WorkspaceCreateContract: {
         role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         readOnly?: "plan" | undefined;
         collab?: boolean | undefined;
+        share?: {
+            publish: boolean;
+            folderAcl: boolean;
+            forks: boolean;
+        } | undefined;
     }, {
         name: string;
         id: string;
@@ -2305,6 +2389,11 @@ export declare const WorkspaceCreateContract: {
         role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         readOnly?: "plan" | undefined;
         collab?: boolean | undefined;
+        share?: {
+            publish: boolean;
+            folderAcl: boolean;
+            forks: boolean;
+        } | undefined;
     }>;
 };
 export declare const WidgetFavoritesContract: {
@@ -2418,6 +2507,19 @@ export declare const WorkspaceRenameContract: {
         role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
         readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
         collab: z.ZodOptional<z.ZodBoolean>;
+        share: z.ZodOptional<z.ZodObject<{
+            publish: z.ZodBoolean;
+            folderAcl: z.ZodBoolean;
+            forks: z.ZodBoolean;
+        }, "strip", z.ZodTypeAny, {
+            publish: boolean;
+            folderAcl: boolean;
+            forks: boolean;
+        }, {
+            publish: boolean;
+            folderAcl: boolean;
+            forks: boolean;
+        }>>;
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
@@ -2428,6 +2530,11 @@ export declare const WorkspaceRenameContract: {
         role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         readOnly?: "plan" | undefined;
         collab?: boolean | undefined;
+        share?: {
+            publish: boolean;
+            folderAcl: boolean;
+            forks: boolean;
+        } | undefined;
     }, {
         name: string;
         id: string;
@@ -2438,6 +2545,11 @@ export declare const WorkspaceRenameContract: {
         role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         readOnly?: "plan" | undefined;
         collab?: boolean | undefined;
+        share?: {
+            publish: boolean;
+            folderAcl: boolean;
+            forks: boolean;
+        } | undefined;
     }>;
 };
 export declare const WorkspaceDeleteContract: {
@@ -2653,6 +2765,7 @@ export declare const CollectionListContract: {
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
+        workspaceId: string;
         description: string;
         variables: {
             value: string;
@@ -2662,7 +2775,6 @@ export declare const CollectionListContract: {
             localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
-        workspaceId: string;
         headers: {
             value: string;
             id: string;
@@ -2991,6 +3103,7 @@ export declare const CollectionCreateContract: {
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
+        workspaceId: string;
         description: string;
         variables: {
             value: string;
@@ -3000,7 +3113,6 @@ export declare const CollectionCreateContract: {
             localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
-        workspaceId: string;
         headers: {
             value: string;
             id: string;
@@ -3633,6 +3745,7 @@ export declare const CollectionUpdateContract: {
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
+        workspaceId: string;
         description: string;
         variables: {
             value: string;
@@ -3642,7 +3755,6 @@ export declare const CollectionUpdateContract: {
             localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
-        workspaceId: string;
         headers: {
             value: string;
             id: string;
@@ -3982,6 +4094,7 @@ export declare const CollectionDuplicateContract: {
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
+        workspaceId: string;
         description: string;
         variables: {
             value: string;
@@ -3991,7 +4104,6 @@ export declare const CollectionDuplicateContract: {
             localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
-        workspaceId: string;
         headers: {
             value: string;
             id: string;
@@ -4237,11 +4349,11 @@ export declare const RequestListContract: {
             content: z.ZodString;
         }, "strip", z.ZodTypeAny, {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         }, {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         }>, z.ZodObject<{
             type: z.ZodLiteral<"form">;
@@ -4505,10 +4617,10 @@ export declare const RequestListContract: {
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
-        description: string;
-        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         workspaceId: string;
         collectionId: string | null;
+        description: string;
+        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         url: string;
         headers: {
             value: string;
@@ -4533,7 +4645,7 @@ export declare const RequestListContract: {
         }[];
         body: {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         } | {
             type: "form";
@@ -4620,9 +4732,9 @@ export declare const RequestListContract: {
     }, {
         name: string;
         id: string;
-        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         workspaceId: string;
         collectionId: string | null;
+        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         url: string;
         description?: string | undefined;
         headers?: {
@@ -4648,7 +4760,7 @@ export declare const RequestListContract: {
         }[] | undefined;
         body?: {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         } | {
             type: "form";
@@ -4818,11 +4930,11 @@ export declare const RequestGetContract: {
             content: z.ZodString;
         }, "strip", z.ZodTypeAny, {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         }, {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         }>, z.ZodObject<{
             type: z.ZodLiteral<"form">;
@@ -5086,10 +5198,10 @@ export declare const RequestGetContract: {
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
-        description: string;
-        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         workspaceId: string;
         collectionId: string | null;
+        description: string;
+        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         url: string;
         headers: {
             value: string;
@@ -5114,7 +5226,7 @@ export declare const RequestGetContract: {
         }[];
         body: {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         } | {
             type: "form";
@@ -5201,9 +5313,9 @@ export declare const RequestGetContract: {
     }, {
         name: string;
         id: string;
-        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         workspaceId: string;
         collectionId: string | null;
+        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         url: string;
         description?: string | undefined;
         headers?: {
@@ -5229,7 +5341,7 @@ export declare const RequestGetContract: {
         }[] | undefined;
         body?: {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         } | {
             type: "form";
@@ -5318,10 +5430,10 @@ export declare const RequestGetContract: {
 export declare const RequestCreateContract: {
     readonly input: z.ZodObject<{
         name: z.ZodString;
-        description: z.ZodDefault<z.ZodString>;
-        method: z.ZodEnum<["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]>;
         workspaceId: z.ZodString;
         collectionId: z.ZodNullable<z.ZodString>;
+        description: z.ZodDefault<z.ZodString>;
+        method: z.ZodEnum<["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]>;
         url: z.ZodString;
         headers: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
             id: z.ZodString;
@@ -5392,11 +5504,11 @@ export declare const RequestCreateContract: {
             content: z.ZodString;
         }, "strip", z.ZodTypeAny, {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         }, {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         }>, z.ZodObject<{
             type: z.ZodLiteral<"form">;
@@ -5657,10 +5769,10 @@ export declare const RequestCreateContract: {
         sortOrder: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
     }, "strip", z.ZodTypeAny, {
         name: string;
-        description: string;
-        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         workspaceId: string;
         collectionId: string | null;
+        description: string;
+        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         url: string;
         pathVariables: {
             value: string;
@@ -5694,7 +5806,7 @@ export declare const RequestCreateContract: {
         }[] | undefined;
         body?: {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         } | {
             type: "form";
@@ -5770,9 +5882,9 @@ export declare const RequestCreateContract: {
         sortOrder?: number | undefined;
     }, {
         name: string;
-        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         workspaceId: string;
         collectionId: string | null;
+        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         url: string;
         description?: string | undefined;
         headers?: {
@@ -5798,7 +5910,7 @@ export declare const RequestCreateContract: {
         }[] | undefined;
         body?: {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         } | {
             type: "form";
@@ -5958,11 +6070,11 @@ export declare const RequestCreateContract: {
             content: z.ZodString;
         }, "strip", z.ZodTypeAny, {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         }, {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         }>, z.ZodObject<{
             type: z.ZodLiteral<"form">;
@@ -6226,10 +6338,10 @@ export declare const RequestCreateContract: {
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
-        description: string;
-        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         workspaceId: string;
         collectionId: string | null;
+        description: string;
+        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         url: string;
         headers: {
             value: string;
@@ -6254,7 +6366,7 @@ export declare const RequestCreateContract: {
         }[];
         body: {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         } | {
             type: "form";
@@ -6341,9 +6453,9 @@ export declare const RequestCreateContract: {
     }, {
         name: string;
         id: string;
-        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         workspaceId: string;
         collectionId: string | null;
+        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         url: string;
         description?: string | undefined;
         headers?: {
@@ -6369,7 +6481,7 @@ export declare const RequestCreateContract: {
         }[] | undefined;
         body?: {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         } | {
             type: "form";
@@ -6459,10 +6571,10 @@ export declare const RequestUpdateContract: {
     readonly input: z.ZodObject<{
         name: z.ZodOptional<z.ZodString>;
         id: z.ZodString;
-        description: z.ZodOptional<z.ZodDefault<z.ZodString>>;
-        method: z.ZodOptional<z.ZodEnum<["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]>>;
         workspaceId: z.ZodOptional<z.ZodString>;
         collectionId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        description: z.ZodOptional<z.ZodDefault<z.ZodString>>;
+        method: z.ZodOptional<z.ZodEnum<["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]>>;
         url: z.ZodOptional<z.ZodString>;
         headers: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
             id: z.ZodString;
@@ -6533,11 +6645,11 @@ export declare const RequestUpdateContract: {
             content: z.ZodString;
         }, "strip", z.ZodTypeAny, {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         }, {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         }>, z.ZodObject<{
             type: z.ZodLiteral<"form">;
@@ -6800,10 +6912,10 @@ export declare const RequestUpdateContract: {
     }, "strip", z.ZodTypeAny, {
         id: string;
         name?: string | undefined;
-        description?: string | undefined;
-        method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | undefined;
         workspaceId?: string | undefined;
         collectionId?: string | null | undefined;
+        description?: string | undefined;
+        method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | undefined;
         url?: string | undefined;
         headers?: {
             value: string;
@@ -6828,7 +6940,7 @@ export declare const RequestUpdateContract: {
         }[] | undefined;
         body?: {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         } | {
             type: "form";
@@ -6915,10 +7027,10 @@ export declare const RequestUpdateContract: {
     }, {
         id: string;
         name?: string | undefined;
-        description?: string | undefined;
-        method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | undefined;
         workspaceId?: string | undefined;
         collectionId?: string | null | undefined;
+        description?: string | undefined;
+        method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | undefined;
         url?: string | undefined;
         headers?: {
             value: string;
@@ -6943,7 +7055,7 @@ export declare const RequestUpdateContract: {
         }[] | undefined;
         body?: {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         } | {
             type: "form";
@@ -7104,11 +7216,11 @@ export declare const RequestUpdateContract: {
             content: z.ZodString;
         }, "strip", z.ZodTypeAny, {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         }, {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         }>, z.ZodObject<{
             type: z.ZodLiteral<"form">;
@@ -7372,10 +7484,10 @@ export declare const RequestUpdateContract: {
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
-        description: string;
-        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         workspaceId: string;
         collectionId: string | null;
+        description: string;
+        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         url: string;
         headers: {
             value: string;
@@ -7400,7 +7512,7 @@ export declare const RequestUpdateContract: {
         }[];
         body: {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         } | {
             type: "form";
@@ -7487,9 +7599,9 @@ export declare const RequestUpdateContract: {
     }, {
         name: string;
         id: string;
-        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         workspaceId: string;
         collectionId: string | null;
+        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         url: string;
         description?: string | undefined;
         headers?: {
@@ -7515,7 +7627,7 @@ export declare const RequestUpdateContract: {
         }[] | undefined;
         body?: {
             type: "raw";
-            language: "json" | "xml" | "html" | "text" | "javascript";
+            language: "html" | "text" | "json" | "xml" | "javascript";
             content: string;
         } | {
             type: "form";
@@ -7656,6 +7768,7 @@ export declare const EnvListContract: {
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
+        workspaceId: string;
         variables: {
             value: string;
             key: string;
@@ -7664,7 +7777,6 @@ export declare const EnvListContract: {
             localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
-        workspaceId: string;
         sortOrder: number;
         revision?: string | undefined;
     }, {
@@ -7725,6 +7837,7 @@ export declare const EnvCreateContract: {
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
+        workspaceId: string;
         variables: {
             value: string;
             key: string;
@@ -7733,7 +7846,6 @@ export declare const EnvCreateContract: {
             localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
-        workspaceId: string;
         sortOrder: number;
         revision?: string | undefined;
     }, {
@@ -7756,6 +7868,7 @@ export declare const EnvUpdateContract: {
     readonly input: z.ZodObject<{
         name: z.ZodOptional<z.ZodString>;
         id: z.ZodString;
+        workspaceId: z.ZodOptional<z.ZodString>;
         variables: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
             key: z.ZodString;
             value: z.ZodString;
@@ -7778,12 +7891,12 @@ export declare const EnvUpdateContract: {
             localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }>, "many">>>;
-        workspaceId: z.ZodOptional<z.ZodString>;
         sortOrder: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
         revision: z.ZodOptional<z.ZodOptional<z.ZodString>>;
     }, "strip", z.ZodTypeAny, {
         id: string;
         name?: string | undefined;
+        workspaceId?: string | undefined;
         variables?: {
             value: string;
             key: string;
@@ -7792,12 +7905,12 @@ export declare const EnvUpdateContract: {
             localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
-        workspaceId?: string | undefined;
         sortOrder?: number | undefined;
         revision?: string | undefined;
     }, {
         id: string;
         name?: string | undefined;
+        workspaceId?: string | undefined;
         variables?: {
             value: string;
             key: string;
@@ -7806,7 +7919,6 @@ export declare const EnvUpdateContract: {
             localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[] | undefined;
-        workspaceId?: string | undefined;
         sortOrder?: number | undefined;
         revision?: string | undefined;
     }>;
@@ -7841,6 +7953,7 @@ export declare const EnvUpdateContract: {
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
+        workspaceId: string;
         variables: {
             value: string;
             key: string;
@@ -7849,7 +7962,6 @@ export declare const EnvUpdateContract: {
             localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
-        workspaceId: string;
         sortOrder: number;
         revision?: string | undefined;
     }, {
@@ -7950,8 +8062,8 @@ export declare const HistoryListContract: {
             errorCode: z.ZodNullable<z.ZodString>;
         }, "strip", z.ZodTypeAny, {
             id: string;
-            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             workspaceId: string;
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             url: string;
             requestId: string | null;
             statusCode: number | null;
@@ -7961,8 +8073,8 @@ export declare const HistoryListContract: {
             startedAt: string;
         }, {
             id: string;
-            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             workspaceId: string;
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             url: string;
             requestId: string | null;
             statusCode: number | null;
@@ -7975,8 +8087,8 @@ export declare const HistoryListContract: {
     }, "strip", z.ZodTypeAny, {
         entries: {
             id: string;
-            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             workspaceId: string;
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             url: string;
             requestId: string | null;
             statusCode: number | null;
@@ -7989,8 +8101,8 @@ export declare const HistoryListContract: {
     }, {
         entries: {
             id: string;
-            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             workspaceId: string;
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             url: string;
             requestId: string | null;
             statusCode: number | null;
@@ -8029,8 +8141,8 @@ export declare const HistoryGetContract: {
         responseSizeBytes: z.ZodNullable<z.ZodNumber>;
     }, "strip", z.ZodTypeAny, {
         id: string;
-        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         workspaceId: string;
+        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         url: string;
         requestId: string | null;
         statusCode: number | null;
@@ -8045,8 +8157,8 @@ export declare const HistoryGetContract: {
         responseSizeBytes: number | null;
     }, {
         id: string;
-        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         workspaceId: string;
+        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
         url: string;
         requestId: string | null;
         statusCode: number | null;
@@ -8204,9 +8316,9 @@ export declare const ConflictListContract: {
         overwrittenAt: z.ZodNumber;
         dismissedAt: z.ZodNullable<z.ZodNumber>;
     }, "strip", z.ZodTypeAny, {
+        table: "request" | "collection" | "environment" | "globals" | "chain_board";
         id: string;
         workspaceId: string;
-        table: "request" | "collection" | "environment" | "globals" | "chain_board";
         rowId: string;
         overwrittenAt: number;
         overwrittenByName: string;
@@ -8214,9 +8326,9 @@ export declare const ConflictListContract: {
         dismissedAt: number | null;
         previousState?: unknown;
     }, {
+        table: "request" | "collection" | "environment" | "globals" | "chain_board";
         id: string;
         workspaceId: string;
-        table: "request" | "collection" | "environment" | "globals" | "chain_board";
         rowId: string;
         overwrittenAt: number;
         overwrittenByName: string;
@@ -8287,13 +8399,13 @@ export declare const ImportSourceContract: {
             environments: z.ZodNumber;
             warnings: z.ZodArray<z.ZodString, "many">;
         }, "strip", z.ZodTypeAny, {
-            collections: number;
             requests: number;
+            collections: number;
             environments: number;
             warnings: string[];
         }, {
-            collections: number;
             requests: number;
+            collections: number;
             environments: number;
             warnings: string[];
         }>;
@@ -8301,8 +8413,8 @@ export declare const ImportSourceContract: {
     }, "strip", z.ZodTypeAny, {
         success: boolean;
         summary: {
-            collections: number;
             requests: number;
+            collections: number;
             environments: number;
             warnings: string[];
         };
@@ -8312,8 +8424,8 @@ export declare const ImportSourceContract: {
     }, {
         success: boolean;
         summary: {
-            collections: number;
             requests: number;
+            collections: number;
             environments: number;
             warnings: string[];
         };
@@ -8574,21 +8686,21 @@ export declare const ShowFilePickerContract: {
             name: z.ZodString;
             extensions: z.ZodArray<z.ZodString, "many">;
         }, "strip", z.ZodTypeAny, {
-            name: string;
             extensions: string[];
+            name: string;
         }, {
-            name: string;
             extensions: string[];
+            name: string;
         }>, "many">>;
     }, "strip", z.ZodTypeAny, {
         filters?: {
-            name: string;
             extensions: string[];
+            name: string;
         }[] | undefined;
     }, {
         filters?: {
-            name: string;
             extensions: string[];
+            name: string;
         }[] | undefined;
     }>;
     readonly output: z.ZodObject<{
@@ -8817,6 +8929,7 @@ export declare const GlobalsSaveContract: {
             secret?: boolean | undefined;
         }>, "many">;
     }, "strip", z.ZodTypeAny, {
+        workspaceId: string;
         variables: {
             value: string;
             key: string;
@@ -8825,8 +8938,8 @@ export declare const GlobalsSaveContract: {
             localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
-        workspaceId: string;
     }, {
+        workspaceId: string;
         variables: {
             value: string;
             key: string;
@@ -8835,7 +8948,6 @@ export declare const GlobalsSaveContract: {
             localValue?: string | null | undefined;
             secret?: boolean | undefined;
         }[];
-        workspaceId: string;
     }>;
     readonly output: z.ZodObject<{
         ok: z.ZodLiteral<true>;
@@ -8852,12 +8964,12 @@ export declare const GlobalsSetContract: {
         key: z.ZodString;
         value: z.ZodUnknown;
     }, "strip", z.ZodTypeAny, {
-        key: string;
         workspaceId: string;
+        key: string;
         value?: unknown;
     }, {
-        key: string;
         workspaceId: string;
+        key: string;
         value?: unknown;
     }>;
     readonly output: z.ZodObject<{
@@ -8874,11 +8986,11 @@ export declare const GlobalsDeleteContract: {
     } & {
         key: z.ZodString;
     }, "strip", z.ZodTypeAny, {
-        key: string;
         workspaceId: string;
+        key: string;
     }, {
-        key: string;
         workspaceId: string;
+        key: string;
     }>;
     readonly output: z.ZodObject<{
         ok: z.ZodLiteral<true>;
@@ -8953,9 +9065,9 @@ export declare const ChainGetContract: {
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
-        createdAt: number;
         workspaceId: string;
         updatedAt: number;
+        createdAt: number;
         viewport: {
             x: number;
             y: number;
@@ -8965,9 +9077,9 @@ export declare const ChainGetContract: {
     }, {
         name: string;
         id: string;
-        createdAt: number;
         workspaceId: string;
         updatedAt: number;
+        createdAt: number;
         viewport: {
             x: number;
             y: number;
@@ -9043,18 +9155,18 @@ export declare const ChainCreateContract: {
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
-        createdAt: number;
         workspaceId: string;
         updatedAt: number;
+        createdAt: number;
         nodeCount: number;
         edgeCount: number;
         localOnly?: boolean | undefined;
     }, {
         name: string;
         id: string;
-        createdAt: number;
         workspaceId: string;
         updatedAt: number;
+        createdAt: number;
         nodeCount: number;
         edgeCount: number;
         localOnly?: boolean | undefined;
@@ -9569,8 +9681,8 @@ export declare const IPC: {
                 ignoreTlsErrors: boolean;
             };
             inFlightId: string;
-            variables?: Record<string, string> | undefined;
             workspaceId?: string | undefined;
+            variables?: Record<string, string> | undefined;
             preRequestScript?: string | undefined;
             postResponseScript?: string | undefined;
             requestId?: string | null | undefined;
@@ -9610,8 +9722,8 @@ export declare const IPC: {
                 ignoreTlsErrors?: boolean | undefined;
             };
             inFlightId: string;
-            variables?: Record<string, string> | undefined;
             workspaceId?: string | undefined;
+            variables?: Record<string, string> | undefined;
             preRequestScript?: string | undefined;
             postResponseScript?: string | undefined;
             requestId?: string | null | undefined;
@@ -11023,16 +11135,16 @@ export declare const IPC: {
                 destructive: z.ZodBoolean;
             }, "strip", z.ZodTypeAny, {
                 name: string;
+                title: string;
                 description: string;
                 readOnly: boolean;
-                title: string;
                 inputSchema: Record<string, unknown>;
                 destructive: boolean;
             }, {
                 name: string;
+                title: string;
                 description: string;
                 readOnly: boolean;
-                title: string;
                 inputSchema: Record<string, unknown>;
                 destructive: boolean;
             }>, "many">;
@@ -11113,9 +11225,9 @@ export declare const IPC: {
             };
             tools: {
                 name: string;
+                title: string;
                 description: string;
                 readOnly: boolean;
-                title: string;
                 inputSchema: Record<string, unknown>;
                 destructive: boolean;
             }[];
@@ -11152,9 +11264,9 @@ export declare const IPC: {
             };
             tools: {
                 name: string;
+                title: string;
                 description: string;
                 readOnly: boolean;
-                title: string;
                 inputSchema: Record<string, unknown>;
                 destructive: boolean;
             }[];
@@ -11536,6 +11648,19 @@ export declare const IPC: {
                 role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
                 readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
                 collab: z.ZodOptional<z.ZodBoolean>;
+                share: z.ZodOptional<z.ZodObject<{
+                    publish: z.ZodBoolean;
+                    folderAcl: z.ZodBoolean;
+                    forks: z.ZodBoolean;
+                }, "strip", z.ZodTypeAny, {
+                    publish: boolean;
+                    folderAcl: boolean;
+                    forks: boolean;
+                }, {
+                    publish: boolean;
+                    folderAcl: boolean;
+                    forks: boolean;
+                }>>;
             }, "strip", z.ZodTypeAny, {
                 name: string;
                 id: string;
@@ -11546,6 +11671,11 @@ export declare const IPC: {
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
                 readOnly?: "plan" | undefined;
                 collab?: boolean | undefined;
+                share?: {
+                    publish: boolean;
+                    folderAcl: boolean;
+                    forks: boolean;
+                } | undefined;
             }, {
                 name: string;
                 id: string;
@@ -11556,6 +11686,11 @@ export declare const IPC: {
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
                 readOnly?: "plan" | undefined;
                 collab?: boolean | undefined;
+                share?: {
+                    publish: boolean;
+                    folderAcl: boolean;
+                    forks: boolean;
+                } | undefined;
             }>, "many">;
             team: z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
@@ -11567,6 +11702,19 @@ export declare const IPC: {
                 role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
                 readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
                 collab: z.ZodOptional<z.ZodBoolean>;
+                share: z.ZodOptional<z.ZodObject<{
+                    publish: z.ZodBoolean;
+                    folderAcl: z.ZodBoolean;
+                    forks: z.ZodBoolean;
+                }, "strip", z.ZodTypeAny, {
+                    publish: boolean;
+                    folderAcl: boolean;
+                    forks: boolean;
+                }, {
+                    publish: boolean;
+                    folderAcl: boolean;
+                    forks: boolean;
+                }>>;
             }, "strip", z.ZodTypeAny, {
                 name: string;
                 id: string;
@@ -11577,6 +11725,11 @@ export declare const IPC: {
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
                 readOnly?: "plan" | undefined;
                 collab?: boolean | undefined;
+                share?: {
+                    publish: boolean;
+                    folderAcl: boolean;
+                    forks: boolean;
+                } | undefined;
             }, {
                 name: string;
                 id: string;
@@ -11587,6 +11740,11 @@ export declare const IPC: {
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
                 readOnly?: "plan" | undefined;
                 collab?: boolean | undefined;
+                share?: {
+                    publish: boolean;
+                    folderAcl: boolean;
+                    forks: boolean;
+                } | undefined;
             }>, "many">;
         }, "strip", z.ZodTypeAny, {
             team: {
@@ -11599,6 +11757,11 @@ export declare const IPC: {
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
                 readOnly?: "plan" | undefined;
                 collab?: boolean | undefined;
+                share?: {
+                    publish: boolean;
+                    folderAcl: boolean;
+                    forks: boolean;
+                } | undefined;
             }[];
             personal: {
                 name: string;
@@ -11610,6 +11773,11 @@ export declare const IPC: {
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
                 readOnly?: "plan" | undefined;
                 collab?: boolean | undefined;
+                share?: {
+                    publish: boolean;
+                    folderAcl: boolean;
+                    forks: boolean;
+                } | undefined;
             }[];
         }, {
             team: {
@@ -11622,6 +11790,11 @@ export declare const IPC: {
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
                 readOnly?: "plan" | undefined;
                 collab?: boolean | undefined;
+                share?: {
+                    publish: boolean;
+                    folderAcl: boolean;
+                    forks: boolean;
+                } | undefined;
             }[];
             personal: {
                 name: string;
@@ -11633,6 +11806,11 @@ export declare const IPC: {
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
                 readOnly?: "plan" | undefined;
                 collab?: boolean | undefined;
+                share?: {
+                    publish: boolean;
+                    folderAcl: boolean;
+                    forks: boolean;
+                } | undefined;
             }[];
         }>;
     };
@@ -11657,6 +11835,19 @@ export declare const IPC: {
             role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
             readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
             collab: z.ZodOptional<z.ZodBoolean>;
+            share: z.ZodOptional<z.ZodObject<{
+                publish: z.ZodBoolean;
+                folderAcl: z.ZodBoolean;
+                forks: z.ZodBoolean;
+            }, "strip", z.ZodTypeAny, {
+                publish: boolean;
+                folderAcl: boolean;
+                forks: boolean;
+            }, {
+                publish: boolean;
+                folderAcl: boolean;
+                forks: boolean;
+            }>>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
@@ -11667,6 +11858,11 @@ export declare const IPC: {
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
             collab?: boolean | undefined;
+            share?: {
+                publish: boolean;
+                folderAcl: boolean;
+                forks: boolean;
+            } | undefined;
         }, {
             name: string;
             id: string;
@@ -11677,6 +11873,11 @@ export declare const IPC: {
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
             collab?: boolean | undefined;
+            share?: {
+                publish: boolean;
+                folderAcl: boolean;
+                forks: boolean;
+            } | undefined;
         }>;
     };
     readonly 'workspace:rename': {
@@ -11700,6 +11901,19 @@ export declare const IPC: {
             role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
             readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
             collab: z.ZodOptional<z.ZodBoolean>;
+            share: z.ZodOptional<z.ZodObject<{
+                publish: z.ZodBoolean;
+                folderAcl: z.ZodBoolean;
+                forks: z.ZodBoolean;
+            }, "strip", z.ZodTypeAny, {
+                publish: boolean;
+                folderAcl: boolean;
+                forks: boolean;
+            }, {
+                publish: boolean;
+                folderAcl: boolean;
+                forks: boolean;
+            }>>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
@@ -11710,6 +11924,11 @@ export declare const IPC: {
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
             collab?: boolean | undefined;
+            share?: {
+                publish: boolean;
+                folderAcl: boolean;
+                forks: boolean;
+            } | undefined;
         }, {
             name: string;
             id: string;
@@ -11720,6 +11939,11 @@ export declare const IPC: {
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
             collab?: boolean | undefined;
+            share?: {
+                publish: boolean;
+                folderAcl: boolean;
+                forks: boolean;
+            } | undefined;
         }>;
     };
     readonly 'workspace:delete': {
@@ -11935,6 +12159,7 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
+            workspaceId: string;
             description: string;
             variables: {
                 value: string;
@@ -11944,7 +12169,6 @@ export declare const IPC: {
                 localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
-            workspaceId: string;
             headers: {
                 value: string;
                 id: string;
@@ -12273,6 +12497,7 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
+            workspaceId: string;
             description: string;
             variables: {
                 value: string;
@@ -12282,7 +12507,6 @@ export declare const IPC: {
                 localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
-            workspaceId: string;
             headers: {
                 value: string;
                 id: string;
@@ -12915,6 +13139,7 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
+            workspaceId: string;
             description: string;
             variables: {
                 value: string;
@@ -12924,7 +13149,6 @@ export declare const IPC: {
                 localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
-            workspaceId: string;
             headers: {
                 value: string;
                 id: string;
@@ -13263,6 +13487,7 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
+            workspaceId: string;
             description: string;
             variables: {
                 value: string;
@@ -13272,7 +13497,6 @@ export declare const IPC: {
                 localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
-            workspaceId: string;
             headers: {
                 value: string;
                 id: string;
@@ -13518,11 +13742,11 @@ export declare const IPC: {
                 content: z.ZodString;
             }, "strip", z.ZodTypeAny, {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             }, {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             }>, z.ZodObject<{
                 type: z.ZodLiteral<"form">;
@@ -13786,10 +14010,10 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
-            description: string;
-            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             workspaceId: string;
             collectionId: string | null;
+            description: string;
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             url: string;
             headers: {
                 value: string;
@@ -13814,7 +14038,7 @@ export declare const IPC: {
             }[];
             body: {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             } | {
                 type: "form";
@@ -13901,9 +14125,9 @@ export declare const IPC: {
         }, {
             name: string;
             id: string;
-            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             workspaceId: string;
             collectionId: string | null;
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             url: string;
             description?: string | undefined;
             headers?: {
@@ -13929,7 +14153,7 @@ export declare const IPC: {
             }[] | undefined;
             body?: {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             } | {
                 type: "form";
@@ -14099,11 +14323,11 @@ export declare const IPC: {
                 content: z.ZodString;
             }, "strip", z.ZodTypeAny, {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             }, {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             }>, z.ZodObject<{
                 type: z.ZodLiteral<"form">;
@@ -14367,10 +14591,10 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
-            description: string;
-            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             workspaceId: string;
             collectionId: string | null;
+            description: string;
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             url: string;
             headers: {
                 value: string;
@@ -14395,7 +14619,7 @@ export declare const IPC: {
             }[];
             body: {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             } | {
                 type: "form";
@@ -14482,9 +14706,9 @@ export declare const IPC: {
         }, {
             name: string;
             id: string;
-            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             workspaceId: string;
             collectionId: string | null;
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             url: string;
             description?: string | undefined;
             headers?: {
@@ -14510,7 +14734,7 @@ export declare const IPC: {
             }[] | undefined;
             body?: {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             } | {
                 type: "form";
@@ -14599,10 +14823,10 @@ export declare const IPC: {
     readonly 'apiRequest:create': {
         readonly input: z.ZodObject<{
             name: z.ZodString;
-            description: z.ZodDefault<z.ZodString>;
-            method: z.ZodEnum<["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]>;
             workspaceId: z.ZodString;
             collectionId: z.ZodNullable<z.ZodString>;
+            description: z.ZodDefault<z.ZodString>;
+            method: z.ZodEnum<["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]>;
             url: z.ZodString;
             headers: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
@@ -14673,11 +14897,11 @@ export declare const IPC: {
                 content: z.ZodString;
             }, "strip", z.ZodTypeAny, {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             }, {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             }>, z.ZodObject<{
                 type: z.ZodLiteral<"form">;
@@ -14938,10 +15162,10 @@ export declare const IPC: {
             sortOrder: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
         }, "strip", z.ZodTypeAny, {
             name: string;
-            description: string;
-            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             workspaceId: string;
             collectionId: string | null;
+            description: string;
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             url: string;
             pathVariables: {
                 value: string;
@@ -14975,7 +15199,7 @@ export declare const IPC: {
             }[] | undefined;
             body?: {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             } | {
                 type: "form";
@@ -15051,9 +15275,9 @@ export declare const IPC: {
             sortOrder?: number | undefined;
         }, {
             name: string;
-            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             workspaceId: string;
             collectionId: string | null;
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             url: string;
             description?: string | undefined;
             headers?: {
@@ -15079,7 +15303,7 @@ export declare const IPC: {
             }[] | undefined;
             body?: {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             } | {
                 type: "form";
@@ -15239,11 +15463,11 @@ export declare const IPC: {
                 content: z.ZodString;
             }, "strip", z.ZodTypeAny, {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             }, {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             }>, z.ZodObject<{
                 type: z.ZodLiteral<"form">;
@@ -15507,10 +15731,10 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
-            description: string;
-            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             workspaceId: string;
             collectionId: string | null;
+            description: string;
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             url: string;
             headers: {
                 value: string;
@@ -15535,7 +15759,7 @@ export declare const IPC: {
             }[];
             body: {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             } | {
                 type: "form";
@@ -15622,9 +15846,9 @@ export declare const IPC: {
         }, {
             name: string;
             id: string;
-            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             workspaceId: string;
             collectionId: string | null;
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             url: string;
             description?: string | undefined;
             headers?: {
@@ -15650,7 +15874,7 @@ export declare const IPC: {
             }[] | undefined;
             body?: {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             } | {
                 type: "form";
@@ -15740,10 +15964,10 @@ export declare const IPC: {
         readonly input: z.ZodObject<{
             name: z.ZodOptional<z.ZodString>;
             id: z.ZodString;
-            description: z.ZodOptional<z.ZodDefault<z.ZodString>>;
-            method: z.ZodOptional<z.ZodEnum<["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]>>;
             workspaceId: z.ZodOptional<z.ZodString>;
             collectionId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            description: z.ZodOptional<z.ZodDefault<z.ZodString>>;
+            method: z.ZodOptional<z.ZodEnum<["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]>>;
             url: z.ZodOptional<z.ZodString>;
             headers: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
@@ -15814,11 +16038,11 @@ export declare const IPC: {
                 content: z.ZodString;
             }, "strip", z.ZodTypeAny, {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             }, {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             }>, z.ZodObject<{
                 type: z.ZodLiteral<"form">;
@@ -16081,10 +16305,10 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             id: string;
             name?: string | undefined;
-            description?: string | undefined;
-            method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | undefined;
             workspaceId?: string | undefined;
             collectionId?: string | null | undefined;
+            description?: string | undefined;
+            method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | undefined;
             url?: string | undefined;
             headers?: {
                 value: string;
@@ -16109,7 +16333,7 @@ export declare const IPC: {
             }[] | undefined;
             body?: {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             } | {
                 type: "form";
@@ -16196,10 +16420,10 @@ export declare const IPC: {
         }, {
             id: string;
             name?: string | undefined;
-            description?: string | undefined;
-            method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | undefined;
             workspaceId?: string | undefined;
             collectionId?: string | null | undefined;
+            description?: string | undefined;
+            method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | undefined;
             url?: string | undefined;
             headers?: {
                 value: string;
@@ -16224,7 +16448,7 @@ export declare const IPC: {
             }[] | undefined;
             body?: {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             } | {
                 type: "form";
@@ -16385,11 +16609,11 @@ export declare const IPC: {
                 content: z.ZodString;
             }, "strip", z.ZodTypeAny, {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             }, {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             }>, z.ZodObject<{
                 type: z.ZodLiteral<"form">;
@@ -16653,10 +16877,10 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
-            description: string;
-            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             workspaceId: string;
             collectionId: string | null;
+            description: string;
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             url: string;
             headers: {
                 value: string;
@@ -16681,7 +16905,7 @@ export declare const IPC: {
             }[];
             body: {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             } | {
                 type: "form";
@@ -16768,9 +16992,9 @@ export declare const IPC: {
         }, {
             name: string;
             id: string;
-            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             workspaceId: string;
             collectionId: string | null;
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             url: string;
             description?: string | undefined;
             headers?: {
@@ -16796,7 +17020,7 @@ export declare const IPC: {
             }[] | undefined;
             body?: {
                 type: "raw";
-                language: "json" | "xml" | "html" | "text" | "javascript";
+                language: "html" | "text" | "json" | "xml" | "javascript";
                 content: string;
             } | {
                 type: "form";
@@ -16937,6 +17161,7 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
+            workspaceId: string;
             variables: {
                 value: string;
                 key: string;
@@ -16945,7 +17170,6 @@ export declare const IPC: {
                 localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
-            workspaceId: string;
             sortOrder: number;
             revision?: string | undefined;
         }, {
@@ -17006,6 +17230,7 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
+            workspaceId: string;
             variables: {
                 value: string;
                 key: string;
@@ -17014,7 +17239,6 @@ export declare const IPC: {
                 localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
-            workspaceId: string;
             sortOrder: number;
             revision?: string | undefined;
         }, {
@@ -17037,6 +17261,7 @@ export declare const IPC: {
         readonly input: z.ZodObject<{
             name: z.ZodOptional<z.ZodString>;
             id: z.ZodString;
+            workspaceId: z.ZodOptional<z.ZodString>;
             variables: z.ZodOptional<z.ZodDefault<z.ZodArray<z.ZodObject<{
                 key: z.ZodString;
                 value: z.ZodString;
@@ -17059,12 +17284,12 @@ export declare const IPC: {
                 localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }>, "many">>>;
-            workspaceId: z.ZodOptional<z.ZodString>;
             sortOrder: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
             revision: z.ZodOptional<z.ZodOptional<z.ZodString>>;
         }, "strip", z.ZodTypeAny, {
             id: string;
             name?: string | undefined;
+            workspaceId?: string | undefined;
             variables?: {
                 value: string;
                 key: string;
@@ -17073,12 +17298,12 @@ export declare const IPC: {
                 localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
-            workspaceId?: string | undefined;
             sortOrder?: number | undefined;
             revision?: string | undefined;
         }, {
             id: string;
             name?: string | undefined;
+            workspaceId?: string | undefined;
             variables?: {
                 value: string;
                 key: string;
@@ -17087,7 +17312,6 @@ export declare const IPC: {
                 localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[] | undefined;
-            workspaceId?: string | undefined;
             sortOrder?: number | undefined;
             revision?: string | undefined;
         }>;
@@ -17122,6 +17346,7 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
+            workspaceId: string;
             variables: {
                 value: string;
                 key: string;
@@ -17130,7 +17355,6 @@ export declare const IPC: {
                 localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
-            workspaceId: string;
             sortOrder: number;
             revision?: string | undefined;
         }, {
@@ -17231,8 +17455,8 @@ export declare const IPC: {
                 errorCode: z.ZodNullable<z.ZodString>;
             }, "strip", z.ZodTypeAny, {
                 id: string;
-                method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
                 workspaceId: string;
+                method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
                 url: string;
                 requestId: string | null;
                 statusCode: number | null;
@@ -17242,8 +17466,8 @@ export declare const IPC: {
                 startedAt: string;
             }, {
                 id: string;
-                method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
                 workspaceId: string;
+                method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
                 url: string;
                 requestId: string | null;
                 statusCode: number | null;
@@ -17256,8 +17480,8 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             entries: {
                 id: string;
-                method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
                 workspaceId: string;
+                method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
                 url: string;
                 requestId: string | null;
                 statusCode: number | null;
@@ -17270,8 +17494,8 @@ export declare const IPC: {
         }, {
             entries: {
                 id: string;
-                method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
                 workspaceId: string;
+                method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
                 url: string;
                 requestId: string | null;
                 statusCode: number | null;
@@ -17310,8 +17534,8 @@ export declare const IPC: {
             responseSizeBytes: z.ZodNullable<z.ZodNumber>;
         }, "strip", z.ZodTypeAny, {
             id: string;
-            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             workspaceId: string;
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             url: string;
             requestId: string | null;
             statusCode: number | null;
@@ -17326,8 +17550,8 @@ export declare const IPC: {
             responseSizeBytes: number | null;
         }, {
             id: string;
-            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             workspaceId: string;
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             url: string;
             requestId: string | null;
             statusCode: number | null;
@@ -17706,6 +17930,7 @@ export declare const IPC: {
                 secret?: boolean | undefined;
             }>, "many">;
         }, "strip", z.ZodTypeAny, {
+            workspaceId: string;
             variables: {
                 value: string;
                 key: string;
@@ -17714,8 +17939,8 @@ export declare const IPC: {
                 localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
-            workspaceId: string;
         }, {
+            workspaceId: string;
             variables: {
                 value: string;
                 key: string;
@@ -17724,7 +17949,6 @@ export declare const IPC: {
                 localValue?: string | null | undefined;
                 secret?: boolean | undefined;
             }[];
-            workspaceId: string;
         }>;
         readonly output: z.ZodObject<{
             ok: z.ZodLiteral<true>;
@@ -17741,12 +17965,12 @@ export declare const IPC: {
             key: z.ZodString;
             value: z.ZodUnknown;
         }, "strip", z.ZodTypeAny, {
-            key: string;
             workspaceId: string;
+            key: string;
             value?: unknown;
         }, {
-            key: string;
             workspaceId: string;
+            key: string;
             value?: unknown;
         }>;
         readonly output: z.ZodObject<{
@@ -17763,11 +17987,11 @@ export declare const IPC: {
         } & {
             key: z.ZodString;
         }, "strip", z.ZodTypeAny, {
-            key: string;
             workspaceId: string;
+            key: string;
         }, {
-            key: string;
             workspaceId: string;
+            key: string;
         }>;
         readonly output: z.ZodObject<{
             ok: z.ZodLiteral<true>;
@@ -17842,9 +18066,9 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
-            createdAt: number;
             workspaceId: string;
             updatedAt: number;
+            createdAt: number;
             viewport: {
                 x: number;
                 y: number;
@@ -17854,9 +18078,9 @@ export declare const IPC: {
         }, {
             name: string;
             id: string;
-            createdAt: number;
             workspaceId: string;
             updatedAt: number;
+            createdAt: number;
             viewport: {
                 x: number;
                 y: number;
@@ -17927,18 +18151,18 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
-            createdAt: number;
             workspaceId: string;
             updatedAt: number;
+            createdAt: number;
             nodeCount: number;
             edgeCount: number;
             localOnly?: boolean | undefined;
         }, {
             name: string;
             id: string;
-            createdAt: number;
             workspaceId: string;
             updatedAt: number;
+            createdAt: number;
             nodeCount: number;
             edgeCount: number;
             localOnly?: boolean | undefined;
@@ -18312,9 +18536,9 @@ export declare const IPC: {
             overwrittenAt: z.ZodNumber;
             dismissedAt: z.ZodNullable<z.ZodNumber>;
         }, "strip", z.ZodTypeAny, {
+            table: "request" | "collection" | "environment" | "globals" | "chain_board";
             id: string;
             workspaceId: string;
-            table: "request" | "collection" | "environment" | "globals" | "chain_board";
             rowId: string;
             overwrittenAt: number;
             overwrittenByName: string;
@@ -18322,9 +18546,9 @@ export declare const IPC: {
             dismissedAt: number | null;
             previousState?: unknown;
         }, {
+            table: "request" | "collection" | "environment" | "globals" | "chain_board";
             id: string;
             workspaceId: string;
-            table: "request" | "collection" | "environment" | "globals" | "chain_board";
             rowId: string;
             overwrittenAt: number;
             overwrittenByName: string;
@@ -18395,13 +18619,13 @@ export declare const IPC: {
                 environments: z.ZodNumber;
                 warnings: z.ZodArray<z.ZodString, "many">;
             }, "strip", z.ZodTypeAny, {
-                collections: number;
                 requests: number;
+                collections: number;
                 environments: number;
                 warnings: string[];
             }, {
-                collections: number;
                 requests: number;
+                collections: number;
                 environments: number;
                 warnings: string[];
             }>;
@@ -18409,8 +18633,8 @@ export declare const IPC: {
         }, "strip", z.ZodTypeAny, {
             success: boolean;
             summary: {
-                collections: number;
                 requests: number;
+                collections: number;
                 environments: number;
                 warnings: string[];
             };
@@ -18420,8 +18644,8 @@ export declare const IPC: {
         }, {
             success: boolean;
             summary: {
-                collections: number;
                 requests: number;
+                collections: number;
                 environments: number;
                 warnings: string[];
             };
@@ -18644,21 +18868,21 @@ export declare const IPC: {
                 name: z.ZodString;
                 extensions: z.ZodArray<z.ZodString, "many">;
             }, "strip", z.ZodTypeAny, {
-                name: string;
                 extensions: string[];
+                name: string;
             }, {
-                name: string;
                 extensions: string[];
+                name: string;
             }>, "many">>;
         }, "strip", z.ZodTypeAny, {
             filters?: {
-                name: string;
                 extensions: string[];
+                name: string;
             }[] | undefined;
         }, {
             filters?: {
-                name: string;
                 extensions: string[];
+                name: string;
             }[] | undefined;
         }>;
         readonly output: z.ZodObject<{
@@ -18722,15 +18946,15 @@ export declare const ConflictDetectedEvent: z.ZodObject<{
     table: z.ZodEnum<["collection", "request", "environment"]>;
     overwrittenByName: z.ZodString;
 }, "strip", z.ZodTypeAny, {
+    table: "request" | "collection" | "environment";
     type: "sync:conflictDetected";
     workspaceId: string;
-    table: "request" | "collection" | "environment";
     rowId: string;
     overwrittenByName: string;
 }, {
+    table: "request" | "collection" | "environment";
     type: "sync:conflictDetected";
     workspaceId: string;
-    table: "request" | "collection" | "environment";
     rowId: string;
     overwrittenByName: string;
 }>;
@@ -18739,12 +18963,12 @@ export declare const DataChangedEvent: z.ZodObject<{
     table: z.ZodEnum<["collection", "request", "environment", "workspace"]>;
     workspaceId: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
-    type: "data:changed";
     table: "request" | "collection" | "workspace" | "environment";
+    type: "data:changed";
     workspaceId?: string | undefined;
 }, {
-    type: "data:changed";
     table: "request" | "collection" | "workspace" | "environment";
+    type: "data:changed";
     workspaceId?: string | undefined;
 }>;
 export declare const MainEvent: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
@@ -18766,15 +18990,15 @@ export declare const MainEvent: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
     table: z.ZodEnum<["collection", "request", "environment"]>;
     overwrittenByName: z.ZodString;
 }, "strip", z.ZodTypeAny, {
+    table: "request" | "collection" | "environment";
     type: "sync:conflictDetected";
     workspaceId: string;
-    table: "request" | "collection" | "environment";
     rowId: string;
     overwrittenByName: string;
 }, {
+    table: "request" | "collection" | "environment";
     type: "sync:conflictDetected";
     workspaceId: string;
-    table: "request" | "collection" | "environment";
     rowId: string;
     overwrittenByName: string;
 }>, z.ZodObject<{
@@ -18782,12 +19006,12 @@ export declare const MainEvent: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
     table: z.ZodEnum<["collection", "request", "environment", "workspace"]>;
     workspaceId: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
-    type: "data:changed";
     table: "request" | "collection" | "workspace" | "environment";
+    type: "data:changed";
     workspaceId?: string | undefined;
 }, {
-    type: "data:changed";
     table: "request" | "collection" | "workspace" | "environment";
+    type: "data:changed";
     workspaceId?: string | undefined;
 }>]>;
 export type MainEvent = z.infer<typeof MainEvent>;

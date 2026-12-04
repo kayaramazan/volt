@@ -45,6 +45,12 @@ export interface PlanDef {
   sharedWorkspaces: boolean;
   /** F5: comments, @mentions, in-app notifications and presence (BUSINESS only). */
   collaboration: boolean;
+  /** F6-04: published documentation pages per billing account (0 = feature off). */
+  publishedDocs: number;
+  /** F6-02: folder permissions (write allowlist per folder). */
+  folderPermissions: boolean;
+  /** F6-03 (F6b): fork and merge. Flag only in F6a. */
+  forks: boolean;
   changeHistoryDays: number;
   auditLog: boolean;
   auditRetentionDays: number;
@@ -64,7 +70,8 @@ export type PlanLimitKey =
   | 'workspaces'
   | 'requestsPerWorkspace'
   | 'chainBoardsPerWorkspace'
-  | 'mocksPerCollection';
+  | 'mocksPerCollection'
+  | 'publishedDocs';
 
 export const PLAN_GRACE_DAYS = 14;
 export const PLAN_TRIAL_DAYS = 7;
@@ -84,6 +91,9 @@ export const PLANS: Record<PlanTierName, PlanDef> = {
     mocksPerCollection: 20,
     sharedWorkspaces: false,
     collaboration: false,
+    publishedDocs: 0,
+    folderPermissions: false,
+    forks: false,
     changeHistoryDays: 7,
     auditLog: false,
     auditRetentionDays: 365,
@@ -102,6 +112,9 @@ export const PLANS: Record<PlanTierName, PlanDef> = {
     mocksPerCollection: 100,
     sharedWorkspaces: false,
     collaboration: false,
+    publishedDocs: 5,
+    folderPermissions: false,
+    forks: false,
     changeHistoryDays: 30,
     auditLog: false,
     auditRetentionDays: 365,
@@ -120,6 +133,9 @@ export const PLANS: Record<PlanTierName, PlanDef> = {
     mocksPerCollection: 100,
     sharedWorkspaces: true,
     collaboration: true,
+    publishedDocs: 50,
+    folderPermissions: true,
+    forks: true,
     changeHistoryDays: 90,
     auditLog: true,
     auditRetentionDays: 365,
@@ -140,6 +156,9 @@ export const PLANS: Record<PlanTierName, PlanDef> = {
     mocksPerCollection: 100,
     sharedWorkspaces: true,
     collaboration: false,
+    publishedDocs: 0,
+    folderPermissions: false,
+    forks: false,
     changeHistoryDays: 7,
     auditLog: true,
     auditRetentionDays: 365,
@@ -158,6 +177,9 @@ export const PLANS: Record<PlanTierName, PlanDef> = {
     mocksPerCollection: 100,
     sharedWorkspaces: true,
     collaboration: false,
+    publishedDocs: 0,
+    folderPermissions: false,
+    forks: false,
     changeHistoryDays: 30,
     auditLog: true,
     auditRetentionDays: 365,

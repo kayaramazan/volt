@@ -33,6 +33,7 @@ export function AuthScreen({ onSkip }: Props) {
   const qc = useQueryClient();
   const pendingInvite = useDeepLinks((d) => d.invite);
   const pendingReset = useDeepLinks((d) => d.reset);
+  const pendingItem = useDeepLinks((d) => d.item);
   const [notice, setNotice] = useState<string | null>(null);
   useIdleCaretBlur();
 
@@ -125,6 +126,11 @@ export function AuthScreen({ onSkip }: Props) {
         {pendingInvite && (
           <div className="mb-3 rounded-md border border-border bg-bg-elevated px-3 py-2 text-xs text-text-muted">
             You've been invited to a team. Sign in or create an account with the invited email address to join.
+          </div>
+        )}
+        {pendingItem && !pendingInvite && (
+          <div role="status" className="mb-3 rounded-md border border-border bg-bg-elevated px-3 py-2 text-xs text-text-muted">
+            Sign in to open this link.
           </div>
         )}
         {notice && (

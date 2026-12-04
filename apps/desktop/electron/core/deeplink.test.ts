@@ -3,6 +3,9 @@ import { createDeepLinkRouter, parseDeepLink, shouldFocusFor, voltUrlsFromArgv }
 
 const INVITE = 'A'.repeat(32);
 const TOKEN = 'b'.repeat(43);
+const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const WS = uid(1);
+const ITEM = uid(2);
 
 function router(verify: () => Promise<boolean> = async () => true) {
   const deps = { handleWidgetUrl: vi.fn(), notify: vi.fn(), verifyEmail: vi.fn(verify) };
@@ -14,7 +17,7 @@ describe('parseDeepLink', () => {
     expect(parseDeepLink(`volt://invite/${INVITE}`)).toEqual({ kind: 'invite', code: INVITE });
     expect(parseDeepLink(`volt://reset/${TOKEN}`)).toEqual({ kind: 'reset', token: TOKEN });
     expect(parseDeepLink(`volt://verify/${TOKEN}`)).toEqual({ kind: 'verify', token: TOKEN });
-    expect(parseDeepLink('volt://run/abc')).toMatchObject({ kind: 'widget' });
+    expect(parseDeepLink(`volt://run/${uid(3)}`)).toMatchObject({ kind: 'widget' });
     expect(parseDeepLink('volt://open')).toMatchObject({ kind: 'widget' });
     expect(parseDeepLink(`volt://INVITE/${INVITE}`)).toMatchObject({ kind: 'invite' });
   });
@@ -47,6 +50,38 @@ describe('parseDeepLink', () => {
       expect(parseDeepLink(raw)).toEqual({ kind: 'invalid' });
     }
   });
+  it('F6-00: run/open ids must be UUIDs, no query, fragment or credentials', () => {
+    for (const raw of [
+      'volt://run/abc',
+      'volt://run',
+      'volt://run/',
+      `volt://run/${uid(1)}/x`,
+      `volt://run/${uid(1)}?a=1`,
+      `volt://open/${uid(1)}#x`,
+      'volt://open/not-a-uuid',
+      `volt://u:p@run/${uid(1)}`,
+    ]) {
+      expect(parseDeepLink(raw)).toEqual({ kind: 'invalid' });
+    }
+    expect(parseDeepLink(`volt://open/${uid(1)}`)).toMatchObject({ kind: 'widget' });
+  });
+  it('F6-01: item links need three exact segments', () => {
+    expect(parseDeepLink(`volt://item/${WS}/r/${ITEM}`)).toEqual({ kind: 'item', item: { workspaceId: WS, type: 'r', id: ITEM } });
+    expect(parseDeepLink(`volt://item/${WS.toUpperCase()}/f/${ITEM}`)).toEqual({ kind: 'item', item: { workspaceId: WS, type: 'f', id: ITEM } });
+    for (const raw of [
+      `volt://item/${WS}/x/${ITEM}`,
+      `volt://item/${WS}/r`,
+      `volt://item/${WS}/r/${ITEM}/extra`,
+      `volt://item/${WS}/r/${ITEM}?run=1`,
+      `volt://item/${WS}/r/${ITEM}#x`,
+      `volt://item/${WS}/r/nope`,
+      `volt://item/${WS}//${ITEM}`,
+      `volt://u@item/${WS}/r/${ITEM}`,
+      'volt://item',
+    ]) {
+      expect(parseDeepLink(raw)).toEqual({ kind: 'invalid' });
+    }
+  });
   it('rejects links longer than 512 characters', () => {
     expect(parseDeepLink(`volt://run/${'a'.repeat(600)}`)).toEqual({ kind: 'invalid' });
   });
@@ -58,13 +93,13 @@ describe('parseDeepLink', () => {
 describe('router', () => {
   it('queues until ready, caps the queue at 4 and drops the rest', () => {
     const { r, deps } = router();
-    for (let i = 0; i < 6; i++) r.handle(`volt://run/${i}`);
+    for (let i = 0; i < 6; i++) r.handle(`volt://run/${uid(i)}`);
     expect(r.queueLength()).toBe(4);
     expect(deps.handleWidgetUrl).not.toHaveBeenCalled();
     r.setReady();
     expect(deps.handleWidgetUrl).toHaveBeenCalledTimes(4);
     expect(r.queueLength()).toBe(0);
-    r.handle('volt://open/x');
+    r.handle(`volt://open/${uid(9)}`);
     expect(deps.handleWidgetUrl).toHaveBeenCalledTimes(5);
   });
   it('invite: keeps the code in a single slot and tells the renderer without the code', () => {
@@ -107,6 +142,35 @@ describe('router', () => {
     expect(deps.notify).toHaveBeenCalledTimes(1);
     expect(deps.notify).toHaveBeenCalledWith({ kind: 'deeplink:invalid' });
     expect(r.hasInvite() || r.hasReset()).toBe(false);
+  });
+});
+
+describe('item links (F6-01)', () => {
+  it('holds one slot, tells the renderer, never calls the widget bridge', () => {
+    const { r, deps } = router();
+    r.setReady();
+    r.handle(`volt://item/${WS}/r/${ITEM}`);
+    expect(deps.handleWidgetUrl).not.toHaveBeenCalled();
+    expect(deps.notify).toHaveBeenCalledWith({ kind: 'deeplink:item' });
+    expect(r.hasItem()).toBe(true);
+    r.handle(`volt://item/${WS}/f/${uid(5)}`);
+    expect(r.takeItem()).toEqual({ workspaceId: WS, type: 'f', id: uid(5) });
+    expect(r.hasItem()).toBe(false);
+    expect(r.takeItem()).toBeNull();
+  });
+  it('survives logout (continues after sign-in) and an invalid link does not replace it', () => {
+    const { r } = router();
+    r.setReady();
+    r.handle(`volt://item/${WS}/r/${ITEM}`);
+    r.onLogout();
+    r.handle(`volt://item/${WS}/r`);
+    expect(r.hasItem()).toBe(true);
+    r.clearItem();
+    expect(r.hasItem()).toBe(false);
+  });
+  it('shouldFocusFor focuses for a valid item link only', () => {
+    expect(shouldFocusFor({ kind: 'deeplink:item' })).toBe(true);
+    expect(shouldFocusFor({ kind: 'deeplink:invalid' })).toBe(false);
   });
 });
 
@@ -194,12 +258,12 @@ describe('adversarial links (tester)', () => {
     const deps = { handleWidgetUrl: vi.fn(), notify: vi.fn(), verifyEmail: vi.fn(async () => true), now: () => t };
     const r = createDeepLinkRouter(deps);
     r.setReady();
-    for (let i = 0; i < 50; i++) r.handle('volt://run/a');
+    for (let i = 0; i < 50; i++) r.handle(`volt://run/${uid(10)}`);
     expect(deps.handleWidgetUrl).toHaveBeenCalledTimes(1);
-    r.handle('volt://run/b');
+    r.handle(`volt://run/${uid(11)}`);
     expect(deps.handleWidgetUrl).toHaveBeenCalledTimes(2);
     t += 2001;
-    r.handle('volt://run/b');
+    r.handle(`volt://run/${uid(11)}`);
     expect(deps.handleWidgetUrl).toHaveBeenCalledTimes(3);
   });
   it('verify is single-flight: links arriving while one is in flight are ignored', async () => {

@@ -453,10 +453,10 @@ describe.skipIf(!dbTestsEnabled())('F3-03 mocks sync', () => {
     expect(await stored()).toEqual([mock('a')]);
   });
 
-  it('syncVersion is 3 on a pull that names tables; a tables-less pull omits mocks even for a viewer', async () => {
+  it('syncVersion is 4 on a pull that names tables; a tables-less pull omits mocks even for a viewer', async () => {
     await push(alice, '0', [coll({ mocks: [mock('a')] })]);
     const withTables = await ctl.pull(viewer, wsId, '0', ALL);
-    expect(withTables.syncVersion).toBe(3);
+    expect(withTables.syncVersion).toBe(4);
     const legacy = await ctl.pull(viewer, wsId, '0');
     expect(JSON.stringify(legacy.changes)).not.toContain('"mocks"');
   });

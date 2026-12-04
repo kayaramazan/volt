@@ -12,9 +12,21 @@ const MAX_QUEUE = 4;
 const REPEAT_WINDOW_MS = 2000;
 const INVITE_RE = /^[A-Za-z0-9_-]{32}$/;
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
+const UUID_RE = new RegExp(`^${UUID}$`);
+// F6-01: volt://item/<workspaceId>/<r|f>/<rowId>: exact shape, no token, grants nothing.
+const ITEM_PATH_RE = new RegExp(`^/(${UUID})/([rf])/(${UUID})$`);
+
+export interface ItemLink {
+  workspaceId: string;
+  /** r = request, f = folder (collection). */
+  type: 'r' | 'f';
+  id: string;
+}
 
 export type ParsedLink =
   | { kind: 'widget'; raw: string }
+  | { kind: 'item'; item: ItemLink }
   | { kind: 'invite'; code: string }
   | { kind: 'reset'; token: string }
   | { kind: 'verify'; token: string }
@@ -30,7 +42,20 @@ export function parseDeepLink(raw: string): ParsedLink {
   }
   if (url.protocol !== 'volt:') return { kind: 'invalid' };
   const host = url.hostname.toLowerCase();
-  if (host === 'run' || host === 'open') return { kind: 'widget', raw };
+  if (host === 'run' || host === 'open') {
+    // F6-00: the id reaches the widget bridge only when it is a UUID; no query,
+    // fragment or credentials. A bare volt://open (widget tap) just focuses.
+    if (url.search || url.hash || url.username || url.password) return { kind: 'invalid' };
+    const rest = url.pathname.replace(/^\/+/, '');
+    if (rest === '' && host === 'open') return { kind: 'widget', raw };
+    return UUID_RE.test(rest) ? { kind: 'widget', raw } : { kind: 'invalid' };
+  }
+  if (host === 'item') {
+    if (url.search || url.hash || url.username || url.password) return { kind: 'invalid' };
+    const m = ITEM_PATH_RE.exec(url.pathname);
+    if (!m) return { kind: 'invalid' };
+    return { kind: 'item', item: { workspaceId: m[1]!.toLowerCase(), type: m[2] as 'r' | 'f', id: m[3]!.toLowerCase() } };
+  }
   if (host !== 'invite' && host !== 'reset' && host !== 'verify') return { kind: 'invalid' };
   // Exactly one path segment, no query or fragment smuggling.
   if (url.search || url.hash || url.username || url.password) return { kind: 'invalid' };
@@ -64,6 +89,10 @@ export interface DeepLinkRouter {
   setReady(): void;
   hasInvite(): boolean;
   hasReset(): boolean;
+  hasItem(): boolean;
+  /** The held item link (ids only, no secret). Kept until taken or dismissed. */
+  takeItem(): ItemLink | null;
+  clearItem(): void;
   peekInvite(): string | null;
   /** Reset token for the main-process reset call. Never sent to the renderer. */
   peekResetToken(): string | null;
@@ -86,6 +115,7 @@ export function createDeepLinkRouter(deps: DeepLinkDeps): DeepLinkRouter {
   let queue: string[] = [];
   let inviteCode: string | null = null;
   let resetToken: string | null = null;
+  let item: ItemLink | null = null;
   let keepInvite = false;
   let keepReset = false;
   let inviteGen = 0;
@@ -104,6 +134,11 @@ export function createDeepLinkRouter(deps: DeepLinkDeps): DeepLinkRouter {
         inviteCode = link.code;
         inviteGen += 1;
         deps.notify({ kind: 'deeplink:invite' });
+        return;
+      case 'item':
+        // One slot: the newest link wins. Never sends, runs or edits.
+        item = link.item;
+        deps.notify({ kind: 'deeplink:item' });
         return;
       case 'reset':
         resetToken = link.token;
@@ -147,6 +182,15 @@ export function createDeepLinkRouter(deps: DeepLinkDeps): DeepLinkRouter {
     },
     hasInvite: () => inviteCode !== null,
     hasReset: () => resetToken !== null,
+    hasItem: () => item !== null,
+    takeItem: () => {
+      const i = item;
+      item = null;
+      return i;
+    },
+    clearItem: () => {
+      item = null;
+    },
     peekInvite: () => inviteCode,
     peekResetToken: () => resetToken,
     clearInvite: () => {
@@ -156,6 +200,7 @@ export function createDeepLinkRouter(deps: DeepLinkDeps): DeepLinkRouter {
       resetToken = null;
     },
     clearAll: () => {
+      item = null;
       inviteCode = null;
       resetToken = null;
     },

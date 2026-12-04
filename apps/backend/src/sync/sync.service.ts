@@ -3,8 +3,10 @@ import { prisma, Prisma } from '@volt/db';
 import {
   CollectionMocks,
   DELETED_USER_NAME,
+  FOLDER_READ_ONLY_LIMIT,
   LEGACY_SYNC_TABLES,
   SYNC_VERSION,
+  type FolderAccessOutput,
   type FetchedChange,
   type HistoryActor,
   type HistoryTable,
@@ -29,6 +31,7 @@ import {
   type PendingEntry,
 } from './change-log';
 import { EntitlementService, type Account } from '../entitlements/entitlement.service';
+import { FolderAcl } from './folder-acl';
 
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
@@ -46,6 +49,9 @@ interface PushCtx {
   entries: PendingEntry[];
   /** F4-03: this push is a restore (entries get op = 'restore'). */
   restore: boolean;
+  /** F6-02: folder rules of the workspace for a non-owner pusher; null when
+   *  there is no rule (or the pusher is the OWNER): no check at all. */
+  acl: FolderAcl | null;
 }
 
 /** Returned by applyChange: the row was refused and not written. */
@@ -120,6 +126,7 @@ export class SyncService {
         live: new Map(),
         entries: [],
         restore: !!opts.restore,
+        acl: ws.ownerTeamId ? await this.loadAcl(tx, ws.ownerTeamId, workspaceId, userId) : null,
       };
 
       if (workspace.currentRevision !== baseRev) {
@@ -214,6 +221,16 @@ export class SyncService {
       Promise.resolve([] as never[]),
     ]);
 
+    // F6-02: `editors` of pulled folders (partial index; only rules are read).
+    // Present only when a rule exists: an absent value means "no rule".
+    const editors = new Map<string, string[]>();
+    if (withMocks && collections.length > 0) {
+      const rows = await prisma.$queryRaw<Array<{ id: string; editors: string[] }>>`
+        SELECT id::text AS id, editors::text[] AS editors FROM collections
+        WHERE workspace_id = ${workspaceId}::uuid AND editors IS NOT NULL AND revision > ${since}`;
+      for (const r of rows) editors.set(r.id, r.editors);
+    }
+
     // F4: last writer of each row (one users query for the whole pull).
     const writers: Array<[FetchedChange, string | null]> = [];
     const meta = (ch: FetchedChange, row: object): FetchedChange => {
@@ -225,7 +242,7 @@ export class SyncService {
 
     // Merge by revision asc into a single ordered stream.
     const fetched: FetchedChange[] = [
-      ...collections.map((c): FetchedChange => meta(this.collectionToChange(c, withMocks), c)),
+      ...collections.map((c): FetchedChange => meta(this.collectionToChange(c, withMocks, editors), c)),
       ...requests.map((r): FetchedChange => meta(this.requestToChange(r), r)),
       ...environments.map((e): FetchedChange => meta(this.environmentToChange(e), e)),
       ...history.map((h): FetchedChange => this.historyToChange(h)),
@@ -361,6 +378,7 @@ export class SyncService {
     // whose mocks were refused is restored without the extra mocks).
     const refused = out.refused?.[0];
     if (refused && out.applied.length === 0) {
+      if (refused.limit === FOLDER_READ_ONLY_LIMIT) throw new AppError('FOLDER_READ_ONLY', 403);
       throw new AppError('PLAN_LIMIT_EXCEEDED', 402, undefined, {
         details: { limit: refused.limit, max: refused.max, used: refused.max, plan: refused.plan, upgradable: true },
       });
@@ -390,8 +408,7 @@ export class SyncService {
     ctx: PushCtx,
   ): Promise<void | typeof REFUSED> {
     if (change.op === 'delete') {
-      await this.deleteRow(tx, workspaceId, userId, change.table, change.rowId, newRevision, ctx);
-      return;
+      return this.deleteRow(tx, workspaceId, userId, change.table, change.rowId, newRevision, ctx);
     }
 
     // upsert
@@ -431,6 +448,117 @@ export class SyncService {
     ctx.refused.push({ table, rowId, limit, max, plan: ctx.account.eff.limits });
   }
 
+  /** F6-02: folder rules for a pusher who is not the workspace OWNER (OWNER always passes). */
+  private async loadAcl(tx: Tx, teamId: string, workspaceId: string, userId: string): Promise<FolderAcl | null> {
+    const acl = await FolderAcl.load(tx, workspaceId, userId);
+    if (!acl) return null;
+    const m = await tx.teamMember.findFirst({ where: { teamId, userId }, select: { role: true } });
+    return m?.role === 'OWNER' ? null : acl;
+  }
+
+  /**
+   * F6-02: a write to a folder the pusher may not edit. A new desktop gets the
+   * row back with the server's copy (`current`, or `deleted`); an older one is
+   * acknowledged silently (the row stays on that device, like the plan path).
+   */
+  private async refuseFolder(
+    tx: Tx,
+    ctx: PushCtx,
+    table: 'request' | 'collection',
+    rowId: string,
+    existing: { deletedAt: Date | null } | null,
+  ): Promise<typeof REFUSED | void> {
+    if (!ctx.refusals) {
+      // Older desktop: the F3 400 it handles (parks this row, resends the rest).
+      throw new AppError('SYNC_ROW_LIMIT', 400, 'You can view this folder but not edit it.', { table, rowId });
+    }
+    const entry: SyncRefusedRow = { table, rowId, limit: FOLDER_READ_ONLY_LIMIT, max: 0, plan: ctx.account.eff.limits };
+    if (!existing || existing.deletedAt) {
+      entry.deleted = true;
+    } else if (table === 'request') {
+      entry.current = (this.requestToChange(existing as never) as { data: Record<string, unknown> }).data;
+    } else {
+      const ed = await this.editorsOf([rowId], tx);
+      entry.current = (
+        this.collectionToChange(existing as never, true, ed) as { data: Record<string, unknown> }
+      ).data;
+    }
+    if (entry.current && existing) {
+      const e = existing as { revision?: bigint; updatedBy?: string | null; updatedAt?: Date };
+      entry.current = {
+        ...entry.current,
+        revision: e.revision?.toString(),
+        updatedBy: e.updatedBy ?? null,
+        updatedAt: e.updatedAt?.toISOString(),
+      };
+    }
+    ctx.refused.push(entry);
+    return REFUSED;
+  }
+
+  /** `editors` of collections (raw: Prisma cannot read a nullable list). Rows without a rule are absent. */
+  private async editorsOf(ids: string[], db: Pick<Tx, '$queryRaw'> = prisma): Promise<Map<string, string[]>> {
+    if (ids.length === 0) return new Map();
+    const rows = await db.$queryRaw<Array<{ id: string; editors: string[] }>>`
+      SELECT id::text AS id, editors::text[] AS editors FROM collections
+      WHERE id = ANY(${ids}::uuid[]) AND editors IS NOT NULL`;
+    return new Map(rows.map((r) => [r.id, r.editors]));
+  }
+
+  /**
+   * F6-02: set or clear a folder's `editors` (OWNER, Business; the caller
+   * checked both). A synthetic push: it takes the workspace lock, gets a
+   * revision, a change-log entry (field `editors`) and an SSE `change`, and
+   * never answers 409 (a rule is applied now). Ids that are not team members
+   * are dropped. An unchanged rule does not move the revision.
+   */
+  async setFolderAccess(
+    userId: string,
+    workspaceId: string,
+    teamId: string,
+    collectionId: string,
+    editors: string[] | null,
+  ): Promise<FolderAccessOutput> {
+    const out = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${this.workspaceLockKey(workspaceId)})`;
+      const ws = await tx.workspace.findUniqueOrThrow({
+        where: { id: workspaceId },
+        select: { currentRevision: true },
+      });
+      const { account, ws: ref } = await this.entitlements.forWorkspace(tx, workspaceId);
+      await this.entitlements.assertWritable(tx, account, ref);
+      const col = await tx.collection.findUnique({ where: { id: collectionId }, select: { workspaceId: true, deletedAt: true } });
+      if (!col || col.workspaceId !== workspaceId || col.deletedAt) throw new AppError('ROW_NOT_FOUND', 404);
+
+      let next: string[] | null = null;
+      if (editors) {
+        const members = await tx.teamMember.findMany({
+          where: { teamId, userId: { in: editors } },
+          select: { userId: true },
+        });
+        const ok = new Set(members.map((m) => m.userId));
+        next = [...new Set(editors)].filter((id) => ok.has(id));
+      }
+      const before = (await this.editorsOf([collectionId], tx)).get(collectionId) ?? null;
+      const same = JSON.stringify(before) === JSON.stringify(next);
+      if (same) return { revision: ws.currentRevision, editors: next, moved: false };
+
+      const rev = ws.currentRevision + 1n;
+      await tx.$executeRaw`
+        UPDATE collections
+        SET editors = ${next === null ? Prisma.sql`NULL` : Prisma.sql`${next}::uuid[]`},
+            revision = ${rev}, updated_by = ${userId}::uuid, updated_at = now()
+        WHERE id = ${collectionId}::uuid`;
+      await writeChangeEntries(tx, workspaceId, userId, [
+        { table: 'collection', rowId: collectionId, revision: rev, op: 'update', fields: ['editors'], before: { editors: before }, omitted: [], flipped: [] },
+      ]);
+      await tx.workspace.update({ where: { id: workspaceId }, data: { currentRevision: rev } });
+      return { revision: rev, editors: next, moved: true };
+    }, { timeout: SYNC_PUSH_TX_TIMEOUT_MS });
+    if (out.moved) this.streams.broadcastChange(workspaceId, out.revision);
+    return { collectionId, editors: out.editors, newRevision: out.revision.toString() };
+  }
+
   private async upsertRow(
     tx: Tx,
     workspaceId: string,
@@ -446,6 +574,15 @@ export class SyncService {
         const existing = await tx.collection.findUnique({ where: { id: rowId } });
         if (existing && existing.workspaceId !== workspaceId) {
           throw new AppError('WORKSPACE_NOT_FOUND', 403, 'Row belongs to another workspace.');
+        }
+        // F6-02: own chain (rename, edit, undelete) plus the new parent's chain
+        // on create or move. `editors` is never part of `cols`: always kept.
+        if (ctx.acl) {
+          const newParent = (data.parentId as string | null) ?? null;
+          const moved = !existing || existing.parentId !== newParent;
+          if (!(existing ? ctx.acl.canEdit(rowId) : true) || (moved && !ctx.acl.canEdit(newParent))) {
+            return this.refuseFolder(tx, ctx, 'collection', rowId, existing);
+          }
         }
         // F3-03: `mocks` is validated (caps included) when present; a push
         // from an older desktop omits it and keeps the stored list.
@@ -483,6 +620,7 @@ export class SyncService {
           create: { id: rowId, workspaceId, ...cols, revision: newRevision, updatedBy: userId },
           update: { ...cols, revision: newRevision, deletedAt: null, updatedBy: userId },
         });
+        ctx.acl?.note(rowId, cols.parentId);
         this.track(ctx, 'collection', rowId, newRevision, existing, cols);
         break;
       }
@@ -490,6 +628,13 @@ export class SyncService {
         const existing = await tx.apiRequest.findUnique({ where: { id: rowId } });
         if (existing && existing.workspaceId !== workspaceId) {
           throw new AppError('WORKSPACE_NOT_FOUND', 403);
+        }
+        // F6-02: the folder the request is in now and the one it moves to.
+        if (
+          ctx.acl &&
+          !(ctx.acl.canEdit((data.collectionId as string | null) ?? null) && (!existing || ctx.acl.canEdit(existing.collectionId)))
+        ) {
+          return this.refuseFolder(tx, ctx, 'request', rowId, existing);
         }
         if (!existing || existing.deletedAt) {
           const max = this.entitlements.limit(ctx.account, 'requestsPerWorkspace');
@@ -613,22 +758,32 @@ export class SyncService {
     rowId: string,
     newRevision: bigint,
     ctx: PushCtx,
-  ) {
+  ): Promise<void | typeof REFUSED> {
     // Soft delete; the change log records it (content stays restorable).
     switch (table) {
       case 'collection': {
         const existing = await tx.collection.findUnique({ where: { id: rowId } });
         if (!existing || existing.workspaceId !== workspaceId) return;
+        // F6-02: own chain and every locked descendant (else an editor of a
+        // parent folder could delete a protected subtree).
+        if (ctx.acl && !ctx.acl.canDeleteFolder(rowId)) {
+          return this.refuseFolder(tx, ctx, 'collection', rowId, existing);
+        }
         this.trackDelete(ctx, 'collection', rowId, newRevision, existing);
         await tx.collection.update({
           where: { id: rowId },
           data: { deletedAt: new Date(), revision: newRevision, updatedBy: userId },
         });
+        // F6-04: deleting a published collection unpublishes its page, in this transaction.
+        await tx.publishedDoc.deleteMany({ where: { workspaceId, collectionId: rowId } });
         break;
       }
       case 'request': {
         const existing = await tx.apiRequest.findUnique({ where: { id: rowId } });
         if (!existing || existing.workspaceId !== workspaceId) return;
+        if (ctx.acl && !ctx.acl.canEdit(existing.collectionId)) {
+          return this.refuseFolder(tx, ctx, 'request', rowId, existing);
+        }
         if (!existing.deletedAt) this.releaseRow(ctx, 'requestsPerWorkspace');
         this.trackDelete(ctx, 'request', rowId, newRevision, existing);
         await tx.apiRequest.update({
@@ -709,6 +864,7 @@ export class SyncService {
       deletedAt: Date | null;
     },
     withMocks: boolean,
+    editors?: Map<string, string[]>,
   ): FetchedChange {
     if (c.deletedAt) {
       return {
@@ -733,6 +889,7 @@ export class SyncService {
         auth: c.auth,
         headers: c.headers,
         ...(withMocks ? { mocks: c.mocks } : {}),
+        ...(withMocks && editors?.has(c.id) ? { editors: editors.get(c.id) } : {}),
       },
     };
   }

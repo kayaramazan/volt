@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
-import { marked } from 'marked';
+import { renderDocsMarkdown } from '@volt/shared/docs-markdown';
 import { Eye, FileText, SplitSquareHorizontal } from 'lucide-react';
 
 import { Dialog } from '@/components/ui/Dialog';
@@ -46,13 +46,8 @@ export function RequestDocsModal() {
     close();
   }
 
-  const previewHtml = useMemo(() => {
-    try {
-      return marked.parse(draft || '*No documentation yet.*', { breaks: true, gfm: true }) as string;
-    } catch {
-      return '<p>Failed to render markdown.</p>';
-    }
-  }, [draft]);
+  // F6-00: shared renderer (raw HTML escaped, link/image schemes limited).
+  const previewHtml = useMemo(() => renderDocsMarkdown(draft || '*No documentation yet.*'), [draft]);
 
   if (!isOpen) return null;
 

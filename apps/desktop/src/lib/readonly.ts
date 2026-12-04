@@ -11,6 +11,8 @@ export const HINT_TEXT = {
   default: 'View-only workspace. You can send requests, but changes are not saved.',
   blocked: 'View-only workspace. Ask a team editor to make changes.',
 } as const;
+/** F6-02: a request or folder inside a folder only some members can edit. */
+export const FOLDER_READ_ONLY_HINT = 'You can view this folder but not edit it.';
 export type HintKind = keyof typeof HINT_TEXT;
 
 export const VIEWER_TOOLTIP = 'You have view-only access to this workspace.';
@@ -90,6 +92,8 @@ const READ_ONLY_MENU = new Set([
   'Mocks…',
   // F4-02: viewers read the change history (restore is hidden for them).
   'Change history',
+  // F6-01: reading access is enough to copy a link to the item.
+  'Copy link',
 ]);
 
 export function readOnlyMenu<T extends { label: string }>(actions: T[], readOnly: boolean): T[] {

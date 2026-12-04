@@ -256,6 +256,7 @@ model Workspace {
   notifications Notification[]
   globals       WorkspaceGlobals?
   chainBoards   ChainBoard[]
+  publishedDocs PublishedDoc[]
 
   @@index([ownerUserId])
   @@index([ownerTeamId])
@@ -282,6 +283,10 @@ model Collection {
   auth        Json      @default("{\"type\":\"inherit\"}") // folder auth; requests may inherit it
   headers     Json      @default("[]") // folder headers sent with every request below
   mocks       Json      @default("[]") // F3-03: MockDefinition[]; absent in a push = keep
+  /// F6-02: folder write allowlist. NULL = no rule, {} = owners only. Read and written with raw SQL
+  /// only (Prisma cannot model a nullable list); never part of a push payload. Partial index
+  /// collections(workspace_id) WHERE editors IS NOT NULL lives in the migration.
+  editors     Unsupported("uuid[]")?
   revision    BigInt
   /// F4: last writer (no FK, so account deletion keeps the row); "last edited by".
   updatedBy   String?   @map("updated_by") @db.Uuid
@@ -580,6 +585,10 @@ enum AuditAction {
   TRIAL_STARTED
   ADMIN_JOINED_TEAM
   TEAM_RENAMED
+  // F6
+  FOLDER_ACCESS_CHANGED
+  DOCS_PUBLISHED
+  DOCS_UNPUBLISHED
 }
 
 model AuditLogEntry {
@@ -649,4 +658,28 @@ model Notification {
   @@index([commentId])
   @@index([workspaceId])
   @@map("notifications")
+}
+
+// F6-04: a published documentation page (snapshot). `slug` is 128 random bits
+// (22 chars base64url). collectionId has no FK (collections soft-delete; the
+// push that deletes one removes the row); workspace delete cascades.
+model PublishedDoc {
+  id             String   @id @default(uuid()) @db.Uuid
+  slug           String   @unique
+  workspaceId    String   @map("workspace_id") @db.Uuid
+  collectionId   String   @map("collection_id") @db.Uuid
+  publishedBy    String?  @map("published_by") @db.Uuid
+  title          String
+  /// Rendered page, <= 2 MB.
+  html           String
+  /// { bodies: boolean }
+  options        Json     @default("{}")
+  sourceRevision BigInt   @map("source_revision")
+  publishedAt    DateTime @default(now()) @map("published_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, collectionId])
+  @@map("published_docs")
 }

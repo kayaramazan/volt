@@ -11,6 +11,8 @@
 import { BrowserWindow } from 'electron';
 import {
   MOCKS_MIN_SERVER,
+  FOLDER_ACL_MIN_SERVER,
+  FOLDER_READ_ONLY_LIMIT,
   SYNC_PULL_INTERVAL_MS,
   SYNC_PUSH_DEBOUNCE_MS,
   type SyncChange,
@@ -22,6 +24,8 @@ import {
 
 import {
   applyMocksBackfill,
+  applyEditorsBackfillFor,
+  applyFolderRefusals,
   applyPulledChange,
   clearDirtyFlags,
   createWorkspace,
@@ -55,12 +59,14 @@ import {
 import { normalizeRole } from '../db/readonly';
 import { groupHashes, type RequestFieldGroup } from '../db/request-merge';
 import { toSharedVariables, type VariableRow } from '../db/variable-local';
+import { EDITORS_BACKFILL_ENTRY } from '../db/folder-acl';
 import { MOCKS_BACKFILL_ENTRY, pushableMocks, type MocksPending } from '../db/mocks-sync';
 import { SYNC_REGISTRY, pullTables, type LocalSyncDescriptor, type LocalSyncRow } from './registry';
 import { mocksFitRefusedCap } from './plan';
 import { authedFetch, currentSessionToken, currentUser, getApiBase } from '../auth/manager';
 import { scheduleSnapshot } from '../widget/bridge';
 import { collabHub, resetCollab } from '../collab/runtime';
+import { replaceShareFlags, resetShareFlags } from '../share/flags';
 import {
   ERROR_AFTER_FAILURES,
   PushHttpError,
@@ -252,6 +258,8 @@ interface RemoteWorkspace {
   readOnly?: string;
   /** F5: comments, presence and notifications are on (Business team workspace). Absent from an old backend. */
   collab?: boolean;
+  /** F6: what the plan allows for sharing. Absent from an old backend. */
+  share?: { publish?: boolean; folderAcl?: boolean; forks?: boolean };
 }
 
 /** Workspaces we push to / count as pending: not local-only, not read-only. */
@@ -381,6 +389,9 @@ export async function refreshRemoteWorkspaces(): Promise<{ added: string[]; remo
     remoteIds,
     remote.filter((w) => w.ownerTeamId && w.collab === false).map((w) => w.id),
   );
+  // F6: sharing flags (publish docs, folder permissions), broadcast only on change.
+  const shareChanged = replaceShareFlags(remote);
+  if (shareChanged) broadcast({ type: 'share:flags', flags: shareChanged });
 
   if (out.added.length || out.removed.length || out.renamed.length) {
     broadcast({ type: 'data:changed', table: 'workspace' });
@@ -399,6 +410,7 @@ export async function refreshRemoteWorkspaces(): Promise<{ added: string[]; remo
 
 export function stopSync() {
   resetCollab(); // F5: presence, unread and collaboration requests stop with the session
+  if (resetShareFlags()) broadcast({ type: 'share:flags', flags: {} }); // F6
   if (pushTimer) clearInterval(pushTimer);
   if (pullTimer) clearInterval(pullTimer);
   pushTimer = null;
@@ -835,10 +847,24 @@ async function pushWorkspaceLocked(workspaceId: string): Promise<void> {
         // F8-03: rows refused for a plan limit stay on this device (parked
         // before the ack, so the workspace dirty flag is recounted after).
         // A refused collection was applied without its mocks.
-        const refused = result.refused ?? [];
+        const allRefused = result.refused ?? [];
+        // F6-02: a read-only folder is not a plan limit: the row is replaced by
+        // the server's copy and our edit is kept as a conflict.
+        const folderRefused = allRefused.filter((r) => r.limit === FOLDER_READ_ONLY_LIMIT);
+        const refused = allRefused.filter((r) => r.limit !== FOLDER_READ_ONLY_LIMIT);
         const mocksRefused = new Set(refused.filter((r) => r.table === 'collection').map((r) => r.rowId));
         if (refused.length > 0) {
           applyPushRefusals(workspaceId, refused);
+          parkedAny = true;
+        }
+        if (folderRefused.length > 0) {
+          const lost = applyFolderRefusals(workspaceId, folderRefused);
+          if (lost.length > 0) {
+            recordPulledConflicts(
+              workspaceId,
+              lost.map((c) => ({ ...c, byName: FOLDER_REFUSAL_BY })),
+            );
+          }
           parkedAny = true;
         }
         const mocksAcked = (a: { table: string; rowId: string }) =>
@@ -900,6 +926,9 @@ async function pushWorkspaceLocked(workspaceId: string): Promise<void> {
   }
   settleState('synced');
 }
+
+/** Banner wording for an edit replaced by a read-only folder ("overwritten by a read-only folder"). */
+const FOLDER_REFUSAL_BY = 'a read-only folder';
 
 /** Server code of a push refused for a per-workspace cap; `table`/`rowId` name the row. */
 const ROW_LIMIT_CODE = 'SYNC_ROW_LIMIT';
@@ -1227,8 +1256,10 @@ async function backfillLocked(
     (d) => d.table,
   );
   const mocksTodo = serverVersionNow() >= MOCKS_MIN_SERVER && !done.includes(MOCKS_BACKFILL_ENTRY);
-  if (todo.length === 0 && !mocksTodo) return null;
-  const tables = mocksTodo ? [...todo, 'collection'] : todo;
+  // F6-02: rows pulled before this build never carried `editors`.
+  const editorsTodo = serverVersionNow() >= FOLDER_ACL_MIN_SERVER && !done.includes(EDITORS_BACKFILL_ENTRY);
+  if (todo.length === 0 && !mocksTodo && !editorsTodo) return null;
+  const tables = mocksTodo || editorsTodo ? [...todo, 'collection'] : todo;
   try {
     let data: SyncPullOutput;
     let conflicts: PulledConflict[];
@@ -1253,9 +1284,20 @@ async function backfillLocked(
         data.changes.filter((c) => c.table === 'collection'),
       );
     }
+    if (editorsTodo) {
+      applyEditorsBackfillFor(
+        workspaceId,
+        data.changes.filter((c) => c.table === 'collection'),
+      );
+    }
     setAppState(
       BACKFILL_KEY + workspaceId,
-      JSON.stringify([...done, ...todo, ...(mocksTodo ? [MOCKS_BACKFILL_ENTRY] : [])]),
+      JSON.stringify([
+        ...done,
+        ...todo,
+        ...(mocksTodo ? [MOCKS_BACKFILL_ENTRY] : []),
+        ...(editorsTodo ? [EDITORS_BACKFILL_ENTRY] : []),
+      ]),
     );
     return { conflicts };
   } catch (err) {

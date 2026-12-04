@@ -122,6 +122,10 @@ export const ERROR_CODES = {
   PRESENCE_UNKNOWN: 'PRESENCE_UNKNOWN',
   // F5 (desktop-side check, never sent by the server): body holds a secret value.
   COMMENT_HAS_SECRET: 'COMMENT_HAS_SECRET',
+  // F6-02: a write to a folder the caller may not edit (single-row paths: restore, folder-access) — 403.
+  FOLDER_READ_ONLY: 'FOLDER_READ_ONLY',
+  // F6-04: the collection has more requests than a public page may hold — 422.
+  DOCS_TOO_LARGE: 'DOCS_TOO_LARGE',
 } as const;
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 
@@ -179,6 +183,8 @@ export const ERROR_MESSAGES_EN: Record<ErrorCode, string> = {
   COMMENT_LIMIT: 'This item has reached the comment limit.',
   PRESENCE_UNKNOWN: 'Presence connection not found.',
   COMMENT_HAS_SECRET: 'This comment contains a secret value.',
+  FOLDER_READ_ONLY: 'You can view this folder but not edit it.',
+  DOCS_TOO_LARGE: 'This collection is too large for one public page. Publish a subfolder.',
 };
 
 // Plan limits live in ./plans.ts (F8-03); PLAN_LIMITS is re-exported from there.

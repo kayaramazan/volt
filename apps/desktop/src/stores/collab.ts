@@ -67,3 +67,9 @@ export const selectCollabOn = (workspaceId: string | null | undefined) => (s: Co
 /** A team workspace whose plan lacks collaboration: the Comments button shows a lock. */
 export const selectCollabGated = (workspaceId: string | null | undefined) => (s: CollabStore) =>
   !!workspaceId && s.gated.has(workspaceId);
+
+/**
+ * F6-00: the bell shows only when the server answers notifications AND some
+ * workspace has collaboration on (a Free-only account has nothing to read).
+ */
+export const selectBellVisible = (s: CollabStore) => s.available && s.collab.size > 0;

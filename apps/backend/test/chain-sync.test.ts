@@ -555,7 +555,7 @@ describe.skipIf(!dbTestsEnabled())('F3-02 chain board sync', () => {
     expect(Pull.safeParse({ workspaceId: wsId, since: '0', tables: 'chain_board' }).success).toBe(true);
   });
 
-  it('pull: syncVersion is 3, boards and legacy rows interleave in revision order, a deleted board comes back as a delete, backfill (since=0) returns every live board', async () => {
+  it('pull: syncVersion is 4, boards and legacy rows interleave in revision order, a deleted board comes back as a delete, backfill (since=0) returns every live board', async () => {
     const b1 = randomUUID();
     const b2 = randomUUID();
     const coll = randomUUID();
@@ -566,7 +566,7 @@ describe.skipIf(!dbTestsEnabled())('F3-02 chain board sync', () => {
     ]);
     await push(alice, '3', [{ op: 'delete', table: 'chain_board', rowId: b1 }]);
     const full = await ctl.pull(bob, wsId, '0', TABLES);
-    expect((full as { syncVersion?: number }).syncVersion).toBe(3);
+    expect((full as { syncVersion?: number }).syncVersion).toBe(4);
     expect(full.changes.map((c) => [c.table, c.op])).toEqual([
       ['collection', 'upsert'],
       ['chain_board', 'upsert'],

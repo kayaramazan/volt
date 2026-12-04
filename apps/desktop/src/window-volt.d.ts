@@ -21,6 +21,8 @@ declare global {
       changeHistory(input: import('@/lib/change-history').ChangeHistoryCall): Promise<unknown>;
       /** F5: comments, notifications and presence view (electron/core/collab; nothing stored). */
       collab(input: import('@/lib/collab-types').CollabCall): Promise<unknown>;
+      /** F6: folder access and public docs pages (electron/core/share; nothing stored). */
+      share(input: import('@/lib/share-types').ShareCall): Promise<unknown>;
     };
     voltMeta: {
       channels: string[];

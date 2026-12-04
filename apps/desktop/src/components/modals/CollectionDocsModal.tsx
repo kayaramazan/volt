@@ -1,12 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
-import { marked } from 'marked';
+import { renderDocsMarkdown } from '@volt/shared/docs-markdown';
 import { Eye, FileText, SplitSquareHorizontal } from 'lucide-react';
 
 import { Dialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
-import { useCollections, useUpdateCollection } from '@/hooks/useData';
+import { useCollections, useUpdateCollection, useWorkspaces } from '@/hooks/useData';
+import { useMe } from '@/components/history/LastEdited';
+import { useWorkspaceRole } from '@/hooks/useCollab';
+import { useFolderLocks } from '@/hooks/useFolderLocks';
+import { useReadOnlyCause } from '@/hooks/useReadOnly';
+import { isTeamWorkspace } from '@/lib/auth-shared-secrets';
+import { findWorkspace } from '@/lib/plan';
+import { showPublicSection } from '@/lib/public-docs';
+import { selectShare, useShare } from '@/stores/share';
 import { useSelection } from '@/stores/selection';
 import { useModals } from '@/stores/modals';
 import { cn } from '@/lib/util';
@@ -14,6 +22,10 @@ import { useEffectiveTheme } from '@/stores/theme';
 import { LastEditedLine } from '@/components/history/LastEdited';
 import { FolderCollabBar } from '@/components/collab/CollabBar';
 import type { EditMeta } from '@/lib/change-history';
+import { FOLDER_READ_ONLY_HINT } from '@/lib/readonly';
+
+// F6-04: the Public page section is a lazy chunk, fetched only when it is shown.
+const PublicPageSection = lazy(() => import('@/components/modals/PublicPageSection'));
 
 type ViewMode = 'edit' | 'split' | 'preview';
 
@@ -29,6 +41,24 @@ export function CollectionDocsModal() {
   const { workspaceId } = useSelection();
   const { data: collections } = useCollections(workspaceId);
   const update = useUpdateCollection();
+  // F6-04: who may publish (signed in, `share` flags from the backend, personal
+  // workspace or the team OWNER, a synced workspace).
+  const { signedIn } = useMe();
+  const { data: workspacesData } = useWorkspaces();
+  const shareFlags = useShare(selectShare(workspaceId));
+  const role = useWorkspaceRole(workspaceId);
+  const wsRow = findWorkspace(workspacesData as never, workspaceId) as { localOnly?: boolean } | undefined;
+  const showPublic = showPublicSection({
+    signedIn,
+    hasShareFlags: !!shareFlags,
+    isTeamWorkspace: isTeamWorkspace(workspacesData, workspaceId),
+    role,
+    localOnly: wsRow?.localOnly,
+  });
+  const planReadOnly = useReadOnlyCause(workspaceId) === 'plan';
+  // F6-02: a folder only some members can edit: its docs are read-only for the rest.
+  const folderLocks = useFolderLocks(workspaceId);
+  const folderLocked = !!collectionId && folderLocks.has(collectionId);
 
   const collection = useMemo(
     () => (collections ?? []).find((c) => c.id === collectionId),
@@ -60,18 +90,8 @@ export function CollectionDocsModal() {
     close();
   }
 
-  const previewHtml = useMemo(() => {
-    // marked's async overload is opt-in; default is sync. Wrap in a try just in
-    // case the input is malformed for some reason.
-    try {
-      return marked.parse(draft || '*No documentation yet.*', {
-        breaks: true,
-        gfm: true,
-      }) as string;
-    } catch {
-      return '<p>Failed to render markdown.</p>';
-    }
-  }, [draft]);
+  // F6-00: the shared renderer escapes raw HTML and limits link/image schemes.
+  const previewHtml = useMemo(() => renderDocsMarkdown(draft || '*No documentation yet.*'), [draft]);
 
   if (!isOpen) return null;
 
@@ -99,6 +119,16 @@ export function CollectionDocsModal() {
               {/* F5: teammates who have this folder open, and Comments. */}
               <FolderCollabBar workspaceId={workspaceId} collectionId={collection.id} name={collection.name} />
             </div>
+          )}
+          {showPublic && workspaceId && (
+            <Suspense fallback={null}>
+              <PublicPageSection
+                workspaceId={workspaceId}
+                collectionId={collection.id}
+                publishAllowed={shareFlags?.publish === true}
+                planReadOnly={planReadOnly}
+              />
+            </Suspense>
           )}
           {/* Mode toggle */}
           <div className="mb-2 flex items-center gap-1 self-end rounded-md border border-border bg-bg-elevated p-0.5 text-xs">
@@ -149,7 +179,7 @@ export function CollectionDocsModal() {
           {/* Footer */}
           <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
             <span className="text-[10px] text-text-muted">
-              Markdown · supports GFM (tables, fenced code, task lists).
+              {folderLocked ? FOLDER_READ_ONLY_HINT : 'Markdown · supports GFM (tables, fenced code, task lists).'}
             </span>
             <div className="flex gap-2">
               <Button variant="ghost" onClick={close}>
@@ -158,7 +188,7 @@ export function CollectionDocsModal() {
               <Button
                 variant="primary"
                 onClick={save}
-                disabled={!dirty || update.isPending}
+                disabled={!dirty || update.isPending || folderLocked}
               >
                 {dirty ? 'Save' : 'Saved'}
               </Button>

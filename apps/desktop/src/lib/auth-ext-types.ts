@@ -11,6 +11,8 @@ export type AuthExtCall =
   | { op: 'inviteAccept'; gen: number }
   | { op: 'inviteDismiss' }
   | { op: 'resetDismiss' }
+  | { op: 'itemTake' }
+  | { op: 'itemDismiss' }
   | { op: 'keepInviteOnLogout' }
   | { op: 'keepResetOnLogout' };
 

@@ -394,6 +394,9 @@ importers:
 
   packages/shared:
     dependencies:
+      marked:
+        specifier: ^18.0.4
+        version: 18.0.4
       zod:
         specifier: ^3.23.8
         version: 3.25.76

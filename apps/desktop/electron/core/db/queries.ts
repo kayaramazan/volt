@@ -83,6 +83,8 @@ import {
   type RequestCols,
   type RequestFieldGroup,
 } from './request-merge';
+import { parseEditors, encodeEditors } from '../../../src/lib/folder-acl';
+import { SERVER_VERSION_STATE_KEY, applyEditorsBackfill, folderAclHonoured } from './folder-acl';
 import {
   apiRequests,
   collections,
@@ -256,7 +258,7 @@ export function createCollection(input: {
 
 export function getCollection(id: string) {
   const row = getDb().select().from(collections).where(eq(collections.id, id)).get();
-  return row ? withLocal('collection', [parseCollection(row)])[0]! : null;
+  return row ? withLocal('collection', [parseCollection(row, folderAclHonoured(getState(SERVER_VERSION_STATE_KEY)))])[0]! : null;
 }
 
 export function listCollections(workspaceId: string) {
@@ -266,7 +268,8 @@ export function listCollections(workspaceId: string) {
     .where(and(eq(collections.workspaceId, workspaceId), isNull(collections.deletedAt)))
     .orderBy(asc(collections.sortOrder), asc(collections.name))
     .all();
-  return withLocal('collection', rows.map(parseCollection));
+  const aclOn = folderAclHonoured(getState(SERVER_VERSION_STATE_KEY));
+  return withLocal('collection', rows.map((r) => parseCollection(r, aclOn)));
 }
 
 export function updateCollection(
@@ -1228,6 +1231,11 @@ export function applyPulledChange(
               auth: d.auth !== undefined ? JSON.stringify(d.auth) : existing.auth,
               headers: d.headers !== undefined ? JSON.stringify(d.headers) : existing.headers,
               mocks: mocksPlan?.mocks ?? existing.mocks,
+              // F6-02: server-managed folder allowlist; an absent field keeps ours.
+              // From v4 an absent `editors` means the rule was removed.
+              ...(d.editors !== undefined || folderAclHonoured(getState(SERVER_VERSION_STATE_KEY))
+                ? { editors: encodeEditors(d.editors) }
+                : {}),
               dirty: mocksPlan?.dirty ?? false,
               remoteRevision: change.revision,
               deletedAt: null,
@@ -1253,6 +1261,7 @@ export function applyPulledChange(
               auth: JSON.stringify(d.auth ?? { type: 'inherit' }),
               headers: JSON.stringify(d.headers ?? []),
               mocks: Array.isArray(d.mocks) ? JSON.stringify(d.mocks) : '[]',
+              editors: encodeEditors(d.editors),
               dirty: false,
               remoteRevision: change.revision,
               deletedAt: null,
@@ -1569,6 +1578,14 @@ export function seedMocksPending(workspaceId: string): number {
   return seedMocksPendingRaw(getRawDb(), workspaceId);
 }
 
+/** F6-02: first-sight backfill of `editors` from a full collection pull. */
+export function applyEditorsBackfillFor(
+  workspaceId: string,
+  changes: ReadonlyArray<{ op: string; table: string; rowId: string; data?: Record<string, unknown> }>,
+) {
+  return applyEditorsBackfill(getRawDb(), workspaceId, changes);
+}
+
 export function applyMocksBackfill(
   workspaceId: string,
   changes: ReadonlyArray<{ op: string; table: string; rowId: string; data?: Record<string, unknown> }>,
@@ -1717,6 +1734,56 @@ export function countDeviceOnlyRows(workspaceId: string): number {
 export function applyPushRefusals(workspaceId: string, refused: readonly SyncRefusedRow[]): number {
   invalidateMockRoutes();
   return applyRefusals(getRawDb(), workspaceId, refused);
+}
+
+/**
+ * F6-02: the server refused these rows because the folder is read-only for
+ * this user. Each is recorded as a local conflict (the banner; `previousState`
+ * is our row, so the work stays recoverable) and replaced by the server's
+ * current row (or deleted). One transaction per row via applyPulledChange.
+ * Returns the conflicts for the caller to announce.
+ */
+export function applyFolderRefusals(
+  workspaceId: string,
+  refused: readonly SyncRefusedRow[],
+): Array<{ table: 'collection' | 'request'; rowId: string; previousState: object }> {
+  const out: Array<{ table: 'collection' | 'request'; rowId: string; previousState: object }> = [];
+  const raw = getRawDb();
+  for (const r of refused) {
+    if (r.table !== 'collection' && r.table !== 'request') continue;
+    const local = r.table === 'collection' ? 'collections' : 'api_requests';
+    const cur = r.current;
+    const wire = (cur && typeof cur.data === 'object' && cur.data ? cur.data : (cur ?? {})) as Record<string, unknown>;
+    const existing = raw.prepare(`SELECT remote_revision AS rev FROM ${local} WHERE id = ? AND workspace_id = ?`).get(r.rowId, workspaceId) as
+      | { rev: string }
+      | undefined;
+    // No server copy and not deleted: nothing safe to apply (never delete on a malformed answer).
+    if (!existing) continue;
+    if (!cur && r.deleted !== true) {
+      // Malformed answer: keep our row, but park it (clean, never synced) so the
+      // push does not retry it on every tick. The next edit marks it dirty again.
+      raw.prepare(`UPDATE ${local} SET dirty = 0, remote_revision = '0' WHERE id = ? AND workspace_id = ? AND dirty = 1`).run(r.rowId, workspaceId);
+      continue;
+    }
+    // A group-merge would keep our edit and stay dirty (a push loop): overwrite whole.
+    if (r.table === 'request') raw.prepare(`UPDATE api_requests SET dirty_fields = NULL WHERE id = ?`).run(r.rowId);
+    const del = r.deleted === true;
+    const res = applyPulledChange(
+      workspaceId,
+      {
+        op: del ? 'delete' : 'upsert',
+        table: r.table,
+        rowId: r.rowId,
+        revision: typeof cur?.revision === 'string' ? cur.revision : existing.rev,
+        data: wire,
+        ...(cur?.updatedBy ? { updatedBy: cur.updatedBy as { id: string; name?: string | null } } : {}),
+        ...(cur?.updatedAt !== undefined ? { updatedAt: cur.updatedAt as string | number } : {}),
+      },
+      null,
+    );
+    if (res.conflict) out.push({ table: r.table, rowId: r.rowId, previousState: res.conflict.previousState });
+  }
+  return out;
 }
 
 export function ackRefusedMocksFor(workspaceId: string, collectionIds: readonly string[]): void {
@@ -1937,9 +2004,11 @@ function markWorkspaceDirty(workspaceId: string) {
   }
 }
 
-function parseCollection(row: typeof collections.$inferSelect) {
+function parseCollection(row: typeof collections.$inferSelect, aclOn = true) {
   return {
     ...row,
+    // F6-02: folder write allowlist; honoured only from a backend that speaks v4.
+    editors: aclOn ? parseEditors(row.editors) : null,
     variables: safeJsonParse(row.variables, []),
     mocks: safeJsonParse(row.mocks, []),
     auth: safeJsonParse(row.auth, { type: 'inherit' }),

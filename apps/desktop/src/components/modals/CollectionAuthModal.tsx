@@ -2,7 +2,7 @@
 // "Inherit from parent" use the nearest folder auth above them; folder headers
 // go out with every request below the folder unless overridden by name.
 
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 
 import { collectInheritedHeaders, resolveEffectiveAuth, type InheritScope } from '@volt/shared';
 import { Dialog } from '@/components/ui/Dialog';
@@ -15,13 +15,22 @@ import { collectColChain } from '@/components/request/RequestEditor';
 import { useCollections, useUpdateCollection, useWorkspaces } from '@/hooks/useData';
 import { isTeamWorkspace } from '@/lib/auth-shared-secrets';
 import { useReadOnlyCause, useWorkspaceReadOnly } from '@/hooks/useReadOnly';
-import { ReadOnlyContext, readOnlyNote } from '@/lib/readonly';
+import { FOLDER_READ_ONLY_HINT, ReadOnlyContext, readOnlyNote } from '@/lib/readonly';
 import { showReadOnlyHint } from '@/stores/readonly';
 import { useModals } from '@/stores/modals';
 import { useSelection } from '@/stores/selection';
 import { LastEditedLine } from '@/components/history/LastEdited';
 import { FolderCollabBar } from '@/components/collab/CollabBar';
 import type { EditMeta } from '@/lib/change-history';
+import { useWorkspaceRole } from '@/hooks/useCollab';
+import { useFolderLocks } from '@/hooks/useFolderLocks';
+import { selectShare, useShare } from '@/stores/share';
+import { Lock } from 'lucide-react';
+import { ACCESS_COPY } from '@/lib/folder-access';
+import { parseEditors } from '@/lib/folder-acl';
+
+// F6-02: the Access tab is a lazy chunk, fetched only when the tab is selected.
+const FolderAccessTab = lazy(() => import('@/components/modals/FolderAccessTab'));
 
 type AuthValue = { type: string; [k: string]: unknown };
 
@@ -35,15 +44,23 @@ export function CollectionAuthModal() {
   const update = useUpdateCollection();
   // F1-02: a viewer sees the folder's auth and headers but cannot change them
   // (the trg_readonly_collections trigger would reject the save anyway).
-  const readOnly = useWorkspaceReadOnly(workspaceId);
+  // F6-02: also read-only for a member in a folder only some members can edit.
+  const folderLocks = useFolderLocks(workspaceId);
+  const readOnly = useWorkspaceReadOnly(workspaceId) || (!!collectionId && folderLocks.has(collectionId));
   // F8-04: viewer or plan wording for the locked note.
-  const readOnlyText = readOnlyNote(useReadOnlyCause(workspaceId));
+  const readOnlyCause = useReadOnlyCause(workspaceId);
+  const readOnlyText = readOnlyCause === null && readOnly ? FOLDER_READ_ONLY_HINT : readOnlyNote(readOnlyCause);
   // Folder auth syncs with the row: warn editors about typed-in credentials.
-  const shared = isTeamWorkspace(useWorkspaces().data, workspaceId) && !readOnly;
+  const workspacesData = useWorkspaces().data;
+  const shared = isTeamWorkspace(workspacesData, workspaceId) && !readOnly;
+  // F6-02: the Access tab exists in team workspaces of a backend that sends `share`.
+  const shareFlags = useShare(selectShare(workspaceId));
+  const role = useWorkspaceRole(workspaceId);
+  const showAccess = !!shareFlags && isTeamWorkspace(workspacesData, workspaceId);
 
   const collection = useMemo(
     () => (collections ?? []).find((c) => c.id === collectionId) as
-      | (InheritScope & { id: string; name: string; parentId: string | null })
+      | (InheritScope & { id: string; name: string; parentId: string | null; editors?: unknown })
       | undefined,
     [collections, collectionId],
   );
@@ -161,6 +178,12 @@ export function CollectionAuthModal() {
                   </span>
                 )}
               </TabsTrigger>
+              {showAccess && (
+                <TabsTrigger value="access">
+                  {ACCESS_COPY.tab}
+                  {parseEditors(collection.editors) && <Lock size={10} className="ml-1 text-text-muted" aria-hidden />}
+                </TabsTrigger>
+              )}
             </TabsList>
             <TabsContent
               value="auth"
@@ -189,14 +212,27 @@ export function CollectionAuthModal() {
                 />
               </ReadOnlyContext.Provider>
             </TabsContent>
+            {showAccess && tab === 'access' && (
+              <TabsContent value="access" className="min-h-0 flex-1 overflow-hidden rounded border border-border">
+                <Suspense fallback={<p className="p-3 text-xs text-text-muted">{ACCESS_COPY.loading}</p>}>
+                  <FolderAccessTab
+                    workspaceId={workspaceId!}
+                    folder={collection as never}
+                    folders={(collections ?? []) as never}
+                    isOwner={role === 'OWNER'}
+                    folderAclOn={shareFlags?.folderAcl === true}
+                  />
+                </Suspense>
+              </TabsContent>
+            )}
           </Tabs>
 
           <div className="mt-3 flex items-center justify-end gap-2 border-t border-border pt-3">
             {readOnly && <span className="mr-auto text-xs text-text-muted">{readOnlyText}</span>}
             <Button variant="ghost" onClick={close}>
-              {readOnly ? 'Close' : 'Cancel'}
+              {readOnly || tab === 'access' ? 'Close' : 'Cancel'}
             </Button>
-            {!readOnly && (
+            {!readOnly && tab !== 'access' && (
               <Button onClick={save} disabled={!dirty || update.isPending}>
                 Save
               </Button>

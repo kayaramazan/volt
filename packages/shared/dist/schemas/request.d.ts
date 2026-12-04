@@ -65,11 +65,11 @@ export declare const RawBody: z.ZodObject<{
     content: z.ZodString;
 }, "strip", z.ZodTypeAny, {
     type: "raw";
-    language: "json" | "xml" | "html" | "text" | "javascript";
+    language: "html" | "text" | "json" | "xml" | "javascript";
     content: string;
 }, {
     type: "raw";
-    language: "json" | "xml" | "html" | "text" | "javascript";
+    language: "html" | "text" | "json" | "xml" | "javascript";
     content: string;
 }>;
 export declare const FormBody: z.ZodObject<{
@@ -242,11 +242,11 @@ export declare const RequestBody: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
     content: z.ZodString;
 }, "strip", z.ZodTypeAny, {
     type: "raw";
-    language: "json" | "xml" | "html" | "text" | "javascript";
+    language: "html" | "text" | "json" | "xml" | "javascript";
     content: string;
 }, {
     type: "raw";
-    language: "json" | "xml" | "html" | "text" | "javascript";
+    language: "html" | "text" | "json" | "xml" | "javascript";
     content: string;
 }>, z.ZodObject<{
     type: z.ZodLiteral<"form">;
@@ -674,11 +674,11 @@ export declare const ApiRequest: z.ZodObject<{
         content: z.ZodString;
     }, "strip", z.ZodTypeAny, {
         type: "raw";
-        language: "json" | "xml" | "html" | "text" | "javascript";
+        language: "html" | "text" | "json" | "xml" | "javascript";
         content: string;
     }, {
         type: "raw";
-        language: "json" | "xml" | "html" | "text" | "javascript";
+        language: "html" | "text" | "json" | "xml" | "javascript";
         content: string;
     }>, z.ZodObject<{
         type: z.ZodLiteral<"form">;
@@ -942,10 +942,10 @@ export declare const ApiRequest: z.ZodObject<{
 }, "strip", z.ZodTypeAny, {
     name: string;
     id: string;
-    description: string;
-    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
     workspaceId: string;
     collectionId: string | null;
+    description: string;
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
     url: string;
     headers: {
         value: string;
@@ -970,7 +970,7 @@ export declare const ApiRequest: z.ZodObject<{
     }[];
     body: {
         type: "raw";
-        language: "json" | "xml" | "html" | "text" | "javascript";
+        language: "html" | "text" | "json" | "xml" | "javascript";
         content: string;
     } | {
         type: "form";
@@ -1057,9 +1057,9 @@ export declare const ApiRequest: z.ZodObject<{
 }, {
     name: string;
     id: string;
-    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
     workspaceId: string;
     collectionId: string | null;
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
     url: string;
     description?: string | undefined;
     headers?: {
@@ -1085,7 +1085,7 @@ export declare const ApiRequest: z.ZodObject<{
     }[] | undefined;
     body?: {
         type: "raw";
-        language: "json" | "xml" | "html" | "text" | "javascript";
+        language: "html" | "text" | "json" | "xml" | "javascript";
         content: string;
     } | {
         type: "form";
@@ -1511,8 +1511,8 @@ export declare const SendRequestInput: z.ZodObject<{
         ignoreTlsErrors: boolean;
     };
     inFlightId: string;
-    variables?: Record<string, string> | undefined;
     workspaceId?: string | undefined;
+    variables?: Record<string, string> | undefined;
     preRequestScript?: string | undefined;
     postResponseScript?: string | undefined;
     requestId?: string | null | undefined;
@@ -1552,8 +1552,8 @@ export declare const SendRequestInput: z.ZodObject<{
         ignoreTlsErrors?: boolean | undefined;
     };
     inFlightId: string;
-    variables?: Record<string, string> | undefined;
     workspaceId?: string | undefined;
+    variables?: Record<string, string> | undefined;
     preRequestScript?: string | undefined;
     postResponseScript?: string | undefined;
     requestId?: string | null | undefined;
@@ -3427,8 +3427,8 @@ export declare const HistoryEntry: z.ZodObject<{
     errorCode: z.ZodNullable<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
     id: string;
-    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
     workspaceId: string;
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
     url: string;
     requestId: string | null;
     statusCode: number | null;
@@ -3438,8 +3438,8 @@ export declare const HistoryEntry: z.ZodObject<{
     startedAt: string;
 }, {
     id: string;
-    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
     workspaceId: string;
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
     url: string;
     requestId: string | null;
     statusCode: number | null;
