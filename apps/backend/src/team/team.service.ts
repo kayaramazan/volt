@@ -8,6 +8,7 @@ import { FixedWindowLimiter } from '../common/rate-limit';
 import { MailService } from '../mail/mail.service';
 import { EntitlementService } from '../entitlements/entitlement.service';
 import { CompanyService } from '../company/company.service';
+import { AccountNotifier } from '../company/account-notifier';
 
 const INVITE_EXPIRY_DAYS = 7;
 
@@ -52,6 +53,7 @@ export class TeamService {
   private readonly mail: MailService;
   private readonly entitlements: EntitlementService;
   private readonly companies: CompanyService;
+  private readonly notifier: AccountNotifier;
 
   // `mail` and `entitlements` are always injected by Nest (both modules are
   // global), `companies` via CompanyModule; the fallbacks keep direct
@@ -60,7 +62,9 @@ export class TeamService {
     @Optional() mail?: MailService,
     @Optional() entitlements?: EntitlementService,
     @Optional() companies?: CompanyService,
+    @Optional() notifier?: AccountNotifier,
   ) {
+    this.notifier = notifier ?? new AccountNotifier();
     this.mail = mail ?? MailService.disabled();
     this.entitlements = entitlements ?? new EntitlementService();
     this.companies = companies ?? new CompanyService(this.mail, undefined, this.entitlements);
@@ -176,6 +180,8 @@ export class TeamService {
     }
     await this.audit(teamId, userId, AuditAction.MEMBER_INVITED, { email, role });
     const mail = await this.sendInviteMail(userId, teamId, invite);
+    // F5-02: an invitee with open streams sees the invite in the bell at once.
+    await this.notifier.notifyInvitee(email);
     return this.inviteOutput(invite, mail);
   }
 
@@ -214,6 +220,7 @@ export class TeamService {
       data: { expiresAt: new Date(Date.now() + INVITE_EXPIRY_DAYS * 86_400_000) },
     });
     const mail = await this.sendInviteMail(actorId, teamId, updated);
+    await this.notifier.notifyInvitee(updated.email);
     return this.inviteOutput(updated, mail);
   }
 
@@ -303,6 +310,7 @@ export class TeamService {
       targetUserId: userId,
       selfRemoval: actorId === userId,
     });
+    await this.notifier.evictFromTeams(userId, [teamId]);
   }
 
   async transferOwnership(actorId: string, teamId: string, newOwnerId: string) {

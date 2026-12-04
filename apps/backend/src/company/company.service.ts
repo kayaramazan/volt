@@ -608,6 +608,7 @@ export class CompanyService {
         guest: !isMember,
       });
     });
+    await this.evictFromOrgTeams(targetId, orgId);
     await this.notifyOrg(orgId);
   }
 
@@ -626,7 +627,14 @@ export class CompanyService {
         selfRemoval: true,
       });
     });
+    await this.evictFromOrgTeams(userId, orgId);
     await this.notifyOrg(orgId);
+  }
+
+  /** F5: close the user's open streams of every team of the company (they lost their seats). */
+  private async evictFromOrgTeams(userId: string, orgId: string): Promise<void> {
+    const teams = await prisma.team.findMany({ where: { organizationId: orgId }, select: { id: true } });
+    await this.notifier.evictFromTeams(userId, teams.map((t) => t.id));
   }
 
   /**
@@ -778,6 +786,7 @@ export class CompanyService {
       await tx.teamMember.delete({ where: { teamId_userId: { teamId, userId: targetId } } });
       await this.log(tx, orgId, userId, AuditAction.MEMBER_REMOVED, { targetUserId: targetId }, teamId);
     });
+    await this.notifier.evictFromTeams(targetId, [teamId]);
     await this.notifyOrg(orgId);
   }
 

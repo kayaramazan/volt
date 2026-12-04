@@ -60,6 +60,7 @@ import { SYNC_REGISTRY, pullTables, type LocalSyncDescriptor, type LocalSyncRow 
 import { mocksFitRefusedCap } from './plan';
 import { authedFetch, currentSessionToken, currentUser, getApiBase } from '../auth/manager';
 import { scheduleSnapshot } from '../widget/bridge';
+import { collabHub, resetCollab } from '../collab/runtime';
 import {
   ERROR_AFTER_FAILURES,
   PushHttpError,
@@ -249,6 +250,8 @@ interface RemoteWorkspace {
   role?: string | null;
   /** F8-04: 'plan' = read-only because the billing account lapsed. */
   readOnly?: string;
+  /** F5: comments, presence and notifications are on (Business team workspace). Absent from an old backend. */
+  collab?: boolean;
 }
 
 /** Workspaces we push to / count as pending: not local-only, not read-only. */
@@ -371,6 +374,13 @@ export async function refreshRemoteWorkspaces(): Promise<{ added: string[]; remo
     out.removed.push(id);
   }
   setAppState(knownKey, JSON.stringify([...remoteIds]));
+  // F5: which workspaces have collaboration (a map set; the first call also
+  // starts the one unread-count fetch).
+  collabHub.setFlags(
+    remote.filter((w) => w.collab === true).map((w) => w.id),
+    remoteIds,
+    remote.filter((w) => w.ownerTeamId && w.collab === false).map((w) => w.id),
+  );
 
   if (out.added.length || out.removed.length || out.renamed.length) {
     broadcast({ type: 'data:changed', table: 'workspace' });
@@ -388,6 +398,7 @@ export async function refreshRemoteWorkspaces(): Promise<{ added: string[]; remo
 }
 
 export function stopSync() {
+  resetCollab(); // F5: presence, unread and collaboration requests stop with the session
   if (pushTimer) clearInterval(pushTimer);
   if (pullTimer) clearInterval(pullTimer);
   pushTimer = null;
@@ -1330,6 +1341,7 @@ function openStream(workspaceId: string) {
       }
     } finally {
       sseControllers.delete(workspaceId);
+      collabHub.workspaceGone(workspaceId); // F5: its connection id and presence are stale now
       if (!controller.signal.aborted && !breakerTripped) {
         scheduleSseReconnect(workspaceId);
       }
@@ -1370,6 +1382,8 @@ function isBackendUnreachable(err: unknown): boolean {
   return code === 'ECONNREFUSED' || code === 'ENOTFOUND' || code === 'ECONNRESET';
 }
 
+const COLLAB_EVENTS = new Set(['comments', 'notify', 'presence', 'presence:snapshot', 'hello', 'gone']);
+
 function handleSseEvent(workspaceId: string, rawEvent: string) {
   const lines = rawEvent.split('\n').filter((l) => l.length > 0);
   let data = '';
@@ -1385,6 +1399,9 @@ function handleSseEvent(workspaceId: string, rawEvent: string) {
     } else if (parsed.type === 'account') {
       // F8-04: the plan state changed (payment, seats, membership).
       requestAccountRefresh();
+    } else if (COLLAB_EVENTS.has(parsed.type)) {
+      // F5: comments, notify, presence, hello, gone. State only, no timers.
+      collabHub.handleEvent(workspaceId, parsed);
     }
     // heartbeat: do nothing, keep connection alive
   } catch {

@@ -1,0 +1,16 @@
+import './f5-lib';
+import { connect, clickIn, shot, sleep, evalp, dialogText } from './f5-lib';
+(async () => { const { page, browser } = await connect('A');
+  await evalp(page, `document.querySelector('[role=dialog] textarea').focus()`);
+  await page.keyboard.type('Hello @User'); await sleep(600);
+  console.log('LIST', await evalp(page, `[...document.querySelectorAll('[role=listbox] *, [role=option]')].map(e=>e.innerText).filter(Boolean)`));
+  console.log(await shot(page, 'a3-A-mention-list'));
+  await page.keyboard.press('Escape'); await sleep(400);
+  console.log('after esc dialog open:', await evalp(page, `!!document.querySelector('[role=dialog]')`), 'listbox:', await evalp(page, `!!document.querySelector('[role=listbox]')`));
+  console.log(await shot(page, 'a3-A-after-esc'));
+  await page.keyboard.type(' B'); await sleep(600);
+  console.log('LIST2', await evalp(page, `[...document.querySelectorAll('[role=option]')].map(e=>e.innerText)`));
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await sleep(400);
+  console.log('TA', await evalp(page, `document.querySelector('[role=dialog] textarea').value`));
+  await page.keyboard.press('Control+Enter'); await sleep(1500);
+  console.log(await dialogText(page)); console.log(await shot(page, 'a3-A-posted')); await browser.close(); process.exit(0); })();

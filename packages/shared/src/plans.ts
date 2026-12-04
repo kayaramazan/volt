@@ -43,6 +43,8 @@ export interface PlanDef {
   chainBoardsPerWorkspace: number;
   mocksPerCollection: number;
   sharedWorkspaces: boolean;
+  /** F5: comments, @mentions, in-app notifications and presence (BUSINESS only). */
+  collaboration: boolean;
   changeHistoryDays: number;
   auditLog: boolean;
   auditRetentionDays: number;
@@ -81,6 +83,7 @@ export const PLANS: Record<PlanTierName, PlanDef> = {
     chainBoardsPerWorkspace: 10,
     mocksPerCollection: 20,
     sharedWorkspaces: false,
+    collaboration: false,
     changeHistoryDays: 7,
     auditLog: false,
     auditRetentionDays: 365,
@@ -98,6 +101,7 @@ export const PLANS: Record<PlanTierName, PlanDef> = {
     chainBoardsPerWorkspace: 200,
     mocksPerCollection: 100,
     sharedWorkspaces: false,
+    collaboration: false,
     changeHistoryDays: 30,
     auditLog: false,
     auditRetentionDays: 365,
@@ -115,6 +119,7 @@ export const PLANS: Record<PlanTierName, PlanDef> = {
     chainBoardsPerWorkspace: 200,
     mocksPerCollection: 100,
     sharedWorkspaces: true,
+    collaboration: true,
     changeHistoryDays: 90,
     auditLog: true,
     auditRetentionDays: 365,
@@ -134,6 +139,7 @@ export const PLANS: Record<PlanTierName, PlanDef> = {
     chainBoardsPerWorkspace: 200,
     mocksPerCollection: 100,
     sharedWorkspaces: true,
+    collaboration: false,
     changeHistoryDays: 7,
     auditLog: true,
     auditRetentionDays: 365,
@@ -151,6 +157,7 @@ export const PLANS: Record<PlanTierName, PlanDef> = {
     chainBoardsPerWorkspace: 200,
     mocksPerCollection: 100,
     sharedWorkspaces: true,
+    collaboration: false,
     changeHistoryDays: 30,
     auditLog: true,
     auditRetentionDays: 365,

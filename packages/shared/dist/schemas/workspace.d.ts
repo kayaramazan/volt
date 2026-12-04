@@ -159,6 +159,7 @@ export declare const Workspace: z.ZodObject<{
     createdAt: z.ZodString;
     role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
     readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
+    collab: z.ZodOptional<z.ZodBoolean>;
 }, "strip", z.ZodTypeAny, {
     name: string;
     id: string;
@@ -168,6 +169,7 @@ export declare const Workspace: z.ZodObject<{
     currentRevision: string;
     role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
     readOnly?: "plan" | undefined;
+    collab?: boolean | undefined;
 }, {
     name: string;
     id: string;
@@ -177,6 +179,7 @@ export declare const Workspace: z.ZodObject<{
     currentRevision: string | number | bigint;
     role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
     readOnly?: "plan" | undefined;
+    collab?: boolean | undefined;
 }>;
 export declare const AccountPlanState: z.ZodEnum<["active", "trial", "grace", "restricted"]>;
 export declare const AccountPlan: z.ZodObject<{

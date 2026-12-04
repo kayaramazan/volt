@@ -21,6 +21,7 @@ __exportStar(require("./response-limits"), exports);
 __exportStar(require("./schemas/auth"), exports);
 __exportStar(require("./schemas/workspace"), exports);
 __exportStar(require("./schemas/request"), exports);
+__exportStar(require("./schemas/collab"), exports);
 __exportStar(require("./schemas/sync"), exports);
 __exportStar(require("./schemas/chain"), exports);
 __exportStar(require("./inherit"), exports);

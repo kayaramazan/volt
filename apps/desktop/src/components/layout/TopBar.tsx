@@ -24,6 +24,7 @@ import { useMcpInfo } from '@/components/modals/McpModal';
 import { lazy, Suspense } from 'react';
 import { readOnlyCause } from '@/lib/readonly';
 import { planStatusOf, syncTooltipPlanLine } from '@/lib/plan';
+import { NotificationsBell } from '@/components/collab/CollabBar';
 
 // F1-02: viewer-only UI, loaded only when a viewer workspace is shown.
 const ViewerBadge = lazy(() => import('@/components/readonly/ReadOnlyUi').then((m) => ({ default: m.ViewerBadge })));
@@ -209,6 +210,7 @@ export function TopBar() {
         )}
         <MockIndicator />
         <McpIndicator />
+        <NotificationsBell />
 
         <Button
           size="sm"

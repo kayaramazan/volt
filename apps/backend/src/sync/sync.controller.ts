@@ -13,9 +13,11 @@ import {
 } from '@nestjs/common';
 import type { MessageEvent } from '@nestjs/common';
 import { Observable, map } from 'rxjs';
+import { prisma } from '@volt/db';
 import {
   ChangeEntryInput,
   ChangeHistoryInput,
+  PresenceInput,
   RestoreRowInput,
   SyncPullInput,
   SyncPushInput,
@@ -28,6 +30,10 @@ import { SessionGuard } from '../auth/session.guard';
 import { WorkspaceService } from '../workspace/workspace.service';
 import { CurrentUser, type RequestUser } from '../common/decorators/current-user.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod.pipe';
+import { AppError } from '../common/app.error';
+import { FixedWindowLimiter } from '../common/rate-limit';
+import { EntitlementService } from '../entitlements/entitlement.service';
+import { CollabGate } from '../collab/collab-gate';
 
 @Controller('sync')
 @UseGuards(SessionGuard)
@@ -37,11 +43,18 @@ export class SyncController {
     private readonly streams: SyncStreamService,
     private readonly workspaces: WorkspaceService,
     @Optional() history?: ChangeHistoryService,
+    @Optional() entitlements?: EntitlementService,
   ) {
     this.history = history ?? new ChangeHistoryService(sync);
+    this.entitlements = entitlements ?? new EntitlementService();
+    this.gate = new CollabGate(workspaces, this.entitlements);
   }
 
   private readonly history: ChangeHistoryService;
+  private readonly entitlements: EntitlementService;
+  private readonly gate: CollabGate;
+  /** F5-03: 60 presence updates per minute per connection (bounded, no timer). */
+  readonly presenceLimiter = new FixedWindowLimiter({ max: 60, windowMs: 60_000, maxKeys: 5_000 });
 
   @Post('push')
   @HttpCode(200)
@@ -79,14 +92,52 @@ export class SyncController {
     @CurrentUser() user: RequestUser,
     @Query('workspaceId', ParseUUIDPipe) workspaceId: string,
   ): Promise<Observable<MessageEvent>> {
-    await this.workspaces.assertRole(user.id, workspaceId, 'VIEWER');
+    const { workspace } = await this.workspaces.assertRole(user.id, workspaceId, 'VIEWER');
+    // F5: presence only for team workspaces whose plan has collaboration.
+    let collab = false;
+    if (workspace.ownerTeamId) {
+      const { account } = await this.entitlements.forWorkspace(prisma, workspaceId);
+      collab = this.entitlements.hasFeature(account, 'collaboration');
+    }
 
-    return this.streams.subscribe(workspaceId).pipe(
+    return this.streams.subscribe(workspaceId, user.id, { collab }).pipe(
       map((event) => ({
         type: event.type,
         data: event,
       })),
     );
+  }
+
+  /**
+   * F5-03: announce the row this connection has open (or null). Viewers and
+   * up, Business team workspaces only. The connection must exist on this
+   * instance and belong to the caller.
+   */
+  @Post('presence')
+  @HttpCode(200)
+  async presence(
+    @CurrentUser() user: RequestUser,
+    @Body(new ZodValidationPipe(PresenceInput)) input: PresenceInput,
+  ): Promise<{ ok: true }> {
+    const access = await this.gate.read(user.id, input.workspaceId);
+    if (!access.collab) throw this.entitlements.limitError(access.account, 'collaboration', 0, 0);
+    if (!this.streams.hasConnection(input.workspaceId, input.connectionId, user.id)) {
+      throw new AppError('PRESENCE_UNKNOWN', 404);
+    }
+    if (!this.presenceLimiter.hit(input.connectionId).allowed) throw new AppError('RATE_LIMITED', 429);
+    // A row id that is not a live request or collection of this workspace
+    // (e.g. a local row not pushed yet) is announced as "no shared row".
+    let rowId = input.rowId;
+    if (rowId) {
+      const where = { id: rowId, workspaceId: input.workspaceId, deletedAt: null };
+      const [r, c] = await Promise.all([
+        prisma.apiRequest.findFirst({ where, select: { id: true } }),
+        prisma.collection.findFirst({ where, select: { id: true } }),
+      ]);
+      if (!r && !c) rowId = null;
+    }
+    this.streams.setPresence(input.workspaceId, input.connectionId, user.id, rowId);
+    return { ok: true };
   }
 
   /** F4-02: one page of a row's change history (anyone who can read the workspace). */

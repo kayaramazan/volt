@@ -1,0 +1,11 @@
+import './f5-lib';
+import { execFileSync } from 'node:child_process';
+import { connect, shot, sleep, btns } from './f5-lib';
+const pres = async (p: any) => (await btns(p)).filter((b) => /viewing/.test(b));
+const vis = (pid: string, v: boolean) => { try { execFileSync('osascript', ['-e', `tell application "System Events" to set visible of (first process whose unix id is ${pid}) to ${v}`]); return 'ok'; } catch (e: any) { return 'ERR ' + String(e.message).slice(0, 120); } };
+(async () => { const pid = process.argv[2]; const A = await connect('A');
+  console.log('hide', vis(pid, false)); await sleep(3500);
+  console.log('B hidden; A sees', await pres(A.page)); await shot(A.page, 'p1-A-B-hidden');
+  console.log('show', vis(pid, true)); await sleep(3500);
+  console.log('B shown; A sees', await pres(A.page)); await shot(A.page, 'p1-A-B-shown');
+  await A.browser.close(); process.exit(0); })();

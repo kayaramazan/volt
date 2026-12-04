@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 
 import { useToasts, type ToastKind } from '@/stores/toasts';
@@ -9,14 +10,20 @@ const ICON: Record<ToastKind, React.ReactNode> = {
   success: <CheckCircle2 size={14} className="text-success" />,
 };
 
-/** Bottom-right stack of transient notifications. Mounted once in App. */
+/**
+ * Bottom-right stack of transient notifications. Mounted once in App.
+ * F5-00 DEF-6: rendered into document.body above the dialog layers (overlay
+ * z-40, content z-50). Inside #root it was marked aria-hidden by an open
+ * dialog's focus scope, so "Version restored." never reached a screen reader;
+ * a node added to body while the dialog is open is not hidden.
+ */
 export function Toaster() {
   const toasts = useToasts((s) => s.toasts);
   const dismiss = useToasts((s) => s.dismiss);
   if (toasts.length === 0) return null;
 
-  return (
-    <div className="pointer-events-none fixed bottom-3 right-3 z-[60] flex w-80 flex-col gap-2">
+  return createPortal(
+    <div className="pointer-events-none fixed bottom-3 right-3 z-[70] flex w-80 flex-col gap-2" data-volt-toaster>
       {toasts.map((t) => (
         <div
           key={t.id}
@@ -53,6 +60,7 @@ export function Toaster() {
           </button>
         </div>
       ))}
-    </div>
+    </div>,
+    document.body,
   );
 }

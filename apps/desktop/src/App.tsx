@@ -13,6 +13,7 @@ import { useModals } from '@/stores/modals';
 import { useDrafts } from '@/stores/drafts';
 import { useHotkey } from '@/hooks/useHotkey';
 import { useSyncEvents } from '@/hooks/useSyncEvents';
+import { useCollabBridge, useCollabViewSync } from '@/hooks/useCollabBridge';
 import { useMenuEvents } from '@/hooks/useMenuEvents';
 import { useWidgetBridge } from '@/hooks/useWidgetBridge';
 import { useMcpChainBridge } from '@/hooks/useMcpChainBridge';
@@ -25,6 +26,9 @@ const InviteConfirm = lazy(() => import('@/components/modals/InviteConfirm'));
 const ResetConfirm = lazy(() => import('@/components/modals/ResetConfirm'));
 // F4-02: change history panel, a separate chunk loaded only when opened.
 const ChangeHistoryDialog = lazy(() => import('@/components/history/ChangeHistoryDialog'));
+// F5: comments and notifications dialogs are lazy chunks, mounted only while open.
+const CommentsDialog = lazy(() => import('@/components/collab/CommentsDialog'));
+const NotificationsDialog = lazy(() => import('@/components/collab/NotificationsDialog'));
 
 // Modals
 import { MoveWorkspaceModal } from '@/components/modals/MoveWorkspaceModal';
@@ -68,6 +72,8 @@ export function App() {
   const { data: workspaces } = useWorkspaces();
   const { open: openModal } = useModals();
   const historyOpen = useModals((m) => m.current.kind === 'change-history');
+  const commentsOpen = useModals((m) => m.current.kind === 'comments');
+  const notificationsOpen = useModals((m) => m.current.kind === 'notifications');
 
   const [offlineSkip, setOfflineSkip] = useState<boolean>(() => {
     return localStorage.getItem(OFFLINE_SKIP_KEY) === 'true';
@@ -96,6 +102,8 @@ export function App() {
 
   // Wire up sync event broadcasting → query invalidation
   useSyncEvents();
+  useCollabBridge(!!authStatus?.loggedIn);
+  useCollabViewSync(!!authStatus?.loggedIn);
   useMenuEvents();
   useMcpChainBridge();
   useWidgetBridge();
@@ -253,6 +261,16 @@ export function App() {
       {authStatus?.loggedIn && historyOpen && (
         <Suspense fallback={null}>
           <ChangeHistoryDialog />
+        </Suspense>
+      )}
+      {authStatus?.loggedIn && commentsOpen && (
+        <Suspense fallback={null}>
+          <CommentsDialog />
+        </Suspense>
+      )}
+      {authStatus?.loggedIn && notificationsOpen && (
+        <Suspense fallback={null}>
+          <NotificationsDialog />
         </Suspense>
       )}
       {authStatus?.loggedIn && pendingInvite && (

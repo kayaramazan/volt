@@ -20,6 +20,7 @@ import { showReadOnlyHint } from '@/stores/readonly';
 import { useModals } from '@/stores/modals';
 import { useSelection } from '@/stores/selection';
 import { LastEditedLine } from '@/components/history/LastEdited';
+import { FolderCollabBar } from '@/components/collab/CollabBar';
 import type { EditMeta } from '@/lib/change-history';
 
 type AuthValue = { type: string; [k: string]: unknown };
@@ -129,14 +130,17 @@ export function CollectionAuthModal() {
         <div className="flex h-[28rem] flex-col">
           {/* F4-02: "Last edited by" in the folder settings header; opens the history panel. */}
           {workspaceId && (
-            <LastEditedLine
-              meta={collection as EditMeta}
-              workspaceId={workspaceId}
-              table="collection"
-              rowId={collection.id}
-              name={collection.name}
-              className="mb-2"
-            />
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <LastEditedLine
+                meta={collection as EditMeta}
+                workspaceId={workspaceId}
+                table="collection"
+                rowId={collection.id}
+                name={collection.name}
+              />
+              {/* F5: teammates who have this folder open, and Comments. */}
+              <FolderCollabBar workspaceId={workspaceId} collectionId={collection.id} name={collection.name} />
+            </div>
           )}
           <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
             <TabsList>

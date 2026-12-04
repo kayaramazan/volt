@@ -21,6 +21,7 @@ import { loadAllPlugins } from './core/plugins/runtime';
 import { startSync, stopSync } from './core/sync/engine';
 import { initWidgetBridge, whenRendererReady } from './core/widget/bridge';
 import { deepLinks } from './core/deeplink-main';
+import { attachCollabWindow } from './core/collab/ipc';
 import { voltUrlsFromArgv } from './core/deeplink';
 import {
   checkForUpdates,
@@ -200,6 +201,7 @@ function createMainWindow(): BrowserWindow {
     },
   });
   mainWindow = win;
+  attachCollabWindow(win); // F5: visibility and sleep clear / restore presence
 
   // Install a custom menu so we can override Cmd/Ctrl+W to close the active
   // tab instead of the window. We also wire Cmd/Ctrl+Shift+W to "Close window"

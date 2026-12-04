@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.RestoreConflictInput = exports.ListConflictsOutput = exports.ListConflictsInput = exports.ConflictLogEntry = exports.SseEvent = exports.SseAccountEvent = exports.SseHeartbeatEvent = exports.SseChangeEvent = exports.SyncPullOutput = exports.FetchedChange = exports.RestoreRowInput = exports.ChangeEntryDetail = exports.ChangeEntryInput = exports.ChangeHistoryPage = exports.ChangeHistoryInput = exports.ChangeLogEntry = exports.HistoryActor = exports.DELETED_USER_NAME = exports.HISTORY_FIELD_PREVIEW_BYTES = exports.HISTORY_PAGE_SIZE = exports.ChangeOp = exports.HistoryTable = exports.SyncPullInput = exports.SyncPushConflict = exports.SyncPushOutput = exports.SyncRefusedRow = exports.SyncRowLimitKey = exports.SyncPushInput = exports.PUSH_MAX_CHANGES = exports.PUSH_SINGLE_CHANGE_MAX_BYTES = exports.SYNC_PUSH_BODY_LIMIT_BYTES = exports.PUSH_CHUNK_MAX_BYTES = exports.PUSH_CHUNK_MAX_CHANGES = exports.SyncChange = exports.WorkspaceGlobalsData = exports.GLOBALS_MAX_BYTES = exports.GLOBALS_MAX_VARIABLES = exports.MOCKS_MIN_SERVER = exports.SYNC_VERSION = exports.LEGACY_SYNC_TABLES = exports.SyncTable = void 0;
 const zod_1 = require("zod");
 const workspace_1 = require("./workspace");
+const collab_1 = require("./collab");
 const uuid = zod_1.z.string().uuid();
 // Each syncable table is identified by a small enum. Keeps the sync engine
 // table-agnostic and the wire format compact.
@@ -251,7 +252,16 @@ exports.SseHeartbeatEvent = zod_1.z.object({
 exports.SseAccountEvent = zod_1.z.object({
     type: zod_1.z.literal('account'),
 });
-exports.SseEvent = zod_1.z.discriminatedUnion('type', [exports.SseChangeEvent, exports.SseHeartbeatEvent, exports.SseAccountEvent]);
+exports.SseEvent = zod_1.z.discriminatedUnion('type', [
+    exports.SseChangeEvent,
+    exports.SseHeartbeatEvent,
+    exports.SseAccountEvent,
+    collab_1.SseHelloEvent,
+    collab_1.SsePresenceSnapshotEvent,
+    collab_1.SsePresenceEvent,
+    collab_1.SseCommentsEvent,
+    collab_1.SseNotifyEvent,
+]);
 // ─────────────────────────────────────────────────────────
 // Conflict log
 // ─────────────────────────────────────────────────────────

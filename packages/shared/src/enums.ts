@@ -110,6 +110,18 @@ export const ERROR_CODES = {
   HISTORY_STALE: 'HISTORY_STALE',
   // F4: unknown row or history entry (or outside retention) — 404.
   HISTORY_NOT_FOUND: 'HISTORY_NOT_FOUND',
+  // F5 collaboration: the target row is not a live row of the workspace — 404.
+  ROW_NOT_FOUND: 'ROW_NOT_FOUND',
+  // F5: unknown comment (or one the caller cannot see) — 404.
+  COMMENT_NOT_FOUND: 'COMMENT_NOT_FOUND',
+  // F5: edit or delete a comment you may not change (not the author / owner) — 403.
+  COMMENT_FORBIDDEN: 'COMMENT_FORBIDDEN',
+  // F5: 1,000 comments on one row — 422.
+  COMMENT_LIMIT: 'COMMENT_LIMIT',
+  // F5: presence connection unknown on this instance or not the caller's — 404.
+  PRESENCE_UNKNOWN: 'PRESENCE_UNKNOWN',
+  // F5 (desktop-side check, never sent by the server): body holds a secret value.
+  COMMENT_HAS_SECRET: 'COMMENT_HAS_SECRET',
 } as const;
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 
@@ -161,6 +173,12 @@ export const ERROR_MESSAGES_EN: Record<ErrorCode, string> = {
   HISTORY_UNAVAILABLE: 'This version is no longer available.',
   HISTORY_STALE: 'Someone changed this just now. Reload the history and try again.',
   HISTORY_NOT_FOUND: 'This history entry was not found.',
+  ROW_NOT_FOUND: 'This item no longer exists.',
+  COMMENT_NOT_FOUND: 'This comment was not found.',
+  COMMENT_FORBIDDEN: 'You cannot change this comment.',
+  COMMENT_LIMIT: 'This item has reached the comment limit.',
+  PRESENCE_UNKNOWN: 'Presence connection not found.',
+  COMMENT_HAS_SECRET: 'This comment contains a secret value.',
 };
 
 // Plan limits live in ./plans.ts (F8-03); PLAN_LIMITS is re-exported from there.

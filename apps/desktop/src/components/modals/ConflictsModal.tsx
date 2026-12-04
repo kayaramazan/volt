@@ -22,6 +22,7 @@ import { formatRelativeTime, cn } from '@/lib/util';
 import { conflictLabel } from '@/components/conflict/ConflictBanner';
 import { useChain } from '@/stores/chain';
 import { toast } from '@/stores/toasts';
+import { CONFLICT_TOOLTIPS, conflictItemLine, conflictMode, conflictsDescription } from '@/lib/conflict-copy';
 import { groupLabels, mergeRecordLabel, mergeReplacedGroups, stripMergeKeys } from '@/lib/change-history';
 
 const LABELLED_TABLES = new Set(['chain_board', 'globals']);
@@ -46,13 +47,16 @@ export function ConflictsModal() {
   const restore = useRestoreConflict();
   const dismiss = useDismissConflict();
   const conflicts = (data ?? []) as ConflictRow[];
+  const description = conflictsDescription(
+    conflicts.map((c) => conflictMode(mergeReplacedGroups(c.previousState))),
+  );
 
   return (
     <Dialog
       open={isOpen}
       onOpenChange={(v) => !v && close()}
       title="Resolve conflicts"
-      description="Your local edits below were overwritten by a sync pull. Restore yours to push them back, or dismiss to accept the incoming version."
+      description={description}
       className="max-w-3xl"
     >
       {isLoading ? (
@@ -147,6 +151,10 @@ function ConflictRowView({
         </span>
       </button>
 
+      <p className="px-3 pb-2 pl-8 text-[11px] text-text-muted">
+        {conflictItemLine(conflictMode(replaced), conflict.overwrittenByName)}
+      </p>
+
       {expanded && (
         <div className="border-t border-border p-2">
           <p className="mb-1 text-[11px] text-text-muted">
@@ -166,6 +174,7 @@ function ConflictRowView({
           variant="ghost"
           disabled={dismissing}
           onClick={onDismiss}
+          title={CONFLICT_TOOLTIPS.dismiss}
         >
           <X size={11} /> Dismiss
         </Button>
@@ -174,11 +183,7 @@ function ConflictRowView({
           variant="primary"
           disabled={restoring}
           onClick={onRestore}
-          title={
-            replaced
-              ? 'Bring their value back; your edit stays in the change history'
-              : 'Re-apply your version locally so the next push sends it back to the server'
-          }
+          title={replaced ? CONFLICT_TOOLTIPS.theirs(conflict.overwrittenByName) : CONFLICT_TOOLTIPS.mine}
         >
           {restoring ? (
             <Loader2 size={11} className="animate-spin" />

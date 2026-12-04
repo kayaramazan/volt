@@ -184,7 +184,7 @@ export class EntitlementService {
   }
 
   /** Boolean plan features. */
-  hasFeature(acct: Account, key: 'auditLog' | 'sharedWorkspaces'): boolean {
+  hasFeature(acct: Account, key: 'auditLog' | 'sharedWorkspaces' | 'collaboration'): boolean {
     return PLANS[acct.eff.limits][key];
   }
 
@@ -236,14 +236,16 @@ export class EntitlementService {
     throw this.limitError(acct, key, max, used);
   }
 
-  limitError(acct: Account, key: PlanLimitKey | 'sharedWorkspaces', max: number, used: number): AppError {
+  limitError(acct: Account, key: PlanLimitKey | 'sharedWorkspaces' | 'collaboration', max: number, used: number): AppError {
     const plan = acct.eff.limits;
     // Seats can always be bought; other caps only by a bigger plan.
     const upgradable = key === 'seats' || acct.eff.state === 'restricted' || plan !== 'BUSINESS';
     return new AppError(
       'PLAN_LIMIT_EXCEEDED',
       402,
-      `Your plan allows ${max} ${key === 'sharedWorkspaces' ? 'shared workspaces' : key}.`,
+      key === 'collaboration'
+        ? 'Comments and presence are part of the Business plan.'
+        : `Your plan allows ${max} ${key === 'sharedWorkspaces' ? 'shared workspaces' : key}.`,
       { details: { limit: key, max, used, plan, upgradable } },
     );
   }

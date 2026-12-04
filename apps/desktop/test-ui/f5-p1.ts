@@ -1,0 +1,20 @@
+import './f5-lib';
+import { connect, volt, shot, sleep, evalp, btns } from './f5-lib';
+import fs from 'node:fs';
+const pres = async (p: any) => (await btns(p)).filter((b) => /viewing/.test(b));
+(async () => { const sd = JSON.parse(fs.readFileSync(process.env.F2_SCRATCH + '/seed.json', 'utf8'));
+  const A = await connect('A'), B = await connect('B');
+  await evalp(A.page, `document.querySelector('[role=dialog] button[aria-label=Close]')?.click()`); await evalp(B.page, `document.querySelector('[role=dialog] button[aria-label=Close]')?.click()`); await sleep(500);
+  console.log('A initial', await pres(A.page)); await shot(A.page, 'p1-A-presence');
+  const r: any = (await volt(B.page, 'apiRequest:create', { workspaceId: sd.ws, collectionId: sd.col, name: 'Other req', method: 'GET', url: 'https://x.test/' })).v; await sleep(2500);
+  await evalp(B.page, `[...document.querySelectorAll('*')].filter(x=>x.children.length===0&&/^Other req$/.test(x.textContent.trim())).forEach(x=>x.click())`); await sleep(2500);
+  console.log('B switched; A sees', await pres(A.page)); await shot(A.page, 'p1-A-after-B-switch');
+  await evalp(B.page, `[...document.querySelectorAll('*')].filter(x=>x.children.length===0&&/^Get invoice$/.test(x.textContent.trim())).forEach(x=>x.click())`); await sleep(2500);
+  console.log('B back; A sees', await pres(A.page));
+  // hide B
+  const s = await B.page.context().newCDPSession(B.page); const w: any = await s.send('Browser.getWindowForTarget'); 
+  await s.send('Browser.setWindowBounds', { windowId: w.windowId, bounds: { windowState: 'minimized' } }); await sleep(3000);
+  console.log('B minimized; A sees', await pres(A.page)); await shot(A.page, 'p1-A-B-minimized');
+  await s.send('Browser.setWindowBounds', { windowId: w.windowId, bounds: { windowState: 'normal' } }); await sleep(3000);
+  console.log('B restored; A sees', await pres(A.page)); await shot(A.page, 'p1-A-B-restored');
+  await A.browser.close(); await B.browser.close(); process.exit(0); })();

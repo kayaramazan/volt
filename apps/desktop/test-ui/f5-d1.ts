@@ -1,0 +1,15 @@
+import './f5-lib';
+import { connect, setTheme, shot, sleep, evalp, clickIn, dialogText } from './f5-lib';
+(async () => { const B = await connect('B'); const p = B.page;
+  await evalp(p, `document.querySelector('[role=dialog] button[aria-label=Close]')?.click()`); await sleep(300);
+  await setTheme(p, 'dark');
+  await clickIn(p, 'button', '^Comments'); await sleep(1500); await shot(p, 'd1-dark-comments');
+  await evalp(p, `document.querySelector('[role=dialog] textarea').focus()`); await p.keyboard.type('x @User'); await sleep(500); await shot(p, 'd1-dark-mention');
+  await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await sleep(300);
+  await evalp(p, `document.querySelector('button[aria-label^=Notifications]').click()`); await sleep(1000); await shot(p, 'd1-dark-notifs'); await p.keyboard.press('Escape'); await sleep(300);
+  await p.setViewportSize({ width: 600, height: 800 }).catch(() => {}); await sleep(500);
+  await clickIn(p, 'button', 'Comments'); await sleep(1200); await shot(p, 'd1-narrow-comments');
+  console.log(await evalp(p, `JSON.stringify({dlg:document.querySelector('[role=dialog]')?.getBoundingClientRect(), vw:innerWidth, sw:document.documentElement.scrollWidth})`));
+  await p.keyboard.press('Escape'); await shot(p, 'd1-narrow-tab');
+  console.log('tab btns', await evalp(p, `[...document.querySelectorAll('button')].map(b=>b.getAttribute('aria-label')||'').filter(x=>/omment|viewing/.test(x))`));
+  await setTheme(p, 'light'); await B.browser.close(); process.exit(0); })();

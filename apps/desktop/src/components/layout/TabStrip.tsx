@@ -8,6 +8,7 @@ import { useTabActions } from '@/hooks/useTabActions';
 import { useQueries } from '@tanstack/react-query';
 import { voltApi } from '@/lib/volt-api';
 import { cn, methodColorClass } from '@/lib/util';
+import { RequestCollabBar } from '@/components/collab/CollabBar';
 
 /**
  * Strip of open request tabs above the editor. Click a tab to switch;
@@ -68,8 +69,15 @@ export function TabStrip() {
     setOverIndex(null);
   }
 
+  const activeIndex = requestId ? openTabs.indexOf(requestId) : -1;
+  const activeData = (activeIndex >= 0 ? results[activeIndex]?.data : undefined) as { name?: string; remoteRevision?: string } | undefined;
+  const activeName = activeData?.name ?? '';
+  // Never pushed (revision 0): the server has no such row yet.
+  const activeSynced = activeData?.remoteRevision === undefined || Number(activeData.remoteRevision) > 0;
+
   return (
-    <div role="tablist" className="flex h-9 items-center gap-px overflow-x-auto border-b border-border bg-bg">
+    <div className="flex h-9 items-stretch border-b border-border bg-bg">
+    <div role="tablist" className="flex min-w-0 flex-1 items-center gap-px overflow-x-auto">
       {openTabs.map((id, i) => {
         const data = results[i]?.data as
           | { name?: string; method?: string; body?: { type?: string } }
@@ -139,6 +147,9 @@ export function TabStrip() {
           </div>
         );
       })}
+    </div>
+    {/* F5: teammates on this request and Comments; renders nothing without collaboration. */}
+    {requestId && <RequestCollabBar requestId={requestId} name={activeName} synced={activeSynced} />}
     </div>
   );
 }

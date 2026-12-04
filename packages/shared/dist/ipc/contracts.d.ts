@@ -2163,6 +2163,7 @@ export declare const WorkspaceListContract: {
             createdAt: z.ZodString;
             role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
             readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
+            collab: z.ZodOptional<z.ZodBoolean>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
@@ -2172,6 +2173,7 @@ export declare const WorkspaceListContract: {
             currentRevision: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
+            collab?: boolean | undefined;
         }, {
             name: string;
             id: string;
@@ -2181,6 +2183,7 @@ export declare const WorkspaceListContract: {
             currentRevision: string | number | bigint;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
+            collab?: boolean | undefined;
         }>, "many">;
         team: z.ZodArray<z.ZodObject<{
             id: z.ZodString;
@@ -2191,6 +2194,7 @@ export declare const WorkspaceListContract: {
             createdAt: z.ZodString;
             role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
             readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
+            collab: z.ZodOptional<z.ZodBoolean>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
@@ -2200,6 +2204,7 @@ export declare const WorkspaceListContract: {
             currentRevision: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
+            collab?: boolean | undefined;
         }, {
             name: string;
             id: string;
@@ -2209,6 +2214,7 @@ export declare const WorkspaceListContract: {
             currentRevision: string | number | bigint;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
+            collab?: boolean | undefined;
         }>, "many">;
     }, "strip", z.ZodTypeAny, {
         team: {
@@ -2220,6 +2226,7 @@ export declare const WorkspaceListContract: {
             currentRevision: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
+            collab?: boolean | undefined;
         }[];
         personal: {
             name: string;
@@ -2230,6 +2237,7 @@ export declare const WorkspaceListContract: {
             currentRevision: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
+            collab?: boolean | undefined;
         }[];
     }, {
         team: {
@@ -2241,6 +2249,7 @@ export declare const WorkspaceListContract: {
             currentRevision: string | number | bigint;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
+            collab?: boolean | undefined;
         }[];
         personal: {
             name: string;
@@ -2251,6 +2260,7 @@ export declare const WorkspaceListContract: {
             currentRevision: string | number | bigint;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
+            collab?: boolean | undefined;
         }[];
     }>;
 };
@@ -2274,6 +2284,7 @@ export declare const WorkspaceCreateContract: {
         createdAt: z.ZodString;
         role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
         readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
+        collab: z.ZodOptional<z.ZodBoolean>;
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
@@ -2283,6 +2294,7 @@ export declare const WorkspaceCreateContract: {
         currentRevision: string;
         role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         readOnly?: "plan" | undefined;
+        collab?: boolean | undefined;
     }, {
         name: string;
         id: string;
@@ -2292,6 +2304,7 @@ export declare const WorkspaceCreateContract: {
         currentRevision: string | number | bigint;
         role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         readOnly?: "plan" | undefined;
+        collab?: boolean | undefined;
     }>;
 };
 export declare const WidgetFavoritesContract: {
@@ -2404,6 +2417,7 @@ export declare const WorkspaceRenameContract: {
         createdAt: z.ZodString;
         role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
         readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
+        collab: z.ZodOptional<z.ZodBoolean>;
     }, "strip", z.ZodTypeAny, {
         name: string;
         id: string;
@@ -2413,6 +2427,7 @@ export declare const WorkspaceRenameContract: {
         currentRevision: string;
         role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         readOnly?: "plan" | undefined;
+        collab?: boolean | undefined;
     }, {
         name: string;
         id: string;
@@ -2422,6 +2437,7 @@ export declare const WorkspaceRenameContract: {
         currentRevision: string | number | bigint;
         role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
         readOnly?: "plan" | undefined;
+        collab?: boolean | undefined;
     }>;
 };
 export declare const WorkspaceDeleteContract: {
@@ -11519,6 +11535,7 @@ export declare const IPC: {
                 createdAt: z.ZodString;
                 role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
                 readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
+                collab: z.ZodOptional<z.ZodBoolean>;
             }, "strip", z.ZodTypeAny, {
                 name: string;
                 id: string;
@@ -11528,6 +11545,7 @@ export declare const IPC: {
                 currentRevision: string;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
                 readOnly?: "plan" | undefined;
+                collab?: boolean | undefined;
             }, {
                 name: string;
                 id: string;
@@ -11537,6 +11555,7 @@ export declare const IPC: {
                 currentRevision: string | number | bigint;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
                 readOnly?: "plan" | undefined;
+                collab?: boolean | undefined;
             }>, "many">;
             team: z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
@@ -11547,6 +11566,7 @@ export declare const IPC: {
                 createdAt: z.ZodString;
                 role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
                 readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
+                collab: z.ZodOptional<z.ZodBoolean>;
             }, "strip", z.ZodTypeAny, {
                 name: string;
                 id: string;
@@ -11556,6 +11576,7 @@ export declare const IPC: {
                 currentRevision: string;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
                 readOnly?: "plan" | undefined;
+                collab?: boolean | undefined;
             }, {
                 name: string;
                 id: string;
@@ -11565,6 +11586,7 @@ export declare const IPC: {
                 currentRevision: string | number | bigint;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
                 readOnly?: "plan" | undefined;
+                collab?: boolean | undefined;
             }>, "many">;
         }, "strip", z.ZodTypeAny, {
             team: {
@@ -11576,6 +11598,7 @@ export declare const IPC: {
                 currentRevision: string;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
                 readOnly?: "plan" | undefined;
+                collab?: boolean | undefined;
             }[];
             personal: {
                 name: string;
@@ -11586,6 +11609,7 @@ export declare const IPC: {
                 currentRevision: string;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
                 readOnly?: "plan" | undefined;
+                collab?: boolean | undefined;
             }[];
         }, {
             team: {
@@ -11597,6 +11621,7 @@ export declare const IPC: {
                 currentRevision: string | number | bigint;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
                 readOnly?: "plan" | undefined;
+                collab?: boolean | undefined;
             }[];
             personal: {
                 name: string;
@@ -11607,6 +11632,7 @@ export declare const IPC: {
                 currentRevision: string | number | bigint;
                 role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
                 readOnly?: "plan" | undefined;
+                collab?: boolean | undefined;
             }[];
         }>;
     };
@@ -11630,6 +11656,7 @@ export declare const IPC: {
             createdAt: z.ZodString;
             role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
             readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
+            collab: z.ZodOptional<z.ZodBoolean>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
@@ -11639,6 +11666,7 @@ export declare const IPC: {
             currentRevision: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
+            collab?: boolean | undefined;
         }, {
             name: string;
             id: string;
@@ -11648,6 +11676,7 @@ export declare const IPC: {
             currentRevision: string | number | bigint;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
+            collab?: boolean | undefined;
         }>;
     };
     readonly 'workspace:rename': {
@@ -11670,6 +11699,7 @@ export declare const IPC: {
             createdAt: z.ZodString;
             role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
             readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
+            collab: z.ZodOptional<z.ZodBoolean>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             id: string;
@@ -11679,6 +11709,7 @@ export declare const IPC: {
             currentRevision: string;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
+            collab?: boolean | undefined;
         }, {
             name: string;
             id: string;
@@ -11688,6 +11719,7 @@ export declare const IPC: {
             currentRevision: string | number | bigint;
             role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
             readOnly?: "plan" | undefined;
+            collab?: boolean | undefined;
         }>;
     };
     readonly 'workspace:delete': {
@@ -18708,11 +18740,11 @@ export declare const DataChangedEvent: z.ZodObject<{
     workspaceId: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
     type: "data:changed";
-    table: "request" | "collection" | "environment" | "workspace";
+    table: "request" | "collection" | "workspace" | "environment";
     workspaceId?: string | undefined;
 }, {
     type: "data:changed";
-    table: "request" | "collection" | "environment" | "workspace";
+    table: "request" | "collection" | "workspace" | "environment";
     workspaceId?: string | undefined;
 }>;
 export declare const MainEvent: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
@@ -18751,11 +18783,11 @@ export declare const MainEvent: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
     workspaceId: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
     type: "data:changed";
-    table: "request" | "collection" | "environment" | "workspace";
+    table: "request" | "collection" | "workspace" | "environment";
     workspaceId?: string | undefined;
 }, {
     type: "data:changed";
-    table: "request" | "collection" | "environment" | "workspace";
+    table: "request" | "collection" | "workspace" | "environment";
     workspaceId?: string | undefined;
 }>]>;
 export type MainEvent = z.infer<typeof MainEvent>;

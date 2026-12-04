@@ -95,6 +95,10 @@ exports.Workspace = zod_1.z.object({
     // F8-04: 'plan' = the billing account lapsed past grace and this workspace
     // is over its cap; writes are refused (403 PLAN_READ_ONLY), reads work.
     readOnly: zod_1.z.literal('plan').optional(),
+    // F5: comments, notifications and presence are on for this team workspace
+    // (Business plan, trial and grace included). Absent from an older backend:
+    // the desktop then hides the features.
+    collab: zod_1.z.boolean().optional(),
 });
 // F8-04: plan state of a billing account, as `GET /workspaces` reports it.
 exports.AccountPlanState = zod_1.z.enum(['active', 'trial', 'grace', 'restricted']);
