@@ -7,7 +7,10 @@ import {
   activeMention,
   addNotificationPage,
   addOlderComments,
+  OWN_ECHO_MS,
   avatarSplit,
+  excludeSelf,
+  isNewFromOthers,
   badgeText,
   bellLabel,
   bodyToComposer,
@@ -193,5 +196,18 @@ describe('canDeleteComment', () => {
     expect(canDeleteComment({ authorId: U2, meId: U1, role: 'EDITOR', offline: false })).toBe(false);
     expect(canDeleteComment({ authorId: null, meId: U1, role: 'EDITOR', offline: false })).toBe(false);
     expect(canDeleteComment({ authorId: U1, meId: U1, role: 'OWNER', offline: true })).toBe(false);
+  });
+});
+
+describe('F6-00 phase 5 lows', () => {
+  it('excludeSelf drops only the signed-in user (case-insensitive id)', () => {
+    const m = [{ id: 'aaaaaaaa-0000-4000-8000-000000000001', name: 'Me' }, { id: 'bbbbbbbb-0000-4000-8000-000000000002', name: 'Ayse' }];
+    expect(excludeSelf(m, 'AAAAAAAA-0000-4000-8000-000000000001').map((x) => x.name)).toEqual(['Ayse']);
+    expect(excludeSelf(m, null)).toBe(m);
+  });
+  it('an event right after our own change is an echo, later ones count', () => {
+    expect(isNewFromOthers(1000, null)).toBe(true);
+    expect(isNewFromOthers(1000 + OWN_ECHO_MS, 1000)).toBe(false);
+    expect(isNewFromOthers(1000 + OWN_ECHO_MS + 1, 1000)).toBe(true);
   });
 });

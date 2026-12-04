@@ -1,0 +1,12 @@
+import './f6-lib';
+import fs from 'node:fs';
+import { connect, shot, sleep, evalp, dialogText, clickIn, rowMenu, clickMenu } from './f6-lib';
+(async () => { const { page, browser } = await connect('A');
+  await page.keyboard.press('Escape'); await sleep(300);
+  await rowMenu(page, 'Payments'); await clickMenu(page, 'Documentation'); await sleep(1200);
+  await clickIn(page, '[role=dialog] button', 'Preview and publish'); await sleep(2500);
+  await clickIn(page, '[role=dialog] button', '^Publish$'); await sleep(3000);
+  const t = await dialogText(page); console.log(t.split('\n').slice(0, 25).join('\n')); console.log(await shot(page, 'b4-A-published'));
+  const url = await evalp(page, `[...document.querySelectorAll('[role=dialog] input')].map(i=>i.value).find(v=>/^https?:/.test(v))||''`); console.log('URL', url);
+  fs.writeFileSync(`${process.env.F2_SCRATCH}/docurl.txt`, url);
+  await browser.close(); process.exit(0); })();

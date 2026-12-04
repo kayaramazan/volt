@@ -184,8 +184,50 @@ export class EntitlementService {
   }
 
   /** Boolean plan features. */
-  hasFeature(acct: Account, key: 'auditLog' | 'sharedWorkspaces' | 'collaboration'): boolean {
+  hasFeature(
+    acct: Account,
+    key: 'auditLog' | 'sharedWorkspaces' | 'collaboration' | 'folderPermissions' | 'forks',
+  ): boolean {
     return PLANS[acct.eff.limits][key];
+  }
+
+  /** F6: `share` of `GET /api/workspaces`, from the account already resolved (no query). */
+  shareFlags(acct: Account, team: boolean): { publish: boolean; folderAcl: boolean; forks: boolean } {
+    const def = PLANS[acct.eff.limits];
+    return {
+      publish: def.publishedDocs > 0,
+      folderAcl: team && def.folderPermissions,
+      forks: team && def.forks,
+    };
+  }
+
+  /**
+   * F6-04: published pages of the billing account that owns `ws`, across all
+   * its live workspaces (the cap `publishedDocs` is per account; per team for
+   * 'team'-scope legacy plans, which have none).
+   */
+  async publishedDocCount(db: Db, acct: Account, ws: Pick<WsRef, 'ownerTeamId'>): Promise<number> {
+    const owner: Prisma.WorkspaceWhereInput =
+      acct.kind === 'user'
+        ? { ownerUserId: acct.id }
+        : acct.kind === 'team' || PLANS[acct.eff.limits].scope === 'team'
+          ? { ownerTeamId: ws.ownerTeamId ?? acct.id }
+          : { ownerTeam: { organizationId: acct.id } };
+    return db.publishedDoc.count({ where: { workspace: { ...owner, deletedAt: null } } });
+  }
+
+  /**
+   * F6-04: may this account publish a page? 402 when the plan has none
+   * (Free, legacy). For a new page the per-account cap is checked under the
+   * same advisory lock as workspace creation, so two publishes cannot both
+   * pass at `max - 1`. Needs the transaction that also writes the page.
+   */
+  async assertCanPublish(db: Db, acct: Account, ws: Pick<WsRef, 'ownerTeamId'>, isNewPage: boolean): Promise<void> {
+    const max = this.limit(acct, 'publishedDocs');
+    if (max <= 0) throw this.limitError(acct, 'publishedDocs', 0, 0);
+    if (!isNewPage) return;
+    await this.lockWorkspaceCap(db, acct);
+    this.assert(acct, 'publishedDocs', await this.publishedDocCount(db, acct, ws));
   }
 
   /** 'team' for TEAM_LEGACY_* plans: seat and workspace caps apply per team. */
@@ -236,7 +278,12 @@ export class EntitlementService {
     throw this.limitError(acct, key, max, used);
   }
 
-  limitError(acct: Account, key: PlanLimitKey | 'sharedWorkspaces' | 'collaboration', max: number, used: number): AppError {
+  limitError(
+    acct: Account,
+    key: PlanLimitKey | 'sharedWorkspaces' | 'collaboration' | 'folderPermissions',
+    max: number,
+    used: number,
+  ): AppError {
     const plan = acct.eff.limits;
     // Seats can always be bought; other caps only by a bigger plan.
     const upgradable = key === 'seats' || acct.eff.state === 'restricted' || plan !== 'BUSINESS';
@@ -245,7 +292,13 @@ export class EntitlementService {
       402,
       key === 'collaboration'
         ? 'Comments and presence are part of the Business plan.'
-        : `Your plan allows ${max} ${key === 'sharedWorkspaces' ? 'shared workspaces' : key}.`,
+        : key === 'folderPermissions'
+          ? 'Folder permissions are part of the Business plan.'
+          : key === 'publishedDocs'
+            ? max <= 0
+              ? 'Published documentation pages are part of the Pro plan.'
+              : `Your plan allows ${max} published pages.`
+            : `Your plan allows ${max} ${key === 'sharedWorkspaces' ? 'shared workspaces' : key}.`,
       { details: { limit: key, max, used, plan, upgradable } },
     );
   }

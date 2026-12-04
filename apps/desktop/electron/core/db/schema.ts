@@ -98,6 +98,9 @@ export const collections = sqliteTable(
     updatedBy: text('updated_by'),
     updatedByName: text('updated_by_name'),
     editedAt: integer('edited_at'),
+    // F6-02: JSON string[] of user ids allowed to edit this folder; NULL = no
+    // rule. Server-managed (pulled, never pushed; OWNER sets it via folder-access).
+    editors: text('editors'),
   },
   (t) => ({
     workspaceIdx: index('collections_workspace_idx').on(t.workspaceId, t.updatedAt),

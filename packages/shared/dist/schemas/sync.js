@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.RestoreConflictInput = exports.ListConflictsOutput = exports.ListConflictsInput = exports.ConflictLogEntry = exports.SseEvent = exports.SseAccountEvent = exports.SseHeartbeatEvent = exports.SseChangeEvent = exports.SyncPullOutput = exports.FetchedChange = exports.RestoreRowInput = exports.ChangeEntryDetail = exports.ChangeEntryInput = exports.ChangeHistoryPage = exports.ChangeHistoryInput = exports.ChangeLogEntry = exports.HistoryActor = exports.DELETED_USER_NAME = exports.HISTORY_FIELD_PREVIEW_BYTES = exports.HISTORY_PAGE_SIZE = exports.ChangeOp = exports.HistoryTable = exports.SyncPullInput = exports.SyncPushConflict = exports.SyncPushOutput = exports.SyncRefusedRow = exports.SyncRowLimitKey = exports.SyncPushInput = exports.PUSH_MAX_CHANGES = exports.PUSH_SINGLE_CHANGE_MAX_BYTES = exports.SYNC_PUSH_BODY_LIMIT_BYTES = exports.PUSH_CHUNK_MAX_BYTES = exports.PUSH_CHUNK_MAX_CHANGES = exports.SyncChange = exports.WorkspaceGlobalsData = exports.GLOBALS_MAX_BYTES = exports.GLOBALS_MAX_VARIABLES = exports.MOCKS_MIN_SERVER = exports.SYNC_VERSION = exports.LEGACY_SYNC_TABLES = exports.SyncTable = void 0;
+exports.RestoreConflictInput = exports.ListConflictsOutput = exports.ListConflictsInput = exports.ConflictLogEntry = exports.SseEvent = exports.SseAccountEvent = exports.SseHeartbeatEvent = exports.SseChangeEvent = exports.SyncPullOutput = exports.FetchedChange = exports.RestoreRowInput = exports.ChangeEntryDetail = exports.ChangeEntryInput = exports.ChangeHistoryPage = exports.ChangeHistoryInput = exports.ChangeLogEntry = exports.HistoryActor = exports.DELETED_USER_NAME = exports.HISTORY_FIELD_PREVIEW_BYTES = exports.HISTORY_PAGE_SIZE = exports.ChangeOp = exports.HistoryTable = exports.SyncPullInput = exports.SyncPushConflict = exports.SyncPushOutput = exports.SyncRefusedRow = exports.FOLDER_READ_ONLY_LIMIT = exports.SyncRowLimitKey = exports.SyncPushInput = exports.PUSH_MAX_CHANGES = exports.PUSH_SINGLE_CHANGE_MAX_BYTES = exports.SYNC_PUSH_BODY_LIMIT_BYTES = exports.PUSH_CHUNK_MAX_BYTES = exports.PUSH_CHUNK_MAX_CHANGES = exports.SyncChange = exports.WorkspaceGlobalsData = exports.GLOBALS_MAX_BYTES = exports.GLOBALS_MAX_VARIABLES = exports.MOCKS_MIN_SERVER = exports.FOLDER_ACL_MIN_SERVER = exports.SYNC_VERSION = exports.LEGACY_SYNC_TABLES = exports.SyncTable = void 0;
 const zod_1 = require("zod");
 const workspace_1 = require("./workspace");
 const collab_1 = require("./collab");
@@ -16,7 +16,9 @@ exports.LEGACY_SYNC_TABLES = ['collection', 'request', 'environment'];
  * Sync protocol version this backend speaks (pull `syncVersion`). A backend
  * that omits it counts as 1; the desktop sends registry tables only at >= 3.
  */
-exports.SYNC_VERSION = 3;
+exports.SYNC_VERSION = 4;
+/** F6-02: the desktop honours a collection's `editors` only from a backend at this version or newer. */
+exports.FOLDER_ACL_MIN_SERVER = 4;
 /** F3-03: the desktop sends a collection's `mocks` only to a backend at this version or newer. */
 exports.MOCKS_MIN_SERVER = 3;
 // ─────────────────────────────────────────────────────────
@@ -81,12 +83,20 @@ exports.SyncPushInput = zod_1.z.object({
 });
 /** Plan limit keys a sync push can hit (subset of PlanLimitKey). */
 exports.SyncRowLimitKey = zod_1.z.enum(['requestsPerWorkspace', 'chainBoardsPerWorkspace', 'mocksPerCollection']);
+/** F6-02: a write refused because the folder is read-only for the caller. */
+exports.FOLDER_READ_ONLY_LIMIT = 'folderReadOnly';
 exports.SyncRefusedRow = zod_1.z.object({
     table: exports.SyncTable,
     rowId: uuid,
-    limit: exports.SyncRowLimitKey,
+    limit: zod_1.z.union([exports.SyncRowLimitKey, zod_1.z.literal(exports.FOLDER_READ_ONLY_LIMIT)]),
     max: zod_1.z.number(),
     plan: zod_1.z.string(),
+    /** `folderReadOnly` only: the server's current row (wire shape of a pull
+     *  change, `editors` included) so the desktop can apply it after recording
+     *  the conflict. Absent when `deleted` is true. */
+    current: zod_1.z.record(zod_1.z.unknown()).optional(),
+    /** `folderReadOnly` only: the row is gone on the server. */
+    deleted: zod_1.z.boolean().optional(),
 });
 // Each applied change gets a new revision number assigned by the server.
 exports.SyncPushOutput = zod_1.z.object({

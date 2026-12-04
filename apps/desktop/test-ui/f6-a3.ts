@@ -1,0 +1,10 @@
+import './f6-lib';
+import { connect, shot, sleep, evalp, dialogText, rowMenu, clickMenu, PRESS } from './f6-lib';
+(async () => { const { page, browser } = await connect('A');
+  await rowMenu(page, 'Payments'); await clickMenu(page, 'Folder access'); await sleep(1200);
+  await evalp(page, `(${PRESS})(document.querySelector('[role=dialog] [role=combobox]'))`); await sleep(500);
+  console.log(await evalp(page, `[...document.querySelectorAll('[role=option]')].map(o=>o.innerText)`));
+  console.log(await shot(page, 'a3-A-select-open'));
+  await page.getByRole('option', { name: /Only these/ }).click({ force: true }); await sleep(1000);
+  console.log(await dialogText(page)); console.log(await shot(page, 'a3-A-restrict'));
+  await browser.close(); process.exit(0); })();

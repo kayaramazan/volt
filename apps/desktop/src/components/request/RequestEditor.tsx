@@ -17,6 +17,8 @@ import { AutoHeadersEditor } from '@/components/modals/AutoHeadersEditor';
 import { VariablesProvider } from '@/lib/variables-context';
 import { ReadOnlyContext } from '@/lib/readonly';
 import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
+import { useFolderLocks } from '@/hooks/useFolderLocks';
+import { isFolderLocked } from '@/lib/folder-acl';
 import { showReadOnlyHint } from '@/stores/readonly';
 import {
   buildVariableMap,
@@ -86,7 +88,11 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
   }, [unsetSecrets]);
   const [sendSettings, patchSendSettings] = useSendSettings();
   // F1-02: view-only workspace. Edits are no-ops that re-show the hint.
-  const readOnly = useWorkspaceReadOnly(workspaceId);
+  const workspaceReadOnly = useWorkspaceReadOnly(workspaceId);
+  // F6-02: a request inside a folder the user may not edit is read-only too (Send stays allowed).
+  const folderLocks = useFolderLocks(workspaceId);
+  const folderLocked = isFolderLocked(folderLocks, (saved as { collectionId?: string | null } | undefined)?.collectionId);
+  const readOnly = workspaceReadOnly || folderLocked;
   // Request auth syncs with the row: warn editors about typed-in credentials.
   const sharedAuth = isTeamWorkspace(useWorkspaces().data, workspaceId) && !readOnly;
 

@@ -64,8 +64,9 @@ export declare const InviteOutput: z.ZodObject<{
     /** `${PUBLIC_URL}/l#invite/<code>` — HTTPS, clickable in chat and mail. */
     link: z.ZodString;
 }, "strip", z.ZodTypeAny, {
-    email: string;
+    link: string;
     code: string;
+    email: string;
     id: string;
     role: "EDITOR" | "VIEWER";
     mailConfigured: boolean;
@@ -73,10 +74,10 @@ export declare const InviteOutput: z.ZodObject<{
     teamId: string;
     expiresAt: string;
     mail: "sent" | "failed" | "disabled";
-    link: string;
 }, {
-    email: string;
+    link: string;
     code: string;
+    email: string;
     id: string;
     role: "EDITOR" | "VIEWER";
     mailConfigured: boolean;
@@ -84,7 +85,6 @@ export declare const InviteOutput: z.ZodObject<{
     teamId: string;
     expiresAt: string;
     mail: "sent" | "failed" | "disabled";
-    link: string;
 }>;
 export type InviteOutput = z.infer<typeof InviteOutput>;
 /** GET /teams/invite/:code — read-only, same checks as accept. */
@@ -160,6 +160,19 @@ export declare const Workspace: z.ZodObject<{
     role: z.ZodOptional<z.ZodNullable<z.ZodEnum<["OWNER", "EDITOR", "VIEWER"]>>>;
     readOnly: z.ZodOptional<z.ZodLiteral<"plan">>;
     collab: z.ZodOptional<z.ZodBoolean>;
+    share: z.ZodOptional<z.ZodObject<{
+        publish: z.ZodBoolean;
+        folderAcl: z.ZodBoolean;
+        forks: z.ZodBoolean;
+    }, "strip", z.ZodTypeAny, {
+        publish: boolean;
+        folderAcl: boolean;
+        forks: boolean;
+    }, {
+        publish: boolean;
+        folderAcl: boolean;
+        forks: boolean;
+    }>>;
 }, "strip", z.ZodTypeAny, {
     name: string;
     id: string;
@@ -170,6 +183,11 @@ export declare const Workspace: z.ZodObject<{
     role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
     readOnly?: "plan" | undefined;
     collab?: boolean | undefined;
+    share?: {
+        publish: boolean;
+        folderAcl: boolean;
+        forks: boolean;
+    } | undefined;
 }, {
     name: string;
     id: string;
@@ -180,6 +198,11 @@ export declare const Workspace: z.ZodObject<{
     role?: "OWNER" | "EDITOR" | "VIEWER" | null | undefined;
     readOnly?: "plan" | undefined;
     collab?: boolean | undefined;
+    share?: {
+        publish: boolean;
+        folderAcl: boolean;
+        forks: boolean;
+    } | undefined;
 }>;
 export declare const AccountPlanState: z.ZodEnum<["active", "trial", "grace", "restricted"]>;
 export declare const AccountPlan: z.ZodObject<{
@@ -648,6 +671,7 @@ export declare const Collection: z.ZodObject<{
 }, "strip", z.ZodTypeAny, {
     name: string;
     id: string;
+    workspaceId: string;
     description: string;
     variables: {
         value: string;
@@ -657,7 +681,6 @@ export declare const Collection: z.ZodObject<{
         localValue?: string | null | undefined;
         secret?: boolean | undefined;
     }[];
-    workspaceId: string;
     headers: {
         value: string;
         id: string;
@@ -815,6 +838,7 @@ export declare const Environment: z.ZodObject<{
 }, "strip", z.ZodTypeAny, {
     name: string;
     id: string;
+    workspaceId: string;
     variables: {
         value: string;
         key: string;
@@ -823,7 +847,6 @@ export declare const Environment: z.ZodObject<{
         localValue?: string | null | undefined;
         secret?: boolean | undefined;
     }[];
-    workspaceId: string;
     sortOrder: number;
     revision?: string | undefined;
 }, {

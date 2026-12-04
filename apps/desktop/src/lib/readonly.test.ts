@@ -102,3 +102,11 @@ describe('F8-04 read-only wording by cause', () => {
     expect(blockedWriteText('viewer')).toBe(HINT_TEXT.blocked);
   });
 });
+
+describe('F6 read-only menu', () => {
+  it('keeps "Copy link" for read-only rows (reading access is enough) and hides edits', () => {
+    const items = [{ label: 'Copy link' }, { label: 'Rename' }, { label: 'Folder access' }];
+    expect(readOnlyMenu(items, true).map((i) => i.label)).toEqual(['Copy link']);
+    expect(readOnlyMenu(items, false)).toHaveLength(3);
+  });
+});

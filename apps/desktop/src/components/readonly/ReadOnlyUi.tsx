@@ -7,7 +7,7 @@ import { Lock, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
-import { HINT_TEXT, VIEWER_TOOLTIP } from '@/lib/readonly';
+import { FOLDER_READ_ONLY_HINT, HINT_TEXT, VIEWER_TOOLTIP } from '@/lib/readonly';
 import { PLAN_READ_ONLY_HINT, planPendingLabel } from '@/lib/plan';
 import { useReadOnlyHint } from '@/stores/readonly';
 import { toast } from '@/stores/toasts';
@@ -33,7 +33,7 @@ export function ViewerBadge() {
  * a plan read-only workspace the plan strip explains the state, so this shows
  * only after a blocked write, with the plan text.
  */
-export function ReadOnlyHint({ plan = false }: { plan?: boolean }) {
+export function ReadOnlyHint({ plan = false, folder = false }: { plan?: boolean; folder?: boolean }) {
   const dismissed = useReadOnlyHint((s) => s.dismissed);
   const kind = useReadOnlyHint((s) => s.kind);
   const dismiss = useReadOnlyHint((s) => s.dismiss);
@@ -44,7 +44,7 @@ export function ReadOnlyHint({ plan = false }: { plan?: boolean }) {
       className="flex items-center gap-2 border-b border-border bg-bg-elevated px-3 py-1.5 text-xs text-text-muted"
     >
       <Lock size={12} className="shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1 truncate">{plan ? PLAN_READ_ONLY_HINT : HINT_TEXT[kind]}</span>
+      <span className="min-w-0 flex-1 truncate">{folder ? FOLDER_READ_ONLY_HINT : plan ? PLAN_READ_ONLY_HINT : HINT_TEXT[kind]}</span>
       <button
         type="button"
         onClick={dismiss}

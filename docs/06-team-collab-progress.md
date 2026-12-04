@@ -1,7 +1,7 @@
 # Takım Özellikleri — İlerleme
 
 > Yol haritası: `docs/06-team-collab-roadmap.md`. Bu dosyayı PM agent'ı günceller.
-> Son güncelleme: 2026-12-04 (Faz 5 kartları eklendi; önceki durum 2026-12-03: Faz 3 PR #19 ile main'e alındı; Faz 8 başladı: görev kartları yazıldı, karar notu ve arayüz tarifi bekleniyor).
+> Son güncelleme: 2026-12-04 (Faz 6a raporu ve kartlar kullanıcı kararlarına göre güncellendi; F6-03 F6b'ye taşındı; önceki durum: Faz 6 kartları eklendi; Faz 5 kartları eklendi; önceki durum 2026-12-03: Faz 3 PR #19 ile main'e alındı; Faz 8 başladı: görev kartları yazıldı, karar notu ve arayüz tarifi bekleniyor).
 
 ## Faz 0 — Hazırlık
 
@@ -950,7 +950,7 @@ Durum: bekliyor
 - [ ] Kaynak ölçümü bölüm 3.2 içinde: boşta bellek ≤ +%5, boşta CPU ≤ %0,5 (sakin makine), açılış ≤ +%5, oturum kapalıyken SSE ve zamanlayıcı yok; 20 aç/kapa (yorum paneli) ve 3 tur kullanım
 - [ ] 5.000 istekli workspace senkronizasyonunda SSE olay eklemesinin etkisi ölçülür; donma yok (100 ms üstü)
 - [ ] Site vaatleri eşleşir (F5-04)
-- [ ] `pnpm typecheck`, `pnpm lint`, `pnpm test` yeşil
+- [x] `pnpm typecheck`, `pnpm lint`, `pnpm test` yeşil
 - [ ] Açık ve koyu tema ekran görüntüleri faz raporunda
 - [ ] Kullanıcı PR'ı onaylamış
 
@@ -990,4 +990,132 @@ Kaynak ölçümü (UI tester, bölüm 3.2):
 Kaynak ölçümü: UI tester, ana süreçle karşılaştırma yapılmadı.
 
 Lider kontrolü (2026-12-04, her takım ayrı çalıştırıldı): typecheck ve lint temiz; sunucu birim 125, test:db 785/785; masaüstü 828/828; web 50/50 ve derleme başarılı; CLI geçti. Takip edilen derleme çıktıları (shared, desktop dist ve dist-electron) yeniden üretildi.
+
+## Faz 6 — Paylaşım
+
+> Faz başı (2026-12-04): PM kartları yazıldı; kullanıcı kararları aşağıda ("Kullanıcı kararları"). Karar notu `docs/decisions/F6.md`, arayüz tarifi `docs/decisions/F6-ui.md`, inceleme `docs/decisions/F6-review.md`.
+> Bölme (kullanıcı kararı 1): **F6a** = F6-00, F6-01, F6-02, F6-04 (bu PR). **F6b** = F6-03 fork ve merge, ayrı PR; fork kararları F6b başında sorulacak.
+> Sürüm: `SYNC_VERSION` 3 → 4. Klasör kuralı yalnızca sunucu sürümü ≥ 4 ile okunur; eski sürümde kural görünmez (geri dönüş yolu).
+> Plan kapısı: paylaşım bağlantısı tüm planlarda; yayın Pro 5 / Business 50 sayfa; klasör kuralı Business; fork Business (F6b).
+> Açık: Faz 5 kapanış sorusu (önceki PM listesinin 1. maddesi, F5-04 ve Faz 5 ölçümü) kullanıcı tarafından yanıtlanmadı; F6a geliştirmesi bu soru açıkken yapıldı. Kullanıcı onayı gerekir.
+
+### F6-00 — Güvenlik ön koşulları ve Faz 5 kalıntıları  [ui] [S]
+Bağımlı: yok
+Dosyalar: packages/shared/src/docs-markdown.ts (yeni, `renderDocsMarkdown`), apps/desktop/src/components/modals/CollectionDocsModal.tsx, RequestDocsModal.tsx, apps/desktop/electron/core/widget/deeplink.ts, apps/desktop/electron/core/widget/bridge.ts, yorum ve @ öneri bileşenleri, bildirim zili
+Kabul kriterleri:
+- [x] Dokümantasyon önizlemesi ham HTML'i ve tehlikeli bağlantı şemalarını çalıştırmaz (inceleme: 15 XSS yükü kaçtı ya da düştü; birim testi)
+- [x] `volt://run|open` kimlikleri UUID olarak doğrulanır; sorgu, parça ve fazla segment reddedilir (birim testi)
+- [x] Kendi yorumu "N yeni" sayısına girmez (UI testi: A tarafında geçti; B'den A'ya yorum yolu test edilmedi)
+- [x] @ öneri listesinde kendi adı yok; diğer üyeler öncekiyle aynı (UI testi)
+- [x] Free ve Pro takımında bildirim zili gizli; Business'ta görünür (UI testi)
+Kaynak notu: Tek renderer, sanitizer bağımlılığı yok; süzme mevcut listede yapılır; yeni istek, dinleyici veya zamanlayıcı yok.
+Durum: geliştirme, birim ve UI testi bitti (docs önizleme XSS UI'da etkisiz); lider kontrolü yeşil.
+Kart dışı, bilinen boşluk: `volt://run/<uuid>` web sayfasından tarayıcı istemi sonrası widget favorisini hâlâ çalıştırır (onaylı risk; F6b+ işi); 5 sn'lik kendi-yorum bastırma penceresi (olay yazarı taşımıyor); 1.000 yorum sınırı yarışı; presence kullanıcı sınırı yok; invite e-postası ILIKE eşleşmesi; collab bayrağı akış başında sabitleniyor; `comments:update` workspaceId'yi renderer'dan alıyor; +N avatar daraltması yok; canlı bölge metni yineleniyor; yalnızca tek backend örneği; yarım soketler presence'ta kalır; serbest metin gizli değer yakalanmaz.
+
+### F6-01 — İstek ve klasör için volt:// paylaşım bağlantısı  [ui] [S]
+Bağımlı: F6-00 (bağlantı kimliği doğrulaması)
+Biçim: `volt://item/<workspaceId>/<r|f>/<rowId>` (üç UUID, tam segment sayısı, sorgu ve parça yok, en çok 512 karakter). HTTPS biçimi: `${PUBLIC_URL}/l#item/<ws>/<r|f>/<id>`.
+Dosyalar: packages/shared (bağlantı biçimi), apps/desktop/electron/core/widget/deeplink.ts (item türü), apps/desktop/electron/core/widget/bridge.ts (tek yuva), istek ve klasör kopyalama menüsü (yol doğrulanacak), apps/web (`/l` sayfası, `item` türü)
+Kabul kriterleri:
+- [x] Yalnızca üç UUID segmentli bağlantı kabul edilir; sorgu, parça ve hatalı segmentler reddedilir (fonksiyonel test: 19 kötü niyetli varyant)
+- [x] `/l` yalnızca `#item/<uuid>/<r|f>/<uuid>` biçimini kabul eder; ağ isteği yapmaz (fonksiyonel test)
+- [x] Öğe yerelde varsa ve canlıysa açılır; yoksa "Not available: no access or not synced yet" gösterilir (UI testi)
+- [x] Bağlantı hiçbir şeyi göndermez, çalıştırmaz ya da düzenlemez (UI testi: istek gönderilmez)
+- [ ] Oturum yokken bağlantı girişten sonra korunur; yuva tek tutulur (UI: giriş sonrası "Senkronize ediliyor…" ve ilk çekişten sonra açılma düzeltildi, UI'da yeniden koşulmadı; birim testi)
+Kaynak notu: Bir regex dalı ve tek yuva; boşta sıfır maliyet; token, sunucu durumu ve yeni uç yok. Token tabanlı `/s/<token>` reddedildi (karar 2).
+Durum: geliştirme ve fonksiyonel test bitti; UI testi geçti; lider kontrolü yeşil.
+Kart dışı, bilinen boşluk: `/l` öğe bağlantısı büyük-küçük harfe duyarsız (`#Item/...`), zararsız; "Çalışma alanı yok" ekranında öğe bağlantısı için geri bildirim yok (sessizce düşer).
+
+### F6-02 — Klasör yazma kuralı (allowlist, yalnız yazma)  [arch] [ui] [L]
+Bağımlı: F1-01 (rol kontrolü), F1-02 (rol bilgisi)
+Kural: kuralı olan klasöre yalnızca listedeki üyeler yazar; herkes çalışma alanını okur. OWNER her zaman yazar. Yalnızca OWNER ayarlar, yalnızca Business. Gizli (okunmayan) klasör F6 dışı (karar 2 ve 3).
+Not: Boyut L. F6a'da sunucu ve masaüstü tek kart olarak yapıldı; L kuralı gereği bu kapanış notunda belirtilir.
+Dosyalar: packages/db/prisma/schema.prisma (collections.editors, kısmi indeks), packages/db/prisma/migrations/ (yalnızca ekleme), apps/backend/src/sync/folder-acl.ts (yeni), apps/backend/src/sync/sync.service.ts, sync.controller.ts (`PUT /sync/folder-access`), apps/desktop/electron/core/db (`collections.editors`), apps/desktop/src/hooks/useFolderLocks.ts (yeni)
+Kabul kriterleri:
+- [x] Kuralı yalnızca OWNER yazar; Business dışı ve EDITOR/VIEWER reddedilir (fonksiyonel test)
+- [x] Kurallı klasöre yalnızca listedekiler yazar; iç içe klasörlerde her atanın kuralı denetlenir (fonksiyonel test)
+- [x] Normal push, geri yükleme ve birleştirme `editors` alanını değiştiremez (fonksiyonel test)
+- [x] Kilitli klasörün silinmesi ve taşınması kilitli alt klasörleri de kapsar; pull, geçmiş, yorum ve presence değişmez (fonksiyonel test)
+- [x] Kilitli klasörde "salt okunur" işareti ve düzenleme kapalılığı görünür (UI testi; sunucu reddi sonrası "1 düzenleme klasör tarafından üzerine yazıldı" ve "Restore mine" görünür)
+- [x] Eski masaüstünde kilitli klasör düzenlemesi kayıp olmaz; satır cihazda bekler (M1 düzeltmesi; test: f6-acl.test.ts "older desktops")
+Kaynak notu: Sunucuda kuralı olan çalışma alanında push başına tek kısmi indeks sorgusu; kural yoksa ek sorgu yok; klasör yükü yalnızca kural varken ve geçicidir. Masaüstünde tek TEXT sütunu ve tek küme (memo); zamanlayıcı yok.
+Durum: geliştirme, fonksiyonel ve UI testi bitti (acl 34 + qa 15; UI: erişim sekmesi, salt okunur görünüm, sıfırlama onayı, Free/Pro kilidi); lider kontrolü yeşil.
+Kart dışı, bilinen boşluk: erişim sekmesinde sahibin satırı "Can view" seçici gösteriyor (sahip her zaman düzenler; "Can edit" sabit olmalı); klasör reddi için genel çakışma metni ("teammate's newer version"), "Restore mine" aynı reddi tekrar alır; masaüstünün yerel yazma yolları (doc kaydetme, mock, örnek olarak kaydet, geri yükleme, içe aktarma, yeniden adlandırma/çoğaltma) kilit denetimi yapmaz; sunucu reddeder, sonuç çakışma olur. `useFolderLocks` 5'ten fazla yerde hesaplanıyor. Eski bir kimlik, üye çıkarılıp yeniden eklenince kurala geri döner (kural budaması yok). Yetkisiz kalan klasör yapıdan görünür (F6 dışı gizleme).
+
+### F6-03 — Fork ve merge  [arch] [ui] [L]
+Durum: F6b'ye taşındı (ayrı PR). Kod bu PR'da yok. F6b başında sorulacak kararlar: fork hedefi (öneri: yalnızca aynı firmanın takım çalışma alanları), viewer fork edebilir mi (öneri: evet), kapasite (öneri: 2.000 satır per fork, 20 fork per çalışma alanı, 500 satır per merge). Yetki (karar notu F6.md): fork'tan kaynağa dönüş için kaynakta EDITOR; kaynaktan fork'a çekme için fork'ta EDITOR.
+
+### F6-04 — Herkese açık dokümantasyon sayfası (anlık görüntü)  [arch] [ui] [L]
+Bağımlı: F6-00 (güvenli markdown), F6-02 (klasör kuralı)
+Kural (karar 4): takım çalışma alanında yalnızca OWNER yayınlar; kişisel çalışma alanında sahibi. Sayfa anlık görüntüdür; "Güncelle" ile yenilenir. Gövde ve örnekler yalnızca açıkça seçilince yer alır. `noindex`. Pro 5 / Business 50 sayfa. Plan yayını düşürürse sayfa 404 döner; sahibine ayrıca bildirim yapılmıyor (bilinen boşluk; sahip doküman penceresinde yükseltme önerisini görür).
+Not: Boyut L. F6a'da backend ve masaüstü tek kart olarak yapıldı; L kuralı gereği bu kapanış notunda belirtilir.
+Dosyalar: packages/db/prisma/schema.prisma (published_docs, yalnızca ekleme), apps/backend/src/docs/ (yeni: yayın, sunum, maskeleme), apps/backend/src/common/ttl-cache.ts (yeni), apps/desktop/src/components/ (PublicPageSection, tembel), apps/desktop/electron/core/share/ (yayın IPC ve gizli değer taraması)
+Kabul kriterleri:
+- [x] Yayın ve güncelleme yalnız OWNER için açık; EDITOR, VIEWER ve üye olmayan reddedilir (fonksiyonel test)
+- [x] Düzenleme yayını değiştirmez; yalnız "Güncelle" ile yenilenir; yayından kaldırma hemen 404 yapar (fonksiyonel test)
+- [x] Gövde ve örnekler yalnızca seçilince yayınlanır; anahtar eşleşen değerler maskelenir; XSS yükleri etkin HTML üretmez (fonksiyonel test)
+- [x] `noindex`, CSP sandbox ve `nosniff` başlıkları; çerez okunmaz ve yazılmaz; 404 yanıtları `no-store` (fonksiyonel test)
+- [x] Pro 5 / Business 50 sınırı: fazlası 402, yeniden yayın izinli; plan düşünce 404, yükseltmede geri döner (fonksiyonel test)
+- [x] Önizleme, yayın, güncelleme ve yayından kaldırma masaüstünde çalışır; sayfa JS'siz, gizli değersiz, noindex ile açılır; Free ve Pro'da kilit mesajı (UI testi)
+- [ ] "Yine de yayınla" gizli değer yolu (UI test yapılamadı; yalnızca birim testi)
+Kaynak notu: Sayfa yayında bir kez üretilir, görüntüleme tek satır okumadır; plan önbelleği LRU 500 ve 60 sn, zamanlayıcı yok; limiter 120/dk IP, en çok 10.000 anahtar; disk en çok 50 × 2 MB hesap başına; yeni bağımlılık `marked` (masaüstünde zaten var; backend için Node ≥ 20.19).
+Durum: geliştirme, fonksiyonel ve UI testi bitti (docs 23, qa-docs 20); lider kontrolü yeşil.
+Kart dışı, bilinen boşluk: "Last published" mutlak saat (göreli olmalı); "Copy link" düğmesi iki satıra kayıyor; yükseltme düğmesi "Manage billing in browser" yazıyor (beklenen "Upgrade in browser"); plan bayrağı SQL değişikliğinden sonra ~30 sn sonra görünüyor; yayın sayfası boyut kontrolü HTML üretildikten sonra yapılır (S4; 10/dk sınırı çerçeveler); yayın ile silme yarışı (S5; sayfa silinmiş koleksiyon için oluşabilir); eski masaüstü (F6 öncesi) `folderReadOnly` anahtarını ham gösterebilir (S6; sürüm notu); anahtar adı maskeleme `pwd`, `jwt`, `bearer`, `credential`, `otp` anahtarlarını kaçırır; açıklamalar ve seçilmiş gövdeler maskelenmez (yayın iletişim kutusunda uyarı); downgrade sonrası sınır aşan sayfalar kırpılmaz; plan önbelleği nedeniyle düşürmeden sonra en çok 60 sn sayfa açık kalır.
+
+### F6-05 — Site vaatlerinin doğrulanması  [—] [S]
+Bağımlı: F6-01, F6-02, F6-04 (F6b tamamlanınca yeniden)
+Dosyalar: apps/web/src/content/site.ts (teamBlocks "Share a workspace", "Share beyond the team" ve "Fork, try, merge"; pricing karşılaştırması), docs/07-website-content.md
+Kabul kriterleri:
+- [ ] "Share beyond the team" vaadi karar 2'ye göre düzeltilir: paylaşım bağlantısı yalnız üyeye öğeyi gösterir, erişim vermez
+- [ ] "Roles and folder permissions" satırı "klasöre yazma kuralı (Business)" olarak düzeltilir; yayın sınırları (Pro 5, Business 50) metinde yazılır
+- [ ] Uygulanmayan vaat (F6b'deki fork ve merge dahil) yayın öncesi metinden çıkarılır ya da düzeltilir
+- [ ] Web testleri yeşil
+Kaynak notu: Yalnızca metin; çalışma zamanı etkisi yok.
+Durum: bekliyor (F6a'da metin düzeltmesi yapılmadı; yayın öncesi zorunlu)
+
+## Faz 6 çıkış ölçütleri
+- [ ] F6-00, F6-01, F6-02, F6-04 kabul kriterleri işaretli (UI testleri ve lider kontrolü bekliyor)
+- [x] Paylaşım, klasör kuralı ve yayın uçları için plan ve rol testleri yeşil (acl 34, qa-acl 15, docs 23, qa-docs 20; `test:db` 927/927)
+- [ ] F6-03 (fork ve merge): F6b
+- [ ] Kaynak ölçümü bölüm 3.2 içinde: kısmen. Bellek ve CPU regresyonu yok; açılış, boşta CPU mutlak değeri ve 20 aç/kapa doğrulanmadı (aşağıdaki tablo)
+- [x] `pnpm typecheck`, `pnpm lint`, `pnpm test` yeşil (geliştirici ve fonksiyonel test yeşil; lider kontrolü yeşil)
+- [ ] Açık ve koyu tema ekran görüntüleri faz raporunda (koyu tema ve 640 px UI testinde geçti; ekran görüntüleri raporda yok, yalnızca geçici klasörde)
+- [ ] Kullanıcı PR'ı onaylamış
+
+## Kullanıcı kararları (onaylandı, 2026-12-04)
+1. Bölme: F6a = F6-00, F6-01, F6-02, F6-04; F6b = F6-03 (ayrı PR). Fork kararları F6b başında sorulur.
+2. Paylaşım bağlantısı: yalnız üyeye öğeyi gösterir, erişim vermez; token yok, sunucu durumu yok, çalıştırmaz ve düzenlemez; tüm planlarda. Token'lı `/s/<token>` önerisi reddedildi.
+3. Klasör kuralı: allowlist ("yalnız bu üyeler yazar", diğerleri salt okunur); yalnız OWNER ayarlar; Business. Gizli (okunmayan) klasör F6 dışı.
+4. Önerilenler kabul edildi: docs önizlemesinde HTML temizliği ve `volt://run|open` kimlik doğrulaması (F6-00); takım çalışma alanında yalnız OWNER yayınlar; anlık görüntü, "Güncelle" ile yenilenir; gövde ve örnekler kapalı, yayın başına seçilir; `noindex`; Pro'dan düşürme sayfayı 404 yapar ve sahibine bildirilir; Pro 5 / Business 50 sayfa; F6-00 Faz 5 düşüklerini de kapatır (kendi yorum, kendi adı mention listesinde, Free'de zil).
+- Açık (F6b): fork hedefi, viewer fork, kapasite (2.000 / 20 / 500).
+
+## Faz 6a raporu
+
+Durum: geliştirme, inceleme, fonksiyonel test, UI testi ve kaynak ölçümü yapıldı (ölçüm ve UI'daki eksikler aşağıda); lider kontrolü yeşil; PR kullanıcı onayıyla açılacak.
+
+1. Teslim: F6-00 (docs önizleme XSS kapatıldı, `volt://run|open` UUID doğrulaması, Faz 5 düşükleri: kendi yorum, kendi adı mention listesinde, Free'de zil). F6-01 (`volt://item/<ws>/<r|f>/<id>` ve `/l#item`). F6-02 (klasör yazma kuralı, OWNER, Business, `PUT /sync/folder-access`, SYNC_VERSION 4). F6-04 (`/d/:slug` anlık görüntü, Pro 5 / Business 50, noindex, OWNER).
+2. Ertelenen: F6-03 fork ve merge (F6b, ayrı PR). F6-05 site metni: zorunlu, yayın öncesi.
+3. Düzeltildi (inceleme ve fonksiyonel test): backend M1 (F8 öncesi masaüstleri kilitli klasör düzenlemesini sessizce kaybediyordu; artık SYNC_ROW_LIMIT ile satır cihazda bekler); S1 (reddedilen satırda revizyon); S2 (refuseFolder işlem içinde); S3 (engines ≥ 20.19); Dockerfile node:22-alpine; masaüstü reddedilen-satır yeniden gönderme döngüsü.
+4. Bilinen boşluklar (taşındı): masaüstü yerel yazma yolları kilit denetimi yapmaz (sunucu reddeder, çakışma olur); `useFolderLocks` 5+ yerde hesaplanıyor; `volt://run` web'den widget favorisini çalıştırmaya devam ediyor (onaylı); S4 (yayın HTML'i 2 MB denetiminden önce üretiyor); S5 (yayın ile silme yarışı); S6 (eski masaüstü `folderReadOnly` anahtarını ham gösterebilir; sürüm notu); anahtar adı maskelemesi kaçırmaları; açıklama ve seçili gövdelerin maskelenmemesi; downgrade sonrası sınır aşan sayfaların kırpılmaması; plan önbelleği 60 sn; eski masaüstünde kilitli klasör düzenlemesi plan reddi olarak bekler; kendi yorum bastırma 5 sn penceresi; eski kimlik üye yeniden eklenince kurala döner; F5 satır sınırı yarış testi paralel yükte kararsız.
+5. Açık riskler: `volt://run` web'den widget favorisi çalıştırır; yayınlanan sayfa düz metinde sunucunun tuttuğu değeri (ör. başlığa yazılmış token) içerebilir; yorumlar viewer dahil tüm üyelere görünür; sunucu tek örnek.
+6. Test: `test:db` 927/927 (acl 34 + qa 15, docs 23 + qa 20); sunucu birim 174 geçti (f6-unit 48/48); masaüstü F6 testleri 60/60; typecheck ve lint temiz. UI testi geçti: klasör kilidi ve salt okunur görünüm, erişim sekmesi, yayın/güncelleme/yayından kaldırma, `/d` sayfası (JS'siz, gizli değersiz, noindex), öğe bağlantısı (istek gönderilmez), XSS önizlemesi etkisiz, Phase 5 düşükleri, koyu tema, 640 px, klavye. Orta bulgu düzeltildi (oturum kapalıyken öğe bağlantısı; birim testi, UI'da yeniden koşulmadı). UI'da yapılamayanlar: "Yine de yayınla" gizli değer yolu (yalnız birim), B'den A'ya yorum, Free/Pro'da derin bağlantı, kaynak ve 20 aç/kapa. Düşük bulgular kart altında. Lider kontrolü (2026-12-04, her takım ayrı çalıştırıldı): typecheck ve lint temiz; sunucu birim 174, test:db 927/927; masaüstü 907/907; web 50/50 ve derleme başarılı; CLI geçti; takip edilen derleme çıktıları yeniden üretildi. Faz 5 yorum sınırı yarışı (1.000 yorum) lider tarafından düzeltildi: sayım satır başına advisory lock ile işlem içinde; f5-qa-adversarial 3/3 geçti. f2-adversarial yüksek makine yükünde (load ~7) bir kez düştü, tek başına ve tam koşuda geçti; zamanlamaya duyarlı test olarak not edildi.
+7. Agent çalıştırmaları: geliştirici 2 (masaüstü, sunucu), fonksiyonel test 1, UI test 1, ölçüm 1, inceleme 1 (masaüstü ve sunucu bölümleri), PM 1. Ek çalıştırmalar lider raporuna bağlı.
+
+Kaynak ölçümü (UI tester, bölüm 3.2). Ölçülen B sürümü `741b5d0` (Faz 4+5 birleşik ana dal); F6a kodu bu ölçümde yoktur. A sürümü `9d05e64` (Faz 4 öncesi). Dev derlemeleri, paketlenmiş taban çizgisinden ~40 MB yüksek; yalnızca A-B farkı anlamlıdır. Makine yüklüydü (load ~5); CPU sayıları gürültülüdür.
+
+| Ölçü | A (9d05e64) | B (741b5d0) | Bütçe | Sonuç |
+|---|---|---|---|---|
+| Boşta bellek, oturum kapalı (60 sn) | 181 MB (180–182) | 183 MB (181–183) | ≤ +%5 | +2 MB (+%1): içinde |
+| Boşta bellek, oturum açık (300 istek) | 217 MB | 211 MB | ≤ +%5 | −6 MB (gürültü): içinde |
+| Boşta bellek, 5.000 istek | 197 MB | 201 MB | ≤ +%5 | +4 MB (+%2): içinde |
+| Boşta CPU, oturum kapalı (ort.) | 0,55 % (0,53–0,69) | 0,63 % (0,61–0,64) | ≤ %0,5 | Regresyon yok; mutlak ≤ %0,5 yüklü makinede doğrulanamadı |
+| Boşta CPU, oturum açık | 1,32 % | 1,38 % | ≤ %0,5 | Regresyon yok; ~%1,3 iki sürümde de var (Faz 4/5 öncesinden); ayrı incelenmeli |
+| Boşta CPU, 5.000 istek | 0,95 % | 0,75 % | ≤ %0,5 | Mutlak değer doğrulanamadı |
+| Açılış, oturum kapalı (medyan) | 631 ms (594–1031) | 698 ms (654–777) | ≤ +%5 | +67 ms (+%11); dağılım 580–3000 ms: belirsiz, doğrulanmadı |
+| Açılış, oturum açık (medyan) | 940 ms (785–1867) | 1025 ms (644–2948) | ≤ +%5 | +85 ms; belirsiz |
+| Yorum ve geçmiş paneli 20 aç/kapa | — | — | tur ≤ %5 | Ölçülmedi |
+| 3 tur yoğun kullanım sonrası boşta bellek | — | — | sabit | Ölçülmedi |
+| 5.000 istekli ilk pull, donma | — | — | > 100 ms yok | Ölçülmedi |
+
+Faz 6a için ayrı ölçüm (F6a kodu ile A ve B karşılaştırması) yapılmadı; PR öncesi önerilir.
 

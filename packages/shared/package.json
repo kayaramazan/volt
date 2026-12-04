@@ -39,6 +39,11 @@
       "source": "./src/ipc/contracts.ts",
       "types": "./dist/ipc/contracts.d.ts",
       "default": "./dist/ipc/contracts.js"
+    },
+    "./docs-markdown": {
+      "source": "./src/docs-markdown.ts",
+      "types": "./dist/docs-markdown.d.ts",
+      "default": "./dist/docs-markdown.js"
     }
   },
   "scripts": {
@@ -48,9 +53,17 @@
     "lint": "echo 'noop'"
   },
   "dependencies": {
-    "zod": "^3.23.8"
+    "zod": "^3.23.8",
+    "marked": "^18.0.4"
   },
   "devDependencies": {
     "typescript": "^5.6.0"
+  },
+  "typesVersions": {
+    "*": {
+      "docs-markdown": [
+        "dist/docs-markdown.d.ts"
+      ]
+    }
   }
 }

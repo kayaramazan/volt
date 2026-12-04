@@ -21,6 +21,12 @@ export interface PlanDef {
     sharedWorkspaces: boolean;
     /** F5: comments, @mentions, in-app notifications and presence (BUSINESS only). */
     collaboration: boolean;
+    /** F6-04: published documentation pages per billing account (0 = feature off). */
+    publishedDocs: number;
+    /** F6-02: folder permissions (write allowlist per folder). */
+    folderPermissions: boolean;
+    /** F6-03 (F6b): fork and merge. Flag only in F6a. */
+    forks: boolean;
     changeHistoryDays: number;
     auditLog: boolean;
     auditRetentionDays: number;
@@ -36,7 +42,7 @@ export interface PlanDef {
         year: string | null;
     };
 }
-export type PlanLimitKey = 'seats' | 'teams' | 'workspaces' | 'requestsPerWorkspace' | 'chainBoardsPerWorkspace' | 'mocksPerCollection';
+export type PlanLimitKey = 'seats' | 'teams' | 'workspaces' | 'requestsPerWorkspace' | 'chainBoardsPerWorkspace' | 'mocksPerCollection' | 'publishedDocs';
 export declare const PLAN_GRACE_DAYS = 14;
 export declare const PLAN_TRIAL_DAYS = 7;
 /** Near-limit hint threshold (F8-ui A2): shown at 90% or more. */

@@ -24,7 +24,7 @@ type ModalKind =
   | { kind: 'response-diff'; leftId: string; rightId: string }
   | { kind: 'websocket' }
   | { kind: 'collection-mocks'; collectionId: string }
-  | { kind: 'collection-auth'; collectionId: string; tab?: 'auth' | 'headers' }
+  | { kind: 'collection-auth'; collectionId: string; tab?: 'auth' | 'headers' | 'access' }
   | { kind: 'mock-settings' }
   | { kind: 'plugins' }
   | { kind: 'mcp' }

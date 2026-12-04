@@ -1485,15 +1485,15 @@ export declare const LegacyChainSchema: z.ZodObject<{
     id: string;
     workspaceId: string;
     name?: unknown;
-    createdAt?: number | undefined;
     updatedAt?: number | undefined;
+    createdAt?: number | undefined;
     board?: unknown;
 }, {
     id: string;
     workspaceId: string;
     name?: unknown;
-    createdAt?: number | undefined;
     updatedAt?: number | undefined;
+    createdAt?: number | undefined;
     board?: unknown;
 }>;
 export type LegacyChain = z.infer<typeof LegacyChainSchema>;

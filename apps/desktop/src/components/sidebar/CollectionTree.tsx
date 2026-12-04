@@ -1,8 +1,14 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
-import { BookText, MessageSquare, ChevronRight, History, Copy, Download, FileCode2, FolderPlus, Folder, FileText, FilePlus2, KeyRound, MoreHorizontal, Pencil, Search, Server, Trash2, X, Zap, ZapOff } from 'lucide-react';
+import { BookText, Link as LinkIcon, Lock, MessageSquare, ChevronRight, History, Copy, Download, FileCode2, FolderPlus, Folder, FileText, FilePlus2, KeyRound, MoreHorizontal, Pencil, Search, Server, Trash2, X, Zap, ZapOff } from 'lucide-react';
 
 import { useChangeHistoryOpener, useMe } from '@/components/history/LastEdited';
-import { useCollabAvailability } from '@/hooks/useCollab';
+import { useCollabAvailability, useWorkspaceRole } from '@/hooks/useCollab';
+import { useFolderLocks } from '@/hooks/useFolderLocks';
+import { useCopyItemLink } from '@/hooks/useShare';
+import { isFolderLocked } from '@/lib/folder-acl';
+import { LINK_COPY } from '@/lib/share-link';
+import { selectShare, useShare } from '@/stores/share';
+import { useReveal } from '@/stores/reveal';
 import { lastEditedParts, type EditMeta } from '@/lib/change-history';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useQueryClient } from '@tanstack/react-query';
@@ -37,6 +43,8 @@ interface CollectionNode {
   name: string;
   parentId: string | null;
   sortOrder?: number;
+  /** F6-01: 0 / absent = never reached the server (no share link yet). */
+  remoteRevision?: string;
 }
 
 interface ExampleSummary {
@@ -52,6 +60,7 @@ interface RequestNode {
   method: string;
   collectionId: string | null;
   sortOrder?: number;
+  remoteRevision?: string;
   /** Discriminates gRPC requests from HTTP ones so the row can show "gRPC". */
   body?: { type?: string };
   /** Examples saved against this request, as returned by listRequests. */
@@ -101,6 +110,16 @@ interface TreeCtx {
   readOnly: boolean;
   /** F4-02: opens the change history panel; null when there is no server history. */
   openHistory: ((table: 'request' | 'collection', rowId: string, name: string) => void) | null;
+  /** F6-02: folders this user may not edit (read-only rows, no drops into them). */
+  locked: ReadonlySet<string>;
+  /** F6-01: "Copy link" state for a row and the copy action; null when signed out. */
+  linkStateOf: (remoteRevision: string | number | null | undefined) => 'hidden' | 'disabled' | 'ready';
+  copyLink: (type: 'r' | 'f', id: string) => void;
+  /** F6-02: the OWNER's "Folder access" entry; null when hidden (not owner, old backend, signed out). */
+  openAccess: ((collectionId: string) => void) | null;
+  /** F6-01: folders to open for a revealed link (the target and its ancestors). */
+  revealPath: ReadonlySet<string>;
+  revealFolderId: string | null;
   /** F5: folder Comments (menu item only; no sidebar icon or badge). Null without collaboration. */
   openComments: ((rowId: string, name: string) => void) | null;
   /** F4-02: "Last edited by …" for a folder row tooltip, computed on hover. */
@@ -130,6 +149,11 @@ export function CollectionTree({ workspaceId }: Props) {
   const openHistory = useChangeHistoryOpener(workspaceId);
   const collab = useCollabAvailability(workspaceId);
   const { meId, signedIn } = useMe();
+  const folderLocks = useFolderLocks(workspaceId);
+  const role = useWorkspaceRole(workspaceId);
+  const shareFlags = useShare(selectShare(workspaceId));
+  const { stateOf: linkStateOf, copy: copyLink } = useCopyItemLink(workspaceId);
+  const revealFolderId = useReveal((r) => r.folderId);
   const [dragging, setDragging] = useState<DragPayload | null>(null);
   const [rootDropActive, setRootDropActive] = useState(false);
   const [query, setQuery] = useState('');
@@ -218,6 +242,27 @@ export function CollectionTree({ workspaceId }: Props) {
     return out;
   }, [requests, collections, activeRequestId]);
 
+  // F6-01: folders on the path to a revealed link target (the target included).
+  const revealPath = useMemo(() => {
+    const out = new Set<string>();
+    if (!revealFolderId) return out;
+    const parentOf = new Map<string, string | null>();
+    for (const c of (collections ?? []) as CollectionNode[]) parentOf.set(c.id, c.parentId ?? null);
+    let cur: string | null = revealFolderId;
+    while (cur && !out.has(cur) && parentOf.has(cur)) {
+      out.add(cur);
+      cur = parentOf.get(cur) ?? null;
+    }
+    return out;
+  }, [collections, revealFolderId]);
+
+  // F6-02: a move touching a folder the user can only view is refused (the server would refuse the write).
+  function moveBlocked(...folderIds: Array<string | null | undefined>): boolean {
+    if (!folderIds.some((id) => isFolderLocked(folderLocks, id))) return false;
+    toast.info("You can't move items into a folder you can only view.");
+    return true;
+  }
+
   // Move helpers — append to end of destination by giving the highest sortOrder.
   function nextSortOrder(parentRequests: RequestNode[] = []) {
     return parentRequests.reduce((m, r) => Math.max(m, r.sortOrder ?? 0), -1) + 1;
@@ -234,12 +279,22 @@ export function CollectionTree({ workspaceId }: Props) {
         ? (rowId, name) => openModal({ kind: 'comments', workspaceId, table: 'collection', rowId, name })
         : null,
     lastEditedText: (meta) => lastEditedParts(meta, meId, signedIn)?.text,
+    locked: folderLocks,
+    linkStateOf,
+    copyLink: (type, id) => void copyLink(type, id),
+    openAccess:
+      signedIn && role === 'OWNER' && shareFlags
+        ? (collectionId) => openModal({ kind: 'collection-auth', collectionId, tab: 'access' })
+        : null,
+    revealPath,
+    revealFolderId,
     dragging,
     setDragging,
     moveRequest: (requestId, toCollectionId) => {
       const current = (requests ?? []).find((r) => r.id === requestId);
       if (!current) return;
       if ((current.collectionId ?? null) === toCollectionId) return;
+      if (moveBlocked(toCollectionId, current.collectionId)) return;
       const siblings = requestsByCollection.get(toCollectionId) ?? [];
       const newSortOrder = nextSortOrder(siblings);
       // Optimistic write so the sidebar reorders before the IPC round-trip.
@@ -277,6 +332,7 @@ export function CollectionTree({ workspaceId }: Props) {
       if (!current) return;
       if ((current.parentId ?? null) === newParentId) return;
       if (newParentId === collectionId) return;
+      if (moveBlocked(newParentId, collectionId)) return;
       const siblings = collectionsByParent.get(newParentId) ?? [];
       const newSortOrder = nextCollectionSortOrder(siblings);
       qc.setQueryData<CollectionNode[]>(['collections', workspaceId], (prev) =>
@@ -308,6 +364,7 @@ export function CollectionTree({ workspaceId }: Props) {
       const targetRow = all.find((r) => r.id === targetRequestId);
       if (!draggedRow || !targetRow) return;
       const toCollectionId = targetRow.collectionId ?? null;
+      if (moveBlocked(toCollectionId, draggedRow.collectionId)) return;
       const allInParent = all
         .filter((r) => (r.collectionId ?? null) === toCollectionId)
         .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
@@ -379,6 +436,7 @@ export function CollectionTree({ workspaceId }: Props) {
       const targetRow = all.find((c) => c.id === targetCollectionId);
       if (!draggedRow || !targetRow) return;
       const toParentId = targetRow.parentId ?? null;
+      if (moveBlocked(toParentId, collectionId)) return;
       // Cycle guard: a collection can't become its own descendant.
       let cursor: string | null = toParentId;
       while (cursor) {
@@ -578,6 +636,19 @@ function CollectionItem({
     : allChildRequests;
   const expanded = tree.searching ? true : open;
   const onActivePath = tree.activeAncestors.has(collection.id);
+  // F6-02: this folder (or an ancestor) only some members can edit.
+  const locked = tree.locked.has(collection.id);
+  const readOnlyRow = tree.readOnly || locked;
+  // F6-01: open the path to a revealed link target and scroll to it.
+  const onRevealPath = tree.revealPath.has(collection.id);
+  const isRevealTarget = tree.revealFolderId === collection.id;
+  const headRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (onRevealPath) setOpen(true);
+    if (!isRevealTarget) return;
+    const id = requestAnimationFrame(() => headRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+    return () => cancelAnimationFrame(id);
+  }, [onRevealPath, isRevealTarget]);
   const activeRequestId = useSelection((s) => s.requestId);
   // Reveal the active request: open every folder on its path whenever the
   // active request changes (the user can still collapse it afterwards).
@@ -639,13 +710,15 @@ function CollectionItem({
   return (
     <div onDragEnd={() => tree.setDragging(null)}>
       <div
-        draggable={!tree.readOnly}
+        ref={headRef}
+        draggable={!readOnlyRow}
         onDragStart={handleDragStart}
         onDragOver={handleDragOver}
         onDragLeave={() => setDropZone(null)}
         onDrop={handleDrop}
         className={cn(
           'group relative flex items-center justify-between rounded px-1.5 py-1 hover:bg-bg-elevated',
+          isRevealTarget && 'bg-accent/10',
           dropZone === 'into' && 'bg-accent/10 ring-1 ring-accent/40',
           tree.dragging?.kind === 'collection' &&
             tree.dragging.id === collection.id &&
@@ -674,7 +747,8 @@ function CollectionItem({
           <button
             type="button"
             onClick={() => setOpen(!open)}
-            onDoubleClick={() => (tree.readOnly ? showReadOnlyHint() : setRenaming(true))}
+            onDoubleClick={() => (readOnlyRow ? showReadOnlyHint() : setRenaming(true))}
+            aria-label={locked ? `${collection.name}, read only` : undefined}
             onPointerEnter={(e) => {
               // F4-02: "Last edited by …" tooltip, computed when hovered.
               const text = tree.lastEditedText(collection as EditMeta);
@@ -691,10 +765,12 @@ function CollectionItem({
             <span className={cn('truncate text-text', onActivePath && 'font-medium')}>
               {collection.name}
             </span>
+            {locked && <Lock size={11} className="shrink-0 text-text-muted" aria-hidden />}
           </button>
         )}
 
         <ItemMenu
+          readOnly={readOnlyRow}
           actions={[
             {
               label: 'New request',
@@ -743,6 +819,26 @@ function CollectionItem({
                   collectionName: collection.name,
                 }),
             },
+            ...(tree.linkStateOf(collection.remoteRevision) !== 'hidden'
+              ? [
+                  {
+                    label: LINK_COPY.menu,
+                    icon: <LinkIcon size={13} />,
+                    onClick: () => tree.copyLink('f', collection.id),
+                    disabled: tree.linkStateOf(collection.remoteRevision) === 'disabled',
+                    title: tree.linkStateOf(collection.remoteRevision) === 'disabled' ? LINK_COPY.notSynced : undefined,
+                  },
+                ]
+              : []),
+            ...(tree.openAccess
+              ? [
+                  {
+                    label: 'Folder access',
+                    icon: <Lock size={13} />,
+                    onClick: () => tree.openAccess?.(collection.id),
+                  },
+                ]
+              : []),
             ...(tree.openHistory
               ? [
                   {
@@ -813,6 +909,8 @@ function RequestItem({
   const setWidgetFavorite = useSetWidgetFavorite();
   const inWidget = widget?.requestIds.includes(request.id) ?? false;
   const tree = useTree();
+  // F6-02: a request inside a folder only some members can edit.
+  const readOnlyRow = tree.readOnly || isFolderLocked(tree.locked, request.collectionId);
   const rowRef = useRef<HTMLDivElement>(null);
   // Scroll the active row into view when it becomes active (tab switch,
   // global search, command palette…). Deferred a frame so parent folders
@@ -874,7 +972,7 @@ function RequestItem({
     <div onDragEnd={() => tree.setDragging(null)}>
       <div
         ref={rowRef}
-        draggable={!tree.readOnly}
+        draggable={!readOnlyRow}
         onDragStart={handleDragStart}
         onDragOver={handleDragOver}
         onDragLeave={() => setDropZone(null)}
@@ -935,7 +1033,7 @@ function RequestItem({
           <button
             type="button"
             onClick={() => selectRequest(request.id)}
-            onDoubleClick={() => (tree.readOnly ? showReadOnlyHint() : setRenaming(true))}
+            onDoubleClick={() => (readOnlyRow ? showReadOnlyHint() : setRenaming(true))}
             className="flex flex-1 items-center gap-2 truncate text-left text-13"
           >
             {request.body?.type === 'grpc' ? (
@@ -956,6 +1054,7 @@ function RequestItem({
         )}
 
         <ItemMenu
+          readOnly={readOnlyRow}
           actions={[
             {
               label: 'Rename',
@@ -977,6 +1076,17 @@ function RequestItem({
               icon: <FilePlus2 size={13} />,
               onClick: () => openModal({ kind: 'add-example', requestId: request.id }),
             },
+            ...(tree.linkStateOf(request.remoteRevision) !== 'hidden'
+              ? [
+                  {
+                    label: LINK_COPY.menu,
+                    icon: <LinkIcon size={13} />,
+                    onClick: () => tree.copyLink('r', request.id),
+                    disabled: tree.linkStateOf(request.remoteRevision) === 'disabled',
+                    title: tree.linkStateOf(request.remoteRevision) === 'disabled' ? LINK_COPY.notSynced : undefined,
+                  },
+                ]
+              : []),
             ...(tree.openHistory
               ? [
                   {
@@ -1102,6 +1212,9 @@ interface MenuAction {
   icon: React.ReactNode;
   onClick: () => void;
   destructive?: boolean;
+  /** F6-01: shown but not clickable (e.g. "Copy link" before the first sync). */
+  disabled?: boolean;
+  title?: string;
 }
 
 /**
@@ -1164,9 +1277,11 @@ function InlineRename({
   );
 }
 
-function ItemMenu({ actions: all }: { actions: MenuAction[] }) {
-  // F1-02: viewers keep only the read-only entries (Export…).
-  const actions = readOnlyMenu(all, useTree().readOnly);
+function ItemMenu({ actions: all, readOnly }: { actions: MenuAction[]; readOnly?: boolean }) {
+  // F1-02: viewers keep only the read-only entries (Export…). F6-02: so do
+  // members in a folder they can only view.
+  const tree = useTree();
+  const actions = readOnlyMenu(all, readOnly ?? tree.readOnly);
   if (actions.length === 0) return null;
   return (
     <DropdownMenu.Root>
@@ -1188,9 +1303,11 @@ function ItemMenu({ actions: all }: { actions: MenuAction[] }) {
             <DropdownMenu.Item
               key={i}
               onClick={a.onClick}
+              disabled={a.disabled}
+              title={a.title}
               className={cn(
                 'flex cursor-pointer items-center gap-2 rounded px-2 py-1.5',
-                'data-[highlighted]:bg-bg outline-none',
+                'data-[highlighted]:bg-bg outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
                 a.destructive ? 'text-error' : 'text-text',
               )}
             >

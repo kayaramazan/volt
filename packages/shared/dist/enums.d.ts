@@ -70,6 +70,8 @@ export declare const ERROR_CODES: {
     readonly COMMENT_LIMIT: "COMMENT_LIMIT";
     readonly PRESENCE_UNKNOWN: "PRESENCE_UNKNOWN";
     readonly COMMENT_HAS_SECRET: "COMMENT_HAS_SECRET";
+    readonly FOLDER_READ_ONLY: "FOLDER_READ_ONLY";
+    readonly DOCS_TOO_LARGE: "DOCS_TOO_LARGE";
 };
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 export declare const ERROR_MESSAGES_EN: Record<ErrorCode, string>;

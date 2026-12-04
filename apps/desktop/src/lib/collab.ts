@@ -199,6 +199,24 @@ export function filterMembers<T extends { name: string }>(members: readonly T[],
   return out;
 }
 
+/** F6-00: the signed-in user is never offered in their own @ list. */
+export function excludeSelf<T extends { id: string }>(members: readonly T[], meId: string | null | undefined): readonly T[] {
+  if (!meId) return members;
+  const me = meId.toLowerCase();
+  return members.filter((m) => m.id.toLowerCase() !== me);
+}
+
+/** An own post/edit/delete echoes back as a `comments` event within this window. */
+export const OWN_ECHO_MS = 5000;
+
+/**
+ * F6-00: a `comments` event right after this window's own change is the echo
+ * of it, not "N new". Timestamp compare, no timer.
+ */
+export function isNewFromOthers(now: number, lastOwnAt: number | null): boolean {
+  return lastOwnAt === null || now - lastOwnAt > OWN_ECHO_MS;
+}
+
 export function insertMention(text: string, start: number, caret: number, name: string): { text: string; caret: number } {
   const next = `${text.slice(0, start)}@${name} ${text.slice(caret)}`;
   return { text: next, caret: start + name.length + 2 };

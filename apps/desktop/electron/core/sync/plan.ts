@@ -93,6 +93,7 @@ export function applyRefusals(db: LocalSqlDb, workspaceId: string, refused: read
   db.exec('BEGIN');
   try {
     for (const r of refused) {
+      if (r.limit === 'folderReadOnly') continue; // handled by applyFolderRefusals
       rec.limits[r.limit] = r.max;
       if (r.table === 'collection') {
         rec.mocks[r.rowId] = r.max;

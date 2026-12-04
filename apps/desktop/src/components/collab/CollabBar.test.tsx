@@ -43,7 +43,14 @@ describe('notifications bell', () => {
     expect(render(<NotificationsBell />)).toBe('');
   });
 
+  it('is hidden when the server answers but no workspace has collaboration (Free team)', () => {
+    useCollab.getState().apply({ type: 'collab:flags', collab: [], gated: [WS] });
+    useCollab.getState().apply({ type: 'collab:unread', count: 2, available: true });
+    expect(render(<NotificationsBell />)).toBe('');
+  });
+
   it('shows the count in the label and a 9+ pill', () => {
+    useCollab.getState().apply({ type: 'collab:flags', collab: [WS], gated: [] });
     useCollab.getState().apply({ type: 'collab:unread', count: 3, available: true });
     expect(render(<NotificationsBell />)).toContain('aria-label="Notifications, 3 unread"');
     useCollab.getState().apply({ type: 'collab:unread', count: 14, available: true });

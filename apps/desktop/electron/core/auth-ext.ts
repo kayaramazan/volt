@@ -17,6 +17,9 @@ export const AuthExtInput = z.discriminatedUnion('op', [
   z.object({ op: z.literal('inviteAccept'), gen: z.number().int() }),
   z.object({ op: z.literal('inviteDismiss') }),
   z.object({ op: z.literal('resetDismiss') }),
+  // F6-01: the renderer takes the held item link once it is signed in and ready.
+  z.object({ op: z.literal('itemTake') }),
+  z.object({ op: z.literal('itemDismiss') }),
   z.object({ op: z.literal('keepInviteOnLogout') }),
   z.object({ op: z.literal('keepResetOnLogout') }),
 ]);
@@ -62,7 +65,7 @@ export async function runAuthExt(input: AuthExtInput, deps: AuthExtDeps): Promis
   try {
     switch (input.op) {
       case 'state':
-        return { invite: router.hasInvite(), reset: router.hasReset() };
+        return { invite: router.hasInvite(), reset: router.hasReset(), item: router.hasItem() };
       case 'accountInfo': {
         const res = await deps.authedFetch('/api/auth/me');
         if (!res.ok) return { emailVerified: null, mailConfigured: false };
@@ -149,6 +152,11 @@ export async function runAuthExt(input: AuthExtInput, deps: AuthExtDeps): Promis
         return { ok: true };
       case 'resetDismiss':
         router.clearReset();
+        return { ok: true };
+      case 'itemTake':
+        return { ok: true, item: router.takeItem() };
+      case 'itemDismiss':
+        router.clearItem();
         return { ok: true };
     }
   } catch (e) {

@@ -17,6 +17,7 @@ import { VARIABLE_LOCAL_DDL, migrateSecretsToLocal } from './variable-local';
 import { WORKSPACE_GLOBALS_DDL, migrateLegacyGlobals } from './globals';
 import { migrateChainBoards } from './chain-boards';
 import { migrateChangeHistory } from './request-merge';
+import { migrateFolderEditors } from './folder-acl';
 
 let _db: BetterSQLite3Database<typeof schema> | null = null;
 let _raw: Database.Database | null = null;
@@ -285,6 +286,8 @@ function runMigrations(raw: Database.Database) {
   // F4-02/F4-04: dirty_fields + "last edited by" columns (one transaction,
   // rerunnable, nullable, no backfill).
   migrateChangeHistory(raw);
+  // F6-02: collections.editors (folder write allowlist, server-managed).
+  migrateFolderEditors(raw);
 }
 
 export function closeDb() {

@@ -10,6 +10,7 @@ import { methodColorClass, cn } from '@/lib/util';
 import { useChangeHistoryOpener } from '@/components/history/LastEdited';
 import { useCollabAvailability } from '@/hooks/useCollab';
 import { useCollab } from '@/stores/collab';
+import { useCopyItemLink } from '@/hooks/useShare';
 
 import './command-palette.css';
 
@@ -22,6 +23,8 @@ export function CommandPalette() {
   // F5: only where the server has comments / notifications.
   const collab = useCollabAvailability(workspaceId);
   const notificationsOn = useCollab((s) => s.available);
+  // F6-01: only for a request that has reached the server.
+  const { stateOf: linkStateOf, copy: copyItemLink } = useCopyItemLink(workspaceId);
   const { data: requests } = useRequests(workspaceId);
   const { data: collections } = useCollections(workspaceId);
   const lists = useChain((s) => s.lists);
@@ -35,6 +38,8 @@ export function CommandPalette() {
     () => (requestId ? (requests ?? []).find((r) => r.id === requestId) : undefined),
     [requests, requestId],
   );
+
+  const linkOn = linkStateOf((activeRequest as { remoteRevision?: string } | undefined)?.remoteRevision) === 'ready';
 
   // Reset query each open
   useEffect(() => {
@@ -147,6 +152,19 @@ export function CommandPalette() {
             <FolderPlus size={13} />
             <span>New collection</span>
           </Command.Item>
+          {linkOn && activeRequest && (
+            <Command.Item
+              value="copy link to this request share"
+              onSelect={() => {
+                close();
+                void copyItemLink('r', activeRequest.id);
+              }}
+              className="cmd-item"
+            >
+              <Link2 size={13} />
+              <span>Copy link to this request</span>
+            </Command.Item>
+          )}
           {openHistory && activeRequest && (
             <Command.Item
               value="change history for this request versions restore"

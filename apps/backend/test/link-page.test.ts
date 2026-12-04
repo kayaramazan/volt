@@ -47,6 +47,17 @@ describe('GET /l link page', () => {
     expect(res.text).toMatch(/addEventListener\("click"[\s\S]*verify-email/);
   });
 
+  it('F6-01: item kind is strict, fetch-free and copies the volt:// link', async () => {
+    const res = await request(url).get('/l/app.js');
+    expect(res.text).toContain('#item');
+    expect(res.text).toContain('[0-9a-f]{8}-[0-9a-f]{4}');
+    expect(res.text).toContain('"volt://"+value');
+    expect(res.text).toContain('Copy link');
+    // item links never POST: the only fetches stay behind the reset and verify branches
+    expect(res.text.match(/post\(/g)).toHaveLength(3); // definition + reset + verify
+    expect(res.text).not.toContain('innerHTML');
+  });
+
   it('serves the stylesheet', async () => {
     const res = await request(url).get('/l/app.css');
     expect(res.status).toBe(200);

@@ -354,7 +354,14 @@ export function handleVoltUrl(rawUrl: string) {
   }
   if (url.protocol !== 'volt:') return;
   const action = url.hostname; // volt://run/<id> → host "run", path "/<id>"
-  const id = decodeURIComponent(url.pathname.replace(/^\/+/, ''));
+  let id: string;
+  try {
+    id = decodeURIComponent(url.pathname.replace(/^\/+/, ''));
+  } catch {
+    return;
+  }
+  // F6-00: only UUIDs reach the run/open paths, whoever called us.
+  if (id && !/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(id)) return;
   const win = getWindow();
   if (win.isMinimized()) win.restore();
   win.show();

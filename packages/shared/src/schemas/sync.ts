@@ -19,7 +19,10 @@ export const LEGACY_SYNC_TABLES = ['collection', 'request', 'environment'] as co
  * Sync protocol version this backend speaks (pull `syncVersion`). A backend
  * that omits it counts as 1; the desktop sends registry tables only at >= 3.
  */
-export const SYNC_VERSION = 3;
+export const SYNC_VERSION = 4;
+
+/** F6-02: the desktop honours a collection's `editors` only from a backend at this version or newer. */
+export const FOLDER_ACL_MIN_SERVER = 4;
 
 /** F3-03: the desktop sends a collection's `mocks` only to a backend at this version or newer. */
 export const MOCKS_MIN_SERVER = 3;
@@ -99,12 +102,21 @@ export type SyncPushInput = z.infer<typeof SyncPushInput>;
 export const SyncRowLimitKey = z.enum(['requestsPerWorkspace', 'chainBoardsPerWorkspace', 'mocksPerCollection']);
 export type SyncRowLimitKey = z.infer<typeof SyncRowLimitKey>;
 
+/** F6-02: a write refused because the folder is read-only for the caller. */
+export const FOLDER_READ_ONLY_LIMIT = 'folderReadOnly' as const;
+
 export const SyncRefusedRow = z.object({
   table: SyncTable,
   rowId: uuid,
-  limit: SyncRowLimitKey,
+  limit: z.union([SyncRowLimitKey, z.literal(FOLDER_READ_ONLY_LIMIT)]),
   max: z.number(),
   plan: z.string(),
+  /** `folderReadOnly` only: the server's current row (wire shape of a pull
+   *  change, `editors` included) so the desktop can apply it after recording
+   *  the conflict. Absent when `deleted` is true. */
+  current: z.record(z.unknown()).optional(),
+  /** `folderReadOnly` only: the row is gone on the server. */
+  deleted: z.boolean().optional(),
 });
 export type SyncRefusedRow = z.infer<typeof SyncRefusedRow>;
 

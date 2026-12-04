@@ -31,7 +31,7 @@ describe('reset password: the token never reaches the renderer', () => {
     const t = setup(() => Response.json({ email: 'other@x.io' }));
     t.router.handle(`volt://reset/${TOKEN}`);
     const state = await t.run({ op: 'state' });
-    expect(state).toEqual({ invite: false, reset: true });
+    expect(state).toEqual({ invite: false, reset: true, item: false });
     const out = await t.run({ op: 'resetPassword', password: 'newpassword1' });
     expect(out).toEqual({ ok: true, email: 'other@x.io' });
     expect(JSON.parse(t.calls[0]!.init!.body as string)).toEqual({ token: TOKEN, password: 'newpassword1' });
@@ -110,7 +110,7 @@ describe('deep-link invite flow', () => {
   it('logged out: nothing is requested from the renderer side until sign-in, the slot is held', async () => {
     const t = setup(() => { throw new Error('Not logged in.'); }, null);
     t.router.handle(`volt://invite/${INVITE}`);
-    expect(await t.run({ op: 'state' })).toEqual({ invite: true, reset: false });
+    expect(await t.run({ op: 'state' })).toEqual({ invite: true, reset: false, item: false });
     expect(await t.run({ op: 'invitePreview' })).toMatchObject({ ok: false, code: 'NETWORK' });
     expect(t.router.hasInvite()).toBe(true);
   });
@@ -232,5 +232,24 @@ describe('adversarial auth-ext (tester)', () => {
     expect(t.router.hasReset()).toBe(true);
     t.router.onLogout();
     expect(t.router.hasReset()).toBe(false);
+  });
+});
+
+describe('F6-01 item link slot', () => {
+  const WS = '11111111-1111-4111-8111-111111111111';
+  const ID = '22222222-2222-4222-8222-222222222222';
+  it('is taken once by the signed-in renderer, makes no request and never touches invite/reset', async () => {
+    const t = setup(() => Response.json({}));
+    t.router.handle(`volt://item/${WS}/r/${ID}`);
+    expect(await t.run({ op: 'state' })).toEqual({ invite: false, reset: false, item: true });
+    expect(await t.run({ op: 'itemTake' })).toEqual({ ok: true, item: { workspaceId: WS, type: 'r', id: ID } });
+    expect(await t.run({ op: 'itemTake' })).toEqual({ ok: true, item: null });
+    expect(t.calls).toHaveLength(0);
+  });
+  it('dismiss drops it (skip sign-in)', async () => {
+    const t = setup(() => Response.json({}));
+    t.router.handle(`volt://item/${WS}/f/${ID}`);
+    await t.run({ op: 'itemDismiss' });
+    expect(t.router.hasItem()).toBe(false);
   });
 });

@@ -71,7 +71,7 @@ async function bootstrap() {
 
   app.useGlobalFilters(new GlobalExceptionFilter());
 
-  app.setGlobalPrefix('api', { exclude: ['health', 'l', 'l/app.js', 'l/app.css'] });
+  app.setGlobalPrefix('api', { exclude: ['health', 'l', 'l/app.js', 'l/app.css', 'd/app.css', 'd/:slug'] });
 
   const port = Number(process.env.PORT ?? 4000);
   await app.listen(port, '0.0.0.0');

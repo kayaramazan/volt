@@ -17,7 +17,8 @@ import { useCollabBridge, useCollabViewSync } from '@/hooks/useCollabBridge';
 import { useMenuEvents } from '@/hooks/useMenuEvents';
 import { useWidgetBridge } from '@/hooks/useWidgetBridge';
 import { useMcpChainBridge } from '@/hooks/useMcpChainBridge';
-import { useDeepLinkEvents } from '@/hooks/useDeepLinks';
+import { useDeepLinkEvents, useItemLinkOpener } from '@/hooks/useDeepLinks';
+import { useShareBridge } from '@/hooks/useShare';
 import { useDeepLinks } from '@/stores/deeplink';
 import { VerifyBanner } from '@/components/layout/VerifyBanner';
 import { startLegacyChainImport } from '@/lib/chain/legacy-import';
@@ -108,10 +109,13 @@ export function App() {
   useMcpChainBridge();
   useWidgetBridge();
   useDeepLinkEvents();
+  useItemLinkOpener(!!authStatus?.loggedIn);
+  useShareBridge(!!authStatus?.loggedIn);
   // F3-02: one-off hand-over of localStorage chain boards to main, in idle time.
   useEffect(() => startLegacyChainImport(), []);
   const pendingInvite = useDeepLinks((d) => d.invite);
   const pendingReset = useDeepLinks((d) => d.reset);
+  const pendingItem = useDeepLinks((d) => d.item);
 
   // Global keyboard shortcuts
   useHotkey('mod+k', () => openModal({ kind: 'command-palette' }));
@@ -159,7 +163,7 @@ export function App() {
   const hasAnyWorkspace =
     (workspaces?.personal.length ?? 0) + (workspaces?.team.length ?? 0) > 0;
   const showWelcome =
-    !authStatus?.loggedIn && !onboarded && !hasAnyWorkspace && !pendingInvite && !pendingReset;
+    !authStatus?.loggedIn && !onboarded && !hasAnyWorkspace && !pendingInvite && !pendingReset && !pendingItem;
   if (showWelcome) {
     return (
       <>
@@ -200,7 +204,7 @@ export function App() {
 
   // First-run gate: prompt for sign in or offline mode
   // A pending reset link or invite also opens the gate (even in offline mode).
-  const showAuthGate = !authStatus?.loggedIn && (!offlineSkip || pendingReset || pendingInvite);
+  const showAuthGate = !authStatus?.loggedIn && (!offlineSkip || pendingReset || pendingInvite || pendingItem);
   if (showAuthGate) {
     return (
       <>
@@ -211,7 +215,8 @@ export function App() {
           // Skipping also drops a held invite/reset link so the gate can close.
           void voltApi.authExt({ op: 'inviteDismiss' });
           void voltApi.authExt({ op: 'resetDismiss' });
-          useDeepLinks.setState({ invite: false, reset: false });
+          void voltApi.authExt({ op: 'itemDismiss' });
+          useDeepLinks.setState({ invite: false, reset: false, item: false });
         }}
       />
       <Toaster />

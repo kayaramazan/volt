@@ -71,6 +71,8 @@ export class WorkspaceService {
         ...w,
         role: null,
         ...(i >= personalCap ? { readOnly: 'plan' as const } : {}),
+        // F6: what the plan allows for sharing (no extra query).
+        share: this.entitlements.shareFlags(personalAcct, false),
       })),
       team: team.map(({ ownerTeam, ...w }) => {
         const acct = ownerTeam ? this.entitlements.teamAccountFromRow(ownerTeam) : null;
@@ -81,6 +83,8 @@ export class WorkspaceService {
           ...(acct?.eff.readOnlyOverflow ? { readOnly: 'plan' as const } : {}),
           // F5: comments, notifications and presence are on (no extra query).
           collab: !!acct && this.entitlements.hasFeature(acct, 'collaboration'),
+          // F6: publish docs, folder permissions, forks (no extra query).
+          ...(acct ? { share: this.entitlements.shareFlags(acct, true) } : {}),
         };
       }),
       account,

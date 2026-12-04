@@ -14,7 +14,7 @@ import { useAuthStatus } from '@/hooks/useData';
 import { useCollabAvailability, useMembers, useWorkspaceRole } from '@/hooks/useCollab';
 import { avatarSplit, badgeText, bellLabel, initialOf, presenceSentence, presenceUsers } from '@/lib/collab';
 import type { CollabTable } from '@/lib/collab-types';
-import { useCollab } from '@/stores/collab';
+import { selectBellVisible, useCollab } from '@/stores/collab';
 import { useModals } from '@/stores/modals';
 import { useSelection } from '@/stores/selection';
 import { cn } from '@/lib/util';
@@ -159,7 +159,7 @@ export function FolderCollabBar({ workspaceId, collectionId, name }: { workspace
 /** Top bar bell with the unread pill. Hidden signed out and when the server has no notifications. */
 export function NotificationsBell() {
   const { data: auth } = useAuthStatus();
-  const available = useCollab((s) => s.available);
+  const available = useCollab(selectBellVisible);
   const unread = useCollab((s) => s.unread);
   const { open } = useModals();
   if (!auth?.loggedIn || !available) return null;

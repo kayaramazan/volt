@@ -7,6 +7,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
   Sse,
   UseGuards,
@@ -17,6 +18,7 @@ import { prisma } from '@volt/db';
 import {
   ChangeEntryInput,
   ChangeHistoryInput,
+  FolderAccessInput,
   PresenceInput,
   RestoreRowInput,
   SyncPullInput,
@@ -34,6 +36,7 @@ import { AppError } from '../common/app.error';
 import { FixedWindowLimiter } from '../common/rate-limit';
 import { EntitlementService } from '../entitlements/entitlement.service';
 import { CollabGate } from '../collab/collab-gate';
+import { AuditService } from '../audit/audit.service';
 
 @Controller('sync')
 @UseGuards(SessionGuard)
@@ -44,7 +47,9 @@ export class SyncController {
     private readonly workspaces: WorkspaceService,
     @Optional() history?: ChangeHistoryService,
     @Optional() entitlements?: EntitlementService,
+    @Optional() audit?: AuditService,
   ) {
+    this.audit = audit ?? new AuditService();
     this.history = history ?? new ChangeHistoryService(sync);
     this.entitlements = entitlements ?? new EntitlementService();
     this.gate = new CollabGate(workspaces, this.entitlements);
@@ -53,6 +58,7 @@ export class SyncController {
   private readonly history: ChangeHistoryService;
   private readonly entitlements: EntitlementService;
   private readonly gate: CollabGate;
+  private readonly audit: AuditService;
   /** F5-03: 60 presence updates per minute per connection (bounded, no timer). */
   readonly presenceLimiter = new FixedWindowLimiter({ max: 60, windowMs: 60_000, maxKeys: 5_000 });
 
@@ -66,6 +72,38 @@ export class SyncController {
     return this.sync.push(user.id, input.workspaceId, input.baseRevision, input.changes, {
       refusals: input.refusals,
     });
+  }
+
+  /**
+   * F6-02: set or clear who can edit a folder (OWNER of a team workspace on a
+   * plan with folder permissions; clearing stays allowed after a downgrade).
+   */
+  @Put('folder-access')
+  async folderAccess(
+    @CurrentUser() user: RequestUser,
+    @Body(new ZodValidationPipe(FolderAccessInput)) input: FolderAccessInput,
+  ) {
+    const { workspace } = await this.workspaces.assertRole(user.id, input.workspaceId, 'OWNER');
+    if (!workspace.ownerTeamId) throw new AppError('WORKSPACE_NOT_FOUND', 404);
+    if (input.editors !== null) {
+      const { account } = await this.entitlements.forWorkspace(prisma, input.workspaceId);
+      if (!this.entitlements.hasFeature(account, 'folderPermissions')) {
+        throw this.entitlements.limitError(account, 'folderPermissions', 0, 0);
+      }
+    }
+    const out = await this.sync.setFolderAccess(
+      user.id,
+      input.workspaceId,
+      workspace.ownerTeamId,
+      input.collectionId,
+      input.editors,
+    );
+    await this.audit.record(workspace.ownerTeamId, user.id, 'FOLDER_ACCESS_CHANGED', {
+      workspaceId: input.workspaceId,
+      collectionId: input.collectionId,
+      editors: out.editors === null ? null : out.editors.length,
+    });
+    return out;
   }
 
   @Get('pull')
