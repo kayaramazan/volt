@@ -1,9 +1,12 @@
 import { lazy, Suspense, useRef, useState, type FormEvent } from 'react';
-import { Plus, Mail, Check, Copy, History, Loader2 } from 'lucide-react';
+import { Plus, Mail, LogIn, Copy, Loader2 } from 'lucide-react';
 
 import { Dialog } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
+import { NavGroupLabel, NavItem, NavList, PANE_DIALOG_CLASS, PaneHeading, PaneShell } from './PaneLayout';
+import { pickSection, resolveTeamsView, teamKey, viewKey } from '@/lib/pane-nav';
 import { useModals } from '@/stores/modals';
 import {
   useAcceptInvite,
@@ -21,6 +24,7 @@ import { Select } from '@/components/ui/Select';
 import { toast } from '@/stores/toasts';
 import { inviteResultView, inviteSendError, isValidEmail, type InviteResultView } from '@/lib/auth-flow';
 import { viewerRole } from '@/lib/team-permissions';
+import { auditActionLabel } from '@/lib/audit-label';
 import type { InviteResult } from '@/lib/team-admin-types';
 import {
   companyErrorText,
@@ -34,6 +38,11 @@ import {
 
 // F2-01/02: member panel lives in its own lazy chunk.
 const TeamMembersPanel = lazy(() => import('./TeamMembersPanel'));
+const TeamDangerPanel = lazy(() => import('./TeamMembersPanel').then((m) => ({ default: m.TeamDangerPanel })));
+const TEAM_TABS = ['members', 'audit', 'settings'] as const;
+
+/** Last selected nav entry, kept for the session. */
+let lastSelection: string | null = null;
 // F8-07: plan line and limit boxes (lazy plan module).
 const TeamsPlanLine = lazy(() => import('@/components/plan/PlanUi').then((m) => ({ default: m.TeamsPlanLine })));
 const LimitErrorBox = lazy(() => import('@/components/plan/PlanUi').then((m) => ({ default: m.LimitErrorBox })));
@@ -67,6 +76,7 @@ export function TeamsModal() {
   const teamAdmin = useTeamAdmin();
   const accept = useAcceptInvite();
 
+  const [selected, setSelected] = useState<string | null>(lastSelection);
   const [newTeamName, setNewTeamName] = useState('');
   const [inviteEmail, setInviteEmail] = useState<Record<string, string>>({});
   const [inviteRole, setInviteRole] = useState<Record<string, 'EDITOR' | 'VIEWER'>>({});
@@ -90,8 +100,9 @@ export function TeamsModal() {
     const name = newTeamName.trim();
     if (!name) return;
     try {
-      await create.mutateAsync({ name });
+      const created = (await create.mutateAsync({ name })) as { id?: string } | null;
       setNewTeamName('');
+      if (created?.id) select(teamKey(created.id));
     } catch (err) {
       const e = parseVoltError(err);
       if (e.code === 'PLAN_LIMIT_EXCEEDED') {
@@ -164,6 +175,17 @@ export function TeamsModal() {
     }
   }
 
+  const teamList = (teams as TeamRow[] | undefined) ?? [];
+  const view = resolveTeamsView(selected, teamList.map((t) => t.id));
+  const activeKey = viewKey(view);
+  const selectedTeam = view.kind === 'team' ? teamList.find((t) => t.id === view.id) ?? null : null;
+
+  function select(key: string) {
+    lastSelection = key; // remembered for the session
+    setSelected(key);
+    setError(null);
+  }
+
   if (!loggedIn) {
     return (
       <Dialog open={isOpen} onOpenChange={(v) => !v && close()} title="Teams" className="max-w-md">
@@ -176,175 +198,245 @@ export function TeamsModal() {
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={(v) => !v && close()} title="Teams" className="max-w-3xl">
-      <div className="space-y-5">
-        <Suspense fallback={null}>
-          <TeamsPlanLine
-            ownsLegacyTeam={!company && ((teams as TeamRow[] | undefined) ?? []).some((t) => viewerRole(t, authStatus?.email) === 'OWNER')}
-          />
-        </Suspense>
-        {error && (
-          <div role="alert" className="rounded-md border border-error/30 bg-error/10 px-3 py-2 text-xs text-error">
-            {error}
-          </div>
-        )}
-
-        {/* Create */}
-        <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
-            Create a team
-          </h3>
-          {canCreateTeam ? (
+    <Dialog open={isOpen} onOpenChange={(v) => !v && close()} title="Teams" className={PANE_DIALOG_CLASS}>
+      <Tabs value={activeKey} onValueChange={select} orientation="vertical" className="h-full">
+        <PaneShell
+          nav={
             <>
-              <form onSubmit={submitCreate} className="flex gap-2">
-                <Input
-                  value={newTeamName}
-                  onChange={(e) => setNewTeamName(e.target.value)}
-                  placeholder="Team name (e.g. Acme Backend)"
-                  className="flex-1"
-                />
-                <Button type="submit" variant="primary" disabled={create.isPending || !newTeamName.trim()}>
-                  <Plus size={12} />
-                  Create
-                </Button>
-              </form>
-              {account && !company && (
-                <p className="mt-1 text-[11px] text-text-muted">
-                  Creating a team also creates a company with this name. You become its owner and a 7-day trial
-                  starts.
-                </p>
-              )}
-              {createLimit && (
-                <div className="mt-2">
-                  <Suspense fallback={null}>
-                    <LimitErrorBox text={createLimit.text} action={createLimit.action} />
-                  </Suspense>
-                </div>
-              )}
+              <NavList label="Teams">
+                {teamList.map((t) => (
+                  <NavItem key={t.id} value={teamKey(t.id)}>
+                    <span className="max-w-full truncate text-text">{t.name}</span>
+                    {roleLabel(t, authStatus?.email) && (
+                      <span className="text-[11px] text-text-muted">{roleLabel(t, authStatus?.email)}</span>
+                    )}
+                  </NavItem>
+                ))}
+                {teamList.length > 0 && <NavGroupLabel>Add</NavGroupLabel>}
+                <NavItem value="join">Join a team</NavItem>
+                <NavItem value="create">Create a team</NavItem>
+              </NavList>
             </>
-          ) : (
-            <p className="text-xs text-text-muted">{COMPANY_ERRORS.COMPANY_ROLE}</p>
+          }
+        >
+          {/* The company/plan line belongs with a team, not on the Join / Create forms. */}
+          {view.kind === 'team' && (
+            <div className="mb-3 empty:hidden">
+              <Suspense fallback={null}>
+                <TeamsPlanLine
+                  ownsLegacyTeam={!company && teamList.some((t) => viewerRole(t, authStatus?.email) === 'OWNER')}
+                />
+              </Suspense>
+            </div>
           )}
-        </section>
+          {error && (
+            <div role="alert" className="mb-3 rounded-md border border-error/30 bg-error/10 px-3 py-2 text-xs text-error">
+              {error}
+            </div>
+          )}
 
-        {/* Existing teams */}
-        <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
-            Your teams
-          </h3>
-          {!teams || (teams as TeamRow[]).length === 0 ? (
-            <p className="text-xs text-text-muted">You're not part of any team yet.</p>
-          ) : (
-            <ul className="space-y-2">
-              {(teams as TeamRow[]).map((t) => (
-                <li key={t.id} className="rounded-md border border-border bg-bg p-3">
-                  <div className="mb-2 flex items-center justify-between">
-                    <div>
-                      <div className="text-13 font-medium text-text">
-                        {t.name}
-                        {roleLabel(t, authStatus?.email) && (
-                          <span className="ml-2 text-[11px] font-normal text-text-muted">
-                            {roleLabel(t, authStatus?.email)}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[10px] text-text-muted">
-                        {(t._count?.members ?? t.members?.length ?? 0)} member
-                        {((t._count?.members ?? t.members?.length ?? 0) === 1) ? '' : 's'}
-                      </div>
-                    </div>
-                  </div>
+          <TabsContent value={activeKey} className="outline-none">
+            {view.kind === 'empty' && (
+              <div className="space-y-3">
+                <PaneHeading>No teams yet</PaneHeading>
+                <p className="text-xs text-text-muted">
+                  A team shares workspaces between people. Create one, or join a team with an invite code.
+                </p>
+                <div className="flex gap-2">
+                  <Button variant="primary" onClick={() => select('create')}>
+                    <Plus size={12} />
+                    Create a team
+                  </Button>
+                  <Button variant="ghost" onClick={() => select('join')}>
+                    <LogIn size={12} />
+                    Join a team
+                  </Button>
+                </div>
+              </div>
+            )}
 
-                  {viewerRole(t, authStatus?.email) === 'OWNER' && (
+            {view.kind === 'create' && (
+              <section>
+                <PaneHeading>Create a team</PaneHeading>
+                {canCreateTeam ? (
+                  <>
+                    <form onSubmit={submitCreate} className="flex gap-2">
+                      <Input
+                        value={newTeamName}
+                        onChange={(e) => setNewTeamName(e.target.value)}
+                        placeholder="Team name (e.g. Acme Backend)"
+                        className="flex-1"
+                      />
+                      <Button type="submit" variant="primary" disabled={create.isPending || !newTeamName.trim()}>
+                        <Plus size={12} />
+                        Create
+                      </Button>
+                    </form>
+                    {account && !company && (
+                      <p className="mt-1 text-[11px] text-text-muted">
+                        Creating a team also creates a company with this name. You become its owner and a 7-day trial
+                        starts.
+                      </p>
+                    )}
+                    {createLimit && (
+                      <div className="mt-2">
+                        <Suspense fallback={null}>
+                          <LimitErrorBox text={createLimit.text} action={createLimit.action} />
+                        </Suspense>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <p className="text-xs text-text-muted">{COMPANY_ERRORS.COMPANY_ROLE}</p>
+                )}
+              </section>
+            )}
+
+            {view.kind === 'join' && (
+              <section>
+                <PaneHeading>Join a team</PaneHeading>
+                <form onSubmit={submitAccept} className="flex gap-2">
+                  <Input
+                    ref={acceptInputRef}
+                    value={acceptCode}
+                    onChange={(e) => {
+                      setAcceptCode(e.target.value);
+                      setError(null);
+                    }}
+                    placeholder="Paste invite code"
+                    className="flex-1"
+                  />
+                  <Button type="submit" variant="ghost" disabled={accept.isPending || !acceptCode.trim()}>
+                    <LogIn size={12} />
+                    Join
+                  </Button>
+                </form>
+                {acceptResult && <p className="mt-2 text-[11px] text-success">{acceptResult}</p>}
+              </section>
+            )}
+
+            {selectedTeam && (
+              <TeamPane key={selectedTeam.id} team={selectedTeam} email={authStatus?.email}>
+                {(tab) =>
+                  tab === 'members' ? (
                     <>
-                      <div className="flex gap-2">
-                        <Input
-                          value={inviteEmail[t.id] ?? ''}
-                          onChange={(e) => setInviteEmail((prev) => ({ ...prev, [t.id]: e.target.value }))}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              void submitInvite(t.id);
-                            }
-                          }}
-                          type="email"
-                          placeholder="Invite by email"
-                          className="flex-1"
-                        />
-                        <Select
-                          value={inviteRole[t.id] ?? 'EDITOR'}
-                          onChange={(e) =>
-                            setInviteRole((prev) => ({ ...prev, [t.id]: e.target.value as 'EDITOR' | 'VIEWER' }))
-                          }
-                          options={[
-                            { value: 'EDITOR', label: 'Editor' },
-                            { value: 'VIEWER', label: 'Viewer' },
-                          ]}
-                          aria-label="Invite role"
-                          className="w-24"
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() => submitInvite(t.id)}
-                          disabled={teamAdmin.isPending || !(inviteEmail[t.id] ?? '').trim()}
-                        >
-                          <Mail size={12} />
-                          Invite
-                        </Button>
-                      </div>
-                      {inviteError[t.id] && <p className="mt-1 text-[11px] text-error">{inviteError[t.id]}</p>}
-                      {inviteLimit[t.id] && (
-                        <div className="mt-2">
-                          <Suspense fallback={null}>
-                            <LimitErrorBox text={inviteLimit[t.id]!.text} action={inviteLimit[t.id]!.action} />
-                          </Suspense>
+                      {viewerRole(selectedTeam, authStatus?.email) === 'OWNER' && (
+                        <div className="mb-4">
+                          <div className="flex gap-2">
+                            <Input
+                              value={inviteEmail[selectedTeam.id] ?? ''}
+                              onChange={(e) =>
+                                setInviteEmail((prev) => ({ ...prev, [selectedTeam.id]: e.target.value }))
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  void submitInvite(selectedTeam.id);
+                                }
+                              }}
+                              type="email"
+                              placeholder="Invite by email"
+                              className="flex-1"
+                            />
+                            <Select
+                              value={inviteRole[selectedTeam.id] ?? 'EDITOR'}
+                              onChange={(e) =>
+                                setInviteRole((prev) => ({
+                                  ...prev,
+                                  [selectedTeam.id]: e.target.value as 'EDITOR' | 'VIEWER',
+                                }))
+                              }
+                              options={[
+                                { value: 'EDITOR', label: 'Editor' },
+                                { value: 'VIEWER', label: 'Viewer' },
+                              ]}
+                              aria-label="Invite role"
+                              className="w-24"
+                            />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              onClick={() => submitInvite(selectedTeam.id)}
+                              disabled={teamAdmin.isPending || !(inviteEmail[selectedTeam.id] ?? '').trim()}
+                            >
+                              <Mail size={12} />
+                              Invite
+                            </Button>
+                          </div>
+                          {inviteError[selectedTeam.id] && (
+                            <p className="mt-1 text-[11px] text-error">{inviteError[selectedTeam.id]}</p>
+                          )}
+                          {inviteLimit[selectedTeam.id] && (
+                            <div className="mt-2">
+                              <Suspense fallback={null}>
+                                <LimitErrorBox
+                                  text={inviteLimit[selectedTeam.id]!.text}
+                                  action={inviteLimit[selectedTeam.id]!.action}
+                                />
+                              </Suspense>
+                            </div>
+                          )}
+                          {inviteResult[selectedTeam.id] && <InviteResultBox view={inviteResult[selectedTeam.id]!} />}
                         </div>
                       )}
-                      {inviteResult[t.id] && <InviteResultBox view={inviteResult[t.id]!} />}
+                      <Suspense fallback={null}>
+                        <TeamMembersPanel team={selectedTeam} email={authStatus?.email} />
+                      </Suspense>
                     </>
-                  )}
-
-                  <Suspense fallback={null}>
-                    <TeamMembersPanel team={t} email={authStatus?.email} />
-                  </Suspense>
-
-                  {/* F8: plan and billing live on the web; usage stays here. */}
-                  <TeamUsage teamId={t.id} />
-                  <TeamAuditLogPanel teamId={t.id} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        {/* Accept invite */}
-        <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
-            Join a team
-          </h3>
-          <form onSubmit={submitAccept} className="flex gap-2">
-            <Input
-              ref={acceptInputRef}
-              value={acceptCode}
-              onChange={(e) => {
-                setAcceptCode(e.target.value);
-                setError(null);
-              }}
-              placeholder="Paste invite code"
-              className="flex-1"
-            />
-            <Button type="submit" variant="ghost" disabled={accept.isPending || !acceptCode.trim()}>
-              <Check size={12} />
-              Join
-            </Button>
-          </form>
-          {acceptResult && (
-            <p className="mt-2 text-[11px] text-success">{acceptResult}</p>
-          )}
-        </section>
-      </div>
+                  ) : tab === 'audit' ? (
+                    <TeamAuditLogPanel teamId={selectedTeam.id} />
+                  ) : (
+                    <>
+                      {/* F8: plan and billing live on the web; usage stays here. */}
+                      <TeamUsage teamId={selectedTeam.id} />
+                      <Suspense fallback={null}>
+                        <TeamDangerPanel team={selectedTeam} email={authStatus?.email} />
+                      </Suspense>
+                    </>
+                  )
+                }
+              </TeamPane>
+            )}
+          </TabsContent>
+        </PaneShell>
+      </Tabs>
     </Dialog>
+  );
+}
+
+type TeamTab = 'members' | 'audit' | 'settings';
+
+/** Right pane for one team: header and Members / Audit log / Settings sub-tabs. */
+function TeamPane({
+  team,
+  email,
+  children,
+}: {
+  team: TeamRow;
+  email: string | null | undefined;
+  children: (tab: TeamTab) => React.ReactNode;
+}) {
+  const [tab, setTab] = useState<TeamTab>('members');
+  const count = team._count?.members ?? team.members?.length ?? 0;
+  const role = roleLabel(team, email);
+  return (
+    <div>
+      <div className="mb-3">
+        <div className="text-sm font-semibold text-text">{team.name}</div>
+        <div className="text-[11px] text-text-muted">
+          {role ? `${role} · ` : ''}
+          {count} member{count === 1 ? '' : 's'}
+        </div>
+      </div>
+      <Tabs value={tab} onValueChange={(v) => setTab(pickSection(v, TEAM_TABS, 'members'))}>
+        <TabsList aria-label="Team sections" className="mb-4 w-full">
+          <TabsTrigger value="members">Members</TabsTrigger>
+          <TabsTrigger value="audit">Audit log</TabsTrigger>
+          <TabsTrigger value="settings">Settings</TabsTrigger>
+        </TabsList>
+        <TabsContent value={tab}>{children(tab)}</TabsContent>
+      </Tabs>
+    </div>
   );
 }
 
@@ -406,7 +498,9 @@ function TeamUsage({ teamId }: { teamId: string }) {
   const u = (data as TeamUsageStatus | undefined)?.usage;
   if (!u) return null;
   return (
-    <div className="mt-3 flex items-center gap-3 text-[11px] text-text-muted">
+    <div className="mb-4">
+      <PaneHeading>Usage</PaneHeading>
+      <div className="flex items-center gap-3 text-[11px] text-text-muted">
       <UsageIndicator
         label="Members"
         used={u.members + u.pendingInvites}
@@ -414,6 +508,7 @@ function TeamUsage({ teamId }: { teamId: string }) {
         tooltip={`${u.members} joined · ${u.pendingInvites} pending invite${u.pendingInvites === 1 ? '' : 's'}`}
       />
       <UsageIndicator label="Workspaces" used={u.workspaces} limit={u.maxWorkspaces} />
+      </div>
     </div>
   );
 }
@@ -427,35 +522,19 @@ interface AuditEntry {
 }
 
 function TeamAuditLogPanel({ teamId }: { teamId: string }) {
-  const [expanded, setExpanded] = useState(false);
-  const { data, isLoading, error } = useTeamAuditLog(expanded ? teamId : null);
+  // Mounted only while the Audit log tab is shown, so nothing is fetched before.
+  const { data, isLoading, error } = useTeamAuditLog(teamId);
 
   return (
-    <div className="mt-2 rounded border border-border bg-bg-elevated">
-      <button
-        type="button"
-        onClick={() => setExpanded((v) => !v)}
-        className="flex w-full items-center gap-2 px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-text-muted hover:bg-bg"
-      >
-        <History size={11} />
-        Audit log
-        <span className="ml-auto text-[10px] text-text-muted">{expanded ? 'Hide' : 'Show'}</span>
-      </button>
-      {expanded && (
-        <div className="border-t border-border p-2">
-          {isLoading && (
-            <div className="flex items-center gap-2 text-[11px] text-text-muted">
-              <Loader2 size={11} className="animate-spin" /> Loading…
-            </div>
-          )}
-          {error && (
-            <p className="text-[11px] text-error">{(error as Error).message}</p>
-          )}
-          {data && (
-            <AuditList entries={(data as { entries: AuditEntry[] }).entries} />
-          )}
+    <div>
+      <PaneHeading>Audit log</PaneHeading>
+      {isLoading && (
+        <div className="flex items-center gap-2 text-[11px] text-text-muted">
+          <Loader2 size={11} className="animate-spin" /> Loading…
         </div>
       )}
+      {error && <p className="text-[11px] text-error">{(error as Error).message}</p>}
+      {data && <AuditList entries={(data as { entries: AuditEntry[] }).entries} />}
     </div>
   );
 }
@@ -470,7 +549,9 @@ function AuditList({ entries }: { entries: AuditEntry[] }) {
         <li key={e.id} className="grid grid-cols-[6rem_1fr_auto] gap-2 text-[11px]">
           <span className="font-mono text-text-muted">{new Date(e.createdAt).toLocaleString()}</span>
           <span className="text-text">
-            <span className="mr-1 font-mono text-[10px] uppercase text-accent">{e.action}</span>
+            <span className="mr-1 font-medium text-text" title={e.action}>
+              {auditActionLabel(e.action)}
+            </span>
             {e.actor ? (
               <span className="text-text-muted">by {e.actor.name}</span>
             ) : (

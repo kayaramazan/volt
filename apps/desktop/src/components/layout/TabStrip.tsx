@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import { Loader2, Workflow, X } from 'lucide-react';
+import { Layers, Loader2, Server, Workflow, X } from 'lucide-react';
 
 import { useSelection, activeTabKey } from '@/stores/selection';
 import { useChain } from '@/stores/chain';
-import { chainIdOfTab, isChainTab } from '@/lib/tabs';
+import { chainIdOfTab, isRequestTab, mocksIdOfTab, parseTab } from '@/lib/tabs';
+import { isPanelDirty, usePanelDrafts } from '@/stores/panelDrafts';
 import { useDrafts, isDraftDirty } from '@/stores/drafts';
 import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
 import { useTabActions } from '@/hooks/useTabActions';
 import { useQueries } from '@tanstack/react-query';
+import { useCollections } from '@/hooks/useData';
 import { voltApi } from '@/lib/volt-api';
 import { cn, methodColorClass } from '@/lib/util';
 
@@ -23,6 +25,9 @@ export function TabStrip() {
   const workspaceId = useSelection((s) => s.workspaceId);
   const selectRequest = useSelection((s) => s.selectRequest);
   const openChainTab = useSelection((s) => s.openChainTab);
+  const openEnvironmentsTab = useSelection((s) => s.openEnvironmentsTab);
+  const openMocksTab = useSelection((s) => s.openMocksTab);
+  const panelDirty = usePanelDrafts((s) => s.dirty);
   const reorderTab = useSelection((s) => s.reorderTab);
   const drafts = useDrafts((s) => s.drafts);
   const readOnly = useWorkspaceReadOnly(useSelection((s) => s.workspaceId));
@@ -43,8 +48,8 @@ export function TabStrip() {
 
   // Fetch each open tab's request meta in parallel — cheap because TanStack
   // dedups against existing query cache.
-  // Chain tabs are not requests: only request ids are fetched.
-  const requestTabs = openTabs.filter((t) => !isChainTab(t));
+  // Chain and panel tabs are not requests: only request ids are fetched.
+  const requestTabs = openTabs.filter(isRequestTab);
   const results = useQueries({
     queries: requestTabs.map((id) => ({
       queryKey: ['request', id],
@@ -132,6 +137,30 @@ export function TabStrip() {
             <X size={11} />
           </button>
         );
+        const panel = parseTab(id).kind;
+        if (panel === 'environments' || panel === 'mocks') {
+          const dirty = isPanelDirty({ dirty: panelDirty }, id);
+          return (
+            <div
+              key={id}
+              {...tabProps}
+              onClick={() => (panel === 'environments' ? openEnvironmentsTab() : openMocksTab(mocksIdOfTab(id)!))}
+              className={tabClass}
+            >
+              {active && <span className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-accent" />}
+              {panel === 'environments' ? (
+                <>
+                  <Layers size={12} className="text-accent" aria-hidden />
+                  <span className="max-w-[140px] truncate">Environments</span>
+                </>
+              ) : (
+                <MocksTabLabel workspaceId={workspaceId} collectionId={mocksIdOfTab(id)!} />
+              )}
+              {dirty && <span className="text-accent" aria-label="Unsaved changes">•</span>}
+              {closeBtn}
+            </div>
+          );
+        }
         if (chainId) {
           return (
             <div key={id} {...tabProps} onClick={() => workspaceId && openChainTab(chainId)} className={tabClass}>
@@ -169,6 +198,21 @@ export function TabStrip() {
       })}
     </div>
     </div>
+  );
+}
+
+/** Mocks tab label: icon and "Mocks · <collection>" (from the cached collections list). */
+function MocksTabLabel({ workspaceId, collectionId }: { workspaceId: string | null; collectionId: string }) {
+  const { data: collections } = useCollections(workspaceId);
+  const name = collections?.find((c) => c.id === collectionId)?.name;
+  const label = name ? `Mocks · ${name}` : 'Mocks';
+  return (
+    <>
+      <Server size={12} className="text-accent" aria-hidden />
+      <span className="max-w-[160px] truncate" title={label}>
+        {label}
+      </span>
+    </>
   );
 }
 

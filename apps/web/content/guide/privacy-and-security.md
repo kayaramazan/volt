@@ -20,7 +20,7 @@ If you sign in and use a synced workspace, a copy of its definitions is stored o
 
 - collections, folders and requests;
 - environments, without secret values;
-- globals created in the globals dialog;
+- globals created under **Globals** in the Environments tab;
 - chain boards and mock definitions.
 
 We also keep [change history](/guide/change-history/) for synced workspaces, and [comments](/guide/comments-and-notifications/) and notifications for team workspaces. Presence (who has a request open) is live and not stored.

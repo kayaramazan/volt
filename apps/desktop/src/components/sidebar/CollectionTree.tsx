@@ -831,8 +831,7 @@ function CollectionItem({
             {
               label: 'Mocks…',
               icon: <Server size={13} />,
-              onClick: () =>
-                openModal({ kind: 'collection-mocks', collectionId: collection.id }),
+              onClick: () => useSelection.getState().openMocksTab(collection.id),
             },
             {
               label: 'Export…',

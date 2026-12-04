@@ -26,10 +26,10 @@ Volt then shows the banner "Verify your email address to join teams and send inv
 
 ## Which workspaces sync
 
-![Settings dialog showing the signed-in account and plan](account-and-sync-1-dark.png)
+![Settings window showing the signed-in account and plan](account-and-sync-1-dark.png)
 
 - A workspace you create **while signed in** is synced to your account. A workspace you create while signed out stays on this computer.
-- The sync covers collections, requests, environments, globals created in the globals dialog, chain boards and mock definitions.
+- The sync covers collections, requests, environments, globals created under **Globals** in the Environments tab, chain boards and mock definitions.
 - **Never synced:** request history, and the value of any variable marked secret. See [Privacy and security](/guide/privacy-and-security/).
 
 ### Limits by plan
@@ -50,15 +50,15 @@ Features that need the server say so when you are offline, for example comments,
 
 ## Move a workspace to a team
 
-1. Open **Settings**.
-2. In the workspace section choose **Move to team…**. The button appears for personal workspaces when you are signed in. It is disabled until you have joined or created a team.
+1. Open **Settings** (**Cmd+,**) and select **Workspace** in the left list.
+2. Choose **Move to team…**. The button appears for personal workspaces when you are signed in. It is disabled until you have joined or created a team.
 3. Under **Team** pick **Choose a team**, then choose **Move**.
 
 Everyone in the team will see the workspace and its requests. Secret values stay on your device. You cannot undo the move. See [Teams](/guide/teams/).
 
 ## Delete a workspace
 
-In **Settings**, choose **Delete workspace** and confirm. For a synced workspace this also deletes it on the server, and every member loses it on their next sync. A deleted workspace can be restored for 30 days (ask support); after that it is removed for good. A local-only workspace is removed from this computer only.
+In **Settings**, select **Workspace**, then choose **Delete workspace** in the **Danger zone** at the bottom and confirm. For a synced workspace this also deletes it on the server, and every member loses it on their next sync. A deleted workspace can be restored for 30 days (ask support); after that it is removed for good. A local-only workspace is removed from this computer only.
 
 ## What happens if
 

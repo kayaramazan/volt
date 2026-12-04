@@ -1014,8 +1014,7 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
                 const name = unsetSecrets[0]!;
                 const info = variableMap.get(name);
                 setUnsetSecrets(null);
-                openModal({
-                  kind: 'edit-environment',
+                useSelection.getState().openEnvironmentsTab({
                   environmentId: info?.scope === 'env' ? info.scopeId : activeEnv?.environmentId ?? null,
                   focusKey: name,
                 });

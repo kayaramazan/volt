@@ -15,7 +15,7 @@ import { FOLDER_READ_ONLY_HINT, readOnlyNote } from '@/lib/readonly';
 import { duplicateVariableKeys } from '@/lib/variable-keys';
 import { useModals } from '@/stores/modals';
 import { useSelection } from '@/stores/selection';
-import { VariableTable, toRow, toStored, type StoredVar, type VarRow } from './EditEnvironmentModal';
+import { VariableTable, toRow, toStored, type StoredVar, type VarRow } from '@/components/panels/VariableTable';
 
 export function CollectionVariablesModal() {
   const { current, close } = useModals();

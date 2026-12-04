@@ -7,7 +7,8 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { useSelection } from '@/stores/selection';
 import { useDrafts, isDraftDirty } from '@/stores/drafts';
-import { isChainTab } from '@/lib/tabs';
+import { isPanelTab, isRequestTab, parseTab } from '@/lib/tabs';
+import { isPanelDirty, usePanelDrafts } from '@/stores/panelDrafts';
 
 export function useTabActions() {
   const qc = useQueryClient();
@@ -16,7 +17,10 @@ export function useTabActions() {
   const isTabDirty = useCallback(
     (id: string) => {
       // Chain boards autosave; closing their tab never discards anything.
-      if (isChainTab(id)) return false;
+      const kind = parseTab(id).kind;
+      if (kind === 'chain') return false;
+      // Environments keep an explicit Save; Mocks autosave (flushed on unmount).
+      if (isPanelTab(id)) return isPanelDirty(usePanelDrafts.getState(), id);
       const draft = useDrafts.getState().drafts.get(id);
       const saved = qc.getQueryData(['request', id]);
       return isDraftDirty(draft, saved, id);
@@ -25,16 +29,20 @@ export function useTabActions() {
   );
 
   /**
-   * Close a tab (request id or `chain:<id>`). If the request has unsaved edits the user is asked first;
+   * Close a tab (request id, `chain:<id>` or a panel tab). If the request has unsaved edits the user is asked first;
    * returns false when they chose to keep the tab open.
    */
   const closeTab = useCallback(
     (id: string, opts: { force?: boolean } = {}): boolean => {
       if (!opts.force && isTabDirty(id)) {
-        const ok = confirm('This request has unsaved changes. Close the tab and discard them?');
+        const ok = confirm(
+          isRequestTab(id)
+            ? 'This request has unsaved changes. Close the tab and discard them?'
+            : 'This tab has unsaved changes. Close it and discard them?',
+        );
         if (!ok) return false;
       }
-      if (!isChainTab(id)) useDrafts.getState().forgetRequest(id);
+      if (isRequestTab(id)) useDrafts.getState().forgetRequest(id);
       useSelection.getState().closeTab(id);
       return true;
     },
@@ -51,7 +59,7 @@ export function useTabActions() {
         if (!ok) return;
       }
       for (const id of targets) {
-        if (!isChainTab(id)) useDrafts.getState().forgetRequest(id);
+        if (isRequestTab(id)) useDrafts.getState().forgetRequest(id);
         useSelection.getState().closeTab(id);
       }
     },

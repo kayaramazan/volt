@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Command } from 'cmdk';
-import { Bell, Bot, MessageSquare, Globe, History, Plug, Puzzle, Search, FileText, FolderPlus, Link2, PanelBottom, PanelRight, Upload, Settings, LogOut } from 'lucide-react';
+import { Bell, Bot, MessageSquare, Globe, Layers, History, Plug, Puzzle, Search, FileText, FolderPlus, Link2, PanelBottom, PanelRight, Upload, Settings, LogOut } from 'lucide-react';
 
 import { useRequests, useCollections, useSignOut } from '@/hooks/useData';
 import { useSelection } from '@/stores/selection';
 import { useModals } from '@/stores/modals';
 import { chainsOf, reportChainError, useChain } from '@/stores/chain';
 import { methodColorClass, cn } from '@/lib/util';
-import { chainIdOfTab, isChainTab } from '@/lib/tabs';
+import { GLOBALS_TARGET, chainIdOfTab, isChainTab } from '@/lib/tabs';
 import { useChangeHistoryOpener } from '@/components/history/LastEdited';
 import { useCollabAvailability } from '@/hooks/useCollab';
 import { useCollab } from '@/stores/collab';
@@ -301,10 +301,21 @@ export function CommandPalette() {
             </Command.Item>
           ))}
           <Command.Item
+            value="manage environments edit variables"
+            onSelect={() => {
+              close();
+              useSelection.getState().openEnvironmentsTab();
+            }}
+            className="cmd-item"
+          >
+            <Layers size={13} />
+            <span>Manage environments…</span>
+          </Command.Item>
+          <Command.Item
             value="globals view environment variables"
             onSelect={() => {
               close();
-              open({ kind: 'globals' });
+              useSelection.getState().openEnvironmentsTab({ environmentId: GLOBALS_TARGET });
             }}
             className="cmd-item"
           >

@@ -10,7 +10,6 @@ import { MOCKS_MAX_PER_COLLECTION } from '@volt/shared';
 import { usePlanLimit } from '@/hooks/usePlanLimit';
 import { nearLimitText } from '@/lib/plan';
 
-import { Dialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
@@ -25,8 +24,6 @@ import {
 import { useReadOnlyCause, useWorkspaceReadOnly } from '@/hooks/useReadOnly';
 import { ReadOnlyContext, readOnlyNote } from '@/lib/readonly';
 import { showReadOnlyHint } from '@/stores/readonly';
-import { useModals } from '@/stores/modals';
-import { useSelection } from '@/stores/selection';
 import { cn, methodColorClass, rowId } from '@/lib/util';
 
 const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
@@ -59,11 +56,12 @@ function blank(): Mock {
   };
 }
 
-export function CollectionMocksModal() {
-  const { current, close } = useModals();
-  const isOpen = current.kind === 'collection-mocks';
-  const collectionId = current.kind === 'collection-mocks' ? current.collectionId : null;
-  const { workspaceId } = useSelection();
+/**
+ * Mocks tab of one collection (was a modal). Only mounted while the tab is
+ * active; the debounced write is flushed on unmount, so nothing is lost when
+ * another tab is shown or this one is closed.
+ */
+export default function MocksPanel({ workspaceId, collectionId }: { workspaceId: string; collectionId: string }) {
   const { data: collections } = useCollections(workspaceId);
   const collection = collections?.find((c) => c.id === collectionId) ?? null;
   const updateCollection = useUpdateCollection();
@@ -82,14 +80,14 @@ export function CollectionMocksModal() {
   // on every keystroke made "4" jump to "100", so 404 could never be typed.
   const [statusDraft, setStatusDraft] = useState('');
 
-  // Hydrate when the collection changes (or the modal opens).
+  // Hydrate when the collection changes (or the tab opens).
   useEffect(() => {
     if (!collection) return;
     const cur = (collection as { mocks?: Mock[] }).mocks ?? [];
     setMocks(cur);
     setSelectedId(cur[0]?.id ?? null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [collection?.id, isOpen]);
+  }, [collection?.id]);
 
   const selected = useMemo(() => mocks.find((m) => m.id === selectedId) ?? null, [mocks, selectedId]);
   const atCap = mocks.length >= MOCKS_MAX_PER_COLLECTION;
@@ -113,8 +111,7 @@ export function CollectionMocksModal() {
   // Debounced write: one DB row + sync push per burst of typing instead of
   // one per keystroke. Flushed on close/unmount so nothing is lost.
   const saveTimerRef = useRef<number | null>(null);
-  // Carries its own collection id: by the time the close-cleanup runs the
-  // modal state has already moved on and `collectionId` is null.
+  // Carries its own collection id so the unmount flush writes to the right row.
   const pendingRef = useRef<{ id: string; mocks: Mock[] } | null>(null);
   const updateCollectionRef = useRef(updateCollection);
   updateCollectionRef.current = updateCollection;
@@ -131,7 +128,7 @@ export function CollectionMocksModal() {
   }, [rollBack]);
   useEffect(() => {
     return () => flush();
-  }, [isOpen, collectionId, flush]);
+  }, [collectionId, flush]);
 
   function persist(next: Mock[], immediate = false) {
     if (readOnly) {
@@ -139,7 +136,6 @@ export function CollectionMocksModal() {
       return;
     }
     setMocks(next);
-    if (!collectionId) return;
     pendingRef.current = { id: collectionId, mocks: next };
     if (immediate) {
       flush();
@@ -180,16 +176,17 @@ export function CollectionMocksModal() {
       : null;
 
   return (
-    <Dialog
-      open={isOpen}
-      onOpenChange={(v) => !v && close()}
-      title={collection ? `Mocks · ${collection.name}` : 'Mocks'}
-      className="max-w-4xl"
-    >
+    <div className="flex h-full min-h-0 flex-col bg-bg">
+      <div className="flex h-11 flex-shrink-0 items-center gap-2 border-b border-border px-4">
+        <Server size={14} className="text-accent" aria-hidden />
+        <h2 className="truncate text-sm font-semibold text-text">
+          {collection ? `Mocks · ${collection.name}` : 'Mocks'}
+        </h2>
+      </div>
       {!collection ? (
-        <p className="text-xs text-text-muted">Collection not found.</p>
+        <p className="p-4 text-xs text-text-muted">Collection not found.</p>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
           {/* Server status banner */}
           <div
             className={cn(
@@ -224,7 +221,7 @@ export function CollectionMocksModal() {
             )}
           </div>
 
-          <div className="grid grid-cols-[14rem_1fr] gap-3" style={{ minHeight: '24rem' }}>
+          <div className="grid min-h-0 flex-1 grid-cols-[14rem_1fr] gap-3">
             {/* Left — list */}
             <div className="flex flex-col gap-1 overflow-y-auto border-r border-border pr-2">
               {mocks.length === 0 && (
@@ -425,6 +422,6 @@ export function CollectionMocksModal() {
           </div>
         </div>
       )}
-    </Dialog>
+    </div>
   );
 }

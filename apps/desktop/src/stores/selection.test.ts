@@ -2,7 +2,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ACTIVE_CHAIN_KEY, MAX_OPEN_BOARDS } from './chain';
 import { LEGACY_ACTIVE_CHAIN_KEY, activeTabKey, migrateSelection, useSelection } from './selection';
-import { MAX_CHAIN_TABS, chainIdOfTab, chainTabKey, isChainTab } from '@/lib/tabs';
+import { usePanelDrafts } from './panelDrafts';
+import {
+  ENVIRONMENTS_TAB_KEY,
+  GLOBALS_TARGET,
+  isPanelTab,
+  isRequestTab,
+  mocksIdOfTab,
+  mocksTabKey,
+  parseTab,
+  MAX_CHAIN_TABS, chainIdOfTab, chainTabKey, isChainTab,
+} from '@/lib/tabs';
 
 // Only the constants of the chain store are needed; keep its imports inert.
 vi.mock('@/lib/volt-api', () => ({ voltApi: {}, onVoltEvent: () => () => {} }));
@@ -16,9 +26,12 @@ beforeEach(() => {
     workspaceId: 'w1',
     requestId: null,
     activeChainId: null,
+    activePanelKey: null,
+    envTarget: null,
     openTabs: [],
     selectedExampleId: null,
   });
+  usePanelDrafts.getState().forget();
 });
 
 describe('tab keys', () => {
@@ -175,5 +188,104 @@ describe('migrateSelection', () => {
     useSelection.getState().setResponseLayout('right');
     expect(useSelection.getState().responseLayout).toBe('right');
     useSelection.getState().setResponseLayout('bottom');
+  });
+});
+
+describe('panel tab keys', () => {
+  it('formats and parses all four kinds', () => {
+    expect(parseTab('r1')).toEqual({ kind: 'request', id: 'r1' });
+    expect(parseTab('chain:c1')).toEqual({ kind: 'chain', id: 'c1' });
+    expect(parseTab(ENVIRONMENTS_TAB_KEY)).toEqual({ kind: 'environments' });
+    expect(parseTab(mocksTabKey('col1'))).toEqual({ kind: 'mocks', id: 'col1' });
+    expect(mocksTabKey('col1')).toBe('mocks:col1');
+    expect(mocksIdOfTab('mocks:col1')).toBe('col1');
+    expect(mocksIdOfTab('r1')).toBeNull();
+    expect(isPanelTab(ENVIRONMENTS_TAB_KEY)).toBe(true);
+    expect(isPanelTab('mocks:x')).toBe(true);
+    expect(isPanelTab('chain:x')).toBe(false);
+    expect(isRequestTab('r1')).toBe(true);
+    expect(isRequestTab('mocks:x')).toBe(false);
+  });
+});
+
+describe('panel tabs in the store', () => {
+  it('opens, activates and de-duplicates the Environments and Mocks tabs', () => {
+    sel().selectRequest('r1');
+    sel().openEnvironmentsTab();
+    sel().openMocksTab('col1');
+    sel().openEnvironmentsTab();
+    expect(sel().openTabs).toEqual(['r1', ENVIRONMENTS_TAB_KEY, 'mocks:col1']);
+    expect(activeTabKey(sel())).toBe(ENVIRONMENTS_TAB_KEY);
+    expect(sel().requestId).toBeNull();
+    sel().selectRequest('r1');
+    expect(sel().activePanelKey).toBeNull();
+    expect(activeTabKey(sel())).toBe('r1');
+    sel().openChainTab('c1');
+    sel().openMocksTab('col1');
+    expect(sel().activeChainId).toBeNull();
+    expect(activeTabKey(sel())).toBe('mocks:col1');
+    sel().openChainTab('c1');
+    expect(sel().activePanelKey).toBeNull();
+  });
+
+  it('routes the focus target and bumps the nonce on every open', () => {
+    sel().openEnvironmentsTab({ environmentId: 'e1', focusKey: 'API_KEY' });
+    const first = sel().envTarget!;
+    expect(first).toMatchObject({ environmentId: 'e1', focusKey: 'API_KEY' });
+    sel().openEnvironmentsTab({ environmentId: GLOBALS_TARGET });
+    expect(sel().envTarget).toMatchObject({ environmentId: GLOBALS_TARGET, focusKey: null });
+    expect(sel().envTarget!.nonce).toBeGreaterThan(first.nonce);
+  });
+
+  it('closing the active panel tab activates a neighbour and forgets its unsaved state', () => {
+    sel().selectRequest('r1');
+    sel().openEnvironmentsTab();
+    usePanelDrafts.getState().setDirty(ENVIRONMENTS_TAB_KEY, 'env', true);
+    sel().closeTab(ENVIRONMENTS_TAB_KEY);
+    expect(sel().openTabs).toEqual(['r1']);
+    expect(activeTabKey(sel())).toBe('r1');
+    expect(sel().activePanelKey).toBeNull();
+    expect(usePanelDrafts.getState().dirty).toEqual({});
+  });
+
+  it('pruneMocksTabs closes tabs of removed collections only; other prunes leave panel tabs', () => {
+    sel().selectRequest('r1');
+    sel().openMocksTab('a');
+    sel().openMocksTab('b');
+    sel().openEnvironmentsTab();
+    sel().pruneTabs(new Set(['r1']));
+    sel().pruneChainTabs(new Set());
+    expect(sel().openTabs).toEqual(['r1', 'mocks:a', 'mocks:b', ENVIRONMENTS_TAB_KEY]);
+    sel().pruneMocksTabs(new Set(['a']));
+    expect(sel().openTabs).toEqual(['r1', 'mocks:a', ENVIRONMENTS_TAB_KEY]);
+    expect(sel().activePanelKey).toBe(ENVIRONMENTS_TAB_KEY);
+    sel().openMocksTab('a');
+    sel().pruneMocksTabs(new Set());
+    expect(sel().openTabs).toEqual(['r1', ENVIRONMENTS_TAB_KEY]);
+    expect(activeTabKey(sel())).toBe(ENVIRONMENTS_TAB_KEY);
+  });
+
+  it('a workspace switch closes panel tabs and drops their drafts', () => {
+    sel().openEnvironmentsTab();
+    usePanelDrafts.getState().setDirty(ENVIRONMENTS_TAB_KEY, 'globals', true);
+    sel().setWorkspaceId('w2');
+    expect(sel().openTabs).toEqual([]);
+    expect(sel().activePanelKey).toBeNull();
+    expect(usePanelDrafts.getState().dirty).toEqual({});
+  });
+
+  it('migrates a v3 state (no panel key) and a persisted active panel', () => {
+    const v3 = migrateSelection({ workspaceId: 'w1', requestId: 'r1', openTabs: ['r1'], activeChainId: null }, () => ({}));
+    expect(v3.activePanelKey).toBeNull();
+    expect(v3.requestId).toBe('r1');
+    const v4 = migrateSelection(
+      { workspaceId: 'w1', requestId: 'r1', openTabs: ['r1'], activePanelKey: 'mocks:a' },
+      () => ({}),
+    );
+    expect(v4.activePanelKey).toBe('mocks:a');
+    expect(v4.requestId).toBeNull();
+    expect(v4.openTabs).toEqual(['r1', 'mocks:a']);
+    expect(migrateSelection({ activePanelKey: 'bogus' }, () => ({})).activePanelKey).toBeNull();
+    expect(migrateSelection({ activePanelKey: 5 }, () => ({})).activePanelKey).toBeNull();
   });
 });

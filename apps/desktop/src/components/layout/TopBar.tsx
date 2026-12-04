@@ -24,6 +24,7 @@ import { Select } from '@/components/ui/Select';
 import { restoreBodyPointerEvents } from '@/components/ui/Dialog';
 import { useAuthStatus, useEnvironments, useMockStatus, useSetActiveEnv, useActiveEnv, useSyncStatus, useWorkspaces } from '@/hooks/useData';
 import { useSelection } from '@/stores/selection';
+import { GLOBALS_TARGET } from '@/lib/tabs';
 import { useModals } from '@/stores/modals';
 import { voltApi } from '@/lib/volt-api';
 import { cn } from '@/lib/util';
@@ -161,9 +162,9 @@ export function TopBar() {
             setActiveEnvM.mutate({ workspaceId: workspaceId!, environmentId: environmentId || null })
           }
           onManage={() =>
-            openModal({ kind: 'edit-environment', environmentId: activeEnv?.environmentId ?? null })
+            useSelection.getState().openEnvironmentsTab({ environmentId: activeEnv?.environmentId ?? null })
           }
-          onGlobals={() => openModal({ kind: 'globals' })}
+          onGlobals={() => useSelection.getState().openEnvironmentsTab({ environmentId: GLOBALS_TARGET })}
         />
       </div>
 

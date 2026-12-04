@@ -10,25 +10,27 @@ A team shares workspaces between people. Teams belong to a company and need the 
 
 ## Create a team
 
-![Teams dialog with a member list and a pending invite](teams-1-dark.png)
+![Teams window with a member list and a pending invite](teams-1-dark.png)
+
+The Teams window has two panes. The left list shows each of your teams with your role, then **Join a team** and **Create a team**. The right pane shows the selected team in three tabs: **Members**, **Audit log** and **Settings**. Volt remembers the team you last picked until you quit.
 
 1. Sign in, then open **Teams**.
-2. Under **Create a team** enter a name such as "Acme Backend" and choose **Create**.
+2. In the left list choose **Create a team**, enter a name such as "Acme Backend" and choose **Create**.
 
 If you do not have a company yet, creating a team also creates a company with that name. You become its owner and a 7-day Business trial starts, with no card needed. Only company owners and admins can create teams.
 
 ## Invite people
 
-1. In your team, enter an email in **Invite by email**.
+1. Select your team and stay on the **Members** tab. Enter an email in **Invite by email**.
 2. Pick **Editor** or **Viewer** and choose **Invite**.
 3. Volt emails the invite. If email is not set up on the server, or sending fails, choose **Copy invite link** and send it yourself. The invite also shows an **Invite code**.
-4. The invited person opens the link, or chooses **Join a team**, pastes the code under **Paste invite code** and chooses **Join**.
+4. The invited person opens the link, or chooses **Join a team** in the left list, pastes the code under **Paste invite code** and chooses **Join**.
 
 Good to know:
 
 - Only the invited email address can use the code.
 - You need a verified email to send invites, and so does the person who accepts.
-- A pending invite holds a seat until it is accepted or canceled. Use **Cancel invite for …** under **Pending invites**.
+- A pending invite holds a seat until it is accepted or canceled. Use **Cancel invite for …** under **Pending invites** on the **Members** tab.
 - If you are out of seats, the dialog says "No free seats." Owners can add seats on the web.
 - A person belongs to one company at a time. If they are already in another, they must leave it first.
 
@@ -50,9 +52,11 @@ Viewers can open and send requests, but changes are not saved. Volt shows "View-
 
 ## Share a workspace with the team
 
-Move a personal workspace into a team from **Settings** → **Move to team…**, or create a new workspace and pick the team in **New workspace**. See [Sign in and sync](/guide/account-and-sync/).
+Move a personal workspace into a team from **Settings** → **Workspace** → **Move to team…**, or create a new workspace and pick the team in **New workspace**. See [Sign in and sync](/guide/account-and-sync/).
 
 ## Leave, transfer, delete
+
+The **Leave team** button and the **Danger zone** are on the team's **Settings** tab. The **Danger zone** (owners only) holds **Transfer ownership** and **Delete team**.
 
 - **Leave team:** you lose access to its workspaces and can rejoin only with a new invite. A sole owner must transfer ownership first.
 - **Transfer ownership:** choose **Transfer ownership**, pick the **New owner** and confirm. "You will become an editor. This can't be undone by you."
@@ -60,7 +64,7 @@ Move a personal workspace into a team from **Settings** → **Move to team…**,
 
 ## Team activity
 
-Open **Audit log** under a team and choose **Show** to see who did what in the team (invites, role changes, removals). The company-wide audit log is on the web; see [Company, plans and billing](/guide/company-and-billing/).
+Open the **Audit log** tab of a team to see who did what in the team (invites, role changes, removals). The company-wide audit log is on the web; see [Company, plans and billing](/guide/company-and-billing/).
 
 ## Limits by plan
 

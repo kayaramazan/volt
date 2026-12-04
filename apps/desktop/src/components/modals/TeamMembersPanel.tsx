@@ -1,15 +1,16 @@
-// F2-01/F2-02: member panel, leave, transfer ownership and delete team.
+// F2-01/F2-02: member list (Members tab) and leave / transfer / delete (Settings tab).
 // Loaded lazily by TeamsModal (own chunk). Members are fetched only while the
-// "Members" row is expanded; no polling, no timers.
+// Members tab is shown; no polling, no timers.
 
 import { DELETE_TEAM_COPY, LEAVE_TEAM_COPY, REMOVE_MEMBER_COPY } from '@/lib/dialog-copy';
 import { useState, type FormEvent } from 'react';
-import { ChevronDown, ChevronRight, Mail, UserMinus, X } from 'lucide-react';
+import { Mail, UserMinus, X } from 'lucide-react';
 
 import { Dialog } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
+import { DangerRow, DangerZone, PaneHeading } from './PaneLayout';
 import { useTeamAdmin, useTeamDetail } from '@/hooks/useData';
 import { toast } from '@/stores/toasts';
 import {
@@ -38,29 +39,20 @@ const ErrorBox = ({ children }: { children: string }) => (
   <div className="rounded-md border border-error/30 bg-error/10 px-3 py-2 text-xs text-error">{children}</div>
 );
 
-type Confirm =
-  | { kind: 'remove'; member: TeamMember }
-  | { kind: 'leave' }
-  | { kind: 'transfer' }
-  | { kind: 'delete' }
-  | null;
-
+/** Members tab: member list, role changes, removal, pending invites. */
 export default function TeamMembersPanel({ team, email }: { team: TeamSummary; email: string | null | undefined }) {
-  const [expanded, setExpanded] = useState(false);
   const [pages, setPages] = useState(1);
-  const [confirm, setConfirm] = useState<Confirm>(null);
+  const [removing, setRemoving] = useState<TeamMember | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pendingRole, setPendingRole] = useState<string | null>(null);
   const admin = useTeamAdmin();
-  const detail = useTeamDetail(expanded ? team.id : null);
+  const detail = useTeamDetail(team.id);
 
-  // The list query already carries members, so the footer never needs a fetch;
-  // the expanded list prefers the fresher detail response.
+  // The list query already carries members; the list prefers the fresher detail response.
   const listMembers = team.members ?? [];
   const members = detail.data?.members ?? listMembers;
   const viewer = viewerRole(team, email);
   const selfId = findSelf(listMembers, email)?.userId ?? null;
-  const footer = teamFooterView(viewer, listMembers);
   const { shown, hasMore } = pageSlice(members, pages);
   const count = team._count?.members ?? members.length;
 
@@ -77,102 +69,109 @@ export default function TeamMembersPanel({ team, email }: { team: TeamSummary; e
   }
 
   return (
-    <div className="mt-2">
-      <button
-        type="button"
-        aria-expanded={expanded}
-        onClick={() => setExpanded((v) => !v)}
-        className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-text-muted hover:text-text"
-      >
-        {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-        Members ({count})
-      </button>
+    <div>
+      <PaneHeading>Members ({count})</PaneHeading>
 
       {error && (
-        <div className="mt-2">
+        <div className="mb-2">
           <ErrorBox>{error}</ErrorBox>
         </div>
       )}
 
-      {expanded && (
-        <div className="mt-2 rounded border border-border bg-bg-elevated p-2">
-          {detail.isLoading && !detail.data && listMembers.length === 0 ? (
-            <p className="text-[11px] text-text-muted">Loading members…</p>
-          ) : detail.isError && !detail.data ? (
-            <div className="space-y-2">
-              <ErrorBox>Couldn't load members.</ErrorBox>
-              <Button size="sm" variant="ghost" onClick={() => detail.refetch()}>
-                Retry
-              </Button>
-            </div>
-          ) : members.length === 0 ? (
-            <p className="text-[11px] text-text-muted">No members yet.</p>
-          ) : (
-            <ul className="space-y-1.5">
-              {shown.map((m) => {
-                const row = memberRowView(viewer, m, selfId);
-                return (
-                  <li key={m.userId} className="flex items-center gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-13 text-text">
-                        {m.user.name}
-                        {row.isSelf && <span className="text-text-muted"> (you)</span>}
-                        {isGuest(m) && (
-                          <span
-                            className="ml-1.5 rounded border border-border px-1 py-px text-[10px] text-text-muted"
-                            title={GUEST_TOOLTIP}
-                            aria-label={GUEST_TOOLTIP}
-                            role="note"
-                          >
-                            Guest
-                          </span>
-                        )}
-                      </div>
-                      <div className="truncate text-[11px] text-text-muted">{m.user.email}</div>
-                    </div>
-                    {row.canChangeRole ? (
-                      <Select
-                        value={m.role}
-                        options={ROLE_OPTIONS}
-                        disabled={pendingRole === m.userId}
-                        onChange={(e) => changeRole(m, e.target.value as TeamRoleValue)}
-                        aria-label={`Role of ${m.user.name}`}
-                        className="w-28"
-                      />
-                    ) : (
-                      <span className="w-28 px-2 text-xs text-text-muted">{roleText(m.role)}</span>
-                    )}
-                    {pendingRole === m.userId && <span className="text-[11px] text-text-muted">Saving…</span>}
-                    {row.canRemove && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Remove ${m.user.name}`}
-                        onClick={() => setConfirm({ kind: 'remove', member: m })}
-                      >
-                        <UserMinus size={12} />
-                      </Button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {viewer === 'OWNER' && (detail.data?.invites?.length ?? 0) > 0 && (
-            <PendingInvites teamId={team.id} invites={detail.data!.invites!} onError={setError} />
-          )}
-          {hasMore && (
-            <Button size="sm" variant="ghost" className="mt-2" onClick={() => setPages((p) => p + 1)}>
-              Show more
+      <div className="rounded border border-border bg-bg-elevated p-2">
+        {detail.isLoading && !detail.data && listMembers.length === 0 ? (
+          <p className="text-[11px] text-text-muted">Loading members…</p>
+        ) : detail.isError && !detail.data ? (
+          <div className="space-y-2">
+            <ErrorBox>Couldn't load members.</ErrorBox>
+            <Button size="sm" variant="ghost" onClick={() => detail.refetch()}>
+              Retry
             </Button>
-          )}
-        </div>
-      )}
+          </div>
+        ) : members.length === 0 ? (
+          <p className="text-[11px] text-text-muted">No members yet.</p>
+        ) : (
+          <ul className="space-y-1.5">
+            {shown.map((m) => {
+              const row = memberRowView(viewer, m, selfId);
+              return (
+                <li key={m.userId} className="flex items-center gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-13 text-text">
+                      {m.user.name}
+                      {row.isSelf && <span className="text-text-muted"> (you)</span>}
+                      {isGuest(m) && (
+                        <span
+                          className="ml-1.5 rounded border border-border px-1 py-px text-[10px] text-text-muted"
+                          title={GUEST_TOOLTIP}
+                          aria-label={GUEST_TOOLTIP}
+                          role="note"
+                        >
+                          Guest
+                        </span>
+                      )}
+                    </div>
+                    <div className="truncate text-[11px] text-text-muted">{m.user.email}</div>
+                  </div>
+                  {row.canChangeRole ? (
+                    <Select
+                      value={m.role}
+                      options={ROLE_OPTIONS}
+                      disabled={pendingRole === m.userId}
+                      onChange={(e) => changeRole(m, e.target.value as TeamRoleValue)}
+                      aria-label={`Role of ${m.user.name}`}
+                      className="w-28"
+                    />
+                  ) : (
+                    <span className="w-28 px-2 text-xs text-text-muted">{roleText(m.role)}</span>
+                  )}
+                  {pendingRole === m.userId && <span className="text-[11px] text-text-muted">Saving…</span>}
+                  {row.canRemove && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Remove ${m.user.name}`}
+                      onClick={() => setRemoving(m)}
+                    >
+                      <UserMinus size={12} />
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {viewer === 'OWNER' && (detail.data?.invites?.length ?? 0) > 0 && (
+          <PendingInvites teamId={team.id} invites={detail.data!.invites!} onError={setError} />
+        )}
+        {hasMore && (
+          <Button size="sm" variant="ghost" className="mt-2" onClick={() => setPages((p) => p + 1)}>
+            Show more
+          </Button>
+        )}
+      </div>
 
-      {(footer.showLeave || footer.soleOwnerHint || footer.showTransferDelete) && (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
+      {removing && <RemoveDialog team={team} member={removing} onClose={() => setRemoving(null)} />}
+    </div>
+  );
+}
+
+type Confirm = 'leave' | 'transfer' | 'delete' | null;
+
+/** Settings tab actions: leave team and the Danger zone (transfer ownership, delete team). */
+export function TeamDangerPanel({ team, email }: { team: TeamSummary; email: string | null | undefined }) {
+  const [confirm, setConfirm] = useState<Confirm>(null);
+  const listMembers = team.members ?? [];
+  const viewer = viewerRole(team, email);
+  const selfId = findSelf(listMembers, email)?.userId ?? null;
+  const footer = teamFooterView(viewer, listMembers);
+
+  return (
+    <div>
+      {(footer.showLeave || footer.soleOwnerHint) && (
+        <div className="mb-2 flex flex-wrap items-center gap-2">
           {footer.showLeave && (
-            <Button size="sm" variant="ghost" onClick={() => setConfirm({ kind: 'leave' })}>
+            <Button size="sm" variant="ghost" onClick={() => setConfirm('leave')}>
               Leave team
             </Button>
           )}
@@ -181,31 +180,40 @@ export default function TeamMembersPanel({ team, email }: { team: TeamSummary; e
               You are the only owner. Transfer ownership before leaving.
             </span>
           )}
-          {footer.showTransferDelete && (
-            <div className="ml-auto flex gap-2">
-              <Button size="sm" onClick={() => setConfirm({ kind: 'transfer' })}>
-                Transfer ownership
-              </Button>
-              <Button size="sm" variant="danger" onClick={() => setConfirm({ kind: 'delete' })}>
-                Delete team
-              </Button>
-            </div>
-          )}
         </div>
       )}
 
-      {confirm?.kind === 'remove' && (
-        <RemoveDialog team={team} member={confirm.member} onClose={() => setConfirm(null)} />
+      {footer.showTransferDelete && (
+        <DangerZone>
+          <DangerRow
+            title="Transfer ownership"
+            description="Make another member the owner. You become an editor."
+            action={
+              <Button size="sm" onClick={() => setConfirm('transfer')}>
+                Transfer ownership
+              </Button>
+            }
+          />
+          <DangerRow
+            title="Delete team"
+            description="Delete this team and its workspaces for every member."
+            action={
+              <Button size="sm" variant="danger" onClick={() => setConfirm('delete')}>
+                Delete team
+              </Button>
+            }
+          />
+        </DangerZone>
       )}
-      {confirm?.kind === 'leave' && <LeaveDialog team={team} onClose={() => setConfirm(null)} />}
-      {confirm?.kind === 'transfer' && (
+
+      {confirm === 'leave' && <LeaveDialog team={team} onClose={() => setConfirm(null)} />}
+      {confirm === 'transfer' && (
         <TransferDialog team={team} candidates={transferCandidates(listMembers, selfId)} onClose={() => setConfirm(null)} />
       )}
-      {confirm?.kind === 'delete' && <DeleteDialog team={team} onClose={() => setConfirm(null)} />}
+      {confirm === 'delete' && <DeleteDialog team={team} onClose={() => setConfirm(null)} />}
     </div>
   );
 }
-
 function PendingInvites({
   teamId,
   invites,
@@ -252,9 +260,10 @@ function PendingInvites({
 
   return (
     <div className="mt-3 border-t border-border pt-2">
-      <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-text-muted">Pending invites</div>
+      <div className="mb-1 text-xs font-semibold text-text">Pending invites</div>
       <ul className="space-y-1.5">
-        {invites.map((inv) => (
+        {/* Sorted by email: a resend renews the invite server-side, which would otherwise move it. */}
+        {[...invites].sort((a, b) => a.email.localeCompare(b.email)).map((inv) => (
           <li key={inv.id} className="flex items-center gap-2">
             <div className="min-w-0 flex-1 truncate text-[11px] text-text">{inv.email}</div>
             <span className="text-[11px] text-text-muted">{roleText(inv.role ?? 'EDITOR')}</span>

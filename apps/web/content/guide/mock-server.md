@@ -9,7 +9,7 @@ The mock server answers HTTP requests on your own computer with the responses yo
 
 ## Add mocks to a collection
 
-1. Open a collection's **More actions** menu in the sidebar and choose **Mocks…**.
+1. Open a collection's **More actions** menu in the sidebar and choose **Mocks…**. The collection's mocks open in their own **Mocks · <collection name>** tab, next to your request tabs. Changes save automatically.
 2. Click **New mock** and fill in the form on the right:
    - **Name**
    - **Method**, or `* (any)`
@@ -23,14 +23,14 @@ The mock server answers HTTP requests on your own computer with the responses yo
 
 Path patterns understand `:name` (one path segment) and `*` (anything). When several mocks match, the most specific one wins, so `/users/me` beats `/users/:id`, which beats `/users/*`. A mock for an exact method beats a `*` one.
 
-![Collection mocks dialog with a list of mocks, the editor and a running server](mock-server-1-dark.png)
+![Collection mocks tab with a list of mocks, the editor and a running server](mock-server-1-dark.png)
 
 ## Start and stop the server
 
-- In the **Mocks** dialog, click **Start server** when it says "Mock server is stopped."
+- In the **Mocks** tab, click **Start server** when it says "Mock server is stopped."
 - Or click the **Mocks** indicator in the top bar. It reads **Mocks off** when stopped and **Mocks :3001** when running. The **Mock server** dialog lets you set the **Port** and click **Start** or **Stop**. The default port is 3001, and you must stop the server before you change the port.
 
-When it runs, the dialog shows "Running on 127.0.0.1:3001" and the number of active mocks. Send a request from Volt, a browser or any tool to `http://127.0.0.1:3001/users/42`.
+When it runs, the tab shows "Running on 127.0.0.1:3001" and the number of active mocks. Send a request from Volt, a browser or any tool to `http://127.0.0.1:3001/users/42`.
 
 Behaviour to know:
 
