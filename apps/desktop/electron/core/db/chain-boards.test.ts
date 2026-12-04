@@ -15,6 +15,7 @@ import {
   restoreChainBoard,
   saveChainBoard,
   setChainViewport,
+  setChainBoardFolder,
   type ChainBoardRow,
 } from './chain-boards';
 import { WORKSPACE_GLOBALS_DDL } from './globals';
@@ -111,7 +112,7 @@ describe('main owns the boards', () => {
     expect(row(c.id)).toMatchObject({ dirty: 0, updated_at: 100 });
     expect(getChainBoard(db, c.id)!.viewport).toEqual({ x: 12, y: -4, zoom: 0.8 });
     // Not on the wire either.
-    expect(chainBoardDescriptor.toWire(row(c.id) as never)).toEqual({ id: c.id, name: 'C', board: expect.any(Object) });
+    expect(chainBoardDescriptor.toWire(row(c.id) as never)).toEqual({ id: c.id, name: 'C', board: expect.any(Object), folder: null });
     expect(JSON.stringify(chainBoardDescriptor.toWire(row(c.id) as never))).not.toMatch(/viewport|zoom|legacy/);
   });
 
@@ -167,7 +168,7 @@ describe('registry: chain_board push and pull', () => {
     const c = createChainBoard(db, { workspaceId: A, name: 'Mine', board: board() }, 100);
     setChainViewport(db, c.id, { x: 1, y: 1, zoom: 1 });
     const docs = listDirtyDocs(db, A).filter((d) => d.desc.table === 'chain_board');
-    expect(docs.map((d) => d.desc.toWire(d.row))).toEqual([{ id: c.id, name: 'Mine', board: board() }]);
+    expect(docs.map((d) => d.desc.toWire(d.row))).toEqual([{ id: c.id, name: 'Mine', board: board(), folder: null }]);
     expect(docs[0]!.desc.label(docs[0]!.row)).toBe("Chain 'Mine'");
     ackDoc(db, { table: 'chain_board', rowId: c.id, revision: '7', updatedAt: 100 });
     expect(countDirtyDocs(db, A)).toBe(0);
@@ -187,7 +188,7 @@ describe('registry: chain_board push and pull', () => {
   it('a dirty board hit by a pull records a conflict whose previous state restores the board', () => {
     const c = createChainBoard(db, { workspaceId: A, name: 'Mine', board: board() }, 100);
     const r = pull(c.id, '3', { id: c.id, name: 'Theirs', board: board([node('t')], []) });
-    expect(r.conflict?.previousState).toEqual({ id: c.id, name: 'Mine', board: board() });
+    expect(r.conflict?.previousState).toEqual({ id: c.id, name: 'Mine', board: board(), folder: null });
     expect(row(c.id)).toMatchObject({ name: 'Theirs', dirty: 0 });
 
     restoreChainBoard(db, A, c.id, r.conflict!.previousState as { name: string; board: unknown }, 9_000);
@@ -453,7 +454,7 @@ describe('F3 functional: stale guard (updated_at based)', () => {
   it('a teammate delete: save is CHAIN_NOT_FOUND; a dirty local edit hit by the delete is logged and can be restored', () => {
     const c = createChainBoard(db, { workspaceId: A, name: 'Mine', board: board() }, 100); // dirty, never pushed
     const r = applyPulledDoc(db, A, { op: 'delete', table: 'chain_board', rowId: c.id, revision: '3' }, 2_000);
-    expect(r.conflict?.previousState).toEqual({ id: c.id, name: 'Mine', board: board() });
+    expect(r.conflict?.previousState).toEqual({ id: c.id, name: 'Mine', board: board(), folder: null });
     expect(row(c.id)).toMatchObject({ deleted_at: 2_000, dirty: 0 });
     expect(() => saveChainBoard(db, { id: c.id, name: 'x', baseUpdatedAt: 100 })).toThrow(/^CHAIN_NOT_FOUND/);
     restoreChainBoard(db, A, c.id, r.conflict!.previousState as { name: string; board: unknown }, 3_000);
@@ -921,5 +922,73 @@ describe('F3 functional: large workspace (5,000 requests + 200 boards of 300 nod
     };
     console.info(`[f3-02 single 512KB board] ${JSON.stringify(Object.fromEntries(Object.entries(t).map(([k, v]) => [k, +v.toFixed(1)])))} ms`);
     for (const [k, v] of Object.entries(t)) expect(v, k).toBeLessThan(100);
+  });
+});
+
+// ─────────────────────────────────────────────────────────
+// UI-NAV-01: chain groups ("folder")
+// ─────────────────────────────────────────────────────────
+
+describe('chain folder', () => {
+  it('migration adds folder to an older table, idempotently', async () => {
+    const { migrateChainBoards } = await import('./chain-boards');
+    const old = new DatabaseSync(':memory:');
+    old.exec(`CREATE TABLE workspaces (id TEXT PRIMARY KEY);
+      CREATE TABLE chain_boards (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, name TEXT NOT NULL, board TEXT NOT NULL,
+        node_count INTEGER NOT NULL DEFAULT 0, edge_count INTEGER NOT NULL DEFAULT 0, viewport TEXT, legacy_id TEXT,
+        dirty INTEGER NOT NULL DEFAULT 0, remote_revision TEXT NOT NULL DEFAULT '0', deleted_at INTEGER,
+        created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);`);
+    migrateChainBoards(old);
+    migrateChainBoards(old);
+    const cols = (old.prepare(`PRAGMA table_info('chain_boards')`).all() as Array<{ name: string }>).map((c) => c.name);
+    expect(cols.filter((c) => c === 'folder')).toHaveLength(1);
+    old.close();
+  });
+
+  it('create with a folder lists it; setting marks dirty without touching the board JSON; null clears', () => {
+    const c = createChainBoard(db, { workspaceId: A, name: 'C', board: board(), folder: ' Auth ' }, 100);
+    expect(c.folder).toBe('Auth');
+    ackDoc(db, { table: 'chain_board', rowId: c.id, revision: '3', updatedAt: 100 });
+    expect(countDirtyDocs(db, A)).toBe(0);
+    const json = row(c.id)!.board;
+
+    const r = setChainBoardFolder(db, c.id, 'Billing', 200);
+    expect(r).toMatchObject({ changed: true, localOnly: false, workspaceId: A });
+    expect(row(c.id)).toMatchObject({ folder: 'Billing', dirty: 1, board: json });
+    expect(countDirtyDocs(db, A)).toBe(1);
+    expect(listChainBoards(db, A)[0]!.folder).toBe('Billing');
+    const docs = listDirtyDocs(db, A).filter((d) => d.desc.table === 'chain_board');
+    expect(docs[0]!.desc.toWire(docs[0]!.row)).toMatchObject({ folder: 'Billing' });
+
+    expect(setChainBoardFolder(db, c.id, 'Billing', 300).changed).toBe(false);
+    expect(setChainBoardFolder(db, c.id, null, 400).changed).toBe(true);
+    expect(listChainBoards(db, A)[0]!.folder).toBeUndefined();
+    expect(setChainBoardFolder(db, c.id, '  ', 500).changed).toBe(false);
+    expect(() => setChainBoardFolder(db, c.id, 'x'.repeat(101))).toThrow();
+  });
+
+  it('a viewer cannot set a folder', () => {
+    const id = '44444444-4444-4444-8444-444444444444';
+    pull(id, '2', { id, name: 'Team chain', board: board() }, V);
+    expect(() => setChainBoardFolder(db, id, 'G')).toThrow(/WORKSPACE_READ_ONLY/);
+    expect(row(id)!.folder).toBeNull();
+  });
+
+  it('pull applies the server folder, keeps it when the server sends none, clears on null', () => {
+    const id = '55555555-5555-4555-8555-555555555555';
+    pull(id, '2', { id, name: 'T', board: board(), folder: 'Theirs' });
+    expect(row(id)!.folder).toBe('Theirs');
+    pull(id, '3', { id, name: 'T2', board: board() }); // older server: no folder key
+    expect(row(id)!.folder).toBe('Theirs');
+    pull(id, '4', { id, name: 'T2', board: board(), folder: null });
+    expect(row(id)!.folder).toBeNull();
+  });
+
+  it('restore of a captured conflict state brings the folder back; one without a folder keeps the row\'s', () => {
+    const c = createChainBoard(db, { workspaceId: A, name: 'C', board: board(), folder: 'G' }, 100);
+    restoreChainBoard(db, A, c.id, { name: 'C', board: board(), folder: 'H' }, 200);
+    expect(row(c.id)!.folder).toBe('H');
+    restoreChainBoard(db, A, c.id, { name: 'C', board: board() }, 300);
+    expect(row(c.id)!.folder).toBe('H');
   });
 });

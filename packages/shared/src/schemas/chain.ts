@@ -14,6 +14,8 @@ export const CHAIN_BOARD_MAX_NODES = 300;
 /** Live (not deleted) boards per workspace; enforced in main (create, restore) and on the server (push). */
 export const CHAIN_BOARDS_MAX_PER_WORKSPACE = 200;
 export const CHAIN_NAME_MAX = 200;
+/** UI-NAV-01: longest group ("folder") name of a chain. */
+export const CHAIN_FOLDER_MAX = 100;
 
 /** Error code prefixes main raises on chain writes (renderer matches on them). */
 export const CHAIN_ERRORS = {
@@ -96,14 +98,18 @@ export type ChainViewport = z.infer<typeof ChainViewport>;
 
 export const ChainName = z.string().trim().min(1).max(CHAIN_NAME_MAX);
 
+/** One-level group name (no nesting). Groups are implicit: they exist while a live chain has the name. */
+export const ChainFolder = z.string().trim().min(1).max(CHAIN_FOLDER_MAX);
+
 /**
- * Wire payload of a `chain_board` upsert: `{ id, name, board }`. Absent
- * fields keep the stored value (server `toData`).
+ * Wire payload of a `chain_board` upsert: `{ id, name, board, folder }`. Absent
+ * fields keep the stored value (server `toData`); `folder: null` clears it.
  */
 export const ChainBoardWire = z.object({
   id: z.string().uuid().optional(),
   name: ChainName.optional(),
   board: ChainBoardData.optional(),
+  folder: ChainFolder.nullable().optional(),
 });
 export type ChainBoardWire = z.infer<typeof ChainBoardWire>;
 
@@ -115,6 +121,8 @@ export const ChainSummarySchema = z.object({
   updatedAt: z.number().int(),
   nodeCount: z.number().int(),
   edgeCount: z.number().int(),
+  /** Group name; null or absent = ungrouped. */
+  folder: z.string().nullable().optional(),
   /** Kept on this device only (over the caps, or refused by the server's 200 cap); not synced. */
   localOnly: z.boolean().optional(),
 });

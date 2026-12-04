@@ -7,8 +7,8 @@
 // Naming convention: <domain>:<verb>  (e.g., "request:send", "collection:list")
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.EnvUpdateContract = exports.EnvCreateContract = exports.EnvListContract = exports.RequestDeleteContract = exports.RequestUpdateContract = exports.RequestCreateContract = exports.RequestGetContract = exports.RequestListContract = exports.CollectionExportContract = exports.CollectionDuplicateContract = exports.CollectionDeleteContract = exports.CollectionUpdateContract = exports.CollectionCreateContract = exports.CollectionListContract = exports.WorkspaceDeleteContract = exports.WorkspaceRenameContract = exports.McpChainResultContract = exports.WidgetRunResultContract = exports.WidgetReadyContract = exports.WidgetSetFavoriteContract = exports.WidgetFavoritesContract = exports.WorkspaceCreateContract = exports.WorkspaceListContract = exports.WsCloseContract = exports.WsSendContract = exports.WsOpenContract = exports.MockSetWorkspaceContract = exports.MockStopContract = exports.MockStartContract = exports.MockStatusContract = exports.McpClearActivityContract = exports.McpInfoContract = exports.McpStatusContract = exports.PluginsApplyTransformerContract = exports.PluginsOpenFolderContract = exports.PluginsReloadContract = exports.PluginsListContract = exports.GrpcStreamCloseContract = exports.GrpcStreamHalfCloseContract = exports.GrpcStreamSendContract = exports.GrpcOpenStreamContract = exports.GrpcInvokeContract = exports.GrpcLoadProtoContract = exports.ResponseCopyContract = exports.ResponseSaveContract = exports.ResponseReleaseContract = exports.ResponseGetBodyContract = exports.ResponseSaveBodyContract = exports.RequestCancelContract = exports.RequestSendContract = void 0;
-exports.AutoHeadersGetContract = exports.OAuthExchangeCodeContract = exports.OAuthGetAuthUrlContract = exports.OAuthEnsureTokenContract = exports.ChainImportLegacyContract = exports.ChainSetViewportContract = exports.ChainDeleteContract = exports.ChainCreateContract = exports.ChainSaveContract = exports.ChainGetContract = exports.ChainListContract = exports.GlobalsDeleteContract = exports.GlobalsSetContract = exports.GlobalsSaveContract = exports.GlobalsGetContract = exports.GlobalsListContract = exports.TeamAuditLogContract = exports.TeamBillingPortalContract = exports.TeamBillingCheckoutContract = exports.TeamBillingContract = exports.TeamAcceptInviteContract = exports.TeamInviteContract = exports.TeamCreateContract = exports.TeamListContract = exports.ReadFileTextContract = exports.ShowFilePickerContract = exports.OpenExternalContract = exports.AppInfoContract = exports.UpdateSetAutoContract = exports.UpdateInstallContract = exports.UpdateDownloadContract = exports.UpdateCheckContract = exports.UpdateGetStatusContract = exports.UpdateStatusSchema = exports.ImportSourceContract = exports.ConflictRestoreContract = exports.ConflictDismissContract = exports.ConflictListContract = exports.SyncForceContract = exports.SyncStatusContract = exports.AuthLogoutContract = exports.AuthRegisterContract = exports.AuthLoginContract = exports.AuthStatusContract = exports.HistoryClearContract = exports.HistoryGetContract = exports.HistoryListContract = exports.EnvGetActiveContract = exports.EnvSetActiveContract = exports.EnvDeleteContract = void 0;
-exports.MainEvent = exports.DataChangedEvent = exports.ConflictDetectedEvent = exports.SyncStateChangedEvent = exports.IPC = exports.AutoHeadersSetContract = void 0;
+exports.OAuthExchangeCodeContract = exports.OAuthGetAuthUrlContract = exports.OAuthEnsureTokenContract = exports.ChainImportLegacyContract = exports.ChainSetViewportContract = exports.ChainDeleteContract = exports.ChainSetFolderContract = exports.ChainCreateContract = exports.ChainSaveContract = exports.ChainGetContract = exports.ChainListContract = exports.GlobalsDeleteContract = exports.GlobalsSetContract = exports.GlobalsSaveContract = exports.GlobalsGetContract = exports.GlobalsListContract = exports.TeamAuditLogContract = exports.TeamBillingPortalContract = exports.TeamBillingCheckoutContract = exports.TeamBillingContract = exports.TeamAcceptInviteContract = exports.TeamInviteContract = exports.TeamCreateContract = exports.TeamListContract = exports.ReadFileTextContract = exports.ShowFilePickerContract = exports.OpenExternalContract = exports.AppInfoContract = exports.UpdateSetAutoContract = exports.UpdateInstallContract = exports.UpdateDownloadContract = exports.UpdateCheckContract = exports.UpdateGetStatusContract = exports.UpdateStatusSchema = exports.ImportSourceContract = exports.ConflictRestoreContract = exports.ConflictDismissContract = exports.ConflictListContract = exports.SyncForceContract = exports.SyncStatusContract = exports.AuthLogoutContract = exports.AuthRegisterContract = exports.AuthLoginContract = exports.AuthStatusContract = exports.HistoryClearContract = exports.HistoryGetContract = exports.HistoryListContract = exports.EnvGetActiveContract = exports.EnvSetActiveContract = exports.EnvDeleteContract = void 0;
+exports.MainEvent = exports.DataChangedEvent = exports.ConflictDetectedEvent = exports.SyncStateChangedEvent = exports.IPC = exports.AutoHeadersSetContract = exports.AutoHeadersGetContract = void 0;
 const zod_1 = require("zod");
 const index_1 = require("../index");
 const uuid = zod_1.z.string().uuid();
@@ -788,8 +788,17 @@ exports.ChainSaveContract = {
 };
 exports.ChainCreateContract = {
     // `id`: a renderer placeholder board keeps its id when its first edit persists it.
-    input: zod_1.z.object({ workspaceId: zod_1.z.string().min(1), name: zod_1.z.string(), board: zod_1.z.unknown().optional(), id: uuid.optional() }),
+    input: zod_1.z.object({ workspaceId: zod_1.z.string().min(1), name: zod_1.z.string(), board: zod_1.z.unknown().optional(),
+        id: uuid.optional(),
+        /** UI-NAV-01: group name; blank or null = ungrouped. */
+        folder: zod_1.z.string().max(index_1.CHAIN_FOLDER_MAX).nullable().optional(),
+    }),
     output: index_1.ChainSummarySchema.extend({ createdAt: zod_1.z.number().int() }),
+};
+/** UI-NAV-01: move a chain into a group (null = ungrouped). Dirty for sync; the board JSON is untouched. */
+exports.ChainSetFolderContract = {
+    input: zod_1.z.object({ id: zod_1.z.string().min(1), folder: zod_1.z.string().max(index_1.CHAIN_FOLDER_MAX).nullable() }),
+    output: zod_1.z.object({ updatedAt: zod_1.z.number().int(), changed: zod_1.z.boolean(), localOnly: zod_1.z.boolean().optional() }),
 };
 exports.ChainDeleteContract = {
     input: zod_1.z.object({ id: zod_1.z.string().min(1) }),
@@ -951,6 +960,7 @@ exports.IPC = {
     'chain:get': exports.ChainGetContract,
     'chain:save': exports.ChainSaveContract,
     'chain:create': exports.ChainCreateContract,
+    'chain:setFolder': exports.ChainSetFolderContract,
     'chain:delete': exports.ChainDeleteContract,
     'chain:setViewport': exports.ChainSetViewportContract,
     'chain:importLegacy': exports.ChainImportLegacyContract,

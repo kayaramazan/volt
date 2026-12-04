@@ -3,6 +3,7 @@ import { Plus, Upload, FolderPlus } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/Tabs';
 import { CollectionTree } from './CollectionTree';
+import { ChainsPane } from './ChainsPane';
 import { HistoryPane } from './HistoryPane';
 import { useModals } from '@/stores/modals';
 import { useSelection } from '@/stores/selection';
@@ -13,7 +14,7 @@ interface Props {
 }
 
 /**
- * Left sidebar — tabbed between Collections and History.
+ * Left sidebar — tabbed between Collections, Chains and History.
  * Top has quick actions: new request, new collection, import.
  */
 export function Sidebar({ workspaceId }: Props) {
@@ -61,15 +62,19 @@ export function Sidebar({ workspaceId }: Props) {
       {/* Tabs */}
       <Tabs
         value={sidebarTab}
-        onValueChange={(v) => setSidebarTab(v === 'history' ? 'history' : 'collections')}
+        onValueChange={(v) => setSidebarTab(v === 'history' ? 'history' : v === 'chains' ? 'chains' : 'collections')}
         className="flex min-h-0 flex-1 flex-col overflow-hidden"
       >
         <TabsList>
           <TabsTrigger value="collections">Collections</TabsTrigger>
+          <TabsTrigger value="chains">Chains</TabsTrigger>
           <TabsTrigger value="history">History</TabsTrigger>
         </TabsList>
         <TabsContent value="collections" className="min-h-0 flex-1 overflow-y-auto">
           <CollectionTree workspaceId={workspaceId} />
+        </TabsContent>
+        <TabsContent value="chains" className="min-h-0 flex-1 overflow-y-auto">
+          <ChainsPane workspaceId={workspaceId} />
         </TabsContent>
         <TabsContent value="history" className="min-h-0 flex-1 overflow-y-auto">
           <HistoryPane workspaceId={workspaceId} />

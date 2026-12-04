@@ -57,6 +57,7 @@ import {
   listChainBoards,
   restoreChainBoard,
   saveChainBoard,
+  setChainBoardFolder,
   setChainViewport,
 } from './chain-boards';
 import {
@@ -1710,7 +1711,14 @@ export function saveChain(input: { id: string; name?: string; board?: unknown; b
   return { updatedAt: r.updatedAt, changed: r.changed, localOnly: r.localOnly };
 }
 
-export function createChain(input: { workspaceId: string; name: string; board?: unknown; id?: string }) {
+/** Move a chain into a group (null = ungrouped); dirty for sync, board JSON untouched. */
+export function setChainFolder(id: string, folder: string | null) {
+  const r = setChainBoardFolder(getRawDb(), id, folder, now());
+  if (r.changed) markWorkspaceDirty(r.workspaceId);
+  return { updatedAt: r.updatedAt, changed: r.changed, localOnly: r.localOnly };
+}
+
+export function createChain(input: { workspaceId: string; name: string; board?: unknown; id?: string; folder?: string | null }) {
   const r = createChainBoard(getRawDb(), input, now());
   markWorkspaceDirty(input.workspaceId);
   return r;
@@ -1871,7 +1879,7 @@ export function parkRefusedRow(workspaceId: string, table: string, rowId: string
 }
 
 /** Conflict "Restore mine" for a chain board (dirty, pushed on the next sync). */
-export function restoreChain(workspaceId: string, rowId: string, prev: { name?: unknown; board?: unknown }) {
+export function restoreChain(workspaceId: string, rowId: string, prev: { name?: unknown; board?: unknown; folder?: unknown }) {
   restoreChainBoard(getRawDb(), workspaceId, rowId, prev, now());
   markWorkspaceDirty(workspaceId);
 }

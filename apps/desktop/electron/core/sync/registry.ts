@@ -92,19 +92,22 @@ function parseBoard(json: unknown): unknown {
 /**
  * F3-02: one row per chain board, whole-board last-write-wins. `viewport`,
  * `legacy_id` and the derived `node_count`/`edge_count` stay local: the wire form
- * is `{ id, name, board }`, and a pull never touches viewport or legacy_id.
+ * is `{ id, name, board, folder }`, and a pull never touches viewport or legacy_id.
  */
 export const chainBoardDescriptor: LocalSyncDescriptor = {
   table: 'chain_board',
   local: 'chain_boards',
   minServer: REGISTRY_MIN_SERVER,
   maxBytes: CHAIN_BOARD_MAX_BYTES,
-  toWire: (row) => ({ id: row.id, name: row.name, board: parseBoard(row.board) }),
+  toWire: (row) => ({ id: row.id, name: row.name, board: parseBoard(row.board), folder: row.folder ?? null }),
   fromWire: (d, existing) => {
     const name = typeof d.name === 'string' ? d.name : (existing?.name ?? 'Untitled chain');
+    // UI-NAV-01: absent (an older server) keeps the local group; null clears it.
+    const folder = d.folder === undefined ? (existing?.folder ?? null) : typeof d.folder === 'string' ? d.folder : null;
     if (d.board === undefined) {
       return {
         name,
+        folder,
         board: existing?.board ?? EMPTY_BOARD_JSON,
         node_count: existing?.node_count ?? 0,
         edge_count: existing?.edge_count ?? 0,
@@ -116,6 +119,7 @@ export const chainBoardDescriptor: LocalSyncDescriptor = {
     // A plain reorder, not a zod parse: the server validated the board.
     return {
       name,
+      folder,
       board: d.board === null ? EMPTY_BOARD_JSON : (canonicalPulledBoardJson(d.board) ?? JSON.stringify(d.board)),
       node_count: Array.isArray(nodes) ? nodes.length : 0,
       edge_count: Array.isArray(edges) ? edges.length : 0,

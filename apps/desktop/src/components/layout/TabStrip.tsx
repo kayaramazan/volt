@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import { X } from 'lucide-react';
+import { Loader2, Workflow, X } from 'lucide-react';
 
-import { useSelection } from '@/stores/selection';
+import { useSelection, activeTabKey } from '@/stores/selection';
+import { useChain } from '@/stores/chain';
+import { chainIdOfTab, isChainTab } from '@/lib/tabs';
 import { useDrafts, isDraftDirty } from '@/stores/drafts';
 import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
 import { useTabActions } from '@/hooks/useTabActions';
@@ -11,13 +13,19 @@ import { cn, methodColorClass } from '@/lib/util';
 import { RequestCollabBar } from '@/components/collab/CollabBar';
 
 /**
- * Strip of open request tabs above the editor. Click a tab to switch;
+ * Strip of open tabs (requests and chain boards) above the main area. Click a tab to switch;
  * × (or middle-click) closes — with a prompt when the tab has unsaved edits.
  * A bullet (•) marks tabs whose draft differs from the saved request.
  * Tabs can be dragged to reorder.
  */
 export function TabStrip() {
-  const { openTabs, requestId, selectRequest, reorderTab } = useSelection();
+  const openTabs = useSelection((s) => s.openTabs);
+  const requestId = useSelection((s) => s.requestId);
+  const activeKey = useSelection(activeTabKey);
+  const workspaceId = useSelection((s) => s.workspaceId);
+  const selectRequest = useSelection((s) => s.selectRequest);
+  const openChainTab = useSelection((s) => s.openChainTab);
+  const reorderTab = useSelection((s) => s.reorderTab);
   const drafts = useDrafts((s) => s.drafts);
   const readOnly = useWorkspaceReadOnly(useSelection((s) => s.workspaceId));
   const { closeTab, closeOtherTabs } = useTabActions();
@@ -28,17 +36,19 @@ export function TabStrip() {
   // Keep the active tab visible: when the active request changes (sidebar
   // click, history, search, closing a tab…) scroll the strip to it.
   useEffect(() => {
-    if (!requestId) return;
+    if (!activeKey) return;
     const id = requestAnimationFrame(() =>
-      tabRefs.current.get(requestId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+      tabRefs.current.get(activeKey)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
     );
     return () => cancelAnimationFrame(id);
-  }, [requestId, openTabs.length]);
+  }, [activeKey, openTabs.length]);
 
   // Fetch each open tab's request meta in parallel — cheap because TanStack
   // dedups against existing query cache.
+  // Chain tabs are not requests: only request ids are fetched.
+  const requestTabs = openTabs.filter((t) => !isChainTab(t));
   const results = useQueries({
-    queries: openTabs.map((id) => ({
+    queries: requestTabs.map((id) => ({
       queryKey: ['request', id],
       queryFn: () => voltApi['apiRequest:get']({ id }),
       staleTime: 60_000,
@@ -69,7 +79,7 @@ export function TabStrip() {
     setOverIndex(null);
   }
 
-  const activeIndex = requestId ? openTabs.indexOf(requestId) : -1;
+  const activeIndex = requestId ? requestTabs.indexOf(requestId) : -1;
   const activeData = (activeIndex >= 0 ? results[activeIndex]?.data : undefined) as { name?: string; remoteRevision?: string } | undefined;
   const activeName = activeData?.name ?? '';
   // Never pushed (revision 0): the server has no such row yet.
@@ -77,50 +87,81 @@ export function TabStrip() {
 
   return (
     <div className="flex h-9 items-stretch border-b border-border bg-bg">
-    <div role="tablist" className="flex min-w-0 flex-1 items-center gap-px overflow-x-auto">
+    <div role="tablist" className="no-scrollbar flex min-w-0 flex-1 items-center gap-px overflow-x-auto">
       {openTabs.map((id, i) => {
-        const data = results[i]?.data as
+        const chainId = chainIdOfTab(id);
+        const active = id === activeKey;
+        const tabProps = {
+          ref: (el: HTMLDivElement | null) => {
+            if (el) tabRefs.current.set(id, el);
+            else tabRefs.current.delete(id);
+          },
+          'aria-selected': active,
+          role: 'tab',
+          draggable: true,
+          onDragStart: (e: DragEvent) => handleDragStart(i, e),
+          onDragOver: (e: DragEvent) => handleDragOver(i, e),
+          onDrop: (e: DragEvent) => handleDrop(i, e),
+          onDragEnd: handleDragEnd,
+          onAuxClick: (e: React.MouseEvent) => {
+            // Middle-click closes, like browser tabs.
+            if (e.button === 1) {
+              e.preventDefault();
+              closeTab(id);
+            }
+          },
+          onContextMenu: (e: React.MouseEvent) => {
+            e.preventDefault();
+            if (openTabs.length > 1 && confirm('Close all other tabs?')) closeOtherTabs(id);
+          },
+        } as const;
+        const tabClass = cn(
+          'group relative flex h-full cursor-pointer select-none items-center gap-1.5 border-r border-border px-2.5 text-13',
+          active
+            ? 'bg-bg-elevated text-text'
+            : 'bg-bg text-text-muted hover:bg-bg-elevated/60 hover:text-text',
+          dragIndex === i && 'opacity-40',
+          overIndex === i && dragIndex !== null && dragIndex !== i && 'ring-1 ring-inset ring-accent/60',
+        );
+        const closeBtn = (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              closeTab(id);
+            }}
+            className={cn(
+              'ml-1 rounded p-0.5 text-text-muted hover:bg-bg group-hover:opacity-100',
+              active ? 'opacity-60' : 'opacity-0',
+            )}
+            aria-label="Close tab"
+            title="Close tab"
+          >
+            <X size={11} />
+          </button>
+        );
+        if (chainId) {
+          return (
+            <div key={id} {...tabProps} onClick={() => workspaceId && openChainTab(chainId)} className={tabClass}>
+              {active && <span className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-accent" />}
+              <ChainTabLabel workspaceId={workspaceId} chainId={chainId} />
+              {closeBtn}
+            </div>
+          );
+        }
+        const data = results[requestTabs.indexOf(id)]?.data as
           | { name?: string; method?: string; body?: { type?: string } }
           | undefined;
-        const active = id === requestId;
         const dirty = !readOnly && isDraftDirty(drafts.get(id), data, id);
         const isGrpc = data?.body?.type === 'grpc';
         const label = isGrpc ? 'gRPC' : (data?.method ?? 'GET').slice(0, 4);
         return (
           <div
             key={id}
-            ref={(el) => {
-              if (el) tabRefs.current.set(id, el);
-              else tabRefs.current.delete(id);
-            }}
-            aria-selected={active}
-            role="tab"
-            draggable
-            onDragStart={(e) => handleDragStart(i, e)}
-            onDragOver={(e) => handleDragOver(i, e)}
-            onDrop={(e) => handleDrop(i, e)}
-            onDragEnd={handleDragEnd}
+            {...tabProps}
             onClick={() => selectRequest(id)}
-            onAuxClick={(e) => {
-              // Middle-click closes, like browser tabs.
-              if (e.button === 1) {
-                e.preventDefault();
-                closeTab(id);
-              }
-            }}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              if (openTabs.length > 1 && confirm('Close all other tabs?')) closeOtherTabs(id);
-            }}
             title={dirty ? `${data?.name ?? ''} (unsaved changes)` : data?.name}
-            className={cn(
-              'group relative flex h-full cursor-pointer select-none items-center gap-1.5 border-r border-border px-2.5 text-13',
-              active
-                ? 'bg-bg-elevated text-text'
-                : 'bg-bg text-text-muted hover:bg-bg-elevated/60 hover:text-text',
-              dragIndex === i && 'opacity-40',
-              overIndex === i && dragIndex !== null && dragIndex !== i && 'ring-1 ring-inset ring-accent/60',
-            )}
+            className={tabClass}
           >
             {active && (
               <span className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-accent" />
@@ -130,20 +171,7 @@ export function TabStrip() {
             </span>
             <span className="max-w-[140px] truncate">{data?.name ?? 'Loading…'}</span>
             {dirty && <span className="text-accent" aria-label="Unsaved changes">•</span>}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                closeTab(id);
-              }}
-              className={cn(
-                'ml-1 rounded p-0.5 text-text-muted hover:bg-bg group-hover:opacity-100',
-                active ? 'opacity-60' : 'opacity-0',
-              )}
-              aria-label="Close tab"
-            >
-              <X size={11} />
-            </button>
+            {closeBtn}
           </div>
         );
       })}
@@ -151,5 +179,23 @@ export function TabStrip() {
     {/* F5: teammates on this request and Comments; renders nothing without collaboration. */}
     {requestId && <RequestCollabBar requestId={requestId} name={activeName} synced={activeSynced} />}
     </div>
+  );
+}
+
+/** Chain tab label: icon, name (from the summaries, no board load) and a spinner while it runs. */
+function ChainTabLabel({ workspaceId, chainId }: { workspaceId: string | null; chainId: string }) {
+  const name = useChain((s) => (workspaceId ? s.lists[workspaceId]?.find((c) => c.id === chainId)?.name : undefined));
+  const running = useChain((s) => !!s.running[chainId]);
+  return (
+    <>
+      {running ? (
+        <Loader2 size={12} className="animate-spin text-accent" aria-label="Running" />
+      ) : (
+        <Workflow size={12} className="text-accent" aria-hidden />
+      )}
+      <span className="max-w-[140px] truncate" title={name}>
+        {name ?? 'Chain'}
+      </span>
+    </>
   );
 }

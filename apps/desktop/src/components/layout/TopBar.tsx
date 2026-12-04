@@ -1,5 +1,9 @@
 import {
   Bot,
+  Check,
+  ChevronDown,
+  Wrench,
+  Puzzle,
   Zap,
   Search,
   RefreshCw,
@@ -7,19 +11,22 @@ import {
   WifiOff,
   Cloud,
   CloudOff,
-  Globe,
   Plus,
   Server,
   Settings2,
-  Workflow,
+  Globe,
 } from 'lucide-react';
+
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
+import { restoreBodyPointerEvents } from '@/components/ui/Dialog';
 import { useAuthStatus, useEnvironments, useMockStatus, useSetActiveEnv, useActiveEnv, useSyncStatus, useWorkspaces } from '@/hooks/useData';
 import { useSelection } from '@/stores/selection';
 import { useModals } from '@/stores/modals';
 import { voltApi } from '@/lib/volt-api';
+import { cn } from '@/lib/util';
 import { useMcpInfo } from '@/components/modals/McpModal';
 import { lazy, Suspense } from 'react';
 import { readOnlyCause } from '@/lib/readonly';
@@ -54,7 +61,7 @@ type ViewOnlyStatus = { viewOnlyPending?: { count: number; workspaceIds: string[
  */
 export function TopBar() {
   const { data: workspaces } = useWorkspaces();
-  const { workspaceId, setWorkspaceId, mainView, setMainView } = useSelection();
+  const { workspaceId, setWorkspaceId } = useSelection();
   const { data: environments } = useEnvironments(workspaceId);
   const { data: activeEnv } = useActiveEnv(workspaceId);
   const setActiveEnvM = useSetActiveEnv();
@@ -90,6 +97,7 @@ export function TopBar() {
     { value: '', label: 'No environment' },
     ...(environments ?? []).map((e) => ({ value: e.id, label: e.name })),
   ];
+  const activeWorkspaceLabel = workspaceOptions.find((o) => o.value === workspaceId)?.label;
 
   return (
     <header className="titlebar flex h-10 items-center justify-between gap-2 border-b border-border bg-bg-elevated px-3">
@@ -106,7 +114,9 @@ export function TopBar() {
             value={workspaceId ?? ''}
             onChange={(e) => setWorkspaceId(e.target.value)}
             options={workspaceOptions}
-            className="w-44"
+            className="w-56 max-w-[24vw]"
+            title={activeWorkspaceLabel}
+            aria-label="Workspace"
           />
         ) : (
           <Button
@@ -138,58 +148,26 @@ export function TopBar() {
           variant="ghost"
           onClick={() => openModal({ kind: 'new-workspace' })}
           title="New workspace"
+          aria-label="New workspace"
         >
           <Plus size={13} />
         </Button>
 
-        <Select
-          value={activeEnv?.environmentId ?? ''}
-          onChange={(e) =>
-            setActiveEnvM.mutate({
-              workspaceId: workspaceId!,
-              environmentId: e.target.value || null,
-            })
-          }
+        <EnvironmentMenu
           options={envOptions}
+          value={activeEnv?.environmentId ?? ''}
           disabled={!workspaceId}
-          className="w-40"
-        />
-
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={!workspaceId}
-          onClick={() =>
+          onChange={(environmentId) =>
+            setActiveEnvM.mutate({ workspaceId: workspaceId!, environmentId: environmentId || null })
+          }
+          onManage={() =>
             openModal({ kind: 'edit-environment', environmentId: activeEnv?.environmentId ?? null })
           }
-          title="Manage environments"
-        >
-          <Settings2 size={13} />
-        </Button>
-
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => openModal({ kind: 'globals' })}
-          title="Globals (set by scripts)"
-        >
-          <Globe size={13} />
-        </Button>
+          onGlobals={() => openModal({ kind: 'globals' })}
+        />
       </div>
 
       <div className="flex items-center gap-2">
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={!workspaceId}
-          onClick={() => setMainView(mainView === 'chain' ? 'requests' : 'chain')}
-          title="Request chain board"
-          className={mainView === 'chain' ? 'bg-accent/15 text-accent hover:bg-accent/20 hover:text-accent' : undefined}
-        >
-          <Workflow size={13} />
-          <span className="text-xs">Chain</span>
-        </Button>
-
         {/* View-only pending changes replace the "Synced" pill; real errors still show. */}
         {!(authStatus?.loggedIn && lockedPending > 0 && syncStatus?.state === 'synced') && (
           <SyncIndicator
@@ -209,7 +187,7 @@ export function TopBar() {
           </Suspense>
         )}
         <MockIndicator />
-        <McpIndicator />
+        <ToolsMenu />
         <NotificationsBell />
 
         <Button
@@ -217,6 +195,7 @@ export function TopBar() {
           variant="ghost"
           onClick={() => openModal({ kind: 'command-palette' })}
           title="Open command palette (⌘K)"
+          aria-label="Open command palette"
         >
           <Search size={13} />
           <span className="text-xs text-text-muted">⌘K</span>
@@ -227,6 +206,7 @@ export function TopBar() {
           variant="ghost"
           onClick={() => openModal({ kind: 'settings' })}
           title="Settings"
+          aria-label="Settings"
         >
           {authStatus?.name ? authStatus.name.slice(0, 1).toUpperCase() : '?'}
         </Button>
@@ -304,28 +284,111 @@ function SyncIndicator({
   );
 }
 
-function McpIndicator() {
+const MENU_CONTENT =
+  'volt-select-content z-[60] min-w-[180px] rounded-lg border border-border bg-bg-elevated p-1 text-13 shadow-xl shadow-black/20';
+const MENU_ITEM =
+  'relative flex cursor-pointer select-none items-center gap-2 rounded-md py-1.5 pl-7 pr-3 text-text outline-none data-[highlighted]:bg-accent/15 data-[disabled]:pointer-events-none data-[disabled]:opacity-50';
+
+/**
+ * Environment picker with the two environment actions as footer items, so the
+ * bar needs no separate icon buttons. Radix menu: arrow keys, typeahead, Esc.
+ */
+function EnvironmentMenu({
+  options,
+  value,
+  disabled,
+  onChange,
+  onManage,
+  onGlobals,
+}: {
+  options: Array<{ value: string; label: string }>;
+  value: string;
+  disabled: boolean;
+  onChange: (id: string) => void;
+  onManage: () => void;
+  onGlobals: () => void;
+}) {
+  const label = options.find((o) => o.value === value)?.label ?? 'No environment';
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger
+        disabled={disabled}
+        title={`Environment: ${label}`}
+        aria-label="Environment"
+        className="group inline-flex h-8 w-44 items-center justify-between gap-1.5 rounded-md border border-border bg-bg-elevated pl-2.5 pr-2 text-left text-13 text-text outline-none transition-colors hover:border-text-muted/40 focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50 data-[state=open]:border-accent data-[state=open]:ring-1 data-[state=open]:ring-accent"
+      >
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <ChevronDown
+          size={14}
+          className="flex-shrink-0 text-text-muted transition-transform duration-150 group-data-[state=open]:rotate-180"
+        />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="start" sideOffset={4} collisionPadding={8} onCloseAutoFocus={() => setTimeout(restoreBodyPointerEvents, 0)} className={cn(MENU_CONTENT, 'min-w-[var(--radix-dropdown-menu-trigger-width)]')}>
+          <div className="max-h-64 overflow-y-auto">
+            <DropdownMenu.RadioGroup value={value} onValueChange={onChange}>
+              {options.map((o) => (
+                <DropdownMenu.RadioItem key={o.value || 'none'} value={o.value} className={cn(MENU_ITEM, 'data-[state=checked]:font-medium')}>
+                  <DropdownMenu.ItemIndicator className="absolute left-2 inline-flex items-center text-accent">
+                    <Check size={13} strokeWidth={2.5} />
+                  </DropdownMenu.ItemIndicator>
+                  <span className="truncate">{o.label}</span>
+                </DropdownMenu.RadioItem>
+              ))}
+            </DropdownMenu.RadioGroup>
+          </div>
+          <DropdownMenu.Separator className="my-1 h-px bg-border" />
+          <DropdownMenu.Item onSelect={onManage} className={MENU_ITEM}>
+            <Settings2 size={13} className="absolute left-2 text-text-muted" />
+            Manage environments…
+          </DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={onGlobals} className={MENU_ITEM}>
+            <Globe size={13} className="absolute left-2 text-text-muted" />
+            Globals…
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+/** Tools menu: MCP (with its live status colour and agent count) and Plugins. */
+function ToolsMenu() {
   const { data } = useMcpInfo();
   const { open: openModal } = useModals();
   const running = !!data?.status.running;
   const active = data?.clients.filter((c) => c.active).length ?? 0;
+  const mcpTitle = running
+    ? `MCP server on :${data?.status.port} · ${active} active agent${active === 1 ? '' : 's'}`
+    : `MCP server not running${data?.status.error ? ` — ${data.status.error}` : ''}`;
   return (
-    <button
-      type="button"
-      onClick={() => openModal({ kind: 'mcp' })}
-      className={`flex items-center gap-1.5 rounded px-1.5 py-1 text-xs hover:bg-bg ${
-        !running ? 'text-error' : active > 0 ? 'text-success' : 'text-text-muted'
-      }`}
-      title={
-        running
-          ? `MCP server on :${data?.status.port} · ${active} active agent${active === 1 ? '' : 's'}`
-          : `MCP server not running${data?.status.error ? ` — ${data.status.error}` : ''}`
-      }
-    >
-      <Bot size={12} />
-      <span>MCP</span>
-      {active > 0 && <span className="rounded bg-success/20 px-1 text-success">{active}</span>}
-    </button>
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger
+        title={`Tools · ${mcpTitle}`}
+        aria-label="Tools"
+        className={`flex items-center gap-1.5 rounded px-1.5 py-1 text-xs outline-none hover:bg-bg focus-visible:ring-1 focus-visible:ring-accent data-[state=open]:bg-bg ${
+          !running ? 'text-error' : active > 0 ? 'text-success' : 'text-text-muted'
+        }`}
+      >
+        <Wrench size={12} />
+        <span>Tools</span>
+        {active > 0 && <span className="rounded bg-success/20 px-1 text-success">{active}</span>}
+        <ChevronDown size={11} />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="end" sideOffset={4} collisionPadding={8} onCloseAutoFocus={() => setTimeout(restoreBodyPointerEvents, 0)} className={MENU_CONTENT}>
+          <DropdownMenu.Item onSelect={() => openModal({ kind: 'mcp' })} title={mcpTitle} className={MENU_ITEM}>
+            <Bot size={13} className={cn('absolute left-2', !running ? 'text-error' : active > 0 ? 'text-success' : 'text-text-muted')} />
+            <span className="flex-1">MCP</span>
+            {active > 0 && <span className="rounded bg-success/20 px-1 text-xs text-success">{active}</span>}
+          </DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={() => openModal({ kind: 'plugins' })} className={MENU_ITEM}>
+            <Puzzle size={13} className="absolute left-2 text-text-muted" />
+            Plugins
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }
 

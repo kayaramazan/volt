@@ -384,6 +384,8 @@ model ChainBoard {
   workspaceId String    @map("workspace_id") @db.Uuid
   name        String
   board       Json
+  /// UI-NAV-01: one-level group name; null = ungrouped.
+  folder      String?
   revision    BigInt
   /// R3: last writer; a push by the same user is not a conflict (no conflict_log row).
   updatedBy   String?   @map("updated_by") @db.Uuid

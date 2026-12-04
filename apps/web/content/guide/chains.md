@@ -7,9 +7,11 @@ section: Tools
 
 A chain is a board where you connect requests in order. Volt runs them one after another and can copy a value from one response, such as a token, into the requests that follow. Chains work offline on every plan.
 
-## Open the chain board
+## Open a chain
 
-Click **Chain** in the top bar (tooltip **Request chain board**), or choose **Request chain board** in the command palette (⌘K). To start a new board, choose **New request chain** in the command palette, or use **New chain** in the chain switcher at the top of the board. Click the close button (**Back to requests**) to return to your requests.
+Open the **Chains** tab in the left sidebar (next to **Collections** and **History**). Click a chain to open it. A chain opens as a tab in the same tab strip as your requests, with a chain icon and its name, so your open requests stay where they are. Click the × on its tab to close it. You can also choose **Open chain: …** in the command palette (⌘K).
+
+To start a new board, click **New** at the top of the **Chains** tab, or choose **New request chain** in the command palette. A workspace with no chains shows **New chain** instead.
 
 ## Build a chain
 
@@ -38,7 +40,13 @@ In the inspector's **Request** section you can edit headers, query params or the
 
 ## Several boards
 
-Use the chain switcher at the top of the board to switch boards, search them (**Search chains…**) and create one with **New chain**. Double-click a name or use the rename button to rename it. Duplicate and Delete are next to it.
+The **Chains** tab lists every board in the workspace. Use **Search chains…** to filter by name or group. Each row shows the number of requests and a spinner while the chain is running.
+
+Double-click a name, or open the **…** menu on a row, to rename it. The same menu has **Duplicate**, **Move to group** and **Delete**. You can open several chains at once as tabs.
+
+### Groups
+
+Groups keep a long list tidy. In the row menu choose **Move to group**, then pick a group, **New group…** or **Remove from group**. You can also drag a chain onto a group name, or onto the area below the groups to take it out of its group. Click a group name to collapse it. The group menu has **Rename group**, which renames it for all its chains, and **Ungroup**, which removes the group and keeps the chains. Groups are one level deep, and chains outside any group are listed under **No group**.
 
 ## Chains in team workspaces
 

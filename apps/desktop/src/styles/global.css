@@ -74,6 +74,10 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgb(var(--color-scrollbar-hover));
 }
+/* Tab strip: scrolls by wheel and keeps the active tab in view; a bar would cover the tabs. */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
 
 /* {{variable}} highlighting inside CodeMirror (body editor). Hovering opens
    the VarEditor popup (see CodeEditor.tsx); clicks pass through to CM for

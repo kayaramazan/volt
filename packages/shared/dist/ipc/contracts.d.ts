@@ -9015,6 +9015,7 @@ export declare const ChainListContract: {
         updatedAt: z.ZodNumber;
         nodeCount: z.ZodNumber;
         edgeCount: z.ZodNumber;
+        folder: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         localOnly: z.ZodOptional<z.ZodBoolean>;
     }, "strip", z.ZodTypeAny, {
         name: string;
@@ -9023,6 +9024,7 @@ export declare const ChainListContract: {
         updatedAt: number;
         nodeCount: number;
         edgeCount: number;
+        folder?: string | null | undefined;
         localOnly?: boolean | undefined;
     }, {
         name: string;
@@ -9031,6 +9033,7 @@ export declare const ChainListContract: {
         updatedAt: number;
         nodeCount: number;
         edgeCount: number;
+        folder?: string | null | undefined;
         localOnly?: boolean | undefined;
     }>, "many">;
 };
@@ -9131,16 +9134,20 @@ export declare const ChainCreateContract: {
         name: z.ZodString;
         board: z.ZodOptional<z.ZodUnknown>;
         id: z.ZodOptional<z.ZodString>;
+        /** UI-NAV-01: group name; blank or null = ungrouped. */
+        folder: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     }, "strip", z.ZodTypeAny, {
         name: string;
         workspaceId: string;
         id?: string | undefined;
         board?: unknown;
+        folder?: string | null | undefined;
     }, {
         name: string;
         workspaceId: string;
         id?: string | undefined;
         board?: unknown;
+        folder?: string | null | undefined;
     }>;
     readonly output: z.ZodObject<{
         id: z.ZodString;
@@ -9149,6 +9156,7 @@ export declare const ChainCreateContract: {
         updatedAt: z.ZodNumber;
         nodeCount: z.ZodNumber;
         edgeCount: z.ZodNumber;
+        folder: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         localOnly: z.ZodOptional<z.ZodBoolean>;
     } & {
         createdAt: z.ZodNumber;
@@ -9160,6 +9168,7 @@ export declare const ChainCreateContract: {
         createdAt: number;
         nodeCount: number;
         edgeCount: number;
+        folder?: string | null | undefined;
         localOnly?: boolean | undefined;
     }, {
         name: string;
@@ -9169,6 +9178,33 @@ export declare const ChainCreateContract: {
         createdAt: number;
         nodeCount: number;
         edgeCount: number;
+        folder?: string | null | undefined;
+        localOnly?: boolean | undefined;
+    }>;
+};
+/** UI-NAV-01: move a chain into a group (null = ungrouped). Dirty for sync; the board JSON is untouched. */
+export declare const ChainSetFolderContract: {
+    readonly input: z.ZodObject<{
+        id: z.ZodString;
+        folder: z.ZodNullable<z.ZodString>;
+    }, "strip", z.ZodTypeAny, {
+        id: string;
+        folder: string | null;
+    }, {
+        id: string;
+        folder: string | null;
+    }>;
+    readonly output: z.ZodObject<{
+        updatedAt: z.ZodNumber;
+        changed: z.ZodBoolean;
+        localOnly: z.ZodOptional<z.ZodBoolean>;
+    }, "strip", z.ZodTypeAny, {
+        updatedAt: number;
+        changed: boolean;
+        localOnly?: boolean | undefined;
+    }, {
+        updatedAt: number;
+        changed: boolean;
         localOnly?: boolean | undefined;
     }>;
 };
@@ -18016,6 +18052,7 @@ export declare const IPC: {
             updatedAt: z.ZodNumber;
             nodeCount: z.ZodNumber;
             edgeCount: z.ZodNumber;
+            folder: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             localOnly: z.ZodOptional<z.ZodBoolean>;
         }, "strip", z.ZodTypeAny, {
             name: string;
@@ -18024,6 +18061,7 @@ export declare const IPC: {
             updatedAt: number;
             nodeCount: number;
             edgeCount: number;
+            folder?: string | null | undefined;
             localOnly?: boolean | undefined;
         }, {
             name: string;
@@ -18032,6 +18070,7 @@ export declare const IPC: {
             updatedAt: number;
             nodeCount: number;
             edgeCount: number;
+            folder?: string | null | undefined;
             localOnly?: boolean | undefined;
         }>, "many">;
     };
@@ -18127,16 +18166,20 @@ export declare const IPC: {
             name: z.ZodString;
             board: z.ZodOptional<z.ZodUnknown>;
             id: z.ZodOptional<z.ZodString>;
+            /** UI-NAV-01: group name; blank or null = ungrouped. */
+            folder: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         }, "strip", z.ZodTypeAny, {
             name: string;
             workspaceId: string;
             id?: string | undefined;
             board?: unknown;
+            folder?: string | null | undefined;
         }, {
             name: string;
             workspaceId: string;
             id?: string | undefined;
             board?: unknown;
+            folder?: string | null | undefined;
         }>;
         readonly output: z.ZodObject<{
             id: z.ZodString;
@@ -18145,6 +18188,7 @@ export declare const IPC: {
             updatedAt: z.ZodNumber;
             nodeCount: z.ZodNumber;
             edgeCount: z.ZodNumber;
+            folder: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             localOnly: z.ZodOptional<z.ZodBoolean>;
         } & {
             createdAt: z.ZodNumber;
@@ -18156,6 +18200,7 @@ export declare const IPC: {
             createdAt: number;
             nodeCount: number;
             edgeCount: number;
+            folder?: string | null | undefined;
             localOnly?: boolean | undefined;
         }, {
             name: string;
@@ -18165,6 +18210,32 @@ export declare const IPC: {
             createdAt: number;
             nodeCount: number;
             edgeCount: number;
+            folder?: string | null | undefined;
+            localOnly?: boolean | undefined;
+        }>;
+    };
+    readonly 'chain:setFolder': {
+        readonly input: z.ZodObject<{
+            id: z.ZodString;
+            folder: z.ZodNullable<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            id: string;
+            folder: string | null;
+        }, {
+            id: string;
+            folder: string | null;
+        }>;
+        readonly output: z.ZodObject<{
+            updatedAt: z.ZodNumber;
+            changed: z.ZodBoolean;
+            localOnly: z.ZodOptional<z.ZodBoolean>;
+        }, "strip", z.ZodTypeAny, {
+            updatedAt: number;
+            changed: boolean;
+            localOnly?: boolean | undefined;
+        }, {
+            updatedAt: number;
+            changed: boolean;
             localOnly?: boolean | undefined;
         }>;
     };

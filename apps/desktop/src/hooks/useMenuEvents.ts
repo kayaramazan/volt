@@ -4,7 +4,7 @@
 import { useEffect } from 'react';
 
 import { onVoltEvent } from '@/lib/volt-api';
-import { useSelection } from '@/stores/selection';
+import { activeTabKey, useSelection } from '@/stores/selection';
 import { useTabActions } from '@/hooks/useTabActions';
 
 export function useMenuEvents() {
@@ -13,9 +13,9 @@ export function useMenuEvents() {
     return onVoltEvent((event: unknown) => {
       const e = event as { kind?: string };
       if (e?.kind !== 'menu:close-current-tab') return;
-      const { requestId } = useSelection.getState();
+      const key = activeTabKey(useSelection.getState());
       // Same path as the tab's × button: prompts when there are unsaved edits.
-      if (requestId) closeTab(requestId);
+      if (key) closeTab(key);
     });
   }, [closeTab]);
 }

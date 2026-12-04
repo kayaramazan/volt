@@ -25,6 +25,7 @@ import {
   restoreChainBoard,
   saveChainBoard,
   setChainViewport,
+  setChainBoardFolder,
 } from '../../desktop/electron/core/db/chain-boards';
 import { WORKSPACE_GLOBALS_DDL } from '../../desktop/electron/core/db/globals';
 import { migrateWorkspaceRole } from '../../desktop/electron/core/db/readonly';
@@ -242,7 +243,7 @@ describe.skipIf(!dbTestsEnabled())('F3-02 chain board sync', () => {
     A.edit(id, { name: 'Mine', board: board(['a1', 'a2']) });
     await expectAppError(A.push(), 'REVISION_CONFLICT', 409);
     await A.pull();
-    expect(A.conflicts).toEqual([{ previousState: { id, name: 'Mine', board: board(['a1', 'a2']) } }]);
+    expect(A.conflicts).toEqual([{ previousState: { id, name: 'Mine', board: board(['a1', 'a2']), folder: null } }]);
     expect(A.get(id)).toMatchObject({ name: 'Shared', board: board(['b1', 'b2']) });
     // Both clients see the same result.
     expect(B.get(id)!.board).toEqual(A.get(id)!.board);
@@ -290,6 +291,37 @@ describe.skipIf(!dbTestsEnabled())('F3-02 chain board sync', () => {
     await expectAppError(push(alice, '0', [upsert(id, { name: 'bad', board: { nodes: 'no' } })]), 'VALIDATION_ERROR', 400);
     await expectAppError(push(alice, '0', [upsert(id, { name: '', board: board([]) })]), 'VALIDATION_ERROR', 400);
     expect(await prisma.chainBoard.count()).toBe(0);
+  });
+
+  it('UI-NAV-01 folder: push with it, push without keeps it, push null clears it, pull returns it', async () => {
+    const id = randomUUID();
+    const folderOf = async () => (await prisma.chainBoard.findUnique({ where: { id } }))!.folder;
+    await push(alice, '0', [upsert(id, { name: 'C', board: board(['n']), folder: 'Auth' })]);
+    expect(await folderOf()).toBe('Auth');
+    const rev = (await ctl.pull(alice, wsId, '0', 'chain_board')).currentRevision;
+    // An older desktop never sends `folder`: a rename must not clear it.
+    await push(alice, rev, [upsert(id, { name: 'Renamed' })]);
+    expect(await folderOf()).toBe('Auth');
+    const pulled = await ctl.pull(bob, wsId, '0', 'chain_board');
+    expect(pulled.changes[0]!.data).toMatchObject({ name: 'Renamed', folder: 'Auth' });
+    const rev2 = pulled.currentRevision;
+    await push(alice, rev2, [upsert(id, { folder: null })]);
+    expect(await folderOf()).toBeNull();
+    const last = await ctl.pull(bob, wsId, '0', 'chain_board');
+    expect(last.changes[0]!.data).toMatchObject({ folder: null });
+    await expectAppError(push(alice, last.currentRevision, [upsert(randomUUID(), { folder: ' ' })]), 'VALIDATION_ERROR', 400);
+  });
+
+  it('UI-NAV-01 folder: a device moves a chain, the other pulls the group', async () => {
+    const A = new Device(alice, wsId);
+    const B = new Device(bob, wsId);
+    const id = A.create('Flow', ['n1']);
+    await A.push();
+    await B.pull();
+    setChainBoardFolder(A.db as never, id, 'Auth', 5_000);
+    await A.push();
+    await B.pull();
+    expect(listChainBoards(B.db as never, wsId)[0]!.folder).toBe('Auth');
   });
 
   it('a pull without `tables` (old desktop) returns no chain_board rows', async () => {
