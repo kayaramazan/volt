@@ -76,22 +76,15 @@ let WorkspaceService = class WorkspaceService {
                 ...w,
                 role: null,
                 ...(i >= personalCap ? { readOnly: 'plan' } : {}),
-                // F6: what the plan allows for sharing (no extra query).
-                share: this.entitlements.shareFlags(personalAcct, false),
             })),
-            team: team.map(({ ownerTeam, ...w }) => {
-                const acct = ownerTeam ? this.entitlements.teamAccountFromRow(ownerTeam) : null;
-                return {
-                    ...w,
-                    ownerTeam: ownerTeam && { id: ownerTeam.id, name: ownerTeam.name },
-                    role: (ownerTeam?.members[0]?.role ?? 'VIEWER'),
-                    ...(acct?.eff.readOnlyOverflow ? { readOnly: 'plan' } : {}),
-                    // F5: comments, notifications and presence are on (no extra query).
-                    collab: !!acct && this.entitlements.hasFeature(acct, 'collaboration'),
-                    // F6: publish docs, folder permissions, forks (no extra query).
-                    ...(acct ? { share: this.entitlements.shareFlags(acct, true) } : {}),
-                };
-            }),
+            team: team.map(({ ownerTeam, ...w }) => ({
+                ...w,
+                ownerTeam: ownerTeam && { id: ownerTeam.id, name: ownerTeam.name },
+                role: (ownerTeam?.members[0]?.role ?? 'VIEWER'),
+                ...(ownerTeam && this.entitlements.teamAccountFromRow(ownerTeam).eff.readOnlyOverflow
+                    ? { readOnly: 'plan' }
+                    : {}),
+            })),
             account,
         };
     }

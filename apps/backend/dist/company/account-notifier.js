@@ -21,15 +21,12 @@ exports.AccountNotifier = void 0;
 // Company -> Sync -> Workspace -> Team -> Company.
 const common_1 = require("@nestjs/common");
 const core_1 = require("@nestjs/core");
-const db_1 = require("@volt/db");
 const sync_service_1 = require("../sync/sync.service");
 const sync_stream_service_1 = require("../sync/sync-stream.service");
 let AccountNotifier = AccountNotifier_1 = class AccountNotifier {
     moduleRef;
     log = new common_1.Logger('AccountNotifier');
     sync = null;
-    evictSink = null;
-    invitee = null;
     constructor(moduleRef) {
         this.moduleRef = moduleRef;
     }
@@ -37,13 +34,6 @@ let AccountNotifier = AccountNotifier_1 = class AccountNotifier {
     static using(sync) {
         const n = new AccountNotifier_1();
         n.sync = sync;
-        return n;
-    }
-    /** Test seam for `notifyInvitee`. */
-    static withStreams(streams) {
-        const n = new AccountNotifier_1();
-        n.invitee = streams;
-        n.evictSink = streams;
         return n;
     }
     /** Best effort: a failed broadcast never fails the committed action. */
@@ -64,49 +54,6 @@ let AccountNotifier = AccountNotifier_1 = class AccountNotifier {
         }
         catch (e) {
             this.log.warn(`account notify failed: ${e.message}`);
-        }
-    }
-    /**
-     * F5-02: a team invite was created or resent. Payload-free `notify` to the
-     * invitee's open streams, if the email belongs to an account. Best effort.
-     */
-    async notifyInvitee(email) {
-        try {
-            const injected = this.invitee;
-            if (!this.moduleRef && !injected)
-                return;
-            const user = await db_1.prisma.user.findFirst({
-                where: { email: { equals: email, mode: 'insensitive' } },
-                select: { id: true },
-            });
-            if (!user)
-                return;
-            const streams = injected ?? this.moduleRef?.get(sync_stream_service_1.SyncStreamService, { strict: false });
-            streams?.notifyUsers([user.id]);
-        }
-        catch (e) {
-            this.log.warn(`invitee notify failed: ${e.message}`);
-        }
-    }
-    /**
-     * F5: a user left or was removed from these teams: close their open streams
-     * of the teams' workspaces and drop their presence. Best effort, after commit.
-     */
-    async evictFromTeams(userId, teamIds) {
-        try {
-            if (teamIds.length === 0)
-                return;
-            const streams = this.evictSink ?? this.moduleRef?.get(sync_stream_service_1.SyncStreamService, { strict: false });
-            if (!streams)
-                return;
-            const ws = await db_1.prisma.workspace.findMany({
-                where: { ownerTeamId: { in: teamIds } },
-                select: { id: true },
-            });
-            streams.evictUser(userId, ws.map((w) => w.id));
-        }
-        catch (e) {
-            this.log.warn(`evict failed: ${e.message}`);
         }
     }
 };

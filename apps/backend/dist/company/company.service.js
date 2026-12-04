@@ -564,7 +564,6 @@ let CompanyService = class CompanyService {
                 guest: !isMember,
             });
         });
-        await this.evictFromOrgTeams(targetId, orgId);
         await this.notifyOrg(orgId);
     }
     /** POST /orgs/:id/leave — any member but the owner (who transfers first). */
@@ -584,13 +583,7 @@ let CompanyService = class CompanyService {
                 selfRemoval: true,
             });
         });
-        await this.evictFromOrgTeams(userId, orgId);
         await this.notifyOrg(orgId);
-    }
-    /** F5: close the user's open streams of every team of the company (they lost their seats). */
-    async evictFromOrgTeams(userId, orgId) {
-        const teams = await db_1.prisma.team.findMany({ where: { organizationId: orgId }, select: { id: true } });
-        await this.notifier.evictFromTeams(userId, teams.map((t) => t.id));
     }
     /**
      * Removes the user's seats in the company's teams (and the membership row).
@@ -733,7 +726,6 @@ let CompanyService = class CompanyService {
             await tx.teamMember.delete({ where: { teamId_userId: { teamId, userId: targetId } } });
             await this.log(tx, orgId, userId, db_1.AuditAction.MEMBER_REMOVED, { targetUserId: targetId }, teamId);
         });
-        await this.notifier.evictFromTeams(targetId, [teamId]);
         await this.notifyOrg(orgId);
     }
     // ─────────────────────────────────────────────────────────

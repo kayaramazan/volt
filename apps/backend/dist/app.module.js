@@ -21,9 +21,6 @@ const link_page_controller_1 = require("./common/link-page.controller");
 const mail_module_1 = require("./mail/mail.module");
 const entitlements_module_1 = require("./entitlements/entitlements.module");
 const company_module_1 = require("./company/company.module");
-const collab_module_1 = require("./collab/collab.module");
-const notifications_module_1 = require("./notifications/notifications.module");
-const docs_module_1 = require("./docs/docs.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -41,9 +38,6 @@ exports.AppModule = AppModule = __decorate([
             audit_module_1.AuditModule,
             billing_module_1.BillingModule,
             company_module_1.CompanyModule,
-            collab_module_1.CollabModule,
-            notifications_module_1.NotificationsModule,
-            docs_module_1.DocsModule,
         ],
         controllers: [health_controller_1.HealthController, link_page_controller_1.LinkPageController],
     })

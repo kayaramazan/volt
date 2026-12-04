@@ -67,27 +67,21 @@ input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:8px;
 const JS = `(function(){
 "use strict";
 var KINDS={invite:/^[A-Za-z0-9_-]{32}$/,reset:/^[A-Za-z0-9_-]{43}$/,verify:/^[A-Za-z0-9_-]{43}$/};
-var UU="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-var h=location.hash||"";
-var m=/^#(invite|reset|verify)\\/([A-Za-z0-9_-]+)$/.exec(h);
-var im=new RegExp("^#item\\/("+UU+")\\/([rf])\\/("+UU+")$","i").exec(h);
-var kind,value,url;
-if(m&&KINDS[m[1]].test(m[2])){kind=m[1];value=m[2];url="volt://"+kind+"/"+value;}
-else if(im){kind="item";value="item/"+im[1].toLowerCase()+"/"+im[2]+"/"+im[3].toLowerCase();url="volt://"+value;}
-else return;
+var m=/^#(invite|reset|verify)\\/([A-Za-z0-9_-]+)$/.exec(location.hash||"");
+if(!m||!KINDS[m[1]].test(m[2]))return;
+var kind=m[1],value=m[2];
 function $(id){return document.getElementById(id);}
 function status(t,err){var s=$("status");s.textContent=t;s.className=err?"err":"";}
-var titles={invite:"You've been invited to a Volt team",reset:"Choose a new password",verify:"Verify your email",item:"Open this item in Volt"};
-var msgs={invite:"Open the invite in Volt, or copy the code and paste it under Teams.",reset:"Open Volt to set a new password, or set it here.",verify:"Open Volt to verify, or verify here.",item:"Open it in Volt. You need access to the workspace to see it."};
+var titles={invite:"You've been invited to a Volt team",reset:"Choose a new password",verify:"Verify your email"};
+var msgs={invite:"Open the invite in Volt, or copy the code and paste it under Teams.",reset:"Open Volt to set a new password, or set it here.",verify:"Open Volt to verify, or verify here."};
 $("title").textContent=titles[kind];
 $("msg").textContent=msgs[kind];
+var url="volt://"+kind+"/"+value;
 $("open").setAttribute("href",url);
 $("actions").hidden=false;
-var isItem=kind==="item";
-if(isItem)$("copy").textContent="Copy link";
 $("copy").addEventListener("click",function(){
   if(!navigator.clipboard){status("Copy isn't available in this browser.",true);return;}
-  navigator.clipboard.writeText(isItem?url:value).then(function(){status(isItem?"Link copied.":"Code copied.");},function(){status(isItem?"Couldn't copy the link.":"Couldn't copy the code.",true);});
+  navigator.clipboard.writeText(value).then(function(){status("Code copied.");},function(){status("Couldn't copy the code.",true);});
 });
 function post(path,body){
   return fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),credentials:"omit",referrerPolicy:"no-referrer"});

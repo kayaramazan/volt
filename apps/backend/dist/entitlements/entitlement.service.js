@@ -122,54 +122,12 @@ let EntitlementService = class EntitlementService {
     hasFeature(acct, key) {
         return shared_1.PLANS[acct.eff.limits][key];
     }
-    /** F6: `share` of `GET /api/workspaces`, from the account already resolved (no query). */
-    shareFlags(acct, team) {
-        const def = shared_1.PLANS[acct.eff.limits];
-        return {
-            publish: def.publishedDocs > 0,
-            folderAcl: team && def.folderPermissions,
-            forks: team && def.forks,
-        };
-    }
-    /**
-     * F6-04: published pages of the billing account that owns `ws`, across all
-     * its live workspaces (the cap `publishedDocs` is per account; per team for
-     * 'team'-scope legacy plans, which have none).
-     */
-    async publishedDocCount(db, acct, ws) {
-        const owner = acct.kind === 'user'
-            ? { ownerUserId: acct.id }
-            : acct.kind === 'team' || shared_1.PLANS[acct.eff.limits].scope === 'team'
-                ? { ownerTeamId: ws.ownerTeamId ?? acct.id }
-                : { ownerTeam: { organizationId: acct.id } };
-        return db.publishedDoc.count({ where: { workspace: { ...owner, deletedAt: null } } });
-    }
-    /**
-     * F6-04: may this account publish a page? 402 when the plan has none
-     * (Free, legacy). For a new page the per-account cap is checked under the
-     * same advisory lock as workspace creation, so two publishes cannot both
-     * pass at `max - 1`. Needs the transaction that also writes the page.
-     */
-    async assertCanPublish(db, acct, ws, isNewPage) {
-        const max = this.limit(acct, 'publishedDocs');
-        if (max <= 0)
-            throw this.limitError(acct, 'publishedDocs', 0, 0);
-        if (!isNewPage)
-            return;
-        await this.lockWorkspaceCap(db, acct);
-        this.assert(acct, 'publishedDocs', await this.publishedDocCount(db, acct, ws));
-    }
     /** 'team' for TEAM_LEGACY_* plans: seat and workspace caps apply per team. */
     seatScope(acct) {
         return shared_1.PLANS[acct.eff.limits].scope;
     }
     auditRetentionDays(acct) {
         return shared_1.PLANS[acct.eff.limits].auditRetentionDays;
-    }
-    /** F4: change-history retention in days. `eff.limits` keeps the paid plan
-     *  through grace, so a downgrade shortens the window only after grace. */
-    changeHistoryDays(acct) {
-        return shared_1.PLANS[acct.eff.limits].changeHistoryDays;
     }
     /** Stripe price id of a plan and interval, from the env key in PLANS. */
     priceIdFor(plan, interval) {
@@ -203,15 +161,7 @@ let EntitlementService = class EntitlementService {
         const plan = acct.eff.limits;
         // Seats can always be bought; other caps only by a bigger plan.
         const upgradable = key === 'seats' || acct.eff.state === 'restricted' || plan !== 'BUSINESS';
-        return new app_error_1.AppError('PLAN_LIMIT_EXCEEDED', 402, key === 'collaboration'
-            ? 'Comments and presence are part of the Business plan.'
-            : key === 'folderPermissions'
-                ? 'Folder permissions are part of the Business plan.'
-                : key === 'publishedDocs'
-                    ? max <= 0
-                        ? 'Published documentation pages are part of the Pro plan.'
-                        : `Your plan allows ${max} published pages.`
-                    : `Your plan allows ${max} ${key === 'sharedWorkspaces' ? 'shared workspaces' : key}.`, { details: { limit: key, max, used, plan, upgradable } });
+        return new app_error_1.AppError('PLAN_LIMIT_EXCEEDED', 402, `Your plan allows ${max} ${key === 'sharedWorkspaces' ? 'shared workspaces' : key}.`, { details: { limit: key, max, used, plan, upgradable } });
     }
     /**
      * F8-04: may this account's workspace be written? False only when the

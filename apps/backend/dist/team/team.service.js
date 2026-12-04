@@ -22,7 +22,6 @@ const rate_limit_1 = require("../common/rate-limit");
 const mail_service_1 = require("../mail/mail.service");
 const entitlement_service_1 = require("../entitlements/entitlement.service");
 const company_service_1 = require("../company/company.service");
-const account_notifier_1 = require("../company/account-notifier");
 const INVITE_EXPIRY_DAYS = 7;
 var company_service_2 = require("../company/company.service");
 Object.defineProperty(exports, "emailsMatch", { enumerable: true, get: function () { return company_service_2.emailsMatch; } });
@@ -57,12 +56,10 @@ let TeamService = class TeamService {
     mail;
     entitlements;
     companies;
-    notifier;
     // `mail` and `entitlements` are always injected by Nest (both modules are
     // global), `companies` via CompanyModule; the fallbacks keep direct
     // `new TeamService()` construction in tests working.
-    constructor(mail, entitlements, companies, notifier) {
-        this.notifier = notifier ?? new account_notifier_1.AccountNotifier();
+    constructor(mail, entitlements, companies) {
         this.mail = mail ?? mail_service_1.MailService.disabled();
         this.entitlements = entitlements ?? new entitlement_service_1.EntitlementService();
         this.companies = companies ?? new company_service_1.CompanyService(this.mail, undefined, this.entitlements);
@@ -168,8 +165,6 @@ let TeamService = class TeamService {
         }
         await this.audit(teamId, userId, db_1.AuditAction.MEMBER_INVITED, { email, role });
         const mail = await this.sendInviteMail(userId, teamId, invite);
-        // F5-02: an invitee with open streams sees the invite in the bell at once.
-        await this.notifier.notifyInvitee(email);
         return this.inviteOutput(invite, mail);
     }
     /** Owner only. Hard-deletes a pending invite, freeing its plan slot. */
@@ -208,7 +203,6 @@ let TeamService = class TeamService {
             data: { expiresAt: new Date(Date.now() + INVITE_EXPIRY_DAYS * 86_400_000) },
         });
         const mail = await this.sendInviteMail(actorId, teamId, updated);
-        await this.notifier.notifyInvitee(updated.email);
         return this.inviteOutput(updated, mail);
     }
     /** Read-only twin of acceptInvite for the desktop confirm step. Exactly
@@ -286,7 +280,6 @@ let TeamService = class TeamService {
             targetUserId: userId,
             selfRemoval: actorId === userId,
         });
-        await this.notifier.evictFromTeams(userId, [teamId]);
     }
     async transferOwnership(actorId, teamId, newOwnerId) {
         await this.assertOwner(actorId, teamId);
@@ -439,10 +432,8 @@ exports.TeamService = TeamService = __decorate([
     __param(0, (0, common_1.Optional)()),
     __param(1, (0, common_1.Optional)()),
     __param(2, (0, common_1.Optional)()),
-    __param(3, (0, common_1.Optional)()),
     __metadata("design:paramtypes", [mail_service_1.MailService,
         entitlement_service_1.EntitlementService,
-        company_service_1.CompanyService,
-        account_notifier_1.AccountNotifier])
+        company_service_1.CompanyService])
 ], TeamService);
 //# sourceMappingURL=team.service.js.map
