@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.LegacyChainSchema = exports.ChainSummarySchema = exports.ChainBoardWire = exports.ChainName = exports.ChainViewport = exports.ChainBoardData = exports.ChainBoardShape = exports.ChainEdgeSchema = exports.ChainNodeSchema = exports.ChainNodeOverrides = exports.ChainOverrideRow = exports.ChainExtractRule = exports.CHAIN_ERRORS = exports.CHAIN_NAME_MAX = exports.CHAIN_BOARDS_MAX_PER_WORKSPACE = exports.CHAIN_BOARD_MAX_NODES = exports.CHAIN_BOARD_MAX_BYTES = void 0;
+exports.LegacyChainSchema = exports.ChainSummarySchema = exports.ChainBoardWire = exports.ChainFolder = exports.ChainName = exports.ChainViewport = exports.ChainBoardData = exports.ChainBoardShape = exports.ChainEdgeSchema = exports.ChainNodeSchema = exports.ChainNodeOverrides = exports.ChainOverrideRow = exports.ChainExtractRule = exports.CHAIN_ERRORS = exports.CHAIN_FOLDER_MAX = exports.CHAIN_NAME_MAX = exports.CHAIN_BOARDS_MAX_PER_WORKSPACE = exports.CHAIN_BOARD_MAX_NODES = exports.CHAIN_BOARD_MAX_BYTES = void 0;
 const zod_1 = require("zod");
 // ─────────────────────────────────────────────────────────
 // F3-02: request-chain boards (docs/decisions/F3.md, "F3-02").
@@ -15,6 +15,8 @@ exports.CHAIN_BOARD_MAX_NODES = 300;
 /** Live (not deleted) boards per workspace; enforced in main (create, restore) and on the server (push). */
 exports.CHAIN_BOARDS_MAX_PER_WORKSPACE = 200;
 exports.CHAIN_NAME_MAX = 200;
+/** UI-NAV-01: longest group ("folder") name of a chain. */
+exports.CHAIN_FOLDER_MAX = 100;
 /** Error code prefixes main raises on chain writes (renderer matches on them). */
 exports.CHAIN_ERRORS = {
     stale: 'CHAIN_STALE',
@@ -83,14 +85,17 @@ exports.ChainBoardData = exports.ChainBoardShape.extend({
 /** Local-only pan/zoom of a board. */
 exports.ChainViewport = zod_1.z.object({ x: zod_1.z.number().finite(), y: zod_1.z.number().finite(), zoom: zod_1.z.number().finite() });
 exports.ChainName = zod_1.z.string().trim().min(1).max(exports.CHAIN_NAME_MAX);
+/** One-level group name (no nesting). Groups are implicit: they exist while a live chain has the name. */
+exports.ChainFolder = zod_1.z.string().trim().min(1).max(exports.CHAIN_FOLDER_MAX);
 /**
- * Wire payload of a `chain_board` upsert: `{ id, name, board }`. Absent
- * fields keep the stored value (server `toData`).
+ * Wire payload of a `chain_board` upsert: `{ id, name, board, folder }`. Absent
+ * fields keep the stored value (server `toData`); `folder: null` clears it.
  */
 exports.ChainBoardWire = zod_1.z.object({
     id: zod_1.z.string().uuid().optional(),
     name: exports.ChainName.optional(),
     board: exports.ChainBoardData.optional(),
+    folder: exports.ChainFolder.nullable().optional(),
 });
 /** What `chain:list` returns per board (summaries only, never the graph). */
 exports.ChainSummarySchema = zod_1.z.object({
@@ -100,6 +105,8 @@ exports.ChainSummarySchema = zod_1.z.object({
     updatedAt: zod_1.z.number().int(),
     nodeCount: zod_1.z.number().int(),
     edgeCount: zod_1.z.number().int(),
+    /** Group name; null or absent = ungrouped. */
+    folder: zod_1.z.string().nullable().optional(),
     /** Kept on this device only (over the caps, or refused by the server's 200 cap); not synced. */
     localOnly: zod_1.z.boolean().optional(),
 });

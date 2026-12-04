@@ -92,8 +92,10 @@ export const chainBoardDescriptor: ServerSyncDescriptor = {
   toData: (d, existing) => ({
     name: (d.name as string | undefined) ?? (existing?.name as string | undefined) ?? 'Untitled chain',
     board: (d.board ?? existing?.board ?? EMPTY_BOARD) as object,
+    // UI-NAV-01: absent keeps the stored group (older clients never send it), null clears it.
+    folder: d.folder === undefined ? ((existing?.folder as string | null | undefined) ?? null) : (d.folder as string | null),
   }),
-  toWire: (row) => ({ id: row.id, name: row.name, board: row.board }),
+  toWire: (row) => ({ id: row.id, name: row.name, board: row.board, folder: row.folder ?? null }),
   planLimit: 'chainBoardsPerWorkspace',
   maxLivePerWorkspace: {
     max: CHAIN_BOARDS_MAX_PER_WORKSPACE,

@@ -21,6 +21,7 @@ import {
   CHAIN_BOARD_MAX_BYTES,
   ChainBoardData,
   ChainBoardShape,
+  ChainFolder,
   ChainViewport,
   LegacyChainSchema,
   type ChainSummary,
@@ -38,6 +39,7 @@ export const CHAIN_BOARDS_DDL = `
     board TEXT NOT NULL,
     node_count INTEGER NOT NULL DEFAULT 0,
     edge_count INTEGER NOT NULL DEFAULT 0,
+    folder TEXT,
     viewport TEXT,
     legacy_id TEXT,
     dirty INTEGER NOT NULL DEFAULT 0,
@@ -57,6 +59,10 @@ export function migrateChainBoards(db: LocalSqlDb): void {
   const cols = db.prepare(`PRAGMA table_info('chain_boards')`).all() as Array<{ name: string }>;
   if (!cols.some((c) => c.name === 'edge_count')) {
     db.exec(`ALTER TABLE chain_boards ADD COLUMN edge_count INTEGER NOT NULL DEFAULT 0`);
+  }
+  // UI-NAV-01: group name (synced); null = ungrouped.
+  if (!cols.some((c) => c.name === 'folder')) {
+    db.exec(`ALTER TABLE chain_boards ADD COLUMN folder TEXT`);
   }
 }
 
@@ -84,6 +90,7 @@ export interface ChainBoardRow {
   board: string;
   node_count: number;
   edge_count: number;
+  folder: string | null;
   viewport: string | null;
   legacy_id: string | null;
   dirty: number;
@@ -219,6 +226,12 @@ function cleanName(name: unknown): string {
   return n || 'Untitled chain';
 }
 
+/** A captured (already validated) group name: anything unusable becomes ungrouped. */
+function cleanFolderLenient(folder: unknown): string | null {
+  const r = ChainFolder.safeParse(folder);
+  return r.success ? r.data : null;
+}
+
 function parseJson(text: string | null): unknown {
   if (!text) return null;
   try {
@@ -243,12 +256,14 @@ export function listChainBoards(db: LocalSqlDb, workspaceId: string): ChainSumma
   return (
     db
       .prepare(
-        `SELECT id, workspace_id, name, updated_at, node_count, edge_count,
+        `SELECT id, workspace_id, name, updated_at, node_count, edge_count, folder,
            (dirty = 0 AND remote_revision = '0') AS local_only FROM chain_boards
          WHERE workspace_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC`,
       )
       .all(workspaceId) as Array<
-      Pick<ChainBoardRow, 'id' | 'workspace_id' | 'name' | 'updated_at' | 'node_count' | 'edge_count'> & { local_only: number }
+      Pick<ChainBoardRow, 'id' | 'workspace_id' | 'name' | 'updated_at' | 'node_count' | 'edge_count' | 'folder'> & {
+        local_only: number;
+      }
     >
   ).map((r) => ({
     id: r.id,
@@ -257,6 +272,7 @@ export function listChainBoards(db: LocalSqlDb, workspaceId: string): ChainSumma
     updatedAt: Number(r.updated_at),
     nodeCount: Number(r.node_count),
     edgeCount: Number(r.edge_count),
+    ...(r.folder ? { folder: r.folder } : {}),
     ...(Number(r.local_only) ? { localOnly: true } : {}),
   }));
 }
@@ -328,10 +344,48 @@ export function saveChainBoard(
   return { updatedAt, changed: true, workspaceId: row.workspace_id, localOnly: dirty === 0 };
 }
 
+/** Group name → trimmed text or null (blank = ungrouped). Throws on an over-long name. */
+function cleanFolder(folder: unknown): string | null {
+  if (folder === null || folder === undefined) return null;
+  if (typeof folder === 'string' && !folder.trim()) return null;
+  const r = ChainFolder.safeParse(folder);
+  if (!r.success) throw new ChainError(CHAIN_ERRORS.tooLarge, r.error.errors[0]?.message ?? 'Invalid group name.');
+  return r.data;
+}
+
+/**
+ * Move a board into a group (null = ungrouped). Marks the row dirty so it
+ * syncs; the board JSON is not touched. Same name = no write. A device-only
+ * copy keeps the group locally (dirty stays 0). Viewers: the read-only
+ * trigger rejects a synced row; a device-only row is refused here.
+ */
+export function setChainBoardFolder(
+  db: LocalSqlDb,
+  id: string,
+  folder: string | null,
+  ts = Date.now(),
+): { updatedAt: number; changed: boolean; workspaceId: string; localOnly: boolean } {
+  const row = liveRow(db, id);
+  const next = cleanFolder(folder);
+  const localOnly = isLocalOnly(row);
+  if (next === (row.folder ?? null)) {
+    return { updatedAt: Number(row.updated_at), changed: false, workspaceId: row.workspace_id, localOnly };
+  }
+  if (localOnly && workspaceRole(db, row.workspace_id) === 'VIEWER') throw new WorkspaceReadOnlyError();
+  const updatedAt = nextTs(row.updated_at, ts);
+  db.prepare(`UPDATE chain_boards SET folder = ?, dirty = ?, updated_at = ? WHERE id = ?`).run(
+    next,
+    localOnly ? 0 : 1,
+    updatedAt,
+    id,
+  );
+  return { updatedAt, changed: !localOnly, workspaceId: row.workspace_id, localOnly };
+}
+
 /** New board (dirty). CHAIN_LIMIT at 200 live boards per workspace. */
 export function createChainBoard(
   db: LocalSqlDb,
-  input: { workspaceId: string; name: string; board?: unknown; id?: string },
+  input: { workspaceId: string; name: string; board?: unknown; id?: string; folder?: string | null },
   ts = Date.now(),
 ): ChainSummary & { createdAt: number } {
   if (liveCount(db, input.workspaceId) >= CHAIN_BOARDS_MAX_PER_WORKSPACE) throw limitError();
@@ -339,12 +393,13 @@ export function createChainBoard(
     input.board === undefined ? { json: EMPTY_BOARD_JSON, nodeCount: 0, edgeCount: 0 } : canonicalBoard(input.board);
   const id = input.id ?? globalThis.crypto.randomUUID();
   const name = cleanName(input.name);
+  const folder = cleanFolder(input.folder);
   db.prepare(
-    `INSERT INTO chain_boards (id, workspace_id, name, board, node_count, edge_count, viewport, legacy_id, dirty,
+    `INSERT INTO chain_boards (id, workspace_id, name, board, node_count, edge_count, folder, viewport, legacy_id, dirty,
        remote_revision, deleted_at, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, 1, '0', NULL, ?, ?)`,
-  ).run(id, input.workspaceId, name, json, nodeCount, edgeCount, ts, ts);
-  return { id, workspaceId: input.workspaceId, name, updatedAt: ts, nodeCount, edgeCount, createdAt: ts };
+     VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, 1, '0', NULL, ?, ?)`,
+  ).run(id, input.workspaceId, name, json, nodeCount, edgeCount, folder, ts, ts);
+  return { id, workspaceId: input.workspaceId, name, updatedAt: ts, nodeCount, edgeCount, folder, createdAt: ts };
 }
 
 /** Soft delete (dirty, so the delete syncs). Returns the workspace id. */
@@ -375,26 +430,28 @@ export function restoreChainBoard(
   db: LocalSqlDb,
   workspaceId: string,
   rowId: string,
-  prev: { name?: unknown; board?: unknown },
+  prev: { name?: unknown; board?: unknown; folder?: unknown },
   ts = Date.now(),
 ): void {
   const { json, nodeCount, edgeCount } = canonicalBoard(prev.board ?? JSON.parse(EMPTY_BOARD_JSON));
   const name = cleanName(prev.name);
+  const hasFolder = prev.folder !== undefined;
+  const folder = hasFolder ? cleanFolderLenient(prev.folder) : null;
   const row = getRow(db, rowId);
   if ((!row || row.deleted_at != null) && liveCount(db, workspaceId) >= CHAIN_BOARDS_MAX_PER_WORKSPACE) {
     throw limitError();
   }
   if (row) {
     db.prepare(
-      `UPDATE chain_boards SET name = ?, board = ?, node_count = ?, edge_count = ?, dirty = 1, deleted_at = NULL,
-         updated_at = ? WHERE id = ?`,
-    ).run(name, json, nodeCount, edgeCount, nextTs(row.updated_at, ts), rowId);
+      `UPDATE chain_boards SET name = ?, board = ?, node_count = ?, edge_count = ?, folder = ?, dirty = 1,
+         deleted_at = NULL, updated_at = ? WHERE id = ?`,
+    ).run(name, json, nodeCount, edgeCount, hasFolder ? folder : (row.folder ?? null), nextTs(row.updated_at, ts), rowId);
   } else {
     db.prepare(
-      `INSERT INTO chain_boards (id, workspace_id, name, board, node_count, edge_count, dirty, remote_revision,
+      `INSERT INTO chain_boards (id, workspace_id, name, board, node_count, edge_count, folder, dirty, remote_revision,
          created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 1, '0', ?, ?)`,
-    ).run(rowId, workspaceId, name, json, nodeCount, edgeCount, ts, ts);
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1, '0', ?, ?)`,
+    ).run(rowId, workspaceId, name, json, nodeCount, edgeCount, folder, ts, ts);
   }
 }
 

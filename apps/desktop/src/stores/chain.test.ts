@@ -46,12 +46,16 @@ const h = vi.hoisted(() => {
       rows.get(String(i.id))!.viewport = i.viewport;
       return { ok: true };
     },
+    'chain:setFolder': async () => {
+      if (state.failFolder) throw new Error("Error invoking remote method 'chain:setFolder': Error: boom");
+      return { updatedAt: ++clock, changed: true };
+    },
     'chain:delete': async (i) => {
       rows.delete(String(i.id));
       return { ok: true };
     },
   };
-  const state = { staleNext: false };
+  const state = { staleNext: false, failFolder: false };
   const voltApi = new Proxy(
     {},
     {
@@ -107,6 +111,7 @@ beforeEach(() => {
   h.rows.clear();
   h.calls.length = 0;
   h.state.staleNext = false;
+  h.state.failFolder = false;
   __resetChainStoreForTests();
 });
 afterEach(() => {
@@ -849,4 +854,35 @@ describe('F3 functional: beforeunload (runs last: it re-imports the store module
     expect((h.rows.get(id)!.board as ChainBoard).stopOnFailure).toBe(false);
   });
 
+});
+
+describe('chain folders (UI-NAV-01)', () => {
+  const folderOf = (id: string) => store().lists[WS]!.find((c) => c.id === id)?.folder;
+
+  it('moveChain updates the summary at once and calls chain:setFolder; null ungroups', async () => {
+    const [id] = await seed(1);
+    const p = store().moveChain(id!, ' Auth ');
+    expect(folderOf(id!)).toBe('Auth');
+    await p;
+    expect(h.calls.filter((c) => c.channel === 'chain:setFolder')).toEqual([
+      { channel: 'chain:setFolder', input: { id, folder: 'Auth' } },
+    ]);
+    await store().moveChain(id!, 'Auth'); // unchanged: no call
+    await store().moveChain(id!, null);
+    expect(folderOf(id!)).toBeNull();
+    expect(h.calls.filter((c) => c.channel === 'chain:setFolder')).toHaveLength(2);
+  });
+
+  it('a failed move rolls the summary back and reports', async () => {
+    const [id] = await seed(1);
+    h.state.failFolder = true;
+    await store().moveChain(id!, 'Auth');
+    expect(folderOf(id!) ?? null).toBeNull();
+    expect(toast.error).toHaveBeenCalled();
+  });
+
+  it('createChain passes the folder through to main', async () => {
+    await store().createChain(WS, 'In group', boardWith(1), 'Auth');
+    expect(h.calls.find((c) => c.channel === 'chain:create')!.input.folder).toBe('Auth');
+  });
 });

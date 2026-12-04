@@ -20,6 +20,7 @@ import {
   Workspace,
   Variable,
   GLOBALS_MAX_VARIABLES,
+  CHAIN_FOLDER_MAX,
   ChainSummarySchema,
   ChainViewport,
 } from '../index';
@@ -914,8 +915,18 @@ export const ChainSaveContract = {
 
 export const ChainCreateContract = {
   // `id`: a renderer placeholder board keeps its id when its first edit persists it.
-  input: z.object({ workspaceId: z.string().min(1), name: z.string(), board: z.unknown().optional(), id: uuid.optional() }),
+  input: z.object({ workspaceId: z.string().min(1), name: z.string(), board: z.unknown().optional(),
+    id: uuid.optional(),
+    /** UI-NAV-01: group name; blank or null = ungrouped. */
+    folder: z.string().max(CHAIN_FOLDER_MAX).nullable().optional(),
+  }),
   output: ChainSummarySchema.extend({ createdAt: z.number().int() }),
+} as const;
+
+/** UI-NAV-01: move a chain into a group (null = ungrouped). Dirty for sync; the board JSON is untouched. */
+export const ChainSetFolderContract = {
+  input: z.object({ id: z.string().min(1), folder: z.string().max(CHAIN_FOLDER_MAX).nullable() }),
+  output: z.object({ updatedAt: z.number().int(), changed: z.boolean(), localOnly: z.boolean().optional() }),
 } as const;
 
 export const ChainDeleteContract = {
@@ -1099,6 +1110,7 @@ export const IPC = {
   'chain:get': ChainGetContract,
   'chain:save': ChainSaveContract,
   'chain:create': ChainCreateContract,
+  'chain:setFolder': ChainSetFolderContract,
   'chain:delete': ChainDeleteContract,
   'chain:setViewport': ChainSetViewportContract,
   'chain:importLegacy': ChainImportLegacyContract,

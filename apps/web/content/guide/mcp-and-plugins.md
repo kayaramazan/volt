@@ -13,7 +13,7 @@ Volt runs a local server that speaks the Model Context Protocol while the app is
 
 ### Connect an agent
 
-1. Open **MCP server**. Click **MCP** in the top bar, choose **MCP server…** in the command palette (⌘K), or use the **MCP server** button in Settings.
+1. Open **MCP server**. Open **Tools** in the top bar and choose **MCP**, choose **MCP server…** in the command palette (⌘K), or use the **MCP server** button in Settings.
 2. The top of the dialog shows "Listening on" and the URL. Click the copy icon to copy it. The default is `http://127.0.0.1:7465/mcp`.
 3. On the **Connect** tab, copy the snippet for your agent:
    - **Claude Code:** a `claude mcp add --transport http volt <url>` command.
@@ -46,7 +46,7 @@ The **Activity** tab shows each connected agent and a log of its calls, with arg
 
 A plugin is a small JavaScript file that adds a **Transform…** option to the response viewer, for example to decode a base64 body.
 
-1. Choose **Plugins…** in the command palette (⌘K).
+1. Open **Tools** in the top bar and choose **Plugins**, or choose **Plugins…** in the command palette (⌘K).
 2. Click **Open folder** to open the plugins folder in your file manager. Volt creates it with a README and an `example.js` plugin.
 3. Put a `.js` file in the folder. The file name is the plugin id. Names that start with an underscore are ignored.
 4. Click **Reload** (tooltip "Re-read every .js file in the plugins folder") to load your changes.

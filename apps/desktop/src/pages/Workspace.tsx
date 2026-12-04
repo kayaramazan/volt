@@ -12,6 +12,8 @@ import { ConflictBanner } from '@/components/conflict/ConflictBanner';
 import { ChainBoard } from '@/components/chain/ChainBoard';
 import { useRequest, useRequests, useSyncStatus, useWorkspaces } from '@/hooks/useData';
 import { useSelection } from '@/stores/selection';
+import { useChain } from '@/stores/chain';
+import { isChainTab } from '@/lib/tabs';
 import { useDrafts } from '@/stores/drafts';
 import { stashDisplayBody } from '@/lib/response-body';
 import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
@@ -46,7 +48,7 @@ interface Props {
  * vertically.
  */
 export function Workspace({ workspaceId }: Props) {
-  const { requestId, responsePanelOpen, sidebarOpen, setResponsePanelOpen, pruneTabs, mainView } =
+  const { requestId, activeChainId, responsePanelOpen, sidebarOpen, setResponsePanelOpen, pruneTabs, pruneChainTabs } =
     useSelection();
   const setLastResponse = useDrafts((s) => s.setLastResponse);
   const inFlight = useDrafts((s) => s.inFlight);
@@ -71,6 +73,26 @@ export function Workspace({ workspaceId }: Props) {
     const { drafts, forgetRequest } = useDrafts.getState();
     for (const id of drafts.keys()) if (!ids.has(id)) forgetRequest(id);
   }, [requests, pruneTabs]);
+
+  // The chain store's "active chain" follows the active chain tab (conflict
+  // notices and the MCP bridge key off it).
+  useEffect(() => {
+    if (activeChainId) useChain.getState().setActiveChain(workspaceId, activeChainId);
+  }, [workspaceId, activeChainId]);
+
+  // Chain tabs for chains that no longer exist (deleted, removed by a pull)
+  // close. Driven by the summaries; no work while no chain tab is open.
+  useEffect(() => {
+    const prune = () => {
+      const list = useChain.getState().lists[workspaceId];
+      if (!list || !useSelection.getState().openTabs.some(isChainTab)) return;
+      pruneChainTabs(new Set(list.map((c) => c.id)));
+    };
+    prune();
+    return useChain.subscribe((s, prev) => {
+      if (s.lists[workspaceId] !== prev.lists[workspaceId]) prune();
+    });
+  }, [workspaceId, pruneChainTabs]);
 
   // Each request's last response is cached by requestId in the drafts store,
   // so switching between requests shows each one's own response (or nothing
@@ -102,46 +124,35 @@ export function Workspace({ workspaceId }: Props) {
         )}
 
         <Panel defaultSize={80} minSize={40}>
-          {mainView === 'chain' ? (
-            readOnly ? (
-              <div className="flex h-full flex-col">
-                <Suspense fallback={null}>
-                  <ReadOnlyHint plan={planReadOnly} />
-                </Suspense>
-                <div className="min-h-0 flex-1">
-                  <ChainBoard workspaceId={workspaceId} />
-                </div>
+          <div className="flex h-full flex-col bg-bg">
+            {(readOnly || folderLocked) && (
+              <Suspense fallback={null}>
+                <ReadOnlyHint plan={planReadOnly} folder={folderLocked} />
+              </Suspense>
+            )}
+            <TabStrip />
+            {activeChainId ? (
+              <div className="min-h-0 flex-1">
+                <ChainBoard workspaceId={workspaceId} chainId={activeChainId} />
               </div>
+            ) : requestId ? (
+              <EditorPane
+                requestId={requestId}
+                workspaceId={workspaceId}
+                responsePanelOpen={responsePanelOpen}
+                onResponse={(r) => {
+                  setLastResponse(requestId, splitResponse(r));
+                  setResponsePanelOpen(true);
+                  // Main just recorded a history row — refresh the History pane.
+                  qc.invalidateQueries({ queryKey: ['history', workspaceId] });
+                }}
+                response={response}
+                sending={sending}
+              />
             ) : (
-              <ChainBoard workspaceId={workspaceId} />
-            )
-          ) : (
-            <div className="flex h-full flex-col bg-bg">
-              {(readOnly || folderLocked) && (
-                <Suspense fallback={null}>
-                  <ReadOnlyHint plan={planReadOnly} folder={folderLocked} />
-                </Suspense>
-              )}
-              <TabStrip />
-              {requestId ? (
-                <EditorPane
-                  requestId={requestId}
-                  workspaceId={workspaceId}
-                  responsePanelOpen={responsePanelOpen}
-                  onResponse={(r) => {
-                    setLastResponse(requestId, splitResponse(r));
-                    setResponsePanelOpen(true);
-                    // Main just recorded a history row — refresh the History pane.
-                    qc.invalidateQueries({ queryKey: ['history', workspaceId] });
-                  }}
-                  response={response}
-                  sending={sending}
-                />
-              ) : (
-                <EmptyState />
-              )}
-            </div>
-          )}
+              <EmptyState />
+            )}
+          </div>
         </Panel>
       </PanelGroup>
     </div>

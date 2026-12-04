@@ -70,23 +70,18 @@ import {
   type RequestNodeData,
 } from './RequestNode';
 import { NodeInspector } from './NodeInspector';
-import { ChainSwitcher } from './ChainSwitcher';
+import { ChainTitle } from './ChainTitle';
 import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
 import { showReadOnlyHint } from '@/stores/readonly';
 
 const nodeTypes = { request: RequestNode };
 const edgeTypes = { chain: ChainEdgeView };
 
-export function ChainBoard({ workspaceId }: { workspaceId: string }) {
-  const readOnly = useWorkspaceReadOnly(workspaceId);
+/** The board of one chain tab. The tab strip owns which chain is open; this only shows it. */
+export function ChainBoard({ workspaceId, chainId }: { workspaceId: string; chainId: string }) {
   const listed = useChain((s) => !!s.lists[workspaceId]);
-  const empty = useChain((s) => s.lists[workspaceId]?.length === 0);
-  const chainId = useChain((s) => {
-    const id = s.activeChain[workspaceId];
-    return id && s.lists[workspaceId]?.some((c) => c.id === id) ? id : null;
-  });
-  const loaded = useChain((s) => (chainId ? !!s.chains[chainId] : false));
-  const failed = useChain((s) => (chainId ? !!s.loadError[chainId] : false));
+  const loaded = useChain((s) => !!s.chains[chainId]);
+  const failed = useChain((s) => !!s.loadError[chainId]);
   // The list waits for the hand-over, so its outcome is known once `listed`.
   // Shown on the first panel open of the session only, until dismissed.
   const [importStrip, setImportStrip] = useState<string | 'unknown' | null>('unknown');
@@ -117,19 +112,16 @@ export function ChainBoard({ workspaceId }: { workspaceId: string }) {
   }, [workspaceId]);
 
   useEffect(() => {
-    if (listed && !chainId) void useChain.getState().ensureActiveChain(workspaceId, !readOnly);
-  }, [listed, chainId, workspaceId, readOnly]);
-  useEffect(() => {
-    if (chainId && !loaded && !failed) void useChain.getState().openChain(chainId);
+    if (!loaded && !failed) void useChain.getState().openChain(chainId);
   }, [chainId, loaded, failed]);
 
   const strip = showImportStrip ? (
     <ImportFailedStrip text={importStrip} onDismiss={() => setImportStrip(null)} />
   ) : null;
 
-  if (failed && chainId) {
+  if (failed) {
     return (
-      <BoardMessage strip={strip} workspaceId={workspaceId} chainId={chainId}>
+      <BoardMessage strip={strip}>
         <div className="flex items-center gap-2 rounded-md border border-error/30 bg-error/10 px-3 py-2 text-xs text-error">
           Couldn&apos;t open this chain.
           <Button
@@ -145,16 +137,9 @@ export function ChainBoard({ workspaceId }: { workspaceId: string }) {
       </BoardMessage>
     );
   }
-  if (empty && readOnly) {
+  if (!loaded) {
     return (
-      <BoardMessage strip={strip} workspaceId={workspaceId} chainId={null}>
-        <p className="text-xs text-text-muted">No chains in this workspace yet.</p>
-      </BoardMessage>
-    );
-  }
-  if (!chainId || !loaded) {
-    return (
-      <BoardMessage strip={strip} workspaceId={workspaceId} chainId={chainId}>
+      <BoardMessage strip={strip}>
         <p className="text-xs text-text-muted">Loading chain…</p>
       </BoardMessage>
     );
@@ -175,40 +160,10 @@ export function ChainBoard({ workspaceId }: { workspaceId: string }) {
 /** The hand-over failure strip is offered on the first chain panel open of a session only. */
 let importStripSeen = false;
 
-/**
- * Loading, error and empty states. The header (switcher and close) stays, so
- * the user can pick another chain or leave the panel while a board is loading
- * or failed to open.
- */
-function BoardMessage({
-  strip,
-  workspaceId,
-  chainId,
-  children,
-}: {
-  strip: React.ReactNode;
-  workspaceId: string;
-  chainId: string | null;
-  children: React.ReactNode;
-}) {
-  const setMainView = useSelection((s) => s.setMainView);
+/** Loading and error states; the tab above names the chain and closes it. */
+function BoardMessage({ strip, children }: { strip: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg">
-      <div className="flex h-11 flex-shrink-0 items-center gap-3 border-b border-border px-3">
-        <div className="flex min-w-0 items-center gap-2">
-          {chainId && <ChainSwitcher workspaceId={workspaceId} chainId={chainId} />}
-        </div>
-        <div className="flex-1" />
-        <button
-          type="button"
-          onClick={() => setMainView('requests')}
-          className="rounded p-1.5 text-text-muted hover:bg-bg-elevated hover:text-text"
-          title="Back to requests"
-          aria-label="Close chain board"
-        >
-          <X size={14} />
-        </button>
-      </div>
       {strip}
       <div className="flex flex-1 items-center justify-center">{children}</div>
     </div>
@@ -270,7 +225,6 @@ function ChainBoardInner({ workspaceId, chainId }: { workspaceId: string; chainI
   const theme = useEffectiveTheme();
   const qc = useQueryClient();
   const { screenToFlowPosition, fitView } = useReactFlow();
-  const setMainView = useSelection((s) => s.setMainView);
   const selectRequest = useSelection((s) => s.selectRequest);
 
   const board = useChain((s) => s.chains[chainId]?.board) ?? EMPTY_BOARD;
@@ -509,7 +463,7 @@ function ChainBoardInner({ workspaceId, chainId }: { workspaceId: string; chainI
       {/* Toolbar */}
       <div className="flex h-11 flex-shrink-0 items-center gap-3 border-b border-border px-3">
         <div className="flex min-w-0 items-center gap-2">
-          <ChainSwitcher workspaceId={workspaceId} chainId={chainId} />
+          <ChainTitle workspaceId={workspaceId} chainId={chainId} />
           <span className="rounded-full bg-bg-elevated px-1.5 py-0.5 text-[10px] tabular-nums text-text-muted">
             {board.nodes.length} request{board.nodes.length === 1 ? '' : 's'}
           </span>
@@ -573,15 +527,6 @@ function ChainBoardInner({ workspaceId, chainId }: { workspaceId: string; chainI
             Run chain
           </Button>
         )}
-        <button
-          type="button"
-          onClick={() => setMainView('requests')}
-          className="rounded p-1.5 text-text-muted hover:bg-bg-elevated hover:text-text"
-          title="Back to requests"
-          aria-label="Close chain board"
-        >
-          <X size={14} />
-        </button>
       </div>
 
       <NoticeStrip workspaceId={workspaceId} chainId={chainId} />

@@ -42,7 +42,7 @@ export const CONTENT_FIELDS: Record<HistoryTable, readonly string[]> = {
   ],
   environment: ['name', 'sortOrder', 'variables'],
   globals: ['variables'],
-  chain_board: ['name', 'board'],
+  chain_board: ['name', 'board', 'folder'],
 };
 
 /** Columns a restore keeps from the current row (content only: never moves a row). */
@@ -51,7 +51,8 @@ export const POSITION_FIELDS: Record<HistoryTable, readonly string[]> = {
   request: ['collectionId', 'sortOrder'],
   environment: ['sortOrder'],
   globals: [],
-  chain_board: [],
+  // UI-NAV-01: the group is organisation, not content: a restore never moves a chain between groups.
+  chain_board: ['folder'],
 };
 
 const BOOKKEEPING = new Set(['revision', 'deletedAt', 'updatedBy', 'updatedAt', 'createdAt', 'id', 'workspaceId']);

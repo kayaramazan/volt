@@ -5,6 +5,8 @@ export declare const CHAIN_BOARD_MAX_NODES = 300;
 /** Live (not deleted) boards per workspace; enforced in main (create, restore) and on the server (push). */
 export declare const CHAIN_BOARDS_MAX_PER_WORKSPACE = 200;
 export declare const CHAIN_NAME_MAX = 200;
+/** UI-NAV-01: longest group ("folder") name of a chain. */
+export declare const CHAIN_FOLDER_MAX = 100;
 /** Error code prefixes main raises on chain writes (renderer matches on them). */
 export declare const CHAIN_ERRORS: {
     readonly stale: "CHAIN_STALE";
@@ -988,9 +990,11 @@ export declare const ChainViewport: z.ZodObject<{
 }>;
 export type ChainViewport = z.infer<typeof ChainViewport>;
 export declare const ChainName: z.ZodString;
+/** One-level group name (no nesting). Groups are implicit: they exist while a live chain has the name. */
+export declare const ChainFolder: z.ZodString;
 /**
- * Wire payload of a `chain_board` upsert: `{ id, name, board }`. Absent
- * fields keep the stored value (server `toData`).
+ * Wire payload of a `chain_board` upsert: `{ id, name, board, folder }`. Absent
+ * fields keep the stored value (server `toData`); `folder: null` clears it.
  */
 export declare const ChainBoardWire: z.ZodObject<{
     id: z.ZodOptional<z.ZodString>;
@@ -1350,6 +1354,7 @@ export declare const ChainBoardWire: z.ZodObject<{
         stopOnFailure?: boolean | undefined;
         failOnHttpError?: boolean | undefined;
     }>>;
+    folder: z.ZodOptional<z.ZodNullable<z.ZodString>>;
 }, "strip", z.ZodTypeAny, {
     name?: string | undefined;
     id?: string | undefined;
@@ -1394,6 +1399,7 @@ export declare const ChainBoardWire: z.ZodObject<{
         stopOnFailure: boolean;
         failOnHttpError: boolean;
     } | undefined;
+    folder?: string | null | undefined;
 }, {
     name?: string | undefined;
     id?: string | undefined;
@@ -1438,6 +1444,7 @@ export declare const ChainBoardWire: z.ZodObject<{
         stopOnFailure?: boolean | undefined;
         failOnHttpError?: boolean | undefined;
     } | undefined;
+    folder?: string | null | undefined;
 }>;
 export type ChainBoardWire = z.infer<typeof ChainBoardWire>;
 /** What `chain:list` returns per board (summaries only, never the graph). */
@@ -1448,6 +1455,8 @@ export declare const ChainSummarySchema: z.ZodObject<{
     updatedAt: z.ZodNumber;
     nodeCount: z.ZodNumber;
     edgeCount: z.ZodNumber;
+    /** Group name; null or absent = ungrouped. */
+    folder: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     /** Kept on this device only (over the caps, or refused by the server's 200 cap); not synced. */
     localOnly: z.ZodOptional<z.ZodBoolean>;
 }, "strip", z.ZodTypeAny, {
@@ -1457,6 +1466,7 @@ export declare const ChainSummarySchema: z.ZodObject<{
     updatedAt: number;
     nodeCount: number;
     edgeCount: number;
+    folder?: string | null | undefined;
     localOnly?: boolean | undefined;
 }, {
     name: string;
@@ -1465,6 +1475,7 @@ export declare const ChainSummarySchema: z.ZodObject<{
     updatedAt: number;
     nodeCount: number;
     edgeCount: number;
+    folder?: string | null | undefined;
     localOnly?: boolean | undefined;
 }>;
 export type ChainSummary = z.infer<typeof ChainSummarySchema>;

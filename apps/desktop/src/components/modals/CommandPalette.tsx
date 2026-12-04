@@ -7,6 +7,7 @@ import { useSelection } from '@/stores/selection';
 import { useModals } from '@/stores/modals';
 import { chainsOf, reportChainError, useChain } from '@/stores/chain';
 import { methodColorClass, cn } from '@/lib/util';
+import { chainIdOfTab, isChainTab } from '@/lib/tabs';
 import { useChangeHistoryOpener } from '@/components/history/LastEdited';
 import { useCollabAvailability } from '@/hooks/useCollab';
 import { useCollab } from '@/stores/collab';
@@ -17,7 +18,7 @@ import './command-palette.css';
 export function CommandPalette() {
   const { current, close, open } = useModals();
   const isOpen = current.kind === 'command-palette';
-  const { workspaceId, requestId, selectRequest, setMainView } = useSelection();
+  const { workspaceId, requestId, selectRequest, openChainTab, setSidebarTab } = useSelection();
   // F4-02: only where the server keeps history (signed in, cloud workspace).
   const openHistory = useChangeHistoryOpener(workspaceId);
   // F5: only where the server has comments / notifications.
@@ -242,12 +243,15 @@ export function CommandPalette() {
             value="chain runner request flow board workflow"
             onSelect={() => {
               close();
-              setMainView('chain');
+              // Show the Chains list in the sidebar (and the last chain tab when there is one).
+              setSidebarTab('chains');
+              const last = useSelection.getState().openTabs.filter(isChainTab).pop();
+              if (last) openChainTab(chainIdOfTab(last)!);
             }}
             className="cmd-item"
           >
             <Link2 size={13} />
-            <span>Request chain board</span>
+            <span>Show chains</span>
           </Command.Item>
           <Command.Item
             value="new request chain create board"
@@ -257,9 +261,9 @@ export function CommandPalette() {
                 useChain
                   .getState()
                   .createChain(workspaceId)
+                  .then((id) => openChainTab(id))
                   .catch((e: unknown) => reportChainError(e, 'Could not create the chain'));
               }
-              setMainView('chain');
             }}
             className="cmd-item"
           >
@@ -272,8 +276,7 @@ export function CommandPalette() {
               value={`open chain ${c.name} ${c.id}`}
               onSelect={() => {
                 close();
-                useChain.getState().setActiveChain(c.workspaceId, c.id);
-                setMainView('chain');
+                openChainTab(c.id);
               }}
               className="cmd-item"
             >

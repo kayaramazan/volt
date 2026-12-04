@@ -89,9 +89,12 @@ interface ChainState {
   /** Active chain for the workspace, creating one when it has none and `canCreate`. */
   ensureActiveChain: (workspaceId: string, canCreate?: boolean) => Promise<string | null>;
   setActiveChain: (workspaceId: string, chainId: string) => void;
-  createChain: (workspaceId: string, name?: string, board?: ChainBoard) => Promise<string>;
+  /** `folder`: optional group name (null/absent = ungrouped). */
+  createChain: (workspaceId: string, name?: string, board?: ChainBoard, folder?: string | null) => Promise<string>;
   duplicateChain: (chainId: string) => Promise<string | null>;
   renameChain: (chainId: string, name: string) => void;
+  /** Move a chain into a group (null = ungrouped): optimistic summary update, rolled back on error. */
+  moveChain: (chainId: string, folder: string | null) => Promise<void>;
   deleteChain: (chainId: string) => Promise<void>;
   updateBoard: (chainId: string, fn: (b: ChainBoard) => ChainBoard) => void;
   setViewport: (chainId: string, viewport: ChainViewport) => void;
@@ -220,7 +223,10 @@ const persisting = new Map<string, Promise<void>>();
 /** First real edit of a placeholder: create it in main under the same id. */
 async function persistPlaceholder(c: SavedChain): Promise<void> {
   try {
-    const r = await voltApi['chain:create']({ id: c.id, workspaceId: c.workspaceId, name: c.name, board: c.board });
+    const r = await voltApi['chain:create']({ id: c.id, workspaceId: c.workspaceId, name: c.name,
+      board: c.board,
+      folder: findSummary(c.id)?.folder ?? null,
+    });
     useChain.setState((st) => {
       const cur = st.chains[c.id];
       return {
@@ -610,7 +616,7 @@ export const useChain = create<ChainState>()((set, get) => ({
     });
   },
 
-  createChain: async (workspaceId, name, board) => {
+  createChain: async (workspaceId, name, board, folder) => {
     const list = get().lists[workspaceId] ?? (await get().loadList(workspaceId));
     if (list.length >= CHAIN_BOARDS_MAX_PER_WORKSPACE) throw new ChainLimitError();
     const b = board ?? emptyBoard();
@@ -618,6 +624,7 @@ export const useChain = create<ChainState>()((set, get) => ({
       workspaceId,
       name: name?.trim() || nextUntitledName(list),
       board: b,
+      folder: folder ?? null,
     });
     dropUntouchedPlaceholders(workspaceId);
     const chain: SavedChain = {
@@ -634,7 +641,15 @@ export const useChain = create<ChainState>()((set, get) => ({
       lists: {
         ...s.lists,
         [workspaceId]: [
-          { id: r.id, workspaceId, name: r.name, updatedAt: r.updatedAt, nodeCount: r.nodeCount, edgeCount: r.edgeCount },
+          {
+            id: r.id,
+            workspaceId,
+            name: r.name,
+            updatedAt: r.updatedAt,
+            nodeCount: r.nodeCount,
+            edgeCount: r.edgeCount,
+            folder: r.folder ?? null,
+          },
           ...(s.lists[workspaceId] ?? []),
         ],
       },
@@ -662,7 +677,7 @@ export const useChain = create<ChainState>()((set, get) => ({
         target: ids.get(e.target)!,
       })),
     };
-    return get().createChain(src.workspaceId, `${src.name} copy`, board);
+    return get().createChain(src.workspaceId, `${src.name} copy`, board, findSummary(chainId)?.folder ?? null);
   },
 
   renameChain: (chainId, name) => {
@@ -679,6 +694,31 @@ export const useChain = create<ChainState>()((set, get) => ({
         : s.lists,
     }));
     scheduleSave(chainId, { name: true });
+  },
+
+  moveChain: async (chainId, folder) => {
+    const summary = findSummary(chainId);
+    if (!summary) return;
+    const next = folder?.trim() ? folder.trim() : null;
+    const prev = summary.folder ?? null;
+    if (next === prev) return;
+    const ws = summary.workspaceId;
+    const apply = (value: string | null) =>
+      set((s) => ({
+        lists: s.lists[ws]
+          ? { ...s.lists, [ws]: s.lists[ws]!.map((x) => (x.id === chainId ? { ...x, folder: value } : x)) }
+          : s.lists,
+      }));
+    apply(next);
+    // A placeholder only lives here; its first edit persists it with this folder.
+    if (get().chains[chainId]?.placeholder) return;
+    try {
+      await persisting.get(chainId);
+      await voltApi['chain:setFolder']({ id: chainId, folder: next });
+    } catch (e) {
+      apply(prev);
+      reportChainError(e, 'Could not move the chain');
+    }
   },
 
   deleteChain: async (chainId) => {

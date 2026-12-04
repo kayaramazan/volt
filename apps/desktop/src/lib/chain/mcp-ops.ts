@@ -418,5 +418,5 @@ function openChain(c: SavedChain) {
   const sel = useSelection.getState();
   if (sel.workspaceId !== c.workspaceId) sel.setWorkspaceId(c.workspaceId);
   useChain.getState().setActiveChain(c.workspaceId, c.id);
-  useSelection.getState().setMainView('chain');
+  useSelection.getState().openChainTab(c.id);
 }

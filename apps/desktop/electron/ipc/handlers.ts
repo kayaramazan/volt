@@ -47,6 +47,7 @@ import {
   listChains,
   getChain,
   saveChain,
+  setChainFolder,
   createChain,
   deleteChain,
   setChainViewportLocal,
@@ -1019,8 +1020,14 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
       if (r.changed) notifyDirty();
       return r;
     }
+    case 'chain:setFolder': {
+      const { id, folder } = input as { id: string; folder: string | null };
+      const r = setChainFolder(id, folder ?? null);
+      if (r.changed) notifyDirty();
+      return r;
+    }
     case 'chain:create': {
-      const r = createChain(input as { workspaceId: string; name: string; board?: unknown; id?: string });
+      const r = createChain(input as { workspaceId: string; name: string; board?: unknown; id?: string; folder?: string | null });
       notifyDirty();
       return r;
     }

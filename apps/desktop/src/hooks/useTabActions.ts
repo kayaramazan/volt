@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { useSelection } from '@/stores/selection';
 import { useDrafts, isDraftDirty } from '@/stores/drafts';
+import { isChainTab } from '@/lib/tabs';
 
 export function useTabActions() {
   const qc = useQueryClient();
@@ -14,6 +15,8 @@ export function useTabActions() {
   /** Is the tab's draft different from what's saved in the DB? */
   const isTabDirty = useCallback(
     (id: string) => {
+      // Chain boards autosave; closing their tab never discards anything.
+      if (isChainTab(id)) return false;
       const draft = useDrafts.getState().drafts.get(id);
       const saved = qc.getQueryData(['request', id]);
       return isDraftDirty(draft, saved, id);
@@ -22,7 +25,7 @@ export function useTabActions() {
   );
 
   /**
-   * Close a tab. If the request has unsaved edits the user is asked first;
+   * Close a tab (request id or `chain:<id>`). If the request has unsaved edits the user is asked first;
    * returns false when they chose to keep the tab open.
    */
   const closeTab = useCallback(
@@ -31,7 +34,7 @@ export function useTabActions() {
         const ok = confirm('This request has unsaved changes. Close the tab and discard them?');
         if (!ok) return false;
       }
-      useDrafts.getState().forgetRequest(id);
+      if (!isChainTab(id)) useDrafts.getState().forgetRequest(id);
       useSelection.getState().closeTab(id);
       return true;
     },
@@ -48,7 +51,7 @@ export function useTabActions() {
         if (!ok) return;
       }
       for (const id of targets) {
-        useDrafts.getState().forgetRequest(id);
+        if (!isChainTab(id)) useDrafts.getState().forgetRequest(id);
         useSelection.getState().closeTab(id);
       }
     },

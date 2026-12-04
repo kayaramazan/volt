@@ -9,7 +9,7 @@ Variables let you write a request once and run it against dev, staging and produ
 
 ## Create and switch environments
 
-1. Click the environment button in the top bar (tooltip **Manage environments**) to open **Environments**.
+1. Click the environment selector in the top bar and choose **Manage environments…** to open **Environments**.
 2. Click **New environment**, enter a name such as "Production", and add variables as rows of **Variable name** and **Value**.
 3. Save. Close the dialog.
 4. Pick the environment in the dropdown in the top bar. **No environment** turns environments off.
@@ -34,7 +34,7 @@ Volt also has built-in dynamic variables, such as `{{$guid}}`, `{{$timestamp}}`,
 
 ## Globals
 
-Globals are variables for the whole workspace. Open **Environments** and select the **Globals** entry (tooltip "Globals (per-device, settable from scripts)"), or choose **Globals…** in the command palette (⌘K).
+Globals are variables for the whole workspace. Click the environment selector in the top bar and choose **Globals…**, or choose **Globals…** in the command palette (⌘K).
 
 - Variables you create in this dialog are shared with your team in a team workspace.
 - Values that a script sets with `pm.globals.set(...)`, or that a chain extracts, are listed under **On this device only**. They stay on your machine and never sync. See [Scripts](/guide/scripts/) and [Request chains](/guide/chains/).
