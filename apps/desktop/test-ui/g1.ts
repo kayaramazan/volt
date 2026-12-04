@@ -1,0 +1,10 @@
+import { gconnect, snap, sleep, body, press, clickLeaf, closeAll } from './guide-lib';
+(async () => { const { page, browser } = await gconnect();
+  await clickLeaf(page, 'List invoices'); await sleep(600);
+  await page.keyboard.press('Meta+Enter'); await sleep(2000);
+  await clickLeaf(page, 'Get invoice'); await sleep(500); await page.keyboard.press('Meta+Enter'); await sleep(1500);
+  await clickLeaf(page, 'Create invoice'); await sleep(500); await page.keyboard.press('Meta+Enter'); await sleep(1500);
+  await clickLeaf(page, 'List invoices'); await sleep(500); await page.keyboard.press('Meta+Enter'); await sleep(1800);
+  await snap(page, 'getting-started-2-dark');
+  console.log((await body(page)).slice(0, 900));
+  await browser.close(); process.exit(0); })();

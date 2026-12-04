@@ -1,0 +1,11 @@
+import './guide-env';
+import { gconnect, snap, sleep, body, press, closeAll } from './guide-lib';
+(async () => { const { page, browser } = await gconnect(); await closeAll(page);
+  const btns = page.locator('button:has-text("⇆")');
+  await btns.nth(0).click(); await sleep(300); await btns.nth(1).click(); await sleep(400);
+  await press(page, 'button', '^\\s*Diff'); await sleep(1200);
+  console.log((await page.evaluate(`document.querySelector('[role=dialog]')?.innerText?.slice(0,300)`)));
+  await snap(page, 'history-1-dark');
+  await closeAll(page);
+  await press(page, 'button', '^Collections'); await sleep(600);
+  await browser.close(); process.exit(0); })();

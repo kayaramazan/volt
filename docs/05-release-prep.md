@@ -161,6 +161,11 @@ Two weeks before launch:
 - [ ] Write privacy policy (see `docs/PRIVACY.md`)
 - [ ] Build marketing site, deploy to Vercel
 - [ ] Set up basic monitoring (UptimeRobot free tier hitting `/api/health`)
+- [ ] Postgres volume and backups on encrypted disks (the site and privacy page say synced data is "encrypted at rest"; the app does no encryption of its own, so hosting must provide it)
+- [ ] Account deletion in the product: a "Delete account" action (web account settings) that calls the existing backend endpoint, with the confirmation and data-removal copy from the privacy page (KVKK/GDPR). Until then the guide tells users to write to the privacy contact address.
+- [ ] Devices list in desktop Settings: the `me` query hard-codes `devices: []` and **Revoke** has no handler — wire both up or remove the section
+- [ ] Replace site placeholders used by the user guide: CLI install command, download URLs, versions, sizes, prices (`apps/web/src/content/site.ts`)
+- [ ] Decide monthly → yearly switch behaviour in the Stripe portal (the guide says it applies at once, prorated)
 
 One week before launch:
 - [ ] Buy Windows EV cert (allow extra time for issuance — can be 1-2 weeks)

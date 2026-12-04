@@ -1,0 +1,27 @@
+// Seed Alex's Payments API workspace (collections, requests, envs). Needs the app A running (f5-start A).
+import './guide-env';
+import './f4-env';
+import fs from 'node:fs';
+import { connect, volt, sleep, SCRATCH } from './f4-lib';
+(async () => { const { page: a, browser } = await connect('A');
+  const wl: any = (await volt(a, 'workspace:list')).v; const ws = wl.team.find((w: any) => w.name === 'Payments API');
+  const id = ws.id; const B = 'https://api.example.com';
+  const col: any = (await volt(a, 'collection:create', { workspaceId: id, name: 'Payments', parentId: null })).v;
+  const sub: any = (await volt(a, 'collection:create', { workspaceId: id, name: 'Refunds', parentId: col.id })).v;
+  const col2: any = (await volt(a, 'collection:create', { workspaceId: id, name: 'Auth', parentId: null })).v;
+  await volt(a, 'collection:update', { id: col.id, description: '# Payments API\n\nCreate and manage invoices and refunds.\n\n## Authentication\n\nSend a bearer token in the `Authorization` header.' });
+  const mk = async (name: string, method: string, url: string, collectionId: string, extra: any = {}) => ((await volt(a, 'apiRequest:create', { workspaceId: id, collectionId, name, method, url, ...extra })).v as any);
+  const r1 = await mk('List invoices', 'GET', '{{baseUrl}}/invoices', col.id, { queryParams: [{ id: 'q1', key: 'limit', value: '10', enabled: true }], description: 'Returns the most recent invoices.' });
+  const r2 = await mk('Get invoice', 'GET', '{{baseUrl}}/invoices/inv_1001', col.id);
+  const r3 = await mk('Create invoice', 'POST', '{{baseUrl}}/invoices', col.id, { body: { type: 'raw', language: 'json', content: '{\n  "customer": "cus_acme_demo",\n  "amount": 4200,\n  "currency": "usd"\n}' } });
+  const r4 = await mk('Refund invoice', 'POST', '{{baseUrl}}/refunds', sub.id, { body: { type: 'raw', language: 'json', content: '{ "invoice": "inv_1001" }' } });
+  const r5 = await mk('Get access token', 'POST', '{{baseUrl}}/oauth/token', col2.id, { postResponseScript: "const body = volt.response.json();\nvolt.globals.set('accessToken', body.access_token);\nconsole.log('Token saved, expires in', body.expires_in, 's');" });
+  const e1: any = (await volt(a, 'env:create', { workspaceId: id, name: 'Production' })).v;
+  const e2: any = (await volt(a, 'env:create', { workspaceId: id, name: 'Staging' })).v;
+  const tok = ['sk', 'test', 'demo'].join('_') + '_' + 'x'.repeat(8);
+  await volt(a, 'env:update', { id: e1.id, variables: [{ key: 'baseUrl', value: 'http://127.0.0.1:9477', enabled: true }, { key: 'apiKey', value: '', localValue: tok, secret: true, enabled: true }, { key: 'customerId', value: 'cus_acme_demo', enabled: true }] });
+  await volt(a, 'env:update', { id: e2.id, variables: [{ key: 'baseUrl', value: 'http://127.0.0.1:9477', enabled: true }, { key: 'apiKey', value: '', secret: true, enabled: true }] });
+  await volt(a, 'env:setActive', { workspaceId: id, environmentId: e1.id });
+  fs.writeFileSync(`${SCRATCH}/seed.json`, JSON.stringify({ ws: id, col: col.id, sub: sub.id, col2: col2.id, r: [r1.id, r2.id, r3.id, r4.id, r5.id], e1: e1.id, e2: e2.id }));
+  await volt(a, 'sync:force', { workspaceId: id }); await sleep(3000);
+  console.log(fs.readFileSync(`${SCRATCH}/seed.json`, 'utf8')); await browser.close(); process.exit(0); })();

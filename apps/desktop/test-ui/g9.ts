@@ -1,0 +1,11 @@
+import './guide-env';
+import { gconnect, snap, sleep, closeAll, press } from './guide-lib';
+(async () => { const { page, browser } = await gconnect(); await closeAll(page);
+  await page.getByText('List invoices', { exact: true }).first().click(); await sleep(600);
+  await page.locator('button:has-text("Comments")').first().click(); await sleep(1500);
+  const ta = page.locator('[role=dialog] textarea').first(); await ta.click(); await ta.type('Thanks @Sa', { delay: 40 }); await sleep(1200);
+  console.log(await page.evaluate(`document.querySelector('[role=dialog]')?.innerText?.slice(0,600)`));
+  await snap(page, 'comments-and-notifications-1-dark', '[role=dialog]', 8);
+  await ta.fill(''); await closeAll(page);
+  await snap(page, 'comments-and-notifications-3-dark');
+  await browser.close(); process.exit(0); })();

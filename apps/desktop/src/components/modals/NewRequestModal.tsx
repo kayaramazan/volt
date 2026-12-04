@@ -51,7 +51,7 @@ const KINDS: KindMeta[] = [
   {
     id: 'grpc',
     label: 'gRPC',
-    sub: 'Unary calls via .proto — streaming + reflection coming soon.',
+    sub: 'Server reflection coming soon — load a .proto file.',
     icon: <Network size={16} />,
     available: true,
   },

@@ -6,9 +6,10 @@ const nav = [
   { href: '/#features', label: 'Features' },
   { href: '/#teams', label: 'Teams' },
   { href: '/pricing/', label: 'Pricing' },
+  { href: '/guide/', label: 'Guide' },
 ] as const;
 
-export function Header({ current }: { current?: 'pricing' | 'download' }) {
+export function Header({ current }: { current?: 'pricing' | 'download' | 'guide' }) {
   return (
     <header className="border-b border-border">
       <div className="container-site flex flex-wrap items-center gap-x-8 gap-y-2 py-3">
@@ -20,7 +21,7 @@ export function Header({ current }: { current?: 'pricing' | 'download' }) {
             <Link
               key={item.href}
               href={item.href}
-              aria-current={current === 'pricing' && item.label === 'Pricing' ? 'page' : undefined}
+              aria-current={(current === 'pricing' && item.label === 'Pricing') || (current === 'guide' && item.label === 'Guide') ? 'page' : undefined}
               className="flex min-h-[44px] items-center text-text-muted hover:text-text aria-[current=page]:text-text"
             >
               {item.label}
