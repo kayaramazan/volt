@@ -134,7 +134,7 @@ export function PlanSection() {
 function PlanShell({ children }: { children: ReactNode }) {
   return (
     <section>
-      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Plan</h3>
+      <h3 className="mb-2 text-13 font-semibold text-text">Plan</h3>
       <div className="space-y-1 rounded-md border border-border bg-bg p-3 text-xs">{children}</div>
     </section>
   );

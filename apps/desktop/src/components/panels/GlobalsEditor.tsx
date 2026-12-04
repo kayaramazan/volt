@@ -1,40 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Trash2 } from 'lucide-react';
 
-import { Dialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { useDeleteGlobal, useGlobalsView, useSaveGlobals, useWorkspaces } from '@/hooks/useData';
 import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
-import { useModals } from '@/stores/modals';
-import { useSelection } from '@/stores/selection';
+import { ENVIRONMENTS_TAB_KEY } from '@/lib/tabs';
+import { isSourceDirty, stashPanelDraft, takePanelDraft, usePanelDrafts } from '@/stores/panelDrafts';
 
-import { VariableTable, toRow, toStored, type StoredVar, type VarRow } from './EditEnvironmentModal';
+import { VariableTable, toRow, toStored, type StoredVar, type VarRow } from './VariableTable';
 
-/**
- * Globals of the selected workspace (F3-01, docs/decisions/F3-ui.md). The
- * list on top is shared with the team and saved explicitly; secrets follow
- * the F1-04 "Set your value" pattern. Values written by scripts
- * (`volt.globals.set`) and chain extracts stay on this device and are listed
- * under "On this device only". All are read by `{{name}}` substitution as
- * the lowest-priority layer.
- */
-export function GlobalsModal() {
-  const { current, close } = useModals();
-  const isOpen = current.kind === 'globals';
-  const { workspaceId } = useSelection();
-  const workspace = useWorkspaceRow(workspaceId);
-
-  return (
-    <Dialog
-      open={isOpen}
-      onOpenChange={(v) => !v && close()}
-      title={workspace ? `Globals · ${workspace.name}` : 'Globals'}
-      className="max-w-xl"
-    >
-      <GlobalsEditor workspaceId={workspaceId} active={isOpen} onClose={close} />
-    </Dialog>
-  );
-}
+const SOURCE = 'globals';
 
 function useWorkspaceRow(workspaceId: string | null) {
   const { data: workspaces } = useWorkspaces();
@@ -45,32 +21,59 @@ function useWorkspaceRow(workspaceId: string | null) {
 }
 
 /**
- * The globals editor itself: GlobalsModal and the Globals tab of the
- * Environments editor render this same component (same data, same rules).
+ * Globals of the selected workspace (F3-01, docs/decisions/F3-ui.md): shown
+ * under "Globals" in the Environments tab. The list on top is shared with the
+ * team and saved explicitly; secrets follow the F1-04 "Set your value"
+ * pattern. Values written by scripts (`volt.globals.set`) and chain extracts
+ * stay on this device and are listed under "On this device only". All are
+ * read by `{{name}}` substitution as the lowest-priority layer. Unsaved edits
+ * survive switching tabs (see stores/panelDrafts).
  */
 export function GlobalsEditor({
   workspaceId,
-  active,
-  onClose,
-  closeLabel = 'Close',
+  actionsEl,
 }: {
   workspaceId: string | null;
-  /** Load only while shown. */
-  active: boolean;
-  onClose: () => void;
-  closeLabel?: string;
+  /** Title-row slot for the Save button; without it Save sits under the table. */
+  actionsEl?: HTMLElement | null;
 }) {
   const workspace = useWorkspaceRow(workspaceId);
   const readOnly = useWorkspaceReadOnly(workspaceId);
-  // Loaded while shown only; refreshed by data:changed(globals) after a pull.
-  const { data: view } = useGlobalsView(workspaceId, active);
+  // Mounted only while shown; refreshed by data:changed(globals) after a pull.
+  const { data: view } = useGlobalsView(workspaceId, true);
   const save = useSaveGlobals();
   const delG = useDeleteGlobal(workspaceId);
 
-  const [rows, setRows] = useState<VarRow[]>([]);
+  const [restored] = useState(() => takePanelDraft<VarRow[]>(ENVIRONMENTS_TAB_KEY, SOURCE));
+  const [rows, setRows] = useState<VarRow[]>(restored ?? []);
+  const restoredPending = useRef(restored !== undefined);
   useEffect(() => {
-    if (active) setRows(((view?.variables ?? []) as StoredVar[]).map(toRow));
-  }, [active, view]);
+    if (restoredPending.current) {
+      if (view !== undefined) restoredPending.current = false;
+      return;
+    }
+    setRows(((view?.variables ?? []) as StoredVar[]).map(toRow));
+  }, [view]);
+
+  const dirty = useMemo(() => {
+    if (readOnly || !view) return false;
+    const key = (r: VarRow) => r.key.trim();
+    return (
+      JSON.stringify(rows.filter(key).map(toStored)) !==
+      JSON.stringify(((view.variables ?? []) as StoredVar[]).map(toRow).filter(key).map(toStored))
+    );
+  }, [readOnly, view, rows]);
+  useEffect(() => {
+    usePanelDrafts.getState().setDirty(ENVIRONMENTS_TAB_KEY, SOURCE, dirty);
+  }, [dirty]);
+  const latest = useRef(rows);
+  latest.current = rows;
+  useEffect(
+    () => () => {
+      if (isSourceDirty(ENVIRONMENTS_TAB_KEY, SOURCE)) stashPanelDraft(ENVIRONMENTS_TAB_KEY, SOURCE, latest.current);
+    },
+    [],
+  );
 
   async function submit() {
     if (!workspaceId) return;
@@ -95,6 +98,12 @@ export function GlobalsEditor({
   const isTeam = workspace?.ownerTeamId != null;
   const localOnly = view?.localOnly ?? [];
 
+  const saveButton = (
+    <Button size={actionsEl ? 'sm' : undefined} variant="primary" onClick={submit} disabled={save.isPending || !workspaceId || !dirty}>
+      Save
+    </Button>
+  );
+
   return (
       <div className="space-y-4">
         <p className="text-xs text-text-muted">
@@ -103,7 +112,7 @@ export function GlobalsEditor({
             : 'Variables for this workspace. Values set by scripts and chain extracts stay on this device.'}
         </p>
 
-        <div className="max-h-[22rem] overflow-auto rounded-md border border-border">
+        <div className="overflow-auto rounded-md border border-border">
           <VariableTable
             rows={rows}
             onChange={setRows}
@@ -146,16 +155,12 @@ export function GlobalsEditor({
           )}
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-border pt-3">
-          <Button variant="ghost" onClick={onClose}>
-            {closeLabel}
-          </Button>
-          {!readOnly && (
-            <Button variant="primary" onClick={submit} disabled={save.isPending || !workspaceId}>
-              Save
-            </Button>
-          )}
-        </div>
+        {!readOnly &&
+          (actionsEl ? (
+            createPortal(saveButton, actionsEl)
+          ) : (
+            <div className="flex justify-end gap-2 border-t border-border pt-3">{saveButton}</div>
+          ))}
       </div>
   );
 }

@@ -10,10 +10,10 @@ import { TabStrip } from '@/components/layout/TabStrip';
 import { EmptyState } from '@/components/layout/EmptyState';
 import { ConflictBanner } from '@/components/conflict/ConflictBanner';
 import { ChainBoard } from '@/components/chain/ChainBoard';
-import { useRequest, useRequests, useSyncStatus, useWorkspaces } from '@/hooks/useData';
+import { useCollections, useRequest, useRequests, useSyncStatus, useWorkspaces } from '@/hooks/useData';
 import { useSelection } from '@/stores/selection';
 import { useChain } from '@/stores/chain';
-import { isChainTab } from '@/lib/tabs';
+import { isChainTab, isMocksTab, parseTab } from '@/lib/tabs';
 import { useDrafts } from '@/stores/drafts';
 import { stashDisplayBody } from '@/lib/response-body';
 import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
@@ -21,6 +21,10 @@ import { useFolderLocks } from '@/hooks/useFolderLocks';
 import { isFolderLocked } from '@/lib/folder-acl';
 import { ReadOnlyContext, readOnlyCause } from '@/lib/readonly';
 import { planStripsNeeded, planStatusOf } from '@/lib/plan';
+
+// Environments and Mocks tabs (formerly modals): loaded the first time one is shown.
+const EnvironmentsPanel = lazy(() => import('@/components/panels/EnvironmentsPanel'));
+const MocksPanel = lazy(() => import('@/components/panels/MocksPanel'));
 
 // F1-02: viewer-only hint strip, loaded only for view-only workspaces.
 const ReadOnlyHint = lazy(() => import('@/components/readonly/ReadOnlyUi').then((m) => ({ default: m.ReadOnlyHint })));
@@ -48,8 +52,17 @@ interface Props {
  * vertically.
  */
 export function Workspace({ workspaceId }: Props) {
-  const { requestId, activeChainId, responsePanelOpen, sidebarOpen, setResponsePanelOpen, pruneTabs, pruneChainTabs } =
-    useSelection();
+  const {
+    requestId,
+    activeChainId,
+    activePanelKey,
+    responsePanelOpen,
+    sidebarOpen,
+    setResponsePanelOpen,
+    pruneTabs,
+    pruneChainTabs,
+    pruneMocksTabs,
+  } = useSelection();
   const setLastResponse = useDrafts((s) => s.setLastResponse);
   const inFlight = useDrafts((s) => s.inFlight);
   const qc = useQueryClient();
@@ -73,6 +86,13 @@ export function Workspace({ workspaceId }: Props) {
     const { drafts, forgetRequest } = useDrafts.getState();
     for (const id of drafts.keys()) if (!ids.has(id)) forgetRequest(id);
   }, [requests, pruneTabs]);
+
+  // Mocks tabs for collections that no longer exist close.
+  const { data: collections } = useCollections(workspaceId);
+  useEffect(() => {
+    if (!collections || !useSelection.getState().openTabs.some(isMocksTab)) return;
+    pruneMocksTabs(new Set(collections.map((c) => c.id)));
+  }, [collections, pruneMocksTabs]);
 
   // The chain store's "active chain" follows the active chain tab (conflict
   // notices and the MCP bridge key off it).
@@ -131,7 +151,13 @@ export function Workspace({ workspaceId }: Props) {
               </Suspense>
             )}
             <TabStrip />
-            {activeChainId ? (
+            {activePanelKey ? (
+              <div className="min-h-0 flex-1">
+                <Suspense fallback={null}>
+                  <ActivePanel tabKey={activePanelKey} workspaceId={workspaceId} />
+                </Suspense>
+              </div>
+            ) : activeChainId ? (
               <div className="min-h-0 flex-1">
                 <ChainBoard workspaceId={workspaceId} chainId={activeChainId} />
               </div>
@@ -157,6 +183,13 @@ export function Workspace({ workspaceId }: Props) {
       </PanelGroup>
     </div>
   );
+}
+
+function ActivePanel({ tabKey, workspaceId }: { tabKey: string; workspaceId: string }) {
+  const tab = parseTab(tabKey);
+  if (tab.kind === 'environments') return <EnvironmentsPanel key={workspaceId} workspaceId={workspaceId} />;
+  if (tab.kind === 'mocks') return <MocksPanel key={`${workspaceId}:${tab.id}`} workspaceId={workspaceId} collectionId={tab.id} />;
+  return null;
 }
 
 function EditorPane({

@@ -23,9 +23,9 @@ Plans, companies, seats and billing are managed on the web at your account page.
 
 Everything that works locally is free on every plan: sending requests, collections, environments, scripts, mocks and the CLI.
 
-In the desktop app, open **Settings** to see the **Plan** section. It shows your plan and trial or grace dates, with a button such as **Upgrade in browser**, **Manage billing in browser** or **Choose a plan**.
+In the desktop app, open **Settings**; the **Plan** section is at the top of **Account**. It shows your plan and trial or grace dates, with a button such as **Upgrade in browser**, **Manage billing in browser** or **Choose a plan**.
 
-![Plan section in the desktop Settings dialog](company-and-billing-1-dark.png)
+![Plan section in the desktop Settings window](company-and-billing-1-dark.png)
 
 ### Limits
 

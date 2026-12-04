@@ -9,13 +9,10 @@ type ModalKind =
   | { kind: 'import' }
   | { kind: 'new-request'; collectionId: string | null }
   | { kind: 'new-collection'; parentId: string | null }
-  // focusKey (F1-04 "Set value"): focus that variable's value cell on open.
-  | { kind: 'edit-environment'; environmentId: string | null; focusKey?: string }
   | { kind: 'new-workspace' }
   | { kind: 'move-workspace'; workspaceId: string }
   | { kind: 'settings' }
   | { kind: 'teams' }
-  | { kind: 'globals' }
   | { kind: 'collection-docs'; collectionId: string }
   | { kind: 'request-docs'; requestId: string }
   | { kind: 'add-example'; requestId: string }
@@ -23,7 +20,6 @@ type ModalKind =
   | { kind: 'global-search' }
   | { kind: 'response-diff'; leftId: string; rightId: string }
   | { kind: 'websocket' }
-  | { kind: 'collection-mocks'; collectionId: string }
   | { kind: 'collection-variables'; collectionId: string }
   | { kind: 'collection-auth'; collectionId: string; tab?: 'auth' | 'headers' | 'access' }
   | { kind: 'mock-settings' }

@@ -142,6 +142,8 @@ export function Dialog({
             // the children area becomes the scrollable region.
             'flex max-h-[85vh] w-full max-w-lg flex-col rounded-lg border border-border bg-bg-elevated shadow-xl',
             'data-[state=open]:animate-in data-[state=closed]:animate-out',
+            // The content itself takes focus when a non-focusable spot is clicked; no ring for that.
+            'outline-none',
             className,
           )}
           onPointerDownOutside={modal ? (e) => e.preventDefault() : undefined}

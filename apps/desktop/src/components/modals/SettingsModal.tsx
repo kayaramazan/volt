@@ -5,6 +5,17 @@ import { useQuery } from '@tanstack/react-query';
 import { Dialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { Tabs, TabsContent } from '@/components/ui/Tabs';
+import {
+  DangerRow,
+  DangerZone,
+  NavItem,
+  NavList,
+  PANE_DIALOG_CLASS,
+  PaneHeading,
+  PaneShell,
+} from './PaneLayout';
+import { pickSection } from '@/lib/pane-nav';
 import { useModals } from '@/stores/modals';
 import { useSelection } from '@/stores/selection';
 import {
@@ -42,7 +53,18 @@ interface MeResponse {
 }
 
 // F8-07: plan section, loaded only for signed-in users.
-const PlanSection = lazy(() => import('@/components/plan/PlanUi').then((m) => ({ default: m.PlanSection })));
+const PlanSection = lazy(() =>
+  import('@/components/plan/PlanUi').then((m) => ({ default: m.PlanSection })),
+);
+
+const SECTIONS = [
+  { id: 'account', label: 'Account' },
+  { id: 'workspace', label: 'Workspace' },
+  { id: 'appearance', label: 'Appearance' },
+  { id: 'mcp', label: 'MCP server' },
+  { id: 'updates', label: 'Updates' },
+  { id: 'about', label: 'About' },
+] as const;
 
 export function SettingsModal() {
   const { current, close, open } = useModals();
@@ -50,6 +72,7 @@ export function SettingsModal() {
   const { data: authStatus } = useAuthStatus();
   const { data: appInfo } = useAppInfo();
   const signOutFn = useSignOut();
+  const [section, setSection] = useState<string>('account');
 
   // Only fetch /me when logged in
   const { data: me } = useQuery<MeResponse>({
@@ -73,136 +96,160 @@ export function SettingsModal() {
     close();
   }
 
+  const loggedIn = authStatus?.loggedIn ?? false;
+  const active = pickSection(
+    section,
+    SECTIONS.map((x) => x.id),
+    'account',
+  );
+
   return (
-    <Dialog open={isOpen} onOpenChange={(v) => !v && close()} title="Settings" className="max-w-md">
-      <div className="space-y-4">
-        {isOpen && authStatus?.loggedIn && (
-          <Suspense fallback={null}>
-            <PlanSection />
-          </Suspense>
-        )}
-        {authStatus?.loggedIn ? (
-          <section>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
-              Account
-            </h3>
-            <div className="rounded-md border border-border bg-bg p-3 text-xs">
-              <p className="text-text">{authStatus.name}</p>
-              <p className="text-text-muted">{authStatus.email}</p>
-            </div>
-          </section>
-        ) : (
-          <section>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
-              Account
-            </h3>
-            <div className="rounded-md border border-border bg-bg p-3 text-xs text-text-muted">
-              Not signed in. Your data is stored only on this computer.
-            </div>
-          </section>
-        )}
-
-        {(me?.devices?.length ?? 0) > 0 && (
-          <section>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
-              Devices
-            </h3>
-            <div className="space-y-1">
-              {me!.devices.map((d) => (
-                <div
-                  key={d.id}
-                  className="flex items-center gap-2 rounded-md border border-border bg-bg p-2 text-xs"
-                >
-                  <Monitor size={13} className="text-text-muted" />
-                  <div className="flex-1">
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-text">{d.label}</span>
-                      {d.current && (
-                        <span className="rounded bg-accent/20 px-1 text-[10px] text-accent">
-                          this device
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[10px] text-text-muted">
-                      {d.appVersion} · last seen {formatRelativeTime(d.lastSeenAt)}
-                    </p>
-                  </div>
-                  {!d.current && (
-                    <Button size="icon" variant="ghost" title="Revoke">
-                      <Trash2 size={12} />
-                    </Button>
-                  )}
-                </div>
+    <Dialog
+      open={isOpen}
+      onOpenChange={(v) => !v && close()}
+      title="Settings"
+      className={PANE_DIALOG_CLASS}
+    >
+      <Tabs value={active} onValueChange={setSection} orientation="vertical" className="h-full">
+        <PaneShell
+          nav={
+            <NavList label="Settings sections">
+              {SECTIONS.map((x) => (
+                <NavItem key={x.id} value={x.id}>
+                  {x.label}
+                </NavItem>
               ))}
-            </div>
-          </section>
-        )}
+            </NavList>
+          }
+        >
+          <TabsContent value={active} className="space-y-4 outline-none">
+            {active === 'account' && (
+              <>
+                {isOpen && loggedIn && (
+                  <Suspense fallback={null}>
+                    <PlanSection />
+                  </Suspense>
+                )}
+                <section>
+                  <PaneHeading>Account</PaneHeading>
+                  {loggedIn ? (
+                    <div className="rounded-md border border-border bg-bg p-3 text-xs">
+                      <p className="text-text">{authStatus?.name}</p>
+                      <p className="text-text-muted">{authStatus?.email}</p>
+                    </div>
+                  ) : (
+                    <div className="rounded-md border border-border bg-bg p-3 text-xs text-text-muted">
+                      Not signed in. Your data is stored only on this computer.
+                    </div>
+                  )}
+                </section>
 
-        <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
-            Workspace
-          </h3>
-          <WorkspaceSection open={isOpen} onClose={close} />
-        </section>
+                {(me?.devices?.length ?? 0) > 0 && (
+                  <section>
+                    <PaneHeading>Devices</PaneHeading>
+                    <div className="space-y-1">
+                      {me!.devices.map((d) => (
+                        <div
+                          key={d.id}
+                          className="flex items-center gap-2 rounded-md border border-border bg-bg p-2 text-xs"
+                        >
+                          <Monitor size={13} className="text-text-muted" />
+                          <div className="flex-1">
+                            <div className="flex items-baseline gap-1.5">
+                              <span className="text-text">{d.label}</span>
+                              {d.current && (
+                                <span className="rounded bg-accent/20 px-1 text-[10px] text-accent">
+                                  this device
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[10px] text-text-muted">
+                              {d.appVersion} · last seen {formatRelativeTime(d.lastSeenAt)}
+                            </p>
+                          </div>
+                          {!d.current && (
+                            <Button size="icon" variant="ghost" title="Revoke">
+                              <Trash2 size={12} />
+                            </Button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
 
-        <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
-            Appearance
-          </h3>
-          <ThemePicker />
-        </section>
+                {loggedIn && (
+                  <div className="flex items-center justify-between border-t border-border pt-3">
+                    <Button
+                      variant="ghost"
+                      size="md"
+                      onClick={() => {
+                        close();
+                        open({ kind: 'teams' });
+                      }}
+                    >
+                      <Users size={13} />
+                      Manage teams
+                    </Button>
+                    <Button variant="outline" size="md" onClick={signOut}>
+                      <LogOut size={13} />
+                      Sign out
+                    </Button>
+                  </div>
+                )}
+              </>
+            )}
 
-        <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
-            MCP server
-          </h3>
-          <McpSection open={isOpen} />
-        </section>
+            {active === 'workspace' && (
+              <section>
+                <PaneHeading>Workspace</PaneHeading>
+                <WorkspaceSection open={isOpen} onClose={close} />
+              </section>
+            )}
 
-        <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
-            Updates
-          </h3>
-          <UpdatesSection />
-        </section>
+            {active === 'appearance' && (
+              <section>
+                <PaneHeading>Appearance</PaneHeading>
+                <ThemePicker />
+              </section>
+            )}
 
-        <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
-            About
-          </h3>
-          <div className="space-y-1 rounded-md border border-border bg-bg p-3 text-xs text-text-muted">
-            <p>
-              Volt version <span className="text-text">{appInfo?.version ?? '—'}</span>
-            </p>
-            <p>
-              Platform <span className="text-text">{appInfo?.platform ?? '—'}</span>
-            </p>
-            <p className="break-all">
-              Database <span className="font-mono text-[10px] text-text">{appInfo?.dbPath ?? '—'}</span>
-            </p>
-          </div>
-        </section>
+            {active === 'mcp' && (
+              <section>
+                <PaneHeading>MCP server</PaneHeading>
+                <McpSection open={isOpen} />
+              </section>
+            )}
 
-        {authStatus?.loggedIn && (
-          <div className="flex items-center justify-between border-t border-border pt-3">
-            <Button
-              variant="ghost"
-              size="md"
-              onClick={() => {
-                close();
-                open({ kind: 'teams' });
-              }}
-            >
-              <Users size={13} />
-              Manage teams
-            </Button>
-            <Button variant="danger" size="md" onClick={signOut}>
-              <LogOut size={13} />
-              Sign out
-            </Button>
-          </div>
-        )}
-      </div>
+            {active === 'updates' && (
+              <section>
+                <PaneHeading>Updates</PaneHeading>
+                <UpdatesSection />
+              </section>
+            )}
+
+            {active === 'about' && (
+              <section>
+                <PaneHeading>About</PaneHeading>
+                <div className="space-y-1 rounded-md border border-border bg-bg p-3 text-xs text-text-muted">
+                  <p>
+                    Volt version <span className="text-text">{appInfo?.version ?? '—'}</span>
+                  </p>
+                  <p>
+                    Platform <span className="text-text">{appInfo?.platform ?? '—'}</span>
+                  </p>
+                  <p className="break-all">
+                    Database{' '}
+                    <span className="font-mono text-[10px] text-text">
+                      {appInfo?.dbPath ?? '—'}
+                    </span>
+                  </p>
+                </div>
+              </section>
+            )}
+          </TabsContent>
+        </PaneShell>
+      </Tabs>
     </Dialog>
   );
 }
@@ -249,8 +296,8 @@ function McpSection({ open }: { open: boolean }) {
       )}
       <div className="flex items-center justify-between gap-2">
         <p className="text-[10px]">
-          AI agents can browse collections, create folders and requests, import, export and send requests while
-          Volt is open.
+          AI agents can browse collections, create folders and requests, import, export and send
+          requests while Volt is open.
         </p>
         <Button size="sm" variant="ghost" onClick={() => openModal({ kind: 'mcp' })}>
           Docs &amp; activity
@@ -275,7 +322,8 @@ function WorkspaceSection({ open, onClose }: { open: boolean; onClose: () => voi
   const openModal = useModals((m) => m.open);
   const { data: authStatus } = useAuthStatus();
   const { data: teams } = useTeams(open && !!authStatus?.loggedIn);
-  const hasWritableTeam = writableTeams(teams as TeamSummary[] | undefined, authStatus?.email).length > 0;
+  const hasWritableTeam =
+    writableTeams(teams as TeamSummary[] | undefined, authStatus?.email).length > 0;
 
   // Re-seed the input whenever the modal opens or the selection changes.
   useEffect(() => {
@@ -321,44 +369,54 @@ function WorkspaceSection({ open, onClose }: { open: boolean; onClose: () => voi
   }
 
   return (
-    <div className="space-y-2 rounded-md border border-border bg-bg p-3">
-      <form onSubmit={submitRename} className="flex items-end gap-2">
-        <div className="flex-1">
-          <label className="mb-1 block text-xs text-text-muted">Name</label>
-          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
-        </div>
-        <Button variant="primary" size="md" type="submit" disabled={!dirty || rename.isPending}>
-          Rename
-        </Button>
-      </form>
-      <div className="flex items-center justify-between pt-1">
-        <p className="text-[11px] text-text-muted">
-          {current.ownerTeamId ? 'Team workspace' : 'Personal workspace'}
-        </p>
-        {canMove && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              openModal({ kind: 'move-workspace', workspaceId: current.id });
-            }}
-            disabled={!hasWritableTeam}
-            title={hasWritableTeam ? undefined : 'Join or create a team first.'}
-          >
-            Move to team…
+    <div>
+      <div className="space-y-2 rounded-md border border-border bg-bg p-3">
+        <form onSubmit={submitRename} className="flex items-end gap-2">
+          <div className="flex-1">
+            <label className="mb-1 block text-xs text-text-muted">Name</label>
+            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
+          </div>
+          <Button variant="primary" size="md" type="submit" disabled={!dirty || rename.isPending}>
+            Rename
           </Button>
-        )}
-        <Button
-          variant="danger"
-          size="sm"
-          onClick={confirmDelete}
-          disabled={remove.isPending}
-          title="Delete this workspace and everything in it"
-        >
-          <Trash2 size={12} />
-          Delete workspace
-        </Button>
+        </form>
+        <div className="flex items-center justify-between pt-1">
+          <p className="text-[11px] text-text-muted">
+            {current.ownerTeamId ? 'Team workspace' : 'Personal workspace'}
+          </p>
+          {canMove && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                openModal({ kind: 'move-workspace', workspaceId: current.id });
+              }}
+              disabled={!hasWritableTeam}
+              title={hasWritableTeam ? undefined : 'Join or create a team first.'}
+            >
+              Move to team…
+            </Button>
+          )}
+        </div>
       </div>
+      <DangerZone>
+        <DangerRow
+          title="Delete workspace"
+          description="Delete this workspace and everything in it. You are asked to confirm."
+          action={
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={confirmDelete}
+              disabled={remove.isPending}
+              title="Delete this workspace and everything in it"
+            >
+              <Trash2 size={12} />
+              Delete workspace
+            </Button>
+          }
+        />
+      </DangerZone>
     </div>
   );
 }
@@ -450,7 +508,11 @@ function UpdatesSection() {
           </Button>
         )}
         {s.releaseUrl && (
-          <Button size="sm" variant="ghost" onClick={() => void voltApi['app:openExternal']({ url: s.releaseUrl! })}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => void voltApi['app:openExternal']({ url: s.releaseUrl! })}
+          >
             Release notes
           </Button>
         )}

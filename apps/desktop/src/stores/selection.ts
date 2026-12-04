@@ -4,23 +4,42 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-import { chainIdOfTab, chainTabKey, isChainTab, MAX_CHAIN_TABS } from '@/lib/tabs';
+import { usePanelDrafts } from '@/stores/panelDrafts';
+import {
+  ENVIRONMENTS_TAB_KEY,
+  MAX_CHAIN_TABS,
+  chainIdOfTab,
+  chainTabKey,
+  isChainTab,
+  isPanelTab,
+  isRequestTab,
+  mocksIdOfTab,
+  mocksTabKey,
+  parseTab,
+} from '@/lib/tabs';
 
 /** Same key as ACTIVE_CHAIN_KEY in stores/chain.ts (a test pins that). */
 export const LEGACY_ACTIVE_CHAIN_KEY = 'volt:chain-active';
-const SELECTION_VERSION = 3;
+const SELECTION_VERSION = 4;
 
 interface SelectionState {
   workspaceId: string | null;
-  /** Active request. Always null while a chain tab is active. */
+  /** Active request. Always null while a chain or panel tab is active. */
   requestId: string | null;
   /**
    * Open tabs in strip order: a request id, or `chain:<id>` for a chain board
    * (see lib/tabs). Request and chain tabs share this one list.
    */
   openTabs: string[];
-  /** Active chain board. Always null while a request tab is active. */
+  /** Active chain board. Always null while a request or panel tab is active. */
   activeChainId: string | null;
+  /**
+   * Active panel tab (`environments:all` or `mocks:<collectionId>`), else null.
+   * requestId and activeChainId are null while this is set.
+   */
+  activePanelKey: string | null;
+  /** Where the Environments tab should land (not persisted); `nonce` makes repeats re-apply. */
+  envTarget: EnvTarget | null;
   /**
    * Example to focus inside the active request. Set when the user clicks an
    * example row in the sidebar (or clicks one in the Examples panel). Cleared
@@ -49,6 +68,12 @@ interface SelectionState {
   /** Drop any open CHAIN tab whose chain no longer exists. Request tabs are left alone. */
   pruneChainTabs: (existingChainIds: Set<string>) => void;
   selectRequest: (id: string | null) => void;
+  /** Drop any open MOCKS tab whose collection no longer exists. */
+  pruneMocksTabs: (existingCollectionIds: Set<string>) => void;
+  /** Open (or activate) the Environments tab, optionally landing on an environment / Globals and a variable. */
+  openEnvironmentsTab: (target?: { environmentId?: string | null; focusKey?: string | null }) => void;
+  /** Open (or activate) a collection's Mocks tab. */
+  openMocksTab: (collectionId: string) => void;
   /** Open (or activate) a chain as a tab. Past MAX_CHAIN_TABS the oldest other chain tab closes. */
   openChainTab: (chainId: string) => void;
   /** Select a request and focus a specific example inside it. */
@@ -66,18 +91,39 @@ interface SelectionState {
 
 export type ResponseLayout = 'bottom' | 'right';
 
+export interface EnvTarget {
+  /** Environment id, GLOBALS_TARGET, or null for "the first environment". */
+  environmentId: string | null;
+  /** Variable whose value cell gets focus. */
+  focusKey: string | null;
+  nonce: number;
+}
+
 export type SidebarTab = 'collections' | 'chains' | 'history';
 
 /** Key of the active tab, whichever kind it is. */
-export function activeTabKey(s: Pick<SelectionState, 'requestId' | 'activeChainId'>): string | null {
+export function activeTabKey(
+  s: Pick<SelectionState, 'requestId' | 'activeChainId' | 'activePanelKey'>,
+): string | null {
+  if (s.activePanelKey) return s.activePanelKey;
   return s.activeChainId ? chainTabKey(s.activeChainId) : s.requestId;
 }
 
+type Activation = Pick<SelectionState, 'requestId' | 'activeChainId' | 'activePanelKey'>;
+
 /** Selection fields that make `key` the active tab (null = none). */
-function activation(key: string | null): Pick<SelectionState, 'requestId' | 'activeChainId'> {
-  if (key === null) return { requestId: null, activeChainId: null };
-  const chainId = chainIdOfTab(key);
-  return chainId ? { requestId: null, activeChainId: chainId } : { requestId: key, activeChainId: null };
+function activation(key: string | null): Activation {
+  if (key === null) return { requestId: null, activeChainId: null, activePanelKey: null };
+  const tab = parseTab(key);
+  switch (tab.kind) {
+    case 'chain':
+      return { requestId: null, activeChainId: tab.id, activePanelKey: null };
+    case 'environments':
+    case 'mocks':
+      return { requestId: null, activeChainId: null, activePanelKey: key };
+    default:
+      return { requestId: key, activeChainId: null, activePanelKey: null };
+  }
 }
 
 /**
@@ -111,6 +157,13 @@ export function migrateSelection(
     if (!drop) break;
     tabs.splice(tabs.indexOf(drop), 1);
   }
+  // Version 4: panel tabs. A persisted active panel must be a known panel key and open.
+  let activePanelKey = str(raw.activePanelKey);
+  if (activePanelKey && (!isPanelTab(activePanelKey) || activeChainId)) activePanelKey = null;
+  if (activePanelKey) {
+    requestId = null;
+    if (!tabs.includes(activePanelKey)) tabs.push(activePanelKey);
+  }
   if (requestId && !tabs.includes(requestId)) tabs.push(requestId);
 
   const { mainView: _legacy, ...rest } = raw;
@@ -121,6 +174,7 @@ export function migrateSelection(
     openTabs: tabs,
     requestId,
     activeChainId,
+    activePanelKey,
     responseLayout: raw.responseLayout === 'right' ? 'right' : 'bottom',
     sidebarTab: tab === 'chains' || tab === 'history' ? tab : 'collections',
   };
@@ -142,6 +196,8 @@ export const useSelection = create<SelectionState>()(
       requestId: null,
       openTabs: [],
       activeChainId: null,
+      activePanelKey: null,
+      envTarget: null,
       selectedExampleId: null,
       responsePanelOpen: true,
       sidebarOpen: true,
@@ -153,7 +209,16 @@ export const useSelection = create<SelectionState>()(
         // nothing (e.g. global search picking a request in the current workspace).
         if (get().workspaceId === id) return;
         // Changing workspace closes all open tabs (requests and chains) from the previous one
-        set({ workspaceId: id, requestId: null, activeChainId: null, openTabs: [], selectedExampleId: null });
+        usePanelDrafts.getState().forget();
+        set({
+          workspaceId: id,
+          requestId: null,
+          activeChainId: null,
+          activePanelKey: null,
+          envTarget: null,
+          openTabs: [],
+          selectedExampleId: null,
+        });
       },
       setSidebarTab: (tab) => set({ sidebarTab: tab }),
       reorderTab: (from, to) => {
@@ -165,7 +230,7 @@ export const useSelection = create<SelectionState>()(
       },
       pruneTabs: (existingIds) => {
         const { openTabs, requestId, selectedExampleId } = get();
-        const tabs = openTabs.filter((t) => isChainTab(t) || existingIds.has(t));
+        const tabs = openTabs.filter((t) => !isRequestTab(t) || existingIds.has(t));
         if (tabs.length === openTabs.length) return;
         const activeGone = requestId !== null && !existingIds.has(requestId);
         set({
@@ -184,6 +249,39 @@ export const useSelection = create<SelectionState>()(
         const activeGone = activeChainId !== null && !existingChainIds.has(activeChainId);
         set({ openTabs: tabs, ...(activeGone ? { ...activation(tabs[tabs.length - 1] ?? null), selectedExampleId: null } : {}) });
       },
+      pruneMocksTabs: (existingCollectionIds) => {
+        const { openTabs, activePanelKey } = get();
+        const tabs = openTabs.filter((t) => {
+          const id = mocksIdOfTab(t);
+          return id === null || existingCollectionIds.has(id);
+        });
+        if (tabs.length === openTabs.length) return;
+        for (const t of openTabs) if (!tabs.includes(t)) usePanelDrafts.getState().forget(t);
+        const activeGone = activePanelKey !== null && !tabs.includes(activePanelKey);
+        set({ openTabs: tabs, ...(activeGone ? { ...activation(tabs[tabs.length - 1] ?? null), selectedExampleId: null } : {}) });
+      },
+      openEnvironmentsTab: (target) => {
+        const tabs = get().openTabs;
+        set({
+          openTabs: tabs.includes(ENVIRONMENTS_TAB_KEY) ? tabs : [...tabs, ENVIRONMENTS_TAB_KEY],
+          ...activation(ENVIRONMENTS_TAB_KEY),
+          envTarget: {
+            environmentId: target?.environmentId ?? null,
+            focusKey: target?.focusKey ?? null,
+            nonce: (get().envTarget?.nonce ?? 0) + 1,
+          },
+          selectedExampleId: null,
+        });
+      },
+      openMocksTab: (collectionId) => {
+        const key = mocksTabKey(collectionId);
+        const tabs = get().openTabs;
+        set({
+          openTabs: tabs.includes(key) ? tabs : [...tabs, key],
+          ...activation(key),
+          selectedExampleId: null,
+        });
+      },
       selectRequest: (id) => {
         if (!id) {
           set({ requestId: null, selectedExampleId: null });
@@ -191,7 +289,7 @@ export const useSelection = create<SelectionState>()(
         }
         const { requestId: current, openTabs: tabs } = get();
         // Opening a request leaves the chain board (its tab stays open).
-        const next: Partial<SelectionState> = { requestId: id, activeChainId: null };
+        const next: Partial<SelectionState> = { requestId: id, activeChainId: null, activePanelKey: null };
         if (!tabs.includes(id)) next.openTabs = [...tabs, id];
         // Switching to a different request resets the focused example.
         if (current !== id) next.selectedExampleId = null;
@@ -209,13 +307,14 @@ export const useSelection = create<SelectionState>()(
             tabs = tabs.filter((t) => t !== evict);
           }
         }
-        set({ openTabs: tabs, requestId: null, activeChainId: chainId, selectedExampleId: null });
+        set({ openTabs: tabs, requestId: null, activeChainId: chainId, activePanelKey: null, selectedExampleId: null });
       },
       selectExample: (requestId, exampleId) => {
         const tabs = get().openTabs;
         const next: Partial<SelectionState> = {
           requestId,
           activeChainId: null,
+          activePanelKey: null,
           selectedExampleId: exampleId,
         };
         if (!tabs.includes(requestId)) next.openTabs = [...tabs, requestId];
@@ -224,6 +323,7 @@ export const useSelection = create<SelectionState>()(
       setSelectedExampleId: (id) => set({ selectedExampleId: id }),
       closeTab: (key) => {
         const { openTabs } = get();
+        usePanelDrafts.getState().forget(key);
         const index = openTabs.indexOf(key);
         const tabs = openTabs.filter((t) => t !== key);
         const wasActive = activeTabKey(get()) === key;
@@ -240,7 +340,10 @@ export const useSelection = create<SelectionState>()(
           selectedExampleId: null,
         });
       },
-      closeAllTabs: () => set({ openTabs: [], requestId: null, activeChainId: null, selectedExampleId: null }),
+      closeAllTabs: () => {
+        usePanelDrafts.getState().forget();
+        set({ openTabs: [], requestId: null, activeChainId: null, activePanelKey: null, selectedExampleId: null });
+      },
       toggleResponsePanel: () => set((s) => ({ responsePanelOpen: !s.responsePanelOpen })),
       setResponsePanelOpen: (open) => set({ responsePanelOpen: open }),
       toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
@@ -255,6 +358,7 @@ export const useSelection = create<SelectionState>()(
         requestId: state.requestId,
         openTabs: state.openTabs,
         activeChainId: state.activeChainId,
+        activePanelKey: state.activePanelKey,
         selectedExampleId: state.selectedExampleId,
         responsePanelOpen: state.responsePanelOpen,
         sidebarOpen: state.sidebarOpen,
