@@ -22,6 +22,9 @@ export function Footer() {
           <Link href="/pricing/" className={linkClass}>
             Pricing
           </Link>
+          <Link href="/guide/" className={linkClass}>
+            User guide
+          </Link>
           {site.releaseNotesUrl && (
             <a href={site.releaseNotesUrl} className={linkClass}>
               Release notes

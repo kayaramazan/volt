@@ -134,10 +134,6 @@ export const companyPoints = [
     title: 'One bill',
     body: 'Per-seat pricing, monthly or yearly. Change seats and plans in your account on the web; the app opens it for you.',
   },
-  {
-    title: 'Single sign-on',
-    body: 'Sign in with your identity provider, provision users with SCIM, and restrict sign-up to your domain.',
-  },
   { title: 'Audit log', body: 'A record of every membership, role, plan and billing change.' },
 ] as const;
 
@@ -220,7 +216,7 @@ export const pricing = {
         'Fork and merge',
         `${B.changeHistoryDays} days of change history`,
         'Company admin and central billing',
-        'SSO, SCIM and audit log',
+        'Audit log',
       ],
     },
   ],
@@ -241,7 +237,6 @@ export const pricing = {
     ['Comments, mentions and presence', null, null, 'Yes'],
     ['Fork and merge', null, null, 'Yes'],
     ['Company admin and central billing', null, null, 'Yes'],
-    ['SSO, SCIM, domain restriction', null, null, 'Yes'],
     ['Audit log', yes(F.auditLog), yes(P.auditLog), yes(B.auditLog)],
   ] as ReadonlyArray<readonly [string, string | null, string | null, string | null]>,
   faq: [
@@ -275,7 +270,7 @@ export const pricing = {
     },
     {
       q: 'Do you support single sign-on?',
-      a: 'Yes, on Business: OIDC sign-in, SCIM provisioning and domain restriction.',
+      a: 'Not yet. Single sign-on, SCIM provisioning and domain restriction are on our roadmap for Business; tell us if your company needs them.',
     },
   ],
 } as const;

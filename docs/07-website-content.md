@@ -101,7 +101,6 @@ Six blocks, each with a heading, two lines and a screenshot:
 - **Points:**
   - **Central member management.** Add and remove people, set roles, and move them between teams.
   - **One bill.** Per-seat pricing, monthly or yearly. Change seats and plans in your account on the web; the app opens it for you.
-  - **Single sign-on.** Sign in with your identity provider (OIDC), provision users with SCIM, and restrict sign-up to your domain.
   - **Audit log.** A record of every membership, role, plan and billing change.
 - **Link:** Talk to us → **[TBD: contact address]**
 
@@ -150,7 +149,6 @@ Limits match `PLANS` in `packages/shared/src/plans.ts` (as built in phase 8a). O
 | Comments, mentions and presence | — | — | ✓ |
 | Fork and merge | — | — | ✓ |
 | Company admin and central billing | — | — | ✓ |
-| SSO (OIDC), SCIM, domain restriction | — | — | ✓ |
 | Audit log | — | — | ✓ |
 | Button | Download | Start 7-day trial | Start 7-day trial |
 
@@ -166,7 +164,7 @@ Limits match `PLANS` in `packages/shared/src/plans.ts` (as built in phase 8a). O
 - **How does the trial work?** 7 days of the full plan, no card needed. Start it from your account on the web; a Business trial includes 10 seats. One trial per account. If you don't buy, nothing is locked or deleted; you just can't grow past the Free limits.
 - **How does per-seat billing work?** You pay for each member of your company, and a pending invite holds a seat. Added seats are charged straight away, prorated for the rest of the period. Removed seats free up at once; the bill drops at your next renewal, with no refund for the current period.
 - **Can I belong to more than one company?** No. An account belongs to one company at a time; your personal workspaces stay yours either way.
-- **Do you support single sign-on?** Yes, on Business: OIDC sign-in, SCIM provisioning and domain restriction.
+- **Do you support single sign-on?** Not yet. Single sign-on, SCIM provisioning and domain restriction are on our roadmap for Business; tell us if your company needs them.
 - **What happens if I stop paying?** Your paid limits stay for 14 days. After that, synced workspaces over the Free limits become read-only until you pay again or trim them. Nothing is deleted. If you never paid, nothing becomes read-only; you just can't grow past the Free limits.
 - **Can I switch between monthly and yearly?** Yes, in your account on the web. Monthly to yearly applies at once, prorated; yearly to monthly starts at your next renewal.
 - **Where is my data stored?** On your computer. If you sync, a copy is stored on our servers, encrypted at rest. Secrets and history are never uploaded.
@@ -203,7 +201,7 @@ Base: existing `docs/PRIVACY.md`. Changes needed:
 - Sync section: add global variables, chains and mock definitions to what is stored; keep "secrets and request history never leave your device".
 - Add team data: change history (who edited what, kept up to 90 days), comments and mentions, presence (which request a member has open, not stored), notifications.
 - Add published documentation pages: content a user chooses to publish is public.
-- Add company accounts: admins can see members, roles and the audit log; SSO and SCIM mean the identity provider sends us name, email and group membership.
+- Add company accounts: admins can see members, roles and the audit log. (SSO/SCIM wording removed until phase 7 ships.)
 - Add payments: Stripe processes card data; we store the plan, status and Stripe customer ID, never card numbers.
 - Add email: transactional email provider for invites, verification and password reset **[TBD: provider]**.
 - Add data location and retention: server region **[TBD]**, deleted workspaces purged after 30 days.

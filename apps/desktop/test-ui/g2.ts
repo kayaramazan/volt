@@ -1,0 +1,12 @@
+import './guide-env';
+import fs from 'node:fs';
+import { gconnect, snap, sleep, body, press, clickLeaf, closeAll, volt, SCRATCH } from './guide-lib';
+const T = 'button,[role=tab]';
+(async () => { const { page, browser } = await gconnect();
+  await closeAll(page); await press(page, T, '^Auth'); await sleep(700); await snap(page, 'requests-1-dark');
+  await press(page, T, '^Timing'); await sleep(700); await snap(page, 'requests-2-dark');
+  await clickLeaf(page, 'Create invoice'); await sleep(800);
+  await press(page, 'button', '^\\s*Code'); await sleep(800); 
+  await snap(page, 'requests-3-dark', '[role=dialog]', 8);
+  await closeAll(page);
+  await browser.close(); process.exit(0); })();

@@ -1,0 +1,15 @@
+import './guide-env';
+import { gconnect, snap, sleep, closeAll} from './guide-lib';
+import { openSettings } from './f8-lib';
+(async () => { const { page, browser } = await gconnect(); await closeAll(page);
+  await openSettings(page); console.log((await page.evaluate(`document.querySelector('[role=dialog]')?.innerText?.slice(0,700)`)));
+  await snap(page, 'company-and-billing-1-dark', '[role=dialog]', 8);
+  await page.getByText('Manage teams').first().evaluate((e: HTMLElement) => e.click()); await sleep(1200);
+  console.log((await page.evaluate(`document.querySelector('[role=dialog]')?.innerText?.slice(0,700)`)));
+  await snap(page, 'teams-1-dark', '[role=dialog]', 8); await closeAll(page);
+  await page.getByText('Payments', { exact: true }).first().hover(); await sleep(300);
+  await page.locator('button[aria-label="More actions"]').first().click(); await sleep(400);
+  await page.locator('[role=menuitem]').filter({ hasText: /Documentation/ }).first().click(); await sleep(1200);
+  console.log((await page.evaluate(`document.querySelector('[role=dialog]')?.innerText?.slice(0,700)`)));
+  await snap(page, 'sharing-1-dark', '[role=dialog]', 8); await closeAll(page);
+  await browser.close(); process.exit(0); })();

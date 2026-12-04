@@ -44,11 +44,8 @@ export default function PrivacyPage() {
           Change history (who edited what, kept for up to 90 days), comments and mentions, and notifications.
           Presence, meaning which request a member has open, is shown live and not stored.
         </p>
-        <h3>If your company uses single sign-on</h3>
-        <p>
-          Your identity provider sends us your name, email and group membership. Company admins can see members, roles
-          and the audit log.
-        </p>
+        <h3>If you belong to a company account</h3>
+        <p>Company admins can see members, roles and the audit log.</p>
         <h3>If you pay</h3>
         <p>Stripe processes your card. We store your plan, its status and a Stripe customer ID, never card numbers.</p>
       </LegalSection>

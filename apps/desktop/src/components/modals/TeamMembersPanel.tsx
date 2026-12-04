@@ -2,6 +2,7 @@
 // Loaded lazily by TeamsModal (own chunk). Members are fetched only while the
 // "Members" row is expanded; no polling, no timers.
 
+import { DELETE_TEAM_COPY, LEAVE_TEAM_COPY, REMOVE_MEMBER_COPY } from '@/lib/dialog-copy';
 import { useState, type FormEvent } from 'react';
 import { ChevronDown, ChevronRight, Mail, UserMinus, X } from 'lucide-react';
 
@@ -295,7 +296,7 @@ function RemoveDialog({ team, member, onClose }: { team: TeamSummary; member: Te
       <div className="space-y-3">
         {error && <ErrorBox>{error}</ErrorBox>}
         <p className="text-xs text-text-muted">
-          They will lose access to this team's workspaces. Their local copies stay on their device.
+          {REMOVE_MEMBER_COPY}
         </p>
         <div className="flex justify-end gap-2">
           <Button variant="ghost" data-autofocus onClick={onClose}>
@@ -328,7 +329,7 @@ function LeaveDialog({ team, onClose }: { team: TeamSummary; onClose: () => void
       <div className="space-y-3">
         {error && <ErrorBox>{error}</ErrorBox>}
         <p className="text-xs text-text-muted">
-          You will lose access to this team's workspaces. You can rejoin only with a new invite.
+          {LEAVE_TEAM_COPY}
         </p>
         <div className="flex justify-end gap-2">
           <Button variant="ghost" data-autofocus onClick={onClose}>
@@ -423,8 +424,7 @@ function DeleteDialog({ team, onClose }: { team: TeamSummary; onClose: () => voi
       <form onSubmit={run} className="space-y-3">
         {error && <ErrorBox>{error}</ErrorBox>}
         <p className="text-xs text-text-muted">
-          This removes the team and its shared workspaces for every member. The workspaces are kept for 30 days and
-          can be restored by support. Local copies on each device are kept.
+          {DELETE_TEAM_COPY}
         </p>
         <div>
           <label className="mb-1 block text-xs text-text-muted">Type the team name to confirm</label>

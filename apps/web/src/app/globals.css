@@ -77,3 +77,88 @@
     }
   }
 }
+
+/* Guide pages: rendered Markdown (sanitised upstream), styled with the site tokens. */
+@layer components {
+  .guide-prose {
+    @apply text-[16px] leading-[1.7] text-text-soft;
+  }
+  .guide-prose > * + * {
+    @apply mt-4;
+  }
+  .guide-prose h1 {
+    @apply hidden;
+  }
+  .guide-prose h2 {
+    @apply mt-10 scroll-mt-6 text-2xl font-bold tracking-tight text-text;
+  }
+  .guide-prose h3 {
+    @apply mt-8 scroll-mt-6 text-[18px] font-semibold text-text;
+  }
+  .guide-prose h4 {
+    @apply mt-6 font-semibold text-text;
+  }
+  .guide-prose .anchor {
+    @apply ml-2 text-text-muted no-underline opacity-0 focus:opacity-100;
+  }
+  .guide-prose :is(h2, h3):hover .anchor {
+    @apply opacity-100;
+  }
+  .guide-prose a:not(.anchor) {
+    @apply text-accent underline underline-offset-2 hover:text-yellow-300;
+  }
+  .guide-prose :is(ul, ol) {
+    @apply flex flex-col gap-1.5 pl-6;
+  }
+  .guide-prose ul {
+    @apply list-disc;
+  }
+  .guide-prose ol {
+    @apply list-decimal;
+  }
+  .guide-prose strong {
+    @apply font-semibold text-text;
+  }
+  .guide-prose code {
+    @apply rounded border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-[0.875em] text-text;
+  }
+  .guide-prose pre {
+    @apply overflow-x-auto rounded-xl border border-border bg-bg-subtle p-4 text-[14px] leading-relaxed;
+  }
+  .guide-prose pre code {
+    @apply border-0 bg-transparent p-0;
+  }
+  .guide-prose table {
+    @apply block w-full overflow-x-auto border-collapse text-[15px];
+  }
+  .guide-prose :is(th, td) {
+    @apply border border-border px-3 py-2 text-left align-top;
+  }
+  .guide-prose th {
+    @apply bg-bg-elevated font-semibold text-text;
+  }
+  .guide-prose img {
+    @apply h-auto max-w-full rounded-xl border border-border;
+  }
+  .guide-prose hr {
+    @apply my-8 border-border;
+  }
+  .guide-prose blockquote {
+    @apply border-l-2 border-border pl-4 text-text-muted;
+  }
+  .guide-prose .callout {
+    @apply rounded-xl border border-accent-border bg-accent-bg p-4 text-text-soft;
+  }
+  .guide-prose .callout-tip {
+    @apply border-success-border bg-success-bg;
+  }
+  .guide-prose .callout-warning {
+    @apply border-warning-border bg-warning-bg;
+  }
+  .guide-prose .callout > p:first-child {
+    @apply m-0;
+  }
+  .plan-badge {
+    @apply inline-flex items-center rounded-full border border-accent-strong-border bg-accent-bg px-2 py-0.5 align-middle font-mono text-[12px] font-medium text-accent;
+  }
+}

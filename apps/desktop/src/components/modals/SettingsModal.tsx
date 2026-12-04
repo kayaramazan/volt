@@ -21,6 +21,7 @@ import { Select } from '@/components/ui/Select';
 import { formatRelativeTime } from '@/lib/util';
 import { voltApi } from '@/lib/volt-api';
 import { toast } from '@/stores/toasts';
+import { deleteWorkspaceConfirm } from '@/lib/dialog-copy';
 import { writableTeams } from '@/lib/team-permissions';
 import type { TeamSummary } from '@/lib/team-admin-types';
 import { useUpdateActions, useUpdateStatus } from '@/hooks/useUpdate';
@@ -307,9 +308,9 @@ function WorkspaceSection({ open, onClose }: { open: boolean; onClose: () => voi
 
   async function confirmDelete() {
     if (!current) return;
-    const ok = confirm(
-      `Delete workspace "${current.name}"?\n\nAll of its collections, requests, environments and history on this device will be removed. This cannot be undone.`,
-    );
+    const localOnly = !!(current as { localOnly?: boolean }).localOnly;
+    const synced = !localOnly && (!!current.ownerTeamId || !!authStatus?.loggedIn);
+    const ok = confirm(deleteWorkspaceConfirm(current.name, synced));
     if (!ok) return;
     try {
       await remove.mutateAsync(current.id);

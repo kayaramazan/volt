@@ -1,0 +1,11 @@
+import './guide-env';
+import { gconnect, snap, sleep, body, press, clickLeaf, closeAll } from './guide-lib';
+(async () => { const { page, browser } = await gconnect(); await closeAll(page); await page.getByText('Collections', { exact: true }).first().click(); await sleep(500);
+  await page.getByText('Payments', { exact: true }).first().hover(); await sleep(300);
+  await page.locator('button[aria-label="More actions"]').first().click(); await sleep(500);
+  console.log(await page.evaluate(`[...document.querySelectorAll('[role=menuitem]')].map(e=>e.innerText.trim())`));
+  await snap(page, 'collections-1-dark');
+  await page.locator('[role=menuitem]').filter({ hasText: /Auth/ }).first().click(); await sleep(900);
+  await snap(page, 'collections-2-dark', '[role=dialog]', 8); await closeAll(page); await page.getByText('Collections', { exact: true }).first().click(); await sleep(500);
+  console.log(await page.evaluate(`[...document.querySelectorAll('header button')].map(b=>(b.title||b.getAttribute('aria-label')||b.innerText).trim()).join(' | ')`));
+  await browser.close(); process.exit(0); })();

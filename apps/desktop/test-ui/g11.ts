@@ -1,0 +1,11 @@
+import './guide-env';
+import { gconnect, snap, sleep, closeAll, press } from './guide-lib';
+const step = async (n: string, f: () => Promise<void>) => { try { await f(); } catch (e: any) { console.log('FAIL', n, String(e.message).slice(0, 100)); } };
+(async () => { const { page, browser } = await gconnect(); await closeAll(page);
+  await step('import', async () => { await page.locator('button[title*="mport" i]').first().click(); await sleep(900);
+    const ta = page.locator('[role=dialog] textarea').first(); await ta.fill(`curl -X POST https://api.example.com/invoices -H 'Content-Type: application/json' -H 'Authorization: Bearer ${'demo_' + 'token'}' -d '{"customer":"cus_acme_demo","amount":4200}'`); await sleep(900);
+    await snap(page, 'import-1-dark', '[role=dialog]', 8); await closeAll(page); });
+  await step('mocks', async () => { await page.getByText('Payments', { exact: true }).first().hover(); await page.locator('button[aria-label="More actions"]').first().click(); await sleep(400);
+    await page.locator('[role=menuitem]').filter({ hasText: /Mocks/ }).first().click(); await sleep(1000); await snap(page, 'mock-server-1-dark', '[role=dialog]', 8); await closeAll(page); });
+  await step('chain', async () => { await page.locator('button[title="Request chain board"]').click(); await sleep(1200); await snap(page, 'chains-1-dark'); await page.locator('button[title="Request chain board"]').click(); await sleep(400); });
+  await browser.close(); process.exit(0); })();
