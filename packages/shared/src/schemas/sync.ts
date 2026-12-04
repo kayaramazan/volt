@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { Variable } from './workspace';
+import { SseCommentsEvent, SseHelloEvent, SseNotifyEvent, SsePresenceEvent, SsePresenceSnapshotEvent } from './collab';
 
 const uuid = z.string().uuid();
 
@@ -310,7 +311,16 @@ export const SseAccountEvent = z.object({
   type: z.literal('account'),
 });
 
-export const SseEvent = z.discriminatedUnion('type', [SseChangeEvent, SseHeartbeatEvent, SseAccountEvent]);
+export const SseEvent = z.discriminatedUnion('type', [
+  SseChangeEvent,
+  SseHeartbeatEvent,
+  SseAccountEvent,
+  SseHelloEvent,
+  SsePresenceSnapshotEvent,
+  SsePresenceEvent,
+  SseCommentsEvent,
+  SseNotifyEvent,
+]);
 export type SseEvent = z.infer<typeof SseEvent>;
 
 // ─────────────────────────────────────────────────────────

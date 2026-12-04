@@ -56,6 +56,8 @@ const volt = {
   openAccount: (to: '/account/' | '/account/billing/') => ipcRenderer.invoke('plan:openAccount', { to }),
   // F4-02/03: desktop-only; change history pages, entry diffs, restore, abort.
   changeHistory: (input: unknown) => ipcRenderer.invoke('changeHistory:call', input),
+  // F5: desktop-only; comments, notifications, presence view (nothing stored).
+  collab: (input: unknown) => ipcRenderer.invoke('collab:call', input),
   on(listener: EventListener): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);

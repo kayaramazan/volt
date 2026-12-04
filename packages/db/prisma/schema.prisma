@@ -45,6 +45,8 @@ model User {
   ownedOrganizations     Organization[]      @relation("OrganizationOwner")
   // F8-02: personal billing account (absent = Free).
   subscription           Subscription?       @relation("UserSubscription")
+  // F5: in-app notifications addressed to this user.
+  notifications          Notification[]
 
   @@map("users")
 }
@@ -242,16 +244,18 @@ model Workspace {
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 
-  ownerUser    User?             @relation("WorkspaceOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
-  ownerTeam    Team?             @relation("WorkspaceTeam", fields: [ownerTeamId], references: [id], onDelete: Cascade)
-  collections  Collection[]
-  requests     ApiRequest[]
-  environments Environment[]
-  history      HistoryEntry[]
-  conflicts    ConflictLog[]
-  changeLog    ChangeLog[]
-  globals      WorkspaceGlobals?
-  chainBoards  ChainBoard[]
+  ownerUser     User?             @relation("WorkspaceOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  ownerTeam     Team?             @relation("WorkspaceTeam", fields: [ownerTeamId], references: [id], onDelete: Cascade)
+  collections   Collection[]
+  requests      ApiRequest[]
+  environments  Environment[]
+  history       HistoryEntry[]
+  conflicts     ConflictLog[]
+  changeLog     ChangeLog[]
+  comments      Comment[]
+  notifications Notification[]
+  globals       WorkspaceGlobals?
+  chainBoards   ChainBoard[]
 
   @@index([ownerUserId])
   @@index([ownerTeamId])
@@ -597,4 +601,52 @@ model AuditLogEntry {
   @@index([teamId, createdAt])
   @@index([organizationId, createdAt])
   @@map("audit_log")
+}
+
+// F5-01: a flat comment on a request or collection. No FK on rowId (rows
+// soft-delete; restore brings the comments back) or authorId (a deleted
+// account reads as "Deleted user", as change_log). Hard delete; cascades to
+// notifications.
+model Comment {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  table       String // 'request' | 'collection'
+  rowId       String    @map("row_id") @db.Uuid
+  authorId    String?   @map("author_id") @db.Uuid
+  /// <= 4,000 chars, plain text, mentions as <@userId>.
+  body        String
+  /// Resolved team members, deduped, <= 10.
+  mentions    String[]  @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at")
+  editedAt    DateTime? @map("edited_at")
+
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  notifications Notification[]
+
+  @@index([workspaceId, table, rowId, id])
+  @@map("comments")
+}
+
+// F5-02: one row per comment per recipient. Only cascade FKs, so deleting a
+// user, comment or workspace is never blocked. Invites are not stored here.
+model Notification {
+  id          BigInt    @id @default(autoincrement())
+  userId      String    @map("user_id") @db.Uuid
+  kind        String // 'mention' | 'comment'
+  workspaceId String    @map("workspace_id") @db.Uuid
+  commentId   String    @map("comment_id") @db.Uuid
+  actorId     String?   @map("actor_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at")
+  readAt      DateTime? @map("read_at")
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  comment   Comment   @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, commentId])
+  @@index([userId, id(sort: Desc)])
+  // FK cascades from comments and workspaces.
+  @@index([commentId])
+  @@index([workspaceId])
+  @@map("notifications")
 }

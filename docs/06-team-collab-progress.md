@@ -1,7 +1,7 @@
 # Takım Özellikleri — İlerleme
 
 > Yol haritası: `docs/06-team-collab-roadmap.md`. Bu dosyayı PM agent'ı günceller.
-> Son güncelleme: 2026-12-03 (Faz 3 PR #19 ile main'e alındı; Faz 8 başladı: görev kartları yazıldı, karar notu ve arayüz tarifi bekleniyor).
+> Son güncelleme: 2026-12-04 (Faz 5 kartları eklendi; önceki durum 2026-12-03: Faz 3 PR #19 ile main'e alındı; Faz 8 başladı: görev kartları yazıldı, karar notu ve arayüz tarifi bekleniyor).
 
 ## Faz 0 — Hazırlık
 
@@ -842,4 +842,152 @@ UI test (arayüz tester, önceki derleme):
 - Kaynak bütçesi doğrulanmadı: A/B boşta CPU ve RAM, açılış ve gönderme ölçülmedi. 5.000 istekli workspace ayak izi ana süreçte 846 MB, ana dal 840 MB (n=1). Pull yükü %21 arttı (2,69 → 3,26 MB); artışın kaynağı satır başına editör adı.
 
 Lider kontrolü (2026-12-04, her takım ayrı çalıştırıldı): typecheck ve lint temiz; sunucu birim 113, test:db 690/690; masaüstü 755/755; web 50/50 ve derleme başarılı; CLI geçti. Takip edilen derleme çıktıları (shared, desktop dist ve dist-electron) yeniden üretildi.
+
+## Faz 5 — İşbirliği
+
+> Faz sonu (2026-12-04): geliştirme ve backend incelemesi tamam. Karar notu `docs/decisions/F5.md`, arayüz tarifi `docs/decisions/F5-ui.md`, inceleme `docs/decisions/F5-review.md`. Kullanıcı kararları 2026-12-04'te onaylandı ve aşağıdaki kartlara işlendi.
+> Çalışma kuralı (kullanıcı, 2026-12-03): faz içinde yalnızca zorunlu ve Yüksek/Orta defektler düzeltilir; düşük defektler ve önerilen iyileştirmeler bilinen boşluk olarak taşınır.
+> Bölme: F5-01 (L) üç karta bölündü (F5-01a/b/c); bölme onayı mimar karar notunda (needs architect).
+> Bağımlılıklar: F1-01 rol kontrolü, F1-02 rol bilgisi, F3 ortak senkronizasyon kalıbı, F4-01 kayıt kalıbı, F8-03 EntitlementService (tamam). F2-04 → F5-02 bağımlılığı yalnızca bildirimler e-postaya giriyorsa geçerli.
+> Site vaatleri (`apps/web/src/content/site.ts` teamBlocks ve pricing): yorum, @mention, presence, uygulama içi bildirim. Faz çıkışında her vaat uygulamayla eşleşir ya da metin düzeltilir (F5-04).
+> Sıra: F5-00 bağımsız; F5-01a → F5-01b; F5-02 → F5-01c ve F5-03 (SSE olay kalıbı ortak). Senkronizasyon ve SSE dosyalarına dokunan kartlar sırayla yapılır.
+
+### F5-00 — Faz 4'ten taşınan üç madde (öneri)  [ui] [S]
+Bağımlı: yok
+Dosyalar: çakışmalar penceresi bileşeni ve metni (DEF-1, yol doğrulanacak), "Version restored." bildirim yerleşimi (DEF-6, yol doğrulanacak), apps/web link-page testi (`test/link-page.test.ts`)
+Kabul kriterleri:
+- [ ] DEF-1: çakışmalar penceresinin metni overlap banner'ı ile çelişmez; "Restore theirs" hangi alanı geri yüklediğini belirtir
+- [ ] DEF-6: "Version restored." bildirimi iletişim penceresinin arkasında kalmaz ve görünür (UI testi)
+- [ ] `link-page.test.ts` 3 ardışık tam koşuda düşmez; kök neden kaydedilir (sabit bekleme yerine koşul beklemesi)
+- [ ] Bu kartta seçilmeyen maddeler bilinen boşluk olarak kalır (aşağıda)
+Kaynak notu: Yalnızca metin, yerleşim ve test düzeltmesi; çalışma zamanına kod, zamanlayıcı ya da bellek eklenmez. DEF-6 yerleşimi bildirim (F5-02) için de geçerli olacağından Faz 5 öncesinde seçildi.
+Durum: geliştirme bitti (DEF-1, DEF-6, link-page); UI testi: DEF-6 ve DEF-1 kopyası ekranda doğrulanmadı (yalnızca kaynak kontrolü); link-page kök neden hipotez, kanıtlanmadı (6 tam koşuda düşmedi)
+
+Bu fazda yapılmayan Faz 4 boşlukları (taşındı): DEF-2 (no-op birleştirme kaydı), DEF-3 (gürültülü fark), DEF-4 (Renamed/Moved satırında eski ad), DEF-5 (silinmiş istek geçmişine giriş); mimar S1 (int8 taşması), S4 (push başına tepe bellek), S5 (silinmiş klasöre geri yükleme), S6 (migration lock_timeout), S8 (aktör verisi); masaüstü DS2, DS4 (geri yükleme kilidi 60 sn), DS5; işlev L1–L4; geçmişte sanallaştırma (500 satır sınırı); F4-04 üç açık kriter (gizli ve viewer birleşim testi, tek alan regresyonu, bellek ölçümü); yazı tipi görsel karşılaştırması ve lisans; Faz 4 kaynak ölçümünün eksikleri (boşta CPU, açılış, 20 aç/kapa) Faz 5 ölçümünde birlikte alınır; Faz 4 PR onayı.
+
+### F5-01a — Yorum modeli ve sunucu uçları  [arch] [M]
+Bağımlı: F1-01 (rol kontrolü), F4-01 (kayıt kalıbı)
+Dosyalar: packages/db/prisma/schema.prisma (yorum tablosu), packages/db/prisma/migrations/ (yalnızca ekleme), packages/shared/src/schemas/ (yorum şeması), apps/backend/src/comments/ (yeni modül), apps/backend/src/entitlements/ (saklama ve sınır okuma)
+Kabul kriterleri:
+- [ ] Yorum bir istek ya da klasöre bağlanır; oluşturma, sayfalı listeleme (en çok 50), düzenleme ve silme uçları vardır
+- [ ] Yazma yetkisi karar notundaki role göre sunucuda denetlenir; yetkisiz rol 403 döner (test)
+- [ ] Yorum gövdesi karar notundaki üst sınırı aşarsa istek reddedilir (test)
+- [ ] Yorumlar sync/push gövdesine girmez; push boyutu ve yanıtı yorum sayısından etkilenmez (test)
+- [x] İstek ya da klasör silinince yorumları da silinir (kaskad, test). Yorumların saklama süresi yoktur (F5.md); kriter bu şekilde düzeltildi
+Karar verildi (F5.md): model `comments` tablosu, gövde en çok 4.000 karakter, en çok 10 mention, istek başına en çok 1.000 yorum, sayfa 30; Business sınırı EntitlementService üzerinden.
+Kaynak notu: Yorumlar senkronizasyona girmez; panel açılınca sayfalı istenir; temizlik parça parça yapılır; zamanlayıcı yok.
+Durum: backend bitti (işlev testi 45/47 ilk turda; D1 ve D3 düzeltildi, D2 bilinen boşluk; yeniden koşu: f5-qa-adversarial lider kontrolünde test:db içinde geçti)
+
+### F5-01b — Yorum paneli (tembel yüklenir)  [ui] [M]
+Bağımlı: F5-01a
+Dosyalar: apps/desktop/src/components/ (yorum paneli, yeni, tembel; istek ve klasör eylem satırı), apps/desktop/src/hooks/useData.ts (yorum sorgusu, gcTime), apps/desktop/electron/ipc/handlers.ts (sayfalı yorum IPC)
+Kabul kriterleri:
+- [ ] Panel açılmadan yorum isteği gitmez (ağ kaydı); açılınca ilk sayfa tek istekle gelir
+- [ ] Ekleme, düzenleme ve silme karar notundaki yetkiye göre çalışır; yetkisiz kullanıcıda düğmeler görünmez
+- [ ] Liste sayfalıdır (en çok 50 satır, "Daha fazla" ile); sanallaştırma kararı mimar notunda
+- [ ] Panel 20 kez açılıp kapatıldığında bellek birikmez; tur başına artış ≤ %5 (UI tester)
+- [ ] Açık ve koyu temada ekran görüntüsü faz raporunda; Escape ve odak yönetimi çalışır
+Karar verildi (kullanıcı, 2026-12-04): viewer okur ve yazar; yazar kendi yorumunu düzenler ve siler; OWNER silebilir. Panel bir Dialog olarak açılır.
+Kaynak notu: Panel tembel yüklenir; açılışta yorum verisi çekilmez; sorgu gcTime (30 sn) ile bellekten düşer; zamanlayıcı ve polling yoktur.
+Durum: bitti; UI testi geçti (yorum ekleme, düzenleme ve silme kuralları, viewer yorumu, gizli değer uyarısı, Escape, koyu tema, 600 px). Açık: 20 aç/kapa ölçümü ölçülmedi; kendi yorumu "N yeni" sayılıyor, sekme sırası ölçülmedi
+
+### F5-02 — Uygulama içi bildirimler  [ui] [M]
+Bağımlı: F5-01a (yorum olayları), F2-01 (davet verisi, tamam). F2-04 yalnızca e-posta bildirimi kapsamdaysa bağımlıdır.
+Dosyalar: apps/backend/src/notifications/ (yeni modül), apps/backend/src/sync/ (SSE olay türü ekleme), packages/db/prisma/schema.prisma (bildirim tablosu), packages/db/prisma/migrations/ (yalnızca ekleme), apps/desktop/electron/core/sync/engine.ts (SSE olay işleyici), apps/desktop/src/components/ (bildirim zili ve liste, tembel), apps/desktop/src/hooks/useData.ts
+Kabul kriterleri:
+- [ ] Davet, mention ve yorum olayları bildirim olarak oluşur; zilde okunmamış sayısı görünür
+- [ ] Bildirimler mevcut SSE akışında yeni bir olay türüyle gelir; ek bağlantı ya da polling yoktur (kod taraması ve ağ kaydı)
+- [ ] Pencere gizliyken gelen bildirimler işlenmez; pencere görününce toplu tek güncelleme uygulanır (test)
+- [ ] Bildirim listesi sayfalıdır (en çok 50); "Tümünü okundu" tek istekle çalışır
+- [ ] Saklama süresi ve kullanıcı başına üst sınır uygulanır; süresi dolan kayıtlar sunucuda parça parça silinir
+- [ ] Oturum kapalıyken SSE ve bildirim kodu başlamaz (test)
+Karar verildi (F5.md, kullanıcı 2026-12-04): en çok 500 bildirim kullanıcı başına, en çok 90 gün; yazımda budanır, zamanlayıcı yok. Yalnızca uygulama içi, e-posta yok.
+Kaynak notu: Bildirimler tek SSE akışından gelir (yalnızca alıcının bağlantılarına, yük içeriği yok); sayaç ve liste sınırlıdır; pencere gizliyken iş durur; yeni zamanlayıcı yoktur.
+Durum: backend bitti (saklama ve sayfalama testi geçti); masaüstü bitti; UI testi geçti (Free'de zil gizli; tost iletişim penceresinin üstünde). Açık: Free takımında zil görünüyor; sayım metni yinelenen canlı bölge metniyle çakışıyor
+
+### F5-01c — @mention: öneri, ayrıştırma ve sunucu doğrulaması  [ui] [S]
+Bağımlı: F5-01b, F5-02 (mention bildirimi)
+Dosyalar: apps/desktop/src/components/ (yorum düzenleyici, öneri listesi), apps/desktop/src/hooks/useData.ts (takım üye listesi, mevcut sorgu), apps/backend/src/comments/ (mention doğrulama)
+Kabul kriterleri:
+- [ ] @ yazılınca öneri listesi açılır; üye listesi mevcut takım verisinden gelir, ek istek yoktur (ağ kaydı)
+- [ ] Öneriler yerelde süzülür; yazarken sunucuya istek gitmez
+- [ ] Ok tuşları, Enter ve Escape ile seçim çalışır; en çok 50 öneri gösterilir
+- [ ] Takım dışı ya da geçersiz kullanıcı mention'ı sunucuda 422 ile reddedilir (test)
+- [ ] Mention edilen üye bildirim alır; kendine mention bildirim üretmez (F5-02 testi)
+Karar verildi (F5.md): mention gövdede `<@uuid>` olarak yazılır, sunucu `mentions` alanına ayırır; yalnızca güncel takım üyeleri (viewer dahil) bildirim alır.
+Kaynak notu: Öneri verisi mevcut takım listesini paylaşır; yazım sırasında ağ isteği ve zamanlayıcı yoktur.
+Durum: bitti; UI testi geçti (@ öneri listesi, Escape ile liste kapanır). Açık: kendi adı öneri listesinde görünüyor
+
+### F5-03 — Presence: aynı isteği kimin açtığı  [arch] [ui] [M]
+Bağımlı: F5-02 (SSE olay kalıbı), F1-02 (rol bilgisi)
+Dosyalar: apps/backend/src/presence/ veya apps/backend/src/sync/ (yeni, SSE üzerinden), apps/desktop/electron/core/sync/engine.ts (SSE olay işleyici; ek bağlantı yok), apps/desktop/src/stores/ (presence durumu, sınırlı), apps/desktop/src/components/ (istek başlığında kullanıcı işareti)
+Kabul kriterleri:
+- [ ] Bir istek açıldığında aynı workspace'teki diğer üyelerde işaret ≤ 5 sn içinde görünür (iki istemci testi)
+- [ ] Presence yalnızca sekme değişince gönderilir; heartbeat yoktur (60 sn ağ ölçümünde periyodik istek 0)
+- [ ] Bağlantı kopunca sunucu presence kaydını karar notundaki süre içinde düşürür (test)
+- [ ] Pencere gizliyken presence güncellemeleri uygulanmaz; görününce toplu uygulanır (test)
+- [ ] Presence durumu sınırlıdır (workspace başına en çok N kullanıcı) ve workspace değişince temizlenir
+- [ ] Oturum kapalıyken presence kodu başlamaz
+Karar bekliyor (needs architect): presence tutma yöntemi (bellek içi ya da veritabanı), kopma algılama süresi, N değeri, birden çok backend örneğinde davranış.
+Karar verildi (kullanıcı, 2026-12-04): workspace üyeleri (viewer dahil) görür; yalnızca etkin istek sekmesi; pencere gizlenince temizlenir.
+Kaynak notu: Presence mevcut SSE akışını kullanır; heartbeat ve yeni zamanlayıcı yoktur; sunucuda kayıt yalnızca bağlantı süresince tutulur.
+Durum: backend bitti (iki istemci işlev testi geçti); masaüstü must-fix'ler düzeltildi; UI testi geçti (sekme değişince ve pencere gizlenince presence). Soğuk açılış ve pencere kapatma düzeltmeleri UI'da yeniden koşulmadı (hub testleriyle kapsanıyor)
+
+### F5-04 — Site vaatlerinin doğrulanması  [—] [S]
+Bağımlı: F5-01c, F5-02, F5-03 (ya da metin düzeltmesi)
+Dosyalar: apps/web/src/content/site.ts (teamBlocks, pricing), docs/07-website-content.md
+Kabul kriterleri:
+- [ ] Yorum, @mention, presence ve uygulama içi bildirim vaatleri uygulamayla eşleşir; eşleşme listesi faz raporundadır
+- [ ] Uygulanmayan bir vaat varsa metin o kapsamda düzeltilir ya da kaldırılır, yayın öncesi
+- [ ] Plan kısıtı (Business) metinde doğru yazılır ve kullanıcı kararıyla uyumludur
+- [ ] Web testleri yeşil
+Kaynak notu: Yalnızca metin; çalışma zamanı etkisi yoktur.
+Durum: bekliyor
+
+## Faz 5 çıkış ölçütleri
+- [ ] F5-01a..F5-04 kabul kriterleri işaretli
+- [ ] Yorum, mention, presence ve bildirimler iki istemcili testte çalışır (`pnpm --filter @volt/backend test:db`)
+- [ ] Kaynak ölçümü bölüm 3.2 içinde: boşta bellek ≤ +%5, boşta CPU ≤ %0,5 (sakin makine), açılış ≤ +%5, oturum kapalıyken SSE ve zamanlayıcı yok; 20 aç/kapa (yorum paneli) ve 3 tur kullanım
+- [ ] 5.000 istekli workspace senkronizasyonunda SSE olay eklemesinin etkisi ölçülür; donma yok (100 ms üstü)
+- [ ] Site vaatleri eşleşir (F5-04)
+- [ ] `pnpm typecheck`, `pnpm lint`, `pnpm test` yeşil
+- [ ] Açık ve koyu tema ekran görüntüleri faz raporunda
+- [ ] Kullanıcı PR'ı onaylamış
+
+## Kullanıcı kararları (onaylandı, 2026-12-04)
+1. F5-00 kapsamı: DEF-1, DEF-6 ve link-page flake. Onaylandı.
+2. Viewer yorum okur ve yazar; istekleri düzenleyemez. Onaylandı (F5-01b kartı güncellendi).
+3. Yorum düzenleme ve silme: yazar kendi yorumunu düzenler ve siler; OWNER silebilir; yorumlar değişiklik kaydına girmez.
+4. E-posta bildirimi yok; yalnızca uygulama içi. F2-04 → F5-02 bağımlılığı kalktı.
+5. Bildirim saklama: en çok 500 kayıt, en çok 90 gün (önerilen 30 gün yerine). Yazımda budanır.
+6. Plan kapısı: yorum, mention, bildirim ve presence yalnızca Business takım workspace'lerinde (deneme ve grace dahil). Plan düşünce eski yorumlar okunur, yeni yazma durur; davetler her planda.
+7. Presence görünürlüğü: workspace üyeleri (viewer dahil); pencere gizlenince temizlenir.
+8. Yorumda kendi gizli değeriniz varsa gönderim durur; "{{anahtar}} ile değiştir" ya da "Yine de gönder" seçenekleri sunulur.
+9. Site metni: F5-04 yayın öncesi kontrol edilir; eksik vaat metinden çıkarılır.
+
+### Faz 5 raporu
+
+Durum: geliştirme, backend incelemesi ve UI testi tamam; kaynak ölçümünün büyük kısmı ölçülmedi; lider kontrolü yeşil; PR açıldı.
+
+1. Teslim: F5-00 (DEF-1 moda duyarlı metin, DEF-6 bildirim yerleşimi, link-page zaman aşımı düzeltmesi; kök neden hipotez). F5-01a/b/c (yorum modeli, uçlar, panel, @mention; gövde 4.000 karakter, en çok 10 mention, 20/dk ve 300/sa hız sınırı). F5-02 (bildirimler, SSE `notify`, 500 kayıt ve 90 gün). F5-03 (presence, SSE üzerinden, bağlantı süresince bellek).
+2. Kapsam: yalnızca Business takım workspace'leri; viewer okur ve yazar; silme yazar ve OWNER için plan durumundan bağımsız açık.
+3. Düzeltildi (zorunlu ve Orta): bildirim tablosunda `comment_id` ve `workspace_id` dizinleri eksikti (zorunlu); çıkarılan üyenin açık akışları kapatılıyor (güvenlik); geçersiz imleç 500 yerine 422 (Orta); keyfi rowId artık rowId null olarak duyuruluyor; masaüstü soğuk açılışta presence duyurulmuyordu (zorunlu); macOS'ta pencere kapanınca presence açık kalıyordu (zorunlu); kaydedilmemiş satırda yorum düğmesi kapalı.
+4. Bilinen boşluklar (taşındı): 1.000 yorum sınırında yarış (paralel yazımda aşılabilir; hız sınırı taşmayı sınırlar); kullanıcı başına presence sınırı yok; invite e-postası ILIKE ile eşleşiyor, dizin kullanılamıyor; collab bayrağı akış başında sabitleniyor (yükseltme sonrası yeniden bağlantı); gizli değer kontrolü yalnızca kullanıcının kendi değerleri için; `comments:update` workspaceId'yi renderer'dan alıyor; yorumlar düz (yanıt zinciri yok); +N avatar daraltması yok; presence ve bildirim yalnızca tek backend örneğinde; yarım açık soketler bir süre presence'ta kalır.
+5. Açık riskler: serbest metin olarak yapıştırılan gizli değerler yakalanmaz; yorumlar viewer dahil tüm üyelere görünür.
+6. Test: backend işlev testi ilk turda 45/47; D1 (imleç 500) ve D3 (rowId) düzeltildi, D2 (yarış) bilinen boşluk. Yeniden koşu: f5-qa-adversarial, lider kontrolünde test:db içinde geçti. UI testi geçti: yorumlar, mention, düzenleme ve silme kuralları, viewer yorumu, gizli değer uyarısı, presence sekme ve gizleme, Free kilidi ve okunabilir yorumlar, tost, koyu tema, 600 px, Escape. Medium bulgu (downgrade sonrası silme engeli) masaüstünde düzeltildi. UI bilinen boşluklar: kendi yorumu "N yeni" sayılıyor ve canlı bölge metni yineleniyor; mention listesinde kendi adı var; Free takımında zil görünüyor. UI'da ölçülmedi: F5-00 uyuşmazlık metni ekranda (yalnızca kaynak), ana süreçle kaynak karşılaştırması, açılış, 20 aç/kapa, sekme sırası. Boşta CPU tek gürültülü örnekte %0,7 (bütçe %0,5); doğrulanmadı.
+7. Agent çalıştırmaları: PM 2 (kartlar ve bu rapor); diğer agentlar lider raporuna bağlı.
+
+Kaynak ölçümü (UI tester, bölüm 3.2):
+
+| Ölçü | Başlangıç | Bütçe | Sonuç |
+|---|---|---|---|
+| Boşta bellek | 140–150 MB (Faz 0) | en fazla +%5 | ölçülmedi |
+| Boşta CPU (60 sn) | sakin makinede ölçülmedi | ≤ %0,5 | tek gürültülü örnek %0,7; doğrulanmadı |
+| Açılış | Faz 0 | en fazla +%5 | ölçülmedi |
+| Yorum ve bildirim panelleri 20 aç/kapa | — | tur başına ≤ %5 | ölçülmedi |
+| 5.000 istekli ilk pull | 1,4 sn, tepe 130 MB | donma yok | ölçülmedi |
+
+Kaynak ölçümü: UI tester, ana süreçle karşılaştırma yapılmadı.
+
+Lider kontrolü (2026-12-04, her takım ayrı çalıştırıldı): typecheck ve lint temiz; sunucu birim 125, test:db 785/785; masaüstü 828/828; web 50/50 ve derleme başarılı; CLI geçti. Takip edilen derleme çıktıları (shared, desktop dist ve dist-electron) yeniden üretildi.
 

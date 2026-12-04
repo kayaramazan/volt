@@ -12,6 +12,7 @@ import { useModals } from '@/stores/modals';
 import { cn } from '@/lib/util';
 import { useEffectiveTheme } from '@/stores/theme';
 import { LastEditedLine } from '@/components/history/LastEdited';
+import { FolderCollabBar } from '@/components/collab/CollabBar';
 import type { EditMeta } from '@/lib/change-history';
 
 type ViewMode = 'edit' | 'split' | 'preview';
@@ -87,14 +88,17 @@ export function CollectionDocsModal() {
         <div className="flex h-[32rem] flex-col">
           {/* F4-02: "Last edited by" in the folder settings header; opens the history panel. */}
           {workspaceId && (
-            <LastEditedLine
-              meta={collection as EditMeta}
-              workspaceId={workspaceId}
-              table="collection"
-              rowId={collection.id}
-              name={collection.name}
-              className="mb-1"
-            />
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <LastEditedLine
+                meta={collection as EditMeta}
+                workspaceId={workspaceId}
+                table="collection"
+                rowId={collection.id}
+                name={collection.name}
+              />
+              {/* F5: teammates who have this folder open, and Comments. */}
+              <FolderCollabBar workspaceId={workspaceId} collectionId={collection.id} name={collection.name} />
+            </div>
           )}
           {/* Mode toggle */}
           <div className="mb-2 flex items-center gap-1 self-end rounded-md border border-border bg-bg-elevated p-0.5 text-xs">

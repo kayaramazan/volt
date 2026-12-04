@@ -19,6 +19,8 @@ declare global {
       openAccount(to: '/account/' | '/account/billing/'): Promise<{ handoff: boolean }>;
       /** F4-02/03: change history pages, entry diffs, restore, abort (nothing stored). */
       changeHistory(input: import('@/lib/change-history').ChangeHistoryCall): Promise<unknown>;
+      /** F5: comments, notifications and presence view (electron/core/collab; nothing stored). */
+      collab(input: import('@/lib/collab-types').CollabCall): Promise<unknown>;
     };
     voltMeta: {
       channels: string[];

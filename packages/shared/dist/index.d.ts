@@ -4,6 +4,7 @@ export * from './response-limits';
 export * from './schemas/auth';
 export * from './schemas/workspace';
 export * from './schemas/request';
+export * from './schemas/collab';
 export * from './schemas/sync';
 export * from './schemas/chain';
 export * from './inherit';

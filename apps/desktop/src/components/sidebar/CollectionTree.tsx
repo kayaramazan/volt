@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
-import { BookText, ChevronRight, History, Copy, Download, FileCode2, FolderPlus, Folder, FileText, FilePlus2, KeyRound, MoreHorizontal, Pencil, Search, Server, Trash2, X, Zap, ZapOff } from 'lucide-react';
+import { BookText, MessageSquare, ChevronRight, History, Copy, Download, FileCode2, FolderPlus, Folder, FileText, FilePlus2, KeyRound, MoreHorizontal, Pencil, Search, Server, Trash2, X, Zap, ZapOff } from 'lucide-react';
 
 import { useChangeHistoryOpener, useMe } from '@/components/history/LastEdited';
+import { useCollabAvailability } from '@/hooks/useCollab';
 import { lastEditedParts, type EditMeta } from '@/lib/change-history';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useQueryClient } from '@tanstack/react-query';
@@ -100,6 +101,8 @@ interface TreeCtx {
   readOnly: boolean;
   /** F4-02: opens the change history panel; null when there is no server history. */
   openHistory: ((table: 'request' | 'collection', rowId: string, name: string) => void) | null;
+  /** F5: folder Comments (menu item only; no sidebar icon or badge). Null without collaboration. */
+  openComments: ((rowId: string, name: string) => void) | null;
   /** F4-02: "Last edited by …" for a folder row tooltip, computed on hover. */
   lastEditedText: (meta: EditMeta) => string | undefined;
 }
@@ -125,6 +128,7 @@ export function CollectionTree({ workspaceId }: Props) {
   const { open: openModal } = useModals();
   const readOnly = useWorkspaceReadOnly(workspaceId);
   const openHistory = useChangeHistoryOpener(workspaceId);
+  const collab = useCollabAvailability(workspaceId);
   const { meId, signedIn } = useMe();
   const [dragging, setDragging] = useState<DragPayload | null>(null);
   const [rootDropActive, setRootDropActive] = useState(false);
@@ -225,6 +229,10 @@ export function CollectionTree({ workspaceId }: Props) {
   const ctx: TreeCtx = {
     readOnly,
     openHistory,
+    openComments:
+      collab.on || collab.gated
+        ? (rowId, name) => openModal({ kind: 'comments', workspaceId, table: 'collection', rowId, name })
+        : null,
     lastEditedText: (meta) => lastEditedParts(meta, meId, signedIn)?.text,
     dragging,
     setDragging,
@@ -741,6 +749,15 @@ function CollectionItem({
                     label: 'Change history',
                     icon: <History size={13} />,
                     onClick: () => tree.openHistory?.('collection', collection.id, collection.name),
+                  },
+                ]
+              : []),
+            ...(tree.openComments
+              ? [
+                  {
+                    label: 'Comments',
+                    icon: <MessageSquare size={13} />,
+                    onClick: () => tree.openComments?.(collection.id, collection.name),
                   },
                 ]
               : []),

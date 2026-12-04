@@ -1,0 +1,11 @@
+import './f5-lib';
+import { connect, shot, sleep, btns } from './f5-lib';
+const pres = async (p: any) => (await btns(p)).filter((b) => /viewing/.test(b));
+(async () => { const A = await connect('A'), B = await connect('B');
+  const s = await B.browser.newBrowserCDPSession(); const id = (await s.send('Target.getTargets' as any) as any).targetInfos.find((t: any) => t.type === 'page' && t.url.startsWith('file:')).targetId;
+  const w: any = await s.send('Browser.getWindowForTarget' as any, { targetId: id });
+  await s.send('Browser.setWindowBounds' as any, { windowId: w.windowId, bounds: { windowState: 'minimized' } }); await sleep(3000);
+  console.log('B minimized; A sees', await pres(A.page)); await shot(A.page, 'p1-A-B-minimized');
+  await s.send('Browser.setWindowBounds' as any, { windowId: w.windowId, bounds: { windowState: 'normal' } }); await sleep(3000);
+  console.log('B restored; A sees', await pres(A.page)); await shot(A.page, 'p1-A-B-restored');
+  await A.browser.close(); await B.browser.close(); process.exit(0); })();

@@ -64,6 +64,12 @@ export declare const ERROR_CODES: {
     readonly HISTORY_UNAVAILABLE: "HISTORY_UNAVAILABLE";
     readonly HISTORY_STALE: "HISTORY_STALE";
     readonly HISTORY_NOT_FOUND: "HISTORY_NOT_FOUND";
+    readonly ROW_NOT_FOUND: "ROW_NOT_FOUND";
+    readonly COMMENT_NOT_FOUND: "COMMENT_NOT_FOUND";
+    readonly COMMENT_FORBIDDEN: "COMMENT_FORBIDDEN";
+    readonly COMMENT_LIMIT: "COMMENT_LIMIT";
+    readonly PRESENCE_UNKNOWN: "PRESENCE_UNKNOWN";
+    readonly COMMENT_HAS_SECRET: "COMMENT_HAS_SECRET";
 };
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 export declare const ERROR_MESSAGES_EN: Record<ErrorCode, string>;

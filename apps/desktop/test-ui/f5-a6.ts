@@ -1,0 +1,14 @@
+import './f5-lib';
+import { connect, clickIn, shot, sleep, evalp, dialogText } from './f5-lib';
+const dlgBtns = (p: any) => evalp(p, `[...document.querySelectorAll('[role=dialog] button')].map(b=>(b.getAttribute('aria-label')||b.innerText).trim())`);
+(async () => { const { page, browser } = await connect('B');
+  await evalp(page, `document.querySelector('[role=dialog] button[aria-label=Close]')?.click()`); await sleep(300);
+  await clickIn(page, 'button', '^Comments'); await sleep(1200);
+  console.log('B sees:', (await dialogText(page)).replace(/\n/g, ' | ')); console.log('btns', await dlgBtns(page));
+  console.log(await shot(page, 'a6-B-dialog'));
+  await evalp(page, `document.querySelector('[role=dialog] textarea').focus()`);
+  await page.keyboard.type('my token is sup3rS3cretToken99 ok'); await sleep(200);
+  await page.keyboard.press('Control+Enter'); await sleep(1200);
+  console.log('SECRET:', (await dialogText(page)).replace(/\n/g, ' | ')); console.log('btns', await dlgBtns(page));
+  console.log(await shot(page, 'a6-B-secret-prompt'));
+  await browser.close(); process.exit(0); })();

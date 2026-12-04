@@ -6,15 +6,21 @@ import { LinkPageController, LINK_PAGE_CSP } from '../src/common/link-page.contr
 
 describe('GET /l link page', () => {
   let app: INestApplication;
+  let url: string;
+  // F5-00: the flake was the first Nest compile + supertest's per-request
+  // ephemeral listen racing the default 10 s hook timeout when the whole suite
+  // (20+ Nest-compiling files) runs in parallel. Compile once under an explicit
+  // generous hook timeout and listen once; each test then only does a request.
   beforeAll(async () => {
     const mod = await Test.createTestingModule({ controllers: [LinkPageController] }).compile();
     app = mod.createNestApplication({ logger: false });
-    await app.init();
-  });
+    await app.listen(0, '127.0.0.1');
+    url = await app.getUrl();
+  }, 60_000);
   afterAll(() => app.close());
 
   it('serves HTML with a strict CSP and no inline script or style', async () => {
-    const res = await request(app.getHttpServer()).get('/l');
+    const res = await request(url).get('/l');
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('text/html');
     expect(res.headers['content-security-policy']).toBe(LINK_PAGE_CSP);
@@ -29,7 +35,7 @@ describe('GET /l link page', () => {
   });
 
   it('script reads the fragment only, validates it, and never writes HTML', async () => {
-    const res = await request(app.getHttpServer()).get('/l/app.js');
+    const res = await request(url).get('/l/app.js');
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('javascript');
     expect(res.text).toContain('location.hash');
@@ -42,7 +48,7 @@ describe('GET /l link page', () => {
   });
 
   it('serves the stylesheet', async () => {
-    const res = await request(app.getHttpServer()).get('/l/app.css');
+    const res = await request(url).get('/l/app.css');
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('text/css');
   });

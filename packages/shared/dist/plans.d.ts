@@ -19,6 +19,8 @@ export interface PlanDef {
     chainBoardsPerWorkspace: number;
     mocksPerCollection: number;
     sharedWorkspaces: boolean;
+    /** F5: comments, @mentions, in-app notifications and presence (BUSINESS only). */
+    collaboration: boolean;
     changeHistoryDays: number;
     auditLog: boolean;
     auditRetentionDays: number;

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Command } from 'cmdk';
-import { Bot, Globe, History, Plug, Puzzle, Search, FileText, FolderPlus, Link2, Upload, Settings, LogOut } from 'lucide-react';
+import { Bell, Bot, MessageSquare, Globe, History, Plug, Puzzle, Search, FileText, FolderPlus, Link2, Upload, Settings, LogOut } from 'lucide-react';
 
 import { useRequests, useCollections, useSignOut } from '@/hooks/useData';
 import { useSelection } from '@/stores/selection';
@@ -8,6 +8,8 @@ import { useModals } from '@/stores/modals';
 import { chainsOf, reportChainError, useChain } from '@/stores/chain';
 import { methodColorClass, cn } from '@/lib/util';
 import { useChangeHistoryOpener } from '@/components/history/LastEdited';
+import { useCollabAvailability } from '@/hooks/useCollab';
+import { useCollab } from '@/stores/collab';
 
 import './command-palette.css';
 
@@ -17,6 +19,9 @@ export function CommandPalette() {
   const { workspaceId, requestId, selectRequest, setMainView } = useSelection();
   // F4-02: only where the server keeps history (signed in, cloud workspace).
   const openHistory = useChangeHistoryOpener(workspaceId);
+  // F5: only where the server has comments / notifications.
+  const collab = useCollabAvailability(workspaceId);
+  const notificationsOn = useCollab((s) => s.available);
   const { data: requests } = useRequests(workspaceId);
   const { data: collections } = useCollections(workspaceId);
   const lists = useChain((s) => s.lists);
@@ -153,6 +158,32 @@ export function CommandPalette() {
             >
               <History size={13} />
               <span>Change history for this request</span>
+            </Command.Item>
+          )}
+          {(collab.on || collab.gated) && activeRequest && workspaceId && (
+            <Command.Item
+              value="comments on this request discuss mention"
+              onSelect={() => {
+                close();
+                open({ kind: 'comments', workspaceId, table: 'request', rowId: activeRequest.id, name: activeRequest.name });
+              }}
+              className="cmd-item"
+            >
+              <MessageSquare size={13} />
+              <span>Comments on this request</span>
+            </Command.Item>
+          )}
+          {notificationsOn && (
+            <Command.Item
+              value="open notifications mentions inbox"
+              onSelect={() => {
+                close();
+                open({ kind: 'notifications' });
+              }}
+              className="cmd-item"
+            >
+              <Bell size={13} />
+              <span>Open notifications</span>
             </Command.Item>
           )}
           <Command.Item

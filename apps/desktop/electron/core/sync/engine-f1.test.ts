@@ -106,6 +106,8 @@ function server(opts: { pushStatus?: number; pushCode?: string; list?: () => unk
       calls.list += 1;
       return Response.json(opts.list ? opts.list() : { personal: [], team: [] });
     }
+    // F5: the first workspace list starts one unread-count fetch; an old backend answers 404.
+    if (p.startsWith('/api/notifications')) return new Response(null, { status: 404 });
     if (p.startsWith('/api/sync/pull')) {
       calls.pull.push(new URL(p, 'http://x').searchParams.get('since')!);
       return Response.json({ currentRevision: '3', changes: [] });

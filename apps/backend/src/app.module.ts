@@ -13,6 +13,8 @@ import { LinkPageController } from './common/link-page.controller';
 import { MailModule } from './mail/mail.module';
 import { EntitlementsModule } from './entitlements/entitlements.module';
 import { CompanyModule } from './company/company.module';
+import { CollabModule } from './collab/collab.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -27,6 +29,8 @@ import { CompanyModule } from './company/company.module';
     AuditModule,
     BillingModule,
     CompanyModule,
+    CollabModule,
+    NotificationsModule,
   ],
   controllers: [HealthController, LinkPageController],
 })

@@ -72,14 +72,17 @@ export class WorkspaceService {
         role: null,
         ...(i >= personalCap ? { readOnly: 'plan' as const } : {}),
       })),
-      team: team.map(({ ownerTeam, ...w }) => ({
-        ...w,
-        ownerTeam: ownerTeam && { id: ownerTeam.id, name: ownerTeam.name },
-        role: (ownerTeam?.members[0]?.role ?? 'VIEWER') as TeamRole,
-        ...(ownerTeam && this.entitlements.teamAccountFromRow(ownerTeam).eff.readOnlyOverflow
-          ? { readOnly: 'plan' as const }
-          : {}),
-      })),
+      team: team.map(({ ownerTeam, ...w }) => {
+        const acct = ownerTeam ? this.entitlements.teamAccountFromRow(ownerTeam) : null;
+        return {
+          ...w,
+          ownerTeam: ownerTeam && { id: ownerTeam.id, name: ownerTeam.name },
+          role: (ownerTeam?.members[0]?.role ?? 'VIEWER') as TeamRole,
+          ...(acct?.eff.readOnlyOverflow ? { readOnly: 'plan' as const } : {}),
+          // F5: comments, notifications and presence are on (no extra query).
+          collab: !!acct && this.entitlements.hasFeature(acct, 'collaboration'),
+        };
+      }),
       account,
     };
   }
