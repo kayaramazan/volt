@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Command } from 'cmdk';
-import { Bell, Bot, MessageSquare, Globe, History, Plug, Puzzle, Search, FileText, FolderPlus, Link2, Upload, Settings, LogOut } from 'lucide-react';
+import { Bell, Bot, MessageSquare, Globe, History, Plug, Puzzle, Search, FileText, FolderPlus, Link2, PanelBottom, PanelRight, Upload, Settings, LogOut } from 'lucide-react';
 
 import { useRequests, useCollections, useSignOut } from '@/hooks/useData';
 import { useSelection } from '@/stores/selection';
@@ -18,7 +18,7 @@ import './command-palette.css';
 export function CommandPalette() {
   const { current, close, open } = useModals();
   const isOpen = current.kind === 'command-palette';
-  const { workspaceId, requestId, selectRequest, openChainTab, setSidebarTab } = useSelection();
+  const { workspaceId, requestId, selectRequest, openChainTab, setSidebarTab, responseLayout, setResponseLayout } = useSelection();
   // F4-02: only where the server keeps history (signed in, cloud workspace).
   const openHistory = useChangeHistoryOpener(workspaceId);
   // F5: only where the server has comments / notifications.
@@ -205,6 +205,17 @@ export function CommandPalette() {
               <span>Open notifications</span>
             </Command.Item>
           )}
+          <Command.Item
+            value="response layout panel right bottom side below toggle"
+            onSelect={() => {
+              close();
+              setResponseLayout(responseLayout === 'right' ? 'bottom' : 'right');
+            }}
+            className="cmd-item"
+          >
+            {responseLayout === 'right' ? <PanelBottom size={13} /> : <PanelRight size={13} />}
+            <span>{responseLayout === 'right' ? 'Show response at the bottom' : 'Show response on the right'}</span>
+          </Command.Item>
           <Command.Item
             value="import postman insomnia openapi curl har"
             onSelect={() => {

@@ -55,6 +55,7 @@ import { GlobalSearchModal } from '@/components/modals/GlobalSearchModal';
 import { ResponseDiffModal } from '@/components/modals/ResponseDiffModal';
 import { WebSocketModal } from '@/components/modals/WebSocketModal';
 import { CollectionMocksModal } from '@/components/modals/CollectionMocksModal';
+import { CollectionVariablesModal } from '@/components/modals/CollectionVariablesModal';
 import { MockSettingsModal } from '@/components/modals/MockSettingsModal';
 import { PluginsModal } from '@/components/modals/PluginsModal';
 import { McpModal } from '@/components/modals/McpModal';
@@ -264,6 +265,7 @@ export function App() {
       <ResponseDiffModal />
       <WebSocketModal />
       <CollectionMocksModal />
+      <CollectionVariablesModal />
       <MockSettingsModal />
       <PluginsModal />
       <McpModal />

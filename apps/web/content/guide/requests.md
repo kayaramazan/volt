@@ -9,9 +9,9 @@ This page covers everything you do in the request editor and the response viewer
 
 ## Build a request
 
-The request bar holds the method, the URL and **Send (⌘↵)**. Below it are tabs:
+The first row holds the request name and, at its right, who edited it last, the teammates viewing it and **Comments** (these three appear only in a team workspace with collaboration). The request bar below holds the method, the URL and **Send (⌘↵)**. Below it are tabs:
 
-- **Params:** query parameters as key/value rows. They stay in sync with the URL. If your URL contains path segments like `/users/:id`, a **Path variables** table appears so you can fill in `id`.
+- **Params:** query parameters as key/value rows. While the table is empty, a hint reminds you that typing `?key=value` in the URL fills it. They stay in sync with the URL. If your URL contains path segments like `/users/:id`, a **Path variables** table appears so you can fill in `id`.
 - **Headers:** header rows, plus an **Inherited headers** list showing headers that come from parent folders (see [Collections](/guide/collections/)). A header of the same name on the request overrides the inherited one.
 - **Body:** choose **None**, **Raw**, **GraphQL**, **Form data**, **URL-encoded** or **Binary**. Raw bodies can be **JSON**, **XML**, **HTML**, **JavaScript** or **Text**. Form data rows can be **Text** or **File**. Binary sends a file from disk.
 - **Auth:** see below.
@@ -66,6 +66,10 @@ Above the body you can:
 ### Large responses
 
 Responses over 1 MiB are shown as plain text to keep the app fast. A strip reads "Large response (…). Shown as plain text to stay fast." Click **Format anyway** to pretty-print, and the strip then reads "Formatting enabled for this response." with a **Plain text** button to switch back. If formatting fails, Volt keeps the plain text. Very large responses are not shown at all. Use **Save** to write them to a file.
+
+## Move the response
+
+The response sits below the request by default. Click the panel icon at the top right of the response (**Show response on the right** / **Show response at the bottom**), or choose the same entry in the command palette (⌘K), to put it beside the request instead. Volt remembers the choice and the panel sizes for each layout.
 
 ## Save an example
 

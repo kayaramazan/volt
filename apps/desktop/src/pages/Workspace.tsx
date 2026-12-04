@@ -185,6 +185,7 @@ function EditorPane({
   const { data: saved } = useRequest(requestId);
   // F6-02: also read-only inside a folder this user may not edit.
   const readOnly = workspaceReadOnly || isFolderLocked(folderLocks, (saved as { collectionId?: string | null } | undefined)?.collectionId);
+  const responseLayout = useSelection((s) => s.responseLayout);
   const isGrpc = (saved?.body as { type?: string } | undefined)?.type === 'grpc';
 
   if (isGrpc) {
@@ -195,9 +196,17 @@ function EditorPane({
     );
   }
 
+  // 'right' puts the response beside the request. Each layout remembers its own sizes
+  // (autoSaveId), and the key remounts the group so the direction change is clean.
+  const side = responseLayout === 'right';
   return (
-    <PanelGroup direction="vertical" className="flex-1">
-      <Panel defaultSize={60} minSize={25}>
+    <PanelGroup
+      key={responseLayout}
+      direction={side ? 'horizontal' : 'vertical'}
+      autoSaveId={`volt:editor-split:${responseLayout}`}
+      className="flex-1"
+    >
+      <Panel id="request" order={1} defaultSize={side ? 50 : 60} minSize={side ? 30 : 25}>
         <RequestEditor
           requestId={requestId}
           workspaceId={workspaceId}
@@ -207,8 +216,8 @@ function EditorPane({
       </Panel>
       {responsePanelOpen && (
         <>
-          <PanelResizeHandle className="h-px bg-border transition-colors hover:bg-accent/40" />
-          <Panel defaultSize={40} minSize={15}>
+          <PanelResizeHandle className={side ? 'w-px bg-border transition-colors hover:bg-accent/40' : 'h-px bg-border transition-colors hover:bg-accent/40'} />
+          <Panel id="response" order={2} defaultSize={side ? 50 : 40} minSize={side ? 30 : 15}>
             <ResponseViewer
               response={response as never}
               loading={sending}

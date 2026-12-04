@@ -7,6 +7,8 @@ import {
   FilePlus2,
   Loader2,
   MinusCircle,
+  PanelBottom,
+  PanelRight,
   Puzzle,
   Send,
   XCircle,
@@ -18,6 +20,7 @@ import { Select } from '@/components/ui/Select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
 import { ResponseBodyEditor, prettyForDisplay } from '@/components/request/CodeEditor';
 import { useModals } from '@/stores/modals';
+import { useSelection } from '@/stores/selection';
 import { usePlugins } from '@/hooks/useData';
 import {
   cn,
@@ -68,6 +71,25 @@ interface ScriptOutput {
   tests?: ScriptTest[];
 }
 
+/** Moves the response between the bottom and the right of the request editor (persisted). */
+function LayoutToggle({ className }: { className?: string }) {
+  const layout = useSelection((s) => s.responseLayout);
+  const setLayout = useSelection((s) => s.setResponseLayout);
+  const toRight = layout !== 'right';
+  const label = toRight ? 'Show response on the right' : 'Show response at the bottom';
+  return (
+    <button
+      type="button"
+      onClick={() => setLayout(toRight ? 'right' : 'bottom')}
+      title={label}
+      aria-label={label}
+      className={cn('flex-shrink-0 rounded p-1 text-text-muted hover:bg-bg-elevated hover:text-text', className)}
+    >
+      {toRight ? <PanelRight size={13} /> : <PanelBottom size={13} />}
+    </button>
+  );
+}
+
 type BodyView = 'pretty' | 'raw' | 'preview';
 
 interface Props {
@@ -85,6 +107,7 @@ export function ResponseViewer({ response, loading, requestId, onSendAgain }: Pr
       return (
         <div className="relative flex h-full flex-col bg-bg">
           <IndeterminateBar />
+          <LayoutToggle className="absolute right-1.5 top-1.5" />
           <div className="flex flex-1 items-center justify-center">
             <div className="flex flex-col items-center gap-2 text-xs text-text-muted">
               <Loader2 className="h-4 w-4 animate-spin text-accent" />
@@ -95,7 +118,8 @@ export function ResponseViewer({ response, loading, requestId, onSendAgain }: Pr
       );
     }
     return (
-      <div className="flex h-full items-center justify-center bg-bg">
+      <div className="relative flex h-full items-center justify-center bg-bg">
+        <LayoutToggle className="absolute right-1.5 top-1.5" />
         <div className="text-center text-xs text-text-muted">
           <p>Press <kbd className="rounded border border-border bg-bg-elevated px-1.5 py-0.5 font-mono text-[10px]">⌘↵</kbd> to send the request</p>
         </div>
@@ -106,11 +130,12 @@ export function ResponseViewer({ response, loading, requestId, onSendAgain }: Pr
   if (!response.ok) {
     return (
       <div className="flex h-full flex-col bg-bg">
-        <div className="border-b border-border px-3 py-2">
-          <div className="text-xs">
+        <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+          <div className="min-w-0 text-xs">
             <span className="font-medium text-error">Request failed</span>
             <span className="ml-2 text-text-muted">{response.timing.totalMs} ms</span>
           </div>
+          <LayoutToggle />
         </div>
         <div className="flex flex-1 items-center justify-center p-4">
           <div className="max-w-md text-center">
@@ -127,7 +152,7 @@ export function ResponseViewer({ response, loading, requestId, onSendAgain }: Pr
       {loading && <IndeterminateBar />}
       {/* Status bar */}
       <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-1.5">
-        <div className="flex items-baseline gap-3 text-xs">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 text-xs">
           <span className={cn('font-mono font-semibold', statusColorClass(response.statusCode))}>
             {response.statusCode} {response.statusText}
           </span>
@@ -140,6 +165,7 @@ export function ResponseViewer({ response, loading, requestId, onSendAgain }: Pr
             </span>
           )}
         </div>
+        <LayoutToggle />
       </div>
 
       <ScriptOutputBanner pre={response.preScript} post={response.postScript} />
@@ -683,7 +709,7 @@ function BodyPane({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between gap-2 border-b border-border px-2 py-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-border px-2 py-1">
         <div className="flex items-center overflow-hidden rounded border border-border text-[10px]">
           {(['pretty', 'raw', 'preview'] as BodyView[]).map((v) => {
             const disabled = v === 'preview' && !canPreview;
@@ -705,7 +731,7 @@ function BodyPane({
             );
           })}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {transformers.length > 0 && (
             <div
               className={cn(

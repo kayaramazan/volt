@@ -13,6 +13,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
 import { KeyValueEditor } from '@/components/request/KeyValueEditor';
 import { CodeEditor } from '@/components/request/CodeEditor';
 import { useRequest, useUpdateRequest } from '@/hooks/useData';
+import { LastEditedLine } from '@/components/history/LastEdited';
+import { RequestCollabBar, isRequestSynced } from '@/components/collab/CollabBar';
+import type { EditMeta } from '@/lib/change-history';
 import { useHotkey } from '@/hooks/useHotkey';
 import { onVoltEvent, voltApi } from '@/lib/volt-api';
 import { cn, formatBytes, formatDuration } from '@/lib/util';
@@ -66,7 +69,7 @@ const EMPTY_BODY: GrpcBody = {
   metadata: [],
 };
 
-export function GrpcRequestEditor({ requestId }: Props) {
+export function GrpcRequestEditor({ requestId, workspaceId }: Props) {
   const { data: saved, isLoading } = useRequest(requestId);
   const updateRequest = useUpdateRequest();
 
@@ -439,7 +442,7 @@ export function GrpcRequestEditor({ requestId }: Props) {
   return (
     <div className="flex h-full flex-col">
       {/* Name */}
-      <div className="border-b border-border px-3 py-2">
+      <div className="flex items-center gap-2 border-b border-border px-3 py-2">
         <input
           value={name}
           onChange={(e) => {
@@ -447,7 +450,15 @@ export function GrpcRequestEditor({ requestId }: Props) {
             scheduleSave({ name: e.target.value });
           }}
           placeholder="Untitled gRPC request"
-          className="w-full bg-transparent text-sm font-medium text-text outline-none placeholder:text-text-muted"
+          className="min-w-[7rem] flex-1 truncate bg-transparent text-sm font-medium text-text outline-none placeholder:text-text-muted"
+        />
+        <div className="flex min-w-0 shrink overflow-hidden">
+          <LastEditedLine meta={saved as EditMeta} workspaceId={workspaceId} table="request" rowId={requestId} name={saved.name} />
+        </div>
+        <RequestCollabBar
+          requestId={requestId}
+          name={saved.name}
+          synced={isRequestSynced((saved as { remoteRevision?: string }).remoteRevision)}
         />
       </div>
 

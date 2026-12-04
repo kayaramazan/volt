@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
-import { BookText, GitFork, GitMerge, Link as LinkIcon, Lock, MessageSquare, ChevronRight, History, Copy, Download, FileCode2, FolderPlus, Folder, FileText, FilePlus2, KeyRound, MoreHorizontal, Pencil, Search, Server, Trash2, X, Zap, ZapOff } from 'lucide-react';
+import { BookText, GitFork, GitMerge, Link as LinkIcon, Lock, MessageSquare, ChevronRight, History, Copy, Download, FileCode2, FolderPlus, Folder, FileText, FilePlus2, KeyRound, Braces, MoreHorizontal, Pencil, Search, Server, Trash2, X, Zap, ZapOff } from 'lucide-react';
 
 import { useChangeHistoryOpener, useMe } from '@/components/history/LastEdited';
 import { useCollabAvailability, useWorkspaceRole } from '@/hooks/useCollab';
@@ -816,6 +816,11 @@ function CollectionItem({
               label: 'Auth & headers…',
               icon: <KeyRound size={13} />,
               onClick: () => openModal({ kind: 'collection-auth', collectionId: collection.id }),
+            },
+            {
+              label: 'Variables…',
+              icon: <Braces size={13} />,
+              onClick: () => openModal({ kind: 'collection-variables', collectionId: collection.id }),
             },
             {
               label: 'Documentation',
