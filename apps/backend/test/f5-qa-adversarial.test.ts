@@ -518,7 +518,7 @@ describe.skipIf(!dbTestsEnabled())('F5 QA adversarial', () => {
     it('notification rows hold ids and timestamps only (no body, no excerpt); the excerpt is built at read time, trimmed to its max', async () => {
       await post(editor, `${'A'.repeat(500)} ${tok(viewer)}`);
       const raw = (await prisma.$queryRawUnsafe(`SELECT column_name FROM information_schema.columns WHERE table_name='notifications'`)) as Array<{ column_name: string }>;
-      expect(raw.map((r) => r.column_name).sort()).toEqual(['actor_id', 'comment_id', 'created_at', 'id', 'kind', 'read_at', 'user_id', 'workspace_id']);
+      expect(raw.map((r) => r.column_name).sort()).toEqual(['actor_id', 'comment_id', 'created_at', 'id', 'kind', 'read_at', 'subject_id', 'subject_title', 'user_id', 'workspace_id']);
       const p = await notes.list(viewer, {} as never);
       expect(p.items[0]!.excerpt.length).toBeLessThanOrEqual(200);
       expect(p.items[0]!.excerpt).not.toContain(viewer.id);

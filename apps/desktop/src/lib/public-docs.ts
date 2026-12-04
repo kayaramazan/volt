@@ -30,6 +30,7 @@ export const DOCS_COPY = {
   upsell: 'Public docs pages are available on the Pro plan.',
   adminNote: 'Ask your company admin to upgrade.',
   offline: "You're offline. Reconnect to publish.",
+  offlinePlan: 'This page is offline because of your plan',
   planReadOnly: 'This workspace is read-only because of your plan.',
   loadError: "Couldn't load the page status.",
   secretTitle: 'This page contains a secret value.',

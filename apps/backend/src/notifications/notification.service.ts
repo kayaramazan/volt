@@ -118,7 +118,7 @@ export class NotificationService {
     const userIds = new Set<string>();
     for (const n of page) {
       if (n.actorId) userIds.add(n.actorId);
-      for (const m of n.comment.mentions) userIds.add(m);
+      for (const m of n.comment?.mentions ?? []) userIds.add(m);
     }
     const names = new Map(
       userIds.size === 0
@@ -127,18 +127,35 @@ export class NotificationService {
             (u) => [u.id, u.name] as const,
           ),
     );
-    const items: NotificationItem[] = page.map((n) => ({
-      id: n.id.toString(),
-      kind: n.kind === 'mention' ? 'mention' : 'comment',
-      actor: n.actorId && names.has(n.actorId) ? { id: n.actorId, name: names.get(n.actorId)! } : null,
-      workspace: n.workspace,
-      table: n.comment.table as CommentTable,
-      rowId: n.comment.rowId,
-      commentId: n.commentId,
-      excerpt: renderExcerpt(n.comment.body, names),
-      createdAt: n.createdAt.toISOString(),
-      readAt: n.readAt ? n.readAt.toISOString() : null,
-    }));
+    const items: NotificationItem[] = page.map((n) => {
+      const base = {
+        id: n.id.toString(),
+        workspace: n.workspace,
+        createdAt: n.createdAt.toISOString(),
+        readAt: n.readAt ? n.readAt.toISOString() : null,
+      };
+      if (!n.comment) {
+        // F6b-00 docs_offline: no comment, no actor.
+        return {
+          ...base,
+          kind: 'docs_offline' as const,
+          actor: null,
+          table: 'collection' as const,
+          rowId: n.subjectId ?? n.workspaceId,
+          commentId: null,
+          excerpt: n.subjectTitle ?? '',
+        };
+      }
+      return {
+        ...base,
+        kind: n.kind === 'mention' ? ('mention' as const) : ('comment' as const),
+        actor: n.actorId && names.has(n.actorId) ? { id: n.actorId, name: names.get(n.actorId)! } : null,
+        table: n.comment.table as CommentTable,
+        rowId: n.comment.rowId,
+        commentId: n.commentId,
+        excerpt: renderExcerpt(n.comment.body, names),
+      };
+    });
     return {
       items,
       invites: before ? [] : await this.invites(user),

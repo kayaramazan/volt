@@ -112,6 +112,25 @@ exports.ERROR_CODES = {
     FOLDER_READ_ONLY: 'FOLDER_READ_ONLY',
     // F6-04: the collection has more requests than a public page may hold — 422.
     DOCS_TOO_LARGE: 'DOCS_TOO_LARGE',
+    // F6-03 fork and merge (F6b).
+    // Unknown fork, or one the caller cannot see — 404.
+    FORK_NOT_FOUND: 'FORK_NOT_FOUND',
+    // Target is not a team workspace of the same company (or is the source itself) — 403.
+    FORK_TARGET_INVALID: 'FORK_TARGET_INVALID',
+    // The collection has more than 2,000 rows — 422.
+    FORK_TOO_LARGE: 'FORK_TOO_LARGE',
+    // 20 forks of the source workspace already — 422.
+    FORK_LIMIT: 'FORK_LIMIT',
+    // The source is gone: the fork can no longer merge — 409.
+    FORK_DETACHED: 'FORK_DETACHED',
+    // The fork's own root folder (or workspace) was deleted: nothing can merge — 409.
+    FORK_ROOT_DELETED: 'FORK_ROOT_DELETED',
+    // Either workspace moved since the preview — 409.
+    MERGE_STALE: 'MERGE_STALE',
+    // More than 500 changed rows — 422.
+    MERGE_TOO_LARGE: 'MERGE_TOO_LARGE',
+    // A conflict group has no resolution — 422.
+    MERGE_UNRESOLVED: 'MERGE_UNRESOLVED',
 };
 exports.ERROR_MESSAGES_EN = {
     INVALID_CREDENTIALS: 'Incorrect email or password.',
@@ -169,6 +188,15 @@ exports.ERROR_MESSAGES_EN = {
     COMMENT_HAS_SECRET: 'This comment contains a secret value.',
     FOLDER_READ_ONLY: 'You can view this folder but not edit it.',
     DOCS_TOO_LARGE: 'This collection is too large for one public page. Publish a subfolder.',
+    FORK_NOT_FOUND: 'This fork was not found.',
+    FORK_TARGET_INVALID: 'A fork can only go to another team workspace of the same company.',
+    FORK_TOO_LARGE: 'This collection is too large to fork. Fork a subfolder.',
+    FORK_LIMIT: 'This workspace already has 20 forks.',
+    FORK_DETACHED: 'The source of this fork no longer exists.',
+    FORK_ROOT_DELETED: 'This fork was deleted in its workspace. Restore it or fork again.',
+    MERGE_STALE: 'Either side changed since the preview. Preview again.',
+    MERGE_TOO_LARGE: 'Too many changes to merge at once (500 rows).',
+    MERGE_UNRESOLVED: 'Pick Fork or Source for every conflict.',
 };
 // Plan limits live in ./plans.ts (F8-03); PLAN_LIMITS is re-exported from there.
 //# sourceMappingURL=enums.js.map

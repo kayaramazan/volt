@@ -1043,7 +1043,7 @@ Durum: geliştirme, fonksiyonel ve UI testi bitti (acl 34 + qa 15; UI: erişim s
 Kart dışı, bilinen boşluk: erişim sekmesinde sahibin satırı "Can view" seçici gösteriyor (sahip her zaman düzenler; "Can edit" sabit olmalı); klasör reddi için genel çakışma metni ("teammate's newer version"), "Restore mine" aynı reddi tekrar alır; masaüstünün yerel yazma yolları (doc kaydetme, mock, örnek olarak kaydet, geri yükleme, içe aktarma, yeniden adlandırma/çoğaltma) kilit denetimi yapmaz; sunucu reddeder, sonuç çakışma olur. `useFolderLocks` 5'ten fazla yerde hesaplanıyor. Eski bir kimlik, üye çıkarılıp yeniden eklenince kurala geri döner (kural budaması yok). Yetkisiz kalan klasör yapıdan görünür (F6 dışı gizleme).
 
 ### F6-03 — Fork ve merge  [arch] [ui] [L]
-Durum: F6b'ye taşındı (ayrı PR). Kod bu PR'da yok. F6b başında sorulacak kararlar: fork hedefi (öneri: yalnızca aynı firmanın takım çalışma alanları), viewer fork edebilir mi (öneri: evet), kapasite (öneri: 2.000 satır per fork, 20 fork per çalışma alanı, 500 satır per merge). Yetki (karar notu F6.md): fork'tan kaynağa dönüş için kaynakta EDITOR; kaynaktan fork'a çekme için fork'ta EDITOR.
+Durum: F6b'ye taşındı; kartın tamamı "Faz 6b" bölümünde.
 
 ### F6-04 — Herkese açık dokümantasyon sayfası (anlık görüntü)  [arch] [ui] [L]
 Bağımlı: F6-00 (güvenli markdown), F6-02 (klasör kuralı)
@@ -1087,7 +1087,7 @@ Durum: bekliyor (F6a'da metin düzeltmesi yapılmadı; yayın öncesi zorunlu)
 2. Paylaşım bağlantısı: yalnız üyeye öğeyi gösterir, erişim vermez; token yok, sunucu durumu yok, çalıştırmaz ve düzenlemez; tüm planlarda. Token'lı `/s/<token>` önerisi reddedildi.
 3. Klasör kuralı: allowlist ("yalnız bu üyeler yazar", diğerleri salt okunur); yalnız OWNER ayarlar; Business. Gizli (okunmayan) klasör F6 dışı.
 4. Önerilenler kabul edildi: docs önizlemesinde HTML temizliği ve `volt://run|open` kimlik doğrulaması (F6-00); takım çalışma alanında yalnız OWNER yayınlar; anlık görüntü, "Güncelle" ile yenilenir; gövde ve örnekler kapalı, yayın başına seçilir; `noindex`; Pro'dan düşürme sayfayı 404 yapar ve sahibine bildirilir; Pro 5 / Business 50 sayfa; F6-00 Faz 5 düşüklerini de kapatır (kendi yorum, kendi adı mention listesinde, Free'de zil).
-- Açık (F6b): fork hedefi, viewer fork, kapasite (2.000 / 20 / 500).
+- F6b kararları (fork hedefi, viewer fork, kapasite, birleşim modeli, yayın çevrimdışı bildirimi) 2026-12-04'te onaylandı; bkz. Faz 6b.
 
 ## Faz 6a raporu
 
@@ -1118,4 +1118,53 @@ Kaynak ölçümü (UI tester, bölüm 3.2). Ölçülen B sürümü `741b5d0` (Fa
 | 5.000 istekli ilk pull, donma | — | — | > 100 ms yok | Ölçülmedi |
 
 Faz 6a için ayrı ölçüm (F6a kodu ile A ve B karşılaştırması) yapılmadı; PR öncesi önerilir.
+
+## Faz 6b — Fork ve merge
+
+> Faz başı (2026-12-04): kullanıcı kararları "User decisions for F6b" (`docs/decisions/F6.md`). Karar notu `docs/decisions/F6.md`, inceleme `docs/decisions/F6b-review.md` (masaüstü ve sunucu), arayüz tarifi `docs/decisions/F6-ui.md` bölüm 3.
+> Sıra: F6b-00 (yayın çevrimdışı bildirimi) ve F6-03 (fork ve merge). F6-03 sunucu ve masaüstü olarak tek kart; L kuralı gereği bu kapanış notunda belirtilir.
+> Plan kapısı: fork ve merge yalnızca Business (iki tarafta). Fork hedefi yalnızca aynı firmanın takım çalışma alanları; kişisel çalışma alanına fork yok.
+> Yetki: kaynağı okuyabilen (viewer dahil) hedefte EDITOR ise fork edebilir; kaynağa geri birleştirme için kaynakta EDITOR; fork'tan çekme için hedefte EDITOR. Birleşim-isteği (review) akışı yok.
+
+### F6b-00 — Plan düşünce yayın sayfası: sahibine bildirim  [ui] [S]
+Bağımlı: F6-04 (yayın), F5-02 (bildirim kalıbı)
+Dosyalar: apps/backend/src/docs/docs-offline.ts (yeni), apps/backend/src/notifications/ (`docs_offline` türü), packages/db (migration: `comment_id` boş olabilir; `@@unique([userId, commentId])`), packages/shared (bildirim türü, `offlineReason`), apps/desktop NotificationsDialog, PublicPageSection (çevrimdışı notu)
+Kabul kriterleri:
+- [x] Plan yayın hakkını düşürünce sayfa 404 olur; sahibi yayın bölümünde "Bu sayfa planınız nedeniyle çevrimdışı" görür (fonksiyonel test: `offlineReason` 'plan')
+- [x] Sahibine tek bildirim düşer; eşzamanlı ve tekrarlı okumalarda da tek kalır (fonksiyonel test)
+- [x] Yükseltme sonrası yeniden yayınlanınca işaret temizlenir; ikinci düşürmede yeniden bildirim gelir (fonksiyonel test)
+- [x] Bildirim ve çevrimdışı notu UI'da görünür; sayfa çevrimdışıyken "Bağlantıyı kopyala" ve "Aç" gizlenir; bildirim tek kalır (UI testi)
+- [x] Yayından çıkmış sahibe (takımdan ayrılmış) bildirim gönderilmez (düzeltme; birim ve fonksiyonel test)
+Kaynak notu: Ek zamanlayıcı yok; bildirim okuma yolunda korumalı tek UPDATE ile üretilir; polling yok.
+Durum: geliştirme, fonksiyonel ve UI testi bitti; lider kontrolü yeşil.
+Kart dışı, bilinen boşluk: `docs_offline` bildirimi iş çalışma alanı kimliğini taşıyabilir (`rowId` yedeği; masaüstü yanlış öğeyi açabilir); plan önbelleği nedeniyle düşürmeden sonra en çok 60 sn; eski sürüme dönüşten önce `docs_offline` satırları silinmeli; docs penceresi Free'de açılışta bir ek liste isteği yapıyor.
+
+### F6-03 — Fork ve merge  [arch] [ui] [L]
+Bağımlı: F6-02 (klasör kuralı birleşimde de uygulanır), F4-04 (alan bazlı birleşim kalıbı)
+Model: fork, kaynağın kopyası olan ayrı bir takım çalışma alanıdır. Birleşim 3 yönlü ve grup karması (hash) ile yapılır; hepsi ya da hiçbiri. Her çakışan grup seçilmeden birleştirme açılmaz. Sürüm kayması varsa 409 `MERGE_STALE`.
+Sınırlar: fork kopyası en çok 2.000 satır; kaynak başına en çok 20 fork; birleşim en çok 500 satır (aşan birleşim 422 `MERGE_TOO_LARGE`; alt klasör kapsamıyla parça parça birleştirilir).
+Dosyalar: packages/shared/src/schemas/fork.ts, packages/db (migration `20270112100100_fork_f6b`), apps/backend/src/sync/fork.service.ts, fork-merge.ts, fork-ids.ts, sync.service.ts (`pushLocked`), sync.controller.ts (6 uç), apps/desktop/electron/core/fork/ (client, input, ipc), electron/core/sync/engine.ts (`withForkSync`), electron/core/db/fork-column.ts, apps/desktop/src/components/modals/ForkDialog.tsx ve ForkMergeDialog.tsx (tembel), history/DiffBlocks.tsx (F4 geçmiş penceresinden taşındı)
+Kabul kriterleri:
+- [x] Viewer kaynaktan fork edebilir (hedefte EDITOR ise); VIEWER hedef 403; dışarıdan 404; kişisel, farklı firma ya da firmasız hedef FORK_TARGET_INVALID (fonksiyonel test)
+- [x] Business dışı (iki tarafta) 403; plan düşünce birleştirme 403 ve hiçbir şey yazılmaz (fonksiyonel test)
+- [x] Sınırlar: 2.000 satır fork (fazlası 422), 21. fork 422, 500 satır birleşim (501 → 422, hiçbir şey yazılmaz) (fonksiyonel test)
+- [x] İki yönde birleşim: tek taraflı değişiklik tarafına gider; iki tarafta aynı grup çakışma sayılır; çözülmeyen çakışma MERGE_UNRESOLVED ile reddedilir; eski revizyon 409 MERGE_STALE (fonksiyonel test)
+- [x] Gizli değer, değişiklik geçmişi, yorum ve ortam fork ya da birleşimle kopyalanmaz (fonksiyonel test)
+- [x] Kilitli hedef klasörde tüm birleşim geri alınır; yetkili editör geçer; alt klasör kapsamı >500 değişiklikli fork'u parça parça birleştirir (fonksiyonel test)
+- [x] Fork menüsü, rozet, durum, önizleme, iki yönlü birleşim (alan bazlı korunur, çakışma seçimi), bayat önizleme, Pro'da yükseltme mesajı çalışır (UI testi; viewer fork-ama-birleştirme yolu UI'da koşulmadı, sunucu testleri kapsıyor)
+Kaynak notu: Kopya ve birleşim iki çalışma alanı kilidi ile, sabit sırayla alınır; yükleme yan başına en çok 4.000 satır; önizleme, fark ve durum istekleri kullanıcı başına 20/dk sınırına tabidir (sınırlı harita); masaüstünde diyalog yalnızca açıkken yüklenir, en çok 500 satır pencereli, bir satır açık; zamanlayıcı ve polling yok; fork kopyası disk ≈ 120 B/satır.
+Durum: sunucu ve masaüstü geliştirme, inceleme, fonksiyonel ve UI testi bitti (test:db 999/999; masaüstü 957 test); lider kontrolü yeşil.
+Kart dışı, bilinen boşluk: fork'u ayırma (Detach) eylemi yok; fork adı sunucu tarafından verilir; reddedilen satır bazen "Bir öğe" gösterir (hedef tarafı kimliği); hedefte kalıcı kirli satır birleşimi "Wait for the sync" ile sürekli engeller; yerel `fork_id` hiç temizlenmiyor (sunucu temizlemediği için zararsız); fork kopyası 2.000 satır için ayrı bellek ölçümü yok.
+
+## Faz 6b raporu
+
+Durum: geliştirme, masaüstü ve sunucu incelemesi, fonksiyonel ve UI testi tamam; bellek ölçümü (ayrı) yapılmadı; lider kontrolü (2026-12-04, her takım ayrı çalıştırıldı): typecheck ve lint temiz; sunucu birim 190, test:db 999/999; masaüstü 957/957; web 50/50 ve derleme başarılı; CLI geçti; takip edilen derleme çıktıları (shared, desktop dist ve dist-electron) yeniden üretildi. PR kullanıcı onayıyla açılacak.
+
+1. Teslim: F6b-00 (yayın çevrimdışı bildirimi, `offlineReason` 'plan'). F6-03 (fork kopyası, 3 yönlü birleşim, alt klasör kapsamı, fork ve birleşim diyalogları).
+2. Kapsam: F6a'dan ayrı PR. Birleşim-isteği (review) akışı yok; fork ayırma ve ad girişi yok.
+3. Düzeltildi (lider): alt klasör kapsamı eklendi (>500 değişiklikli fork hiç birleşemiyordu). Masaüstü (inceleme): diyalog başına tek `forkId` (yinelenen fork yok), reddedilen satır nedeni `limit`/`max` okunur, başarısız itmede geri çekilme korunur. Sunucu (inceleme): silinmiş fork kökü veya çalışma alanı `FORK_ROOT_DELETED` (409) döner, kaynak alt ağacını silemez; silme-değişiklik çakışmasında hedef kazanınca çözülür; silinmiş fork kota (20) tüketmez; durum ve fark istekleri 120/dk ile sınırlı, fark yalnızca istenen çifti yükler. Düşükler: atlanan `place` değişikliği tabanı korur; birleşimde aynı firma kontrolü yenilenir; oluşturmada PK çakışması 409; yayından çıkmış sahibe bildirim gönderilmez. UI'dan: `vite` derlemesi `@/` takma adı yüzünden başarısız oluyordu (düzeltildi); bayat çalışma alanı kirli bayrağı yanlış `PENDING_EDITS` veriyordu (düzeltildi, birim testi; UI'da yeniden koşulmadı); Pro'da birleştirme diyaloğu yükseltme mesajı göstermiyordu (düzeltildi); çevrimdışı sayfada "Bağlantıyı kopyala" ve "Aç" gizleniyordu; erişilebilirlik açıklaması ve fazla virgül düzeltildi.
+4. Test: `test:db` 999/999 (geliştirici 29 ve adversarial QA 17; sorun bulunmadı: yetkiler, sınırlar, idempotent yeniden deneme, eşzamanlı oluşturma, gizli değer, 500/501 satır, kilitli klasör, alt klasör kapsamı, kaynak silinmesi); sunucu birim 190 geçti; masaüstü 957 test (`FORK_ROOT_DELETED` ve 429 dahil). UI testi geçti: fork, rozet, durum, önizleme, iki yönlü birleşim (alan bazlı korunur, çakışma seçimi), bayat önizleme, Pro yükseltme mesajı, çevrimdışı not ve tek bildirim, F4 geçmiş farkları, koyu tema, 640 px, klavye. UI'da yapılamayanlar: viewer fork-ama-birleştirme (sunucu testleri kapsıyor), kaynak ve bellek ölçümü.
+5. Ölçüm: F6b için ayrı bellek ve CPU ölçümü yapılmadı. 5.000 istekli yükte (mevcut paket) tepe RSS 165 MB, en uzun döngü tıkanması 16 ms, en yavaş itme 1,8 s (500 değişiklik parçası). 2.000 satır fork kopyasında bellek ölçülmedi.
+6. Açık riskler: `docs_offline` yanlış kimlik açabilir; hedefte kalıcı kirli satır birleşimi engeller; zaman aşımında sonuç belirsiz (mesaj artık bunu söylüyor ve önizlemeyi yenilemeyi öneriyor); eski sürüme dönüşte `docs_offline` satırları önce silinmeli.
+7. Agent çalıştırmaları: geliştirici 2 (sunucu, masaüstü), fonksiyonel test 1, inceleme 1 (masaüstü ve sunucu bölümleri), PM 1. Ek çalıştırmalar lider raporuna bağlı.
 

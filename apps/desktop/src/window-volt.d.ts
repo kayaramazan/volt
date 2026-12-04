@@ -23,6 +23,8 @@ declare global {
       collab(input: import('@/lib/collab-types').CollabCall): Promise<unknown>;
       /** F6: folder access and public docs pages (electron/core/share; nothing stored). */
       share(input: import('@/lib/share-types').ShareCall): Promise<unknown>;
+      /** F6b: fork, fork status, merge preview and merge (electron/core/fork; nothing stored). */
+      fork(input: import('@/lib/fork-types').ForkCall): Promise<unknown>;
     };
     voltMeta: {
       channels: string[];

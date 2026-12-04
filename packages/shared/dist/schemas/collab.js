@@ -44,7 +44,8 @@ exports.CreateCommentInput = zod_1.z.object({
 exports.EditCommentInput = zod_1.z.object({ body: exports.CommentBody });
 exports.CollabMembers = zod_1.z.array(exports.CommentUser);
 // ── Notifications ────────────────────────────────────────
-exports.NotificationKind = zod_1.z.enum(['mention', 'comment']);
+/** `docs_offline` (F6b-00): a published docs page went offline because of the plan. */
+exports.NotificationKind = zod_1.z.enum(['mention', 'comment', 'docs_offline']);
 exports.NOTIFICATION_PAGE_SIZE = 30;
 exports.NOTIFICATION_KEEP = 500;
 exports.NOTIFICATION_RETENTION_DAYS = 90;
@@ -56,9 +57,13 @@ exports.NotificationItem = zod_1.z.object({
     kind: exports.NotificationKind,
     actor: exports.CommentUser.nullable(),
     workspace: zod_1.z.object({ id: uuid, name: zod_1.z.string() }),
+    /** `docs_offline`: 'collection' (the published folder). */
     table: exports.CommentTable,
+    /** `docs_offline`: the published collection id. */
     rowId: uuid,
-    commentId: uuid,
+    /** null for `docs_offline` (no comment). */
+    commentId: uuid.nullable(),
+    /** `docs_offline`: the page title. */
     excerpt: zod_1.z.string(),
     createdAt: zod_1.z.string().datetime(),
     readAt: zod_1.z.string().datetime().nullable(),

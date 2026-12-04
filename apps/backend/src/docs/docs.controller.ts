@@ -9,6 +9,7 @@ import {
 } from '@volt/shared';
 
 import { DocsService, SLUG_RE } from './docs.service';
+import { notifyDocsOffline } from './docs-offline';
 import { SessionGuard } from '../auth/session.guard';
 import { clientIp } from '../auth/auth.controller';
 import { CurrentUser, type RequestUser } from '../common/decorators/current-user.decorator';
@@ -152,6 +153,11 @@ export class DocsPublicController {
 
     const inm = req.headers['if-none-match'];
     const meta = {
+      id: true,
+      collectionId: true,
+      title: true,
+      publishedBy: true,
+      offlineNotifiedAt: true,
       workspaceId: true,
       sourceRevision: true,
       updatedAt: true,
@@ -170,7 +176,11 @@ export class DocsPublicController {
       ok = PLANS[account.eff.limits].publishedDocs > 0;
       this.planOk.set(slug, ok);
     }
-    if (!ok) return this.notFound(res);
+    if (!ok) {
+      // F6b-00: the plan lost published pages: tell the publisher once (cache miss path only).
+      await notifyDocsOffline(row).catch(() => false);
+      return this.notFound(res);
+    }
 
     const etag = `"${row.sourceRevision}-${row.updatedAt.getTime().toString(36)}"`;
     this.baseHeaders(res);

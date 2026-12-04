@@ -120,6 +120,7 @@ import { discardWorkspaceChanges, restoreFromHistory } from '../core/sync/engine
 import { createHistoryClient } from '../core/history';
 import { registerCollabHandlers } from '../core/collab/ipc';
 import { registerShareHandlers } from '../core/share/ipc';
+import { registerForkHandlers } from '../core/fork/ipc';
 import { isReadOnlyError, readOnlyErrorFrom } from '../core/db/readonly';
 import { globalValueText } from '../core/db/globals';
 import { runImport } from '../core/import/run';
@@ -182,6 +183,7 @@ export function registerIpcHandlers() {
   registerHistoryHandlers();
   registerCollabHandlers();
   registerShareHandlers();
+  registerForkHandlers();
 }
 
 // F4-02/F4-03: desktop-only channel (not in the shared contract) for the

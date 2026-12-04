@@ -347,7 +347,9 @@ export function shortName(name: string | null | undefined): string {
 }
 
 /** "Ayse mentioned you in "Get users"." */
-export function notificationText(n: Pick<NotificationItem, 'kind' | 'actor'>, itemName: string): string {
+export function notificationText(n: Pick<NotificationItem, 'kind' | 'actor'> & { excerpt?: string }, itemName: string): string {
+  // F6b-00: a published docs page went offline at a plan downgrade (no actor, no comment).
+  if (n.kind === 'docs_offline') return `The public page "${n.excerpt || itemName}" is offline because of your plan.`;
   const who = shortName(n.actor?.name);
   return n.kind === 'mention' ? `${who} mentioned you in "${itemName}".` : `${who} commented on "${itemName}".`;
 }

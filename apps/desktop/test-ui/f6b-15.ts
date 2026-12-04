@@ -1,0 +1,15 @@
+import './f6b-lib';
+import { connect, shot, sleep, dialogText, clickIn, rowMenu, clickMenu, st, text, switchWs2, volt } from './f6b-lib';
+import { setSub } from './f8-lib';
+(async () => { const plan = process.argv[2] ?? 'PRO'; setSub({ org: st().team.organizationId }, { plan, status: 'ACTIVE', seats: 5, paid: true });
+  const { page, browser } = await connect('A'); await page.keyboard.press('Escape'); await sleep(300);
+  await volt(page, 'sync:force', { workspaceId: st().ws2.id }); await sleep(500);
+  await page.reload(); await sleep(4000); await switchWs2(page, 'Beta WS'); await sleep(2500);
+  const m = await rowMenu(page, 'Payments'); console.log('menu', m.join(' / ')); 
+  await clickMenu(page, 'Merge'); await sleep(2500); console.log('MERGE', await dialogText(page)); console.log(await shot(page, `f6b-15-${plan}-merge`));
+  await page.keyboard.press('Escape'); await sleep(400);
+  await switchWs2(page, 'Acme WS'); await sleep(2000);
+  await rowMenu(page, 'Payments'); await clickMenu(page, 'Fork'); await sleep(2000); console.log('FORK', await dialogText(page)); console.log(await shot(page, `f6b-15-${plan}-fork`));
+  await page.keyboard.press('Escape'); await sleep(400);
+  await rowMenu(page, 'Payments'); await clickMenu(page, 'Documentation'); await sleep(2500); console.log('DOCS', await dialogText(page)); console.log(await shot(page, `f6b-15-${plan}-docs`));
+  await browser.close(); process.exit(0); })();

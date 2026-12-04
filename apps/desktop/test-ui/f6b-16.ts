@@ -1,0 +1,10 @@
+import './f6b-lib';
+import { connect, shot, sleep, dialogText, clickIn, rowMenu, clickMenu, st, text, volt, evalp } from './f6b-lib';
+import { setSub } from './f8-lib';
+(async () => { const org = st().team.organizationId; const { page, browser } = await connect('A');
+  setSub({ org }, { plan: 'BUSINESS', status: 'ACTIVE', seats: 5, paid: true }); await page.reload(); await sleep(4000);
+  await rowMenu(page, 'Payments'); await clickMenu(page, 'Documentation'); await sleep(1500);
+  await clickIn(page, '[role=dialog] button', 'Preview and publish'); await sleep(2500); console.log('PUB', (await dialogText(page)).slice(0, 600)); console.log(await shot(page, 'f6b-16-publish'));
+  console.log(await evalp(page, `[...document.querySelectorAll('[role=dialog] button')].map(b=>b.innerText.trim())`));
+  await clickIn(page, '[role=dialog] button', '^Publish'); await sleep(3000); console.log('AFTERPUB', (await dialogText(page)).slice(0, 500));
+  await browser.close(); process.exit(0); })();

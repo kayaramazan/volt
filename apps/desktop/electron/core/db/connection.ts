@@ -18,6 +18,7 @@ import { WORKSPACE_GLOBALS_DDL, migrateLegacyGlobals } from './globals';
 import { migrateChainBoards } from './chain-boards';
 import { migrateChangeHistory } from './request-merge';
 import { migrateFolderEditors } from './folder-acl';
+import { migrateForkId } from './fork-column';
 
 let _db: BetterSQLite3Database<typeof schema> | null = null;
 let _raw: Database.Database | null = null;
@@ -288,6 +289,8 @@ function runMigrations(raw: Database.Database) {
   migrateChangeHistory(raw);
   // F6-02: collections.editors (folder write allowlist, server-managed).
   migrateFolderEditors(raw);
+  // F6b: collections.fork_id (fork link of a fork's root, server-managed).
+  migrateForkId(raw);
 }
 
 export function closeDb() {

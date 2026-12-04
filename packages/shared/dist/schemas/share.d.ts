@@ -157,6 +157,8 @@ export declare const PublishedDocView: z.ZodObject<{
     sourceRevision: z.ZodString;
     publishedAt: z.ZodString;
     updatedAt: z.ZodString;
+    /** F6b-00: present when the page is offline: 'plan' = the account's plan no longer includes published pages. */
+    offlineReason: z.ZodOptional<z.ZodLiteral<"plan">>;
 }, "strip", z.ZodTypeAny, {
     path: string;
     collectionId: string;
@@ -166,6 +168,7 @@ export declare const PublishedDocView: z.ZodObject<{
     sourceRevision: string;
     publishedAt: string;
     updatedAt: string;
+    offlineReason?: "plan" | undefined;
 }, {
     path: string;
     collectionId: string;
@@ -175,6 +178,7 @@ export declare const PublishedDocView: z.ZodObject<{
     sourceRevision: string;
     publishedAt: string;
     updatedAt: string;
+    offlineReason?: "plan" | undefined;
 }>;
 export type PublishedDocView = z.infer<typeof PublishedDocView>;
 export declare const PublishedDocList: z.ZodObject<{
@@ -188,6 +192,8 @@ export declare const PublishedDocList: z.ZodObject<{
         sourceRevision: z.ZodString;
         publishedAt: z.ZodString;
         updatedAt: z.ZodString;
+        /** F6b-00: present when the page is offline: 'plan' = the account's plan no longer includes published pages. */
+        offlineReason: z.ZodOptional<z.ZodLiteral<"plan">>;
     }, "strip", z.ZodTypeAny, {
         path: string;
         collectionId: string;
@@ -197,6 +203,7 @@ export declare const PublishedDocList: z.ZodObject<{
         sourceRevision: string;
         publishedAt: string;
         updatedAt: string;
+        offlineReason?: "plan" | undefined;
     }, {
         path: string;
         collectionId: string;
@@ -206,6 +213,7 @@ export declare const PublishedDocList: z.ZodObject<{
         sourceRevision: string;
         publishedAt: string;
         updatedAt: string;
+        offlineReason?: "plan" | undefined;
     }>, "many">;
 }, "strip", z.ZodTypeAny, {
     items: {
@@ -217,6 +225,7 @@ export declare const PublishedDocList: z.ZodObject<{
         sourceRevision: string;
         publishedAt: string;
         updatedAt: string;
+        offlineReason?: "plan" | undefined;
     }[];
 }, {
     items: {
@@ -228,6 +237,7 @@ export declare const PublishedDocList: z.ZodObject<{
         sourceRevision: string;
         publishedAt: string;
         updatedAt: string;
+        offlineReason?: "plan" | undefined;
     }[];
 }>;
 export type PublishedDocList = z.infer<typeof PublishedDocList>;

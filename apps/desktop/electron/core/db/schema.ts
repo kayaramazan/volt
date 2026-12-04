@@ -101,6 +101,9 @@ export const collections = sqliteTable(
     // F6-02: JSON string[] of user ids allowed to edit this folder; NULL = no
     // rule. Server-managed (pulled, never pushed; OWNER sets it via folder-access).
     editors: text('editors'),
+    // F6b: id of the fork link on a fork's root collection; NULL = not a fork.
+    // Server-managed (pulled, never pushed); nothing else is stored locally.
+    forkId: text('fork_id'),
   },
   (t) => ({
     workspaceIdx: index('collections_workspace_idx').on(t.workspaceId, t.updatedAt),

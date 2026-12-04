@@ -216,7 +216,8 @@ export declare const CollabMembers: z.ZodArray<z.ZodObject<{
     id: string;
 }>, "many">;
 export type CollabMembers = z.infer<typeof CollabMembers>;
-export declare const NotificationKind: z.ZodEnum<["mention", "comment"]>;
+/** `docs_offline` (F6b-00): a published docs page went offline because of the plan. */
+export declare const NotificationKind: z.ZodEnum<["mention", "comment", "docs_offline"]>;
 export type NotificationKind = z.infer<typeof NotificationKind>;
 export declare const NOTIFICATION_PAGE_SIZE = 30;
 export declare const NOTIFICATION_KEEP = 500;
@@ -226,7 +227,7 @@ export declare const NOTIFICATION_EXCERPT_MAX = 140;
 export declare const NotificationItem: z.ZodObject<{
     /** BigInt id as a decimal string. */
     id: z.ZodString;
-    kind: z.ZodEnum<["mention", "comment"]>;
+    kind: z.ZodEnum<["mention", "comment", "docs_offline"]>;
     actor: z.ZodNullable<z.ZodObject<{
         id: z.ZodString;
         name: z.ZodString;
@@ -247,16 +248,20 @@ export declare const NotificationItem: z.ZodObject<{
         name: string;
         id: string;
     }>;
+    /** `docs_offline`: 'collection' (the published folder). */
     table: z.ZodEnum<["request", "collection"]>;
+    /** `docs_offline`: the published collection id. */
     rowId: z.ZodString;
-    commentId: z.ZodString;
+    /** null for `docs_offline` (no comment). */
+    commentId: z.ZodNullable<z.ZodString>;
+    /** `docs_offline`: the page title. */
     excerpt: z.ZodString;
     createdAt: z.ZodString;
     readAt: z.ZodNullable<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
     table: "request" | "collection";
     id: string;
-    kind: "mention" | "comment";
+    kind: "mention" | "comment" | "docs_offline";
     createdAt: string;
     rowId: string;
     actor: {
@@ -267,13 +272,13 @@ export declare const NotificationItem: z.ZodObject<{
         name: string;
         id: string;
     };
-    commentId: string;
+    commentId: string | null;
     excerpt: string;
     readAt: string | null;
 }, {
     table: "request" | "collection";
     id: string;
-    kind: "mention" | "comment";
+    kind: "mention" | "comment" | "docs_offline";
     createdAt: string;
     rowId: string;
     actor: {
@@ -284,7 +289,7 @@ export declare const NotificationItem: z.ZodObject<{
         name: string;
         id: string;
     };
-    commentId: string;
+    commentId: string | null;
     excerpt: string;
     readAt: string | null;
 }>;
@@ -317,7 +322,7 @@ export declare const NotificationPage: z.ZodObject<{
     items: z.ZodArray<z.ZodObject<{
         /** BigInt id as a decimal string. */
         id: z.ZodString;
-        kind: z.ZodEnum<["mention", "comment"]>;
+        kind: z.ZodEnum<["mention", "comment", "docs_offline"]>;
         actor: z.ZodNullable<z.ZodObject<{
             id: z.ZodString;
             name: z.ZodString;
@@ -338,16 +343,20 @@ export declare const NotificationPage: z.ZodObject<{
             name: string;
             id: string;
         }>;
+        /** `docs_offline`: 'collection' (the published folder). */
         table: z.ZodEnum<["request", "collection"]>;
+        /** `docs_offline`: the published collection id. */
         rowId: z.ZodString;
-        commentId: z.ZodString;
+        /** null for `docs_offline` (no comment). */
+        commentId: z.ZodNullable<z.ZodString>;
+        /** `docs_offline`: the page title. */
         excerpt: z.ZodString;
         createdAt: z.ZodString;
         readAt: z.ZodNullable<z.ZodString>;
     }, "strip", z.ZodTypeAny, {
         table: "request" | "collection";
         id: string;
-        kind: "mention" | "comment";
+        kind: "mention" | "comment" | "docs_offline";
         createdAt: string;
         rowId: string;
         actor: {
@@ -358,13 +367,13 @@ export declare const NotificationPage: z.ZodObject<{
             name: string;
             id: string;
         };
-        commentId: string;
+        commentId: string | null;
         excerpt: string;
         readAt: string | null;
     }, {
         table: "request" | "collection";
         id: string;
-        kind: "mention" | "comment";
+        kind: "mention" | "comment" | "docs_offline";
         createdAt: string;
         rowId: string;
         actor: {
@@ -375,7 +384,7 @@ export declare const NotificationPage: z.ZodObject<{
             name: string;
             id: string;
         };
-        commentId: string;
+        commentId: string | null;
         excerpt: string;
         readAt: string | null;
     }>, "many">;
@@ -407,7 +416,7 @@ export declare const NotificationPage: z.ZodObject<{
     items: {
         table: "request" | "collection";
         id: string;
-        kind: "mention" | "comment";
+        kind: "mention" | "comment" | "docs_offline";
         createdAt: string;
         rowId: string;
         actor: {
@@ -418,7 +427,7 @@ export declare const NotificationPage: z.ZodObject<{
             name: string;
             id: string;
         };
-        commentId: string;
+        commentId: string | null;
         excerpt: string;
         readAt: string | null;
     }[];
@@ -435,7 +444,7 @@ export declare const NotificationPage: z.ZodObject<{
     items: {
         table: "request" | "collection";
         id: string;
-        kind: "mention" | "comment";
+        kind: "mention" | "comment" | "docs_offline";
         createdAt: string;
         rowId: string;
         actor: {
@@ -446,7 +455,7 @@ export declare const NotificationPage: z.ZodObject<{
             name: string;
             id: string;
         };
-        commentId: string;
+        commentId: string | null;
         excerpt: string;
         readAt: string | null;
     }[];

@@ -1,0 +1,15 @@
+import './f6b-lib';
+import fs from 'node:fs';
+import { connect, shot, sleep, dialogText, clickIn, volt, SCRATCH, dlgBtns, text } from './f6b-lib';
+(async () => { const { page, browser } = await connect('A'); const ids = JSON.parse(fs.readFileSync(`${SCRATCH}/f6b-ids.json`, 'utf8'));
+  await clickIn(page, '[role=dialog] button', 'Refresh preview'); await sleep(3500); console.log(await dlgBtns(page));
+  await clickIn(page, '[role=dialog] button', '^Merge$'); await sleep(800); await clickIn(page, '[role=dialog] button', '^Merge$'); await sleep(5000);
+  console.log('after', JSON.stringify(await dialogText(page)).slice(0,200)); console.log(await shot(page, 'f6b-11-pushed'));
+  await page.keyboard.press('Escape'); await sleep(2000);
+  await volt(page, 'sync:force', { workspaceId: ids.wsA }); await sleep(2000);
+  const sr: any[] = (await volt(page, 'apiRequest:list', { workspaceId: ids.wsA })).v; console.log('src reqs (A)', sr.map((r) => r.name + ':' + r.description));
+  await browser.close();
+  const b = await connect('B'); await volt(b.page, 'sync:force', { workspaceId: ids.wsA }); await sleep(3000);
+  const br: any[] = (await volt(b.page, 'apiRequest:list', { workspaceId: ids.wsA })).v; console.log('src reqs (B)', br.map((r) => r.name + ':' + r.description));
+  const bf: any[] = (await volt(b.page, 'apiRequest:list', { workspaceId: ids.wsB })).v; console.log('fork reqs (B)', bf.map((r) => r.name + ':' + r.description));
+  await b.browser.close(); process.exit(0); })();

@@ -257,6 +257,8 @@ model Workspace {
   globals       WorkspaceGlobals?
   chainBoards   ChainBoard[]
   publishedDocs PublishedDoc[]
+  forksFrom     CollectionFork[] @relation("ForkSource")
+  forks         CollectionFork[] @relation("ForkTarget")
 
   @@index([ownerUserId])
   @@index([ownerTeamId])
@@ -283,6 +285,8 @@ model Collection {
   auth        Json      @default("{\"type\":\"inherit\"}") // folder auth; requests may inherit it
   headers     Json      @default("[]") // folder headers sent with every request below
   mocks       Json      @default("[]") // F3-03: MockDefinition[]; absent in a push = keep
+  /// F6-03: set on the root of a fork (server-managed, pulled, ignored on push). No FK.
+  forkId      String?   @map("fork_id") @db.Uuid
   /// F6-02: folder write allowlist. NULL = no rule, {} = owners only. Read and written with raw SQL
   /// only (Prisma cannot model a nullable list); never part of a push payload. Partial index
   /// collections(workspace_id) WHERE editors IS NOT NULL lives in the migration.
@@ -589,6 +593,9 @@ enum AuditAction {
   FOLDER_ACCESS_CHANGED
   DOCS_PUBLISHED
   DOCS_UNPUBLISHED
+  // F6b
+  FORK_CREATED
+  FORK_MERGED
 }
 
 model AuditLogEntry {
@@ -643,14 +650,18 @@ model Notification {
   userId      String    @map("user_id") @db.Uuid
   kind        String // 'mention' | 'comment'
   workspaceId String    @map("workspace_id") @db.Uuid
-  commentId   String    @map("comment_id") @db.Uuid
+  /// NULL for kind 'docs_offline' (F6b-00): no comment.
+  commentId   String?   @map("comment_id") @db.Uuid
+  /// 'docs_offline': the published collection and the page title.
+  subjectId    String?  @map("subject_id") @db.Uuid
+  subjectTitle String?  @map("subject_title")
   actorId     String?   @map("actor_id") @db.Uuid
   createdAt   DateTime  @default(now()) @map("created_at")
   readAt      DateTime? @map("read_at")
 
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  comment   Comment   @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  comment   Comment?  @relation(fields: [commentId], references: [id], onDelete: Cascade)
 
   @@unique([userId, commentId])
   @@index([userId, id(sort: Desc)])
@@ -675,6 +686,8 @@ model PublishedDoc {
   /// { bodies: boolean }
   options        Json     @default("{}")
   sourceRevision BigInt   @map("source_revision")
+  /// F6b-00: set once when the plan was found to no longer include published pages (owner told); cleared on republish.
+  offlineNotifiedAt DateTime? @map("offline_notified_at")
   publishedAt    DateTime @default(now()) @map("published_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
@@ -682,4 +695,42 @@ model PublishedDoc {
 
   @@unique([workspaceId, collectionId])
   @@map("published_docs")
+}
+
+// F6-03: a fork of a collection subtree into another workspace of the same
+// company. Row ids carry no FK (soft-deleted rows stay referenced). A hard
+// delete of the source workspace detaches the fork (SET NULL).
+model CollectionFork {
+  id                 String   @id @db.Uuid
+  sourceWorkspaceId  String?  @map("source_workspace_id") @db.Uuid
+  sourceCollectionId String   @map("source_collection_id") @db.Uuid
+  forkWorkspaceId    String   @map("fork_workspace_id") @db.Uuid
+  forkCollectionId   String   @map("fork_collection_id") @db.Uuid
+  createdBy          String?  @map("created_by") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at")
+  lastSyncedAt       DateTime @default(now()) @map("last_synced_at")
+
+  sourceWorkspace Workspace? @relation("ForkSource", fields: [sourceWorkspaceId], references: [id], onDelete: SetNull)
+  forkWorkspace   Workspace  @relation("ForkTarget", fields: [forkWorkspaceId], references: [id], onDelete: Cascade)
+  rows            ForkRow[]
+
+  @@unique([forkWorkspaceId, forkCollectionId])
+  @@index([sourceWorkspaceId])
+  @@map("collection_forks")
+}
+
+// One pair of rows (source side, fork side). `base` = { group: 8-byte hash }
+// taken when the pair was last equal; the 3-way compare reads it.
+model ForkRow {
+  forkId      String @map("fork_id") @db.Uuid
+  table       String
+  sourceRowId String @map("source_row_id") @db.Uuid
+  forkRowId   String @map("fork_row_id") @db.Uuid
+  base        Json
+
+  fork CollectionFork @relation(fields: [forkId], references: [id], onDelete: Cascade)
+
+  @@id([forkId, sourceRowId])
+  @@unique([forkId, forkRowId])
+  @@map("fork_rows")
 }

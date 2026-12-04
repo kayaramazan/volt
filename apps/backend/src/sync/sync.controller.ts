@@ -19,6 +19,10 @@ import {
   ChangeEntryInput,
   ChangeHistoryInput,
   FolderAccessInput,
+  ForkCreateInput,
+  ForkDiffQuery,
+  ForkMergeInput,
+  ForkPreviewInput,
   PresenceInput,
   RestoreRowInput,
   SyncPullInput,
@@ -27,6 +31,7 @@ import {
 
 import { SyncService } from './sync.service';
 import { ChangeHistoryService } from './change-history.service';
+import { ForkService } from './fork.service';
 import { SyncStreamService } from './sync-stream.service';
 import { SessionGuard } from '../auth/session.guard';
 import { WorkspaceService } from '../workspace/workspace.service';
@@ -48,12 +53,16 @@ export class SyncController {
     @Optional() history?: ChangeHistoryService,
     @Optional() entitlements?: EntitlementService,
     @Optional() audit?: AuditService,
+    @Optional() forks?: ForkService,
   ) {
     this.audit = audit ?? new AuditService();
     this.history = history ?? new ChangeHistoryService(sync);
     this.entitlements = entitlements ?? new EntitlementService();
     this.gate = new CollabGate(workspaces, this.entitlements);
+    this.forks = forks ?? new ForkService(sync, workspaces, this.entitlements, this.audit);
   }
+
+  private readonly forks: ForkService;
 
   private readonly history: ChangeHistoryService;
   private readonly entitlements: EntitlementService;
@@ -104,6 +113,55 @@ export class SyncController {
       editors: out.editors === null ? null : out.editors.length,
     });
     return out;
+  }
+
+  /** F6-03: copy a collection subtree into another team workspace of the same company. */
+  @Post('forks')
+  @HttpCode(200)
+  forkCreate(
+    @CurrentUser() user: RequestUser,
+    @Body(new ZodValidationPipe(ForkCreateInput)) input: ForkCreateInput,
+  ) {
+    return this.forks.create(user.id, input);
+  }
+
+  @Get('forks')
+  forkList(@CurrentUser() user: RequestUser, @Query('workspaceId', ParseUUIDPipe) workspaceId: string) {
+    return this.forks.list(user.id, workspaceId);
+  }
+
+  @Get('forks/:id')
+  forkStatus(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.forks.status(user.id, id);
+  }
+
+  @Post('forks/:id/preview')
+  @HttpCode(200)
+  forkPreview(
+    @CurrentUser() user: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(ForkPreviewInput)) input: ForkPreviewInput,
+  ) {
+    return this.forks.preview(user.id, id, input.direction, input.scopeCollectionId);
+  }
+
+  @Get('forks/:id/diff')
+  forkDiff(
+    @CurrentUser() user: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query(new ZodValidationPipe(ForkDiffQuery)) q: ForkDiffQuery,
+  ) {
+    return this.forks.diff(user.id, id, q.rowId, q.scopeCollectionId);
+  }
+
+  @Post('forks/:id/merge')
+  @HttpCode(200)
+  forkMerge(
+    @CurrentUser() user: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(ForkMergeInput)) input: ForkMergeInput,
+  ) {
+    return this.forks.merge(user.id, id, input);
   }
 
   @Get('pull')

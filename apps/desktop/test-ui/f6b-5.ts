@@ -1,0 +1,12 @@
+import './f6b-env';
+import './f6-lib';
+import { connect, shot, sleep, evalp, dialogText, clickIn, rowMenu, clickMenu } from './f6-lib';
+(async () => { const { page, browser } = await connect('A'); await sleep(300);
+  page.on('pageerror', (e) => console.log('PAGEERR', String(e).slice(0, 300)));
+  await page.keyboard.press('Escape'); await sleep(300);
+  await rowMenu(page, 'Payments'); await clickMenu(page, 'Merge'); await sleep(2500);
+  console.log('STATUS', await dialogText(page)); console.log(await shot(page, 'f6b-5-status-diverged'));
+  await clickIn(page, '[role=dialog] button', 'Review changes'); await sleep(3500);
+  console.log('PREVIEW', await dialogText(page)); console.log(await shot(page, 'f6b-5-preview'));
+  console.log('btns', await evalp(page, `[...document.querySelectorAll('[role=dialog] button, [role=dialog] [role=radio]')].map(b=>(b.innerText||b.getAttribute('aria-label')||'').trim().slice(0,40)+(b.disabled?'(disabled)':''))`));
+  await browser.close(); process.exit(0); })();

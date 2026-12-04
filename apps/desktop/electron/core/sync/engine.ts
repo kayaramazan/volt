@@ -55,6 +55,7 @@ import {
   setWorkspaceRole,
   updateWorkspaceFromRemote,
   type PulledMerge,
+  workspaceHasUnpushed,
 } from '../db/queries';
 import { normalizeRole } from '../db/readonly';
 import { groupHashes, type RequestFieldGroup } from '../db/request-merge';
@@ -1744,6 +1745,71 @@ export async function restoreFromHistory(input: {
       return { ok: false, code: 'ERROR', message: (err as Error).message };
     }
   });
+}
+
+/** A push that failed for a server reason leaves the rows dirty (the caller checks); only unreachable rethrows. */
+async function pushBestEffort(push: () => Promise<void>): Promise<boolean> {
+  try {
+    await push();
+    return true;
+  } catch (err) {
+    if (isBackendUnreachable(err) || isFetchFailure(err)) throw err;
+    console.warn('[sync] push before fork call failed:', (err as Error).message);
+    return false;
+  }
+}
+
+/**
+ * F6b fork and merge: one server call under the lock of the workspace it
+ * touches. Pending local edits of the named workspaces are pushed first (the
+ * fork copy and the merge must see them), `requireClean` workspaces that are
+ * still dirty afterwards refuse the call, and the locked workspace is pulled
+ * once after a call that changed it. No timer, no retry loop.
+ */
+export async function withForkSync<T>(
+  opts: { lockWorkspaceId: string; pushIds: string[]; requireClean: string[]; pullAfter: boolean },
+  fn: () => Promise<{ ok: true; data: T } | { ok: false; code: string }>,
+): Promise<{ ok: true; data: T } | { ok: false; code: string }> {
+  if (!currentSessionToken()) return { ok: false, code: 'SIGNED_OUT' };
+  if (breakerTripped) return { ok: false, code: 'OFFLINE' };
+  const known = (id: string) => listWorkspaces().find((w) => w.id === id);
+  const lockWs = known(opts.lockWorkspaceId);
+  if (!lockWs || lockWs.localOnly) return { ok: false, code: 'UNSUPPORTED' };
+  try {
+    // Other workspaces take their own lock (never nested with ours).
+    for (const id of new Set(opts.pushIds)) {
+      if (id === opts.lockWorkspaceId) continue;
+      const ws = known(id);
+      if (ws && !ws.localOnly && ws.dirty && ws.role !== 'VIEWER' && workspaceHasUnpushed(id)) {
+        // Keep the park/backoff state a failed push just set.
+        if (await pushBestEffort(() => pushWorkspace(id))) pushRetry.delete(id);
+      }
+    }
+    return await withWorkspaceLock(opts.lockWorkspaceId, async () => {
+      if (opts.pushIds.includes(opts.lockWorkspaceId) && workspaceHasUnpushed(opts.lockWorkspaceId)) {
+        if (await pushBestEffort(() => pushWorkspaceLocked(opts.lockWorkspaceId))) pushRetry.delete(opts.lockWorkspaceId);
+      }
+      if (opts.requireClean.some((id) => workspaceHasUnpushed(id))) return { ok: false as const, code: 'PENDING_EDITS' };
+      const res = await fn();
+      if (!res.ok) {
+        if (res.code === 'SIGNED_OUT') stopSync();
+        return res;
+      }
+      recordReachable();
+      if (opts.pullAfter) {
+        try {
+          await pullWorkspaceLocked(opts.lockWorkspaceId);
+        } catch (err) {
+          // Done on the server; the next pull (SSE or 30 s) brings it here.
+          console.warn('[sync] pull after fork call failed:', (err as Error).message);
+        }
+      }
+      return res;
+    });
+  } catch (err) {
+    if (isBackendUnreachable(err) || isFetchFailure(err)) return { ok: false, code: 'OFFLINE' };
+    return { ok: false, code: 'ERROR' };
+  }
 }
 
 function isFetchFailure(err: unknown): boolean {
