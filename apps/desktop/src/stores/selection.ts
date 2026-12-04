@@ -8,7 +8,7 @@ import { chainIdOfTab, chainTabKey, isChainTab, MAX_CHAIN_TABS } from '@/lib/tab
 
 /** Same key as ACTIVE_CHAIN_KEY in stores/chain.ts (a test pins that). */
 export const LEGACY_ACTIVE_CHAIN_KEY = 'volt:chain-active';
-const SELECTION_VERSION = 2;
+const SELECTION_VERSION = 3;
 
 interface SelectionState {
   workspaceId: string | null;
@@ -29,6 +29,8 @@ interface SelectionState {
   selectedExampleId: string | null;
   /** Whether the right (response) panel is visible */
   responsePanelOpen: boolean;
+  /** Where the response sits relative to the request editor. */
+  responseLayout: ResponseLayout;
   /** Whether the left (sidebar) panel is visible */
   sidebarOpen: boolean;
   /** Which sidebar pane is showing (persisted so it survives workspace switches). */
@@ -59,7 +61,10 @@ interface SelectionState {
   toggleResponsePanel: () => void;
   setResponsePanelOpen: (open: boolean) => void;
   toggleSidebar: () => void;
+  setResponseLayout: (layout: ResponseLayout) => void;
 }
+
+export type ResponseLayout = 'bottom' | 'right';
 
 export type SidebarTab = 'collections' | 'chains' | 'history';
 
@@ -116,6 +121,7 @@ export function migrateSelection(
     openTabs: tabs,
     requestId,
     activeChainId,
+    responseLayout: raw.responseLayout === 'right' ? 'right' : 'bottom',
     sidebarTab: tab === 'chains' || tab === 'history' ? tab : 'collections',
   };
 }
@@ -139,6 +145,7 @@ export const useSelection = create<SelectionState>()(
       selectedExampleId: null,
       responsePanelOpen: true,
       sidebarOpen: true,
+      responseLayout: 'bottom',
       sidebarTab: 'collections',
 
       setWorkspaceId: (id) => {
@@ -237,6 +244,7 @@ export const useSelection = create<SelectionState>()(
       toggleResponsePanel: () => set((s) => ({ responsePanelOpen: !s.responsePanelOpen })),
       setResponsePanelOpen: (open) => set({ responsePanelOpen: open }),
       toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
+      setResponseLayout: (layout) => set({ responseLayout: layout }),
     }),
     {
       name: 'volt:selection',
@@ -251,6 +259,7 @@ export const useSelection = create<SelectionState>()(
         responsePanelOpen: state.responsePanelOpen,
         sidebarOpen: state.sidebarOpen,
         sidebarTab: state.sidebarTab,
+        responseLayout: state.responseLayout,
       }),
       migrate: (persisted) => migrateSelection(persisted) as SelectionState,
     },

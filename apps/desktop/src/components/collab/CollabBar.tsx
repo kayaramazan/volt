@@ -113,7 +113,12 @@ export function CommentsButton({
   );
 }
 
-/** Right end of the request tab strip: avatars of teammates on this request, then Comments. */
+/** Never pushed (revision 0): the server has no such row yet, so it can't be commented on. */
+export function isRequestSynced(remoteRevision: string | undefined): boolean {
+  return remoteRevision === undefined || Number(remoteRevision) > 0;
+}
+
+/** Right end of the request name row: avatars of teammates on this request, then Comments. */
 export function RequestCollabBar({ requestId, name, synced = true }: { requestId: string; name: string; synced?: boolean }) {
   const workspaceId = useSelection((s) => s.workspaceId);
   const { on, gated } = useCollabAvailability(workspaceId);
@@ -125,7 +130,7 @@ export function RequestCollabBar({ requestId, name, synced = true }: { requestId
   }, [on, requestId, setRow]);
   if (!on && !gated) return null;
   return (
-    <div className="flex shrink-0 items-center gap-1 border-l border-border px-2">
+    <div className="flex shrink-0 items-center gap-1">
       {on && <PresenceGroup workspaceId={workspaceId} rowId={requestId} what="request" />}
       <CommentsButton
         workspaceId={workspaceId}

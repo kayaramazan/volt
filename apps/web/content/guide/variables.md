@@ -28,7 +28,7 @@ When the same name exists in more than one place, Volt uses the most specific on
 2. **Collection variables**. A closer folder wins over one further up the tree.
 3. **Globals**.
 
-Collection variables mainly come from imported collections (for example the `baseUrl` of an OpenAPI import). To override one, define a variable with the same name in an environment.
+Collection variables often come from imported collections (for example the `baseUrl` of an OpenAPI import). You can view and edit them yourself: open a folder's menu in the sidebar and choose **Variables…**. The dialog has the same table as an environment, with an enable checkbox, a name, a **secret** toggle and a value. Secret values stay on your device and are not synced. In a view-only workspace, or a folder you cannot edit, the table is read-only. To override a folder variable, define a variable with the same name in an environment. Hovering a `{{variable}}` in the editor shows its current value and the scope it comes from.
 
 Volt also has built-in dynamic variables, such as `{{$guid}}`, `{{$timestamp}}`, `{{$isoTimestamp}}` and `{{$randomInt}}`. A variable you define with the same name takes precedence over a dynamic one.
 

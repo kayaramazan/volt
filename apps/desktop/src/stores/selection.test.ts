@@ -164,4 +164,16 @@ describe('migrateSelection', () => {
     expect(migrateSelection(null, chains).openTabs).toEqual([]);
     expect(migrateSelection('x', chains).sidebarTab).toBe('collections');
   });
+
+  it('defaults the response layout to bottom and keeps a valid right', () => {
+    expect(migrateSelection({}, chains).responseLayout).toBe('bottom');
+    expect(migrateSelection({ responseLayout: 'right' }, chains).responseLayout).toBe('right');
+    expect(migrateSelection({ responseLayout: 'diagonal' }, chains).responseLayout).toBe('bottom');
+  });
+
+  it('setResponseLayout updates the store', () => {
+    useSelection.getState().setResponseLayout('right');
+    expect(useSelection.getState().responseLayout).toBe('right');
+    useSelection.getState().setResponseLayout('bottom');
+  });
 });

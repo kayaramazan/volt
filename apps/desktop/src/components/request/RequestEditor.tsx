@@ -7,6 +7,7 @@ import { HighlightedInput } from '@/components/ui/HighlightedInput';
 import { Select } from '@/components/ui/Select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
 import { LastEditedLine } from '@/components/history/LastEdited';
+import { RequestCollabBar, isRequestSynced } from '@/components/collab/CollabBar';
 import type { EditMeta } from '@/lib/change-history';
 import { KeyValueEditor } from './KeyValueEditor';
 import { BodyEditor, type Body } from './BodyEditor';
@@ -103,6 +104,8 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
   const [remoteChange, setRemoteChange] = useState<{ requestId: string; next: unknown } | null>(null);
   const selectedExampleId = useSelection((s) => s.selectedExampleId);
   const setSelectedExampleId = useSelection((s) => s.setSelectedExampleId);
+  // Response on the right leaves the request half narrow: Save and Code go icon-only.
+  const compactActions = useSelection((s) => s.responseLayout === 'right');
 
   // ── Example editing mode ──────────────────────────────────────────────
   // When the user picks an example in the sidebar (or the Examples panel),
@@ -752,25 +755,45 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
         </div>
       )}
 
-      {/* Name */}
-      <div className="border-b border-border px-3 py-2">
+      {/* Name row: the name, then (quiet, shrinks away first) who edited last, presence and Comments. */}
+      <div className="flex items-center gap-2 border-b border-border px-3 py-2">
         <input
           value={activeName}
           onChange={(e) => setActiveName(e.target.value)}
           readOnly={readOnly}
           placeholder={isExampleMode ? 'Example name' : 'Untitled request'}
-          className="w-full bg-transparent text-sm font-medium text-text outline-none placeholder:text-text-muted"
+          className="min-w-[7rem] flex-1 truncate bg-transparent text-sm font-medium text-text outline-none placeholder:text-text-muted"
+        />
+        {/* F4-02: "Last edited by" from the synced row; opens the history panel. */}
+        {!isExampleMode && saved && (
+          <div className="flex min-w-0 shrink overflow-hidden">
+            <LastEditedLine
+              meta={saved as EditMeta}
+              workspaceId={workspaceId}
+              table="request"
+              rowId={requestId}
+              name={saved.name}
+            />
+          </div>
+        )}
+        {/* F5: teammates on this request and Comments; renders nothing without collaboration. */}
+        <RequestCollabBar
+          requestId={requestId}
+          name={saved?.name ?? activeName}
+          synced={isRequestSynced((saved as { remoteRevision?: string } | undefined)?.remoteRevision)}
         />
       </div>
 
       {/* URL bar */}
-      <div className="flex items-center gap-1.5 border-b border-border p-2">
+      {/* Wraps when narrow (response on the right): the URL keeps at least
+          14rem and the buttons move to a second line instead of squeezing it. */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-border p-2">
         <Select
           value={activeRequest.method}
           onChange={(e) => patchActive({ method: e.target.value })}
           disabled={readOnly}
           options={METHODS.map((m) => ({ value: m, label: m, className: cn('font-mono font-semibold', methodColorClass(m)) }))}
-          className={cn('w-24 font-mono font-semibold', methodColorClass(activeRequest.method))}
+          className={cn('w-24 shrink-0 font-mono font-semibold', methodColorClass(activeRequest.method))}
         />
         <HighlightedInput
           value={activeRequest.url}
@@ -783,7 +806,7 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
             });
           }}
           placeholder="https://api.example.com/endpoint"
-          className="flex-1"
+          className="min-w-[14rem] flex-1 basis-[14rem]"
           readOnly={readOnly}
         />
         {sending ? (
@@ -806,7 +829,7 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
             title="Save (⌘S)"
           >
             {updateRequest.isPending ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
-            {dirty ? 'Save' : 'Saved'}
+            {compactActions ? <span className="sr-only">{dirty ? 'Save' : 'Saved'}</span> : dirty ? 'Save' : 'Saved'}
           </Button>
         )}
         <Button
@@ -816,21 +839,9 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
           title="Generate code snippet for this request"
         >
           <Code2 size={13} />
-          Code
+          {compactActions ? <span className="sr-only">Code</span> : 'Code'}
         </Button>
       </div>
-      {/* F4-02: "Last edited by" from the synced row; opens the history panel. */}
-      {!isExampleMode && saved && (
-        <LastEditedLine
-          meta={saved as EditMeta}
-          workspaceId={workspaceId}
-          table="request"
-          rowId={requestId}
-          name={saved.name}
-          className="mx-3 my-1"
-        />
-      )}
-
       {/* Tabs */}
       <ReadOnlyContext.Provider value={readOnly}>
       <Tabs value={tab} onValueChange={setTab} className="flex flex-1 flex-col overflow-hidden">
@@ -895,6 +906,11 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
             keyPlaceholder="Param"
             valuePlaceholder="Value"
           />
+          {activeRequest.queryParams.length === 0 && !readOnly && (
+            <p className="px-3 py-2 text-xs text-text-muted">
+              Add query parameters here, or type ?key=value in the URL and they appear in this table.
+            </p>
+          )}
           <PathVariablesTable
             url={activeRequest.url}
             rows={activeRequest.pathVariables}

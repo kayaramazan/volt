@@ -12,7 +12,7 @@ Comments, mentions, notifications and presence work in team workspaces on the Bu
 
 ![Comments dialog with a mention suggestion open](comments-and-notifications-1-dark.png)
 
-1. Select a request, then choose **Comments** at the right end of the tab strip. For a folder, use **Comments** in its menu.
+1. Select a request, then choose **Comments** at the right end of the request's name row, above the URL bar. For a folder, use **Comments** in its menu.
 2. Type in **Write a comment**. Press Cmd+Enter (Ctrl+Enter on Windows and Linux) to send.
 3. Type `@` to mention a teammate and pick them from **Members to mention**.
 
@@ -38,7 +38,7 @@ The bell in the top bar opens **Notifications**. Unread items are marked **New**
 ## Presence
 
 
-Small avatars at the right of the tab strip show who else has this request open. Presence is live and not stored. It disappears when a window is hidden.
+Small avatars next to the Comments button, at the right end of the name row, show who else has this request open. Presence is live and not stored. It disappears when a window is hidden.
 
 ## What happens if
 

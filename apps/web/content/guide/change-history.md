@@ -11,7 +11,7 @@ Change history records edits to synced requests and folders. It is separate from
 
 "Last edited by" shows in three places:
 
-- a muted line under the URL bar of a request, for example "Last edited by Ada · 3 min ago";
+- a muted line at the right end of the request's name row, above the URL bar (it shrinks away first when the editor is narrow), for example "Last edited by Ada · 3 min ago";
 - the header of a collection's settings;
 - the tooltip of a folder in the sidebar.
 
