@@ -1,0 +1,10 @@
+import './f6b-env';
+import './f6-lib';
+import { connect, shot, sleep, evalp, dialogText, clickIn, rowMenu, clickMenu } from './f6-lib';
+(async () => { const { page, browser } = await connect('A'); await sleep(500);
+  page.on('console', (m) => console.log('CONSOLE', m.type(), m.text().slice(0, 300))); page.on('pageerror', (e) => console.log('PAGEERR', String(e).slice(0, 300)));
+  await page.keyboard.press('Escape'); await sleep(300);
+  console.log((await rowMenu(page, 'Payments')).length); console.log('click', await clickMenu(page, 'Merge')); await sleep(3000);
+  console.log('DLG', await dialogText(page)); console.log(await shot(page, 'f6b-3-merge-clean'));
+  console.log('btns', await evalp(page, `[...document.querySelectorAll('[role=dialog] button')].map(b=>b.innerText.trim()+(b.disabled?'(disabled)':''))`));
+  await browser.close(); process.exit(0); })();

@@ -101,75 +101,11 @@ export class SyncService {
     changes: SyncChange[],
     opts: { refusals?: boolean; restore?: boolean } = {},
   ): Promise<SyncPushOutput> {
-    const baseRev = BigInt(baseRevision);
-
     const result = await prisma.$transaction(async (tx) => {
       // Acquire advisory lock — serializes concurrent pushes for this workspace.
       // pg_advisory_xact_lock auto-releases at end of transaction.
-      const lockKey = this.workspaceLockKey(workspaceId);
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${lockKey})`;
-
-      // Re-read currentRevision under lock — this is the authoritative value.
-      const workspace = await tx.workspace.findUniqueOrThrow({
-        where: { id: workspaceId },
-        select: { currentRevision: true },
-      });
-
-      // F8-04: a lapsed account's over-cap workspace takes no writes. Checked
-      // before the revision so a read-only client does not loop on 409s.
-      const { account, ws } = await this.entitlements.forWorkspace(tx, workspaceId);
-      await this.entitlements.assertWritable(tx, account, ws);
-      const ctx: PushCtx = {
-        account,
-        refusals: !!opts.refusals,
-        refused: [],
-        live: new Map(),
-        entries: [],
-        restore: !!opts.restore,
-        acl: ws.ownerTeamId ? await this.loadAcl(tx, ws.ownerTeamId, workspaceId, userId) : null,
-      };
-
-      if (workspace.currentRevision !== baseRev) {
-        throw new AppError(
-          'REVISION_CONFLICT',
-          409,
-          'Your workspace is out of date. Pull latest changes first.',
-          {
-            workspaceId,
-            baseRevision,
-            currentRevision: workspace.currentRevision.toString(),
-          },
-        );
-      }
-
-      // Apply changes one by one. Each gets revision = currentRevision + 1, then increment.
-      let revisionCounter = workspace.currentRevision;
-      const applied: Array<{ table: SyncTable; rowId: string; revision: string }> = [];
-
-      for (const change of changes) {
-        const rev = revisionCounter + 1n;
-        // A refused row is skipped: no revision, not in `applied`.
-        if ((await this.applyChange(tx, workspaceId, userId, change, rev, ctx)) === REFUSED) continue;
-        revisionCounter = rev;
-        applied.push({
-          table: change.table,
-          rowId: change.rowId,
-          revision: revisionCounter.toString(),
-        });
-      }
-
-      // F4-01: change log in the same transaction, then a bounded prune of
-      // entries past the plan's retention (no timer).
-      await writeChangeEntries(tx, workspaceId, userId, ctx.entries);
-      await pruneChangeLog(tx, workspaceId, retentionCutoff(this.entitlements.changeHistoryDays(account)));
-
-      // Commit new currentRevision
-      await tx.workspace.update({
-        where: { id: workspaceId },
-        data: { currentRevision: revisionCounter },
-      });
-
-      return { newRevision: revisionCounter, applied, refused: ctx.refused, moved: revisionCounter !== baseRev };
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${this.workspaceLockKey(workspaceId)})`;
+      return this.pushLocked(tx, userId, workspaceId, BigInt(baseRevision), changes, opts);
     }, { timeout: SYNC_PUSH_TX_TIMEOUT_MS });
 
     // Notify SSE subscribers (outside the transaction — after commit)
@@ -180,6 +116,93 @@ export class SyncService {
       applied: result.applied,
       ...(opts.refusals ? { refused: result.refused } : {}),
     };
+  }
+
+  /** Tell open desktops of a workspace that it moved (after the writing transaction committed). */
+  announce(workspaceId: string, revision: bigint): void {
+    this.streams.broadcastChange(workspaceId, revision);
+  }
+
+  /**
+   * The body of a push, for a transaction that already holds the workspace's
+   * advisory lock (`push` takes it; F6-03 merge takes both locks itself and
+   * calls this for the target). Writes the rows, the change log and the new
+   * workspace revision; the caller commits and broadcasts.
+   */
+  async pushLocked(
+    tx: Tx,
+    userId: string,
+    workspaceId: string,
+    baseRev: bigint,
+    changes: SyncChange[],
+    opts: { refusals?: boolean; restore?: boolean } = {},
+  ): Promise<{
+    newRevision: bigint;
+    applied: Array<{ table: SyncTable; rowId: string; revision: string }>;
+    refused: SyncRefusedRow[];
+    moved: boolean;
+  }> {
+    // Re-read currentRevision under lock — this is the authoritative value.
+    const workspace = await tx.workspace.findUniqueOrThrow({
+      where: { id: workspaceId },
+      select: { currentRevision: true },
+    });
+
+    // F8-04: a lapsed account's over-cap workspace takes no writes. Checked
+    // before the revision so a read-only client does not loop on 409s.
+    const { account, ws } = await this.entitlements.forWorkspace(tx, workspaceId);
+    await this.entitlements.assertWritable(tx, account, ws);
+    const ctx: PushCtx = {
+      account,
+      refusals: !!opts.refusals,
+      refused: [],
+      live: new Map(),
+      entries: [],
+      restore: !!opts.restore,
+      acl: ws.ownerTeamId ? await this.loadAcl(tx, ws.ownerTeamId, workspaceId, userId) : null,
+    };
+
+    if (workspace.currentRevision !== baseRev) {
+      throw new AppError(
+        'REVISION_CONFLICT',
+        409,
+        'Your workspace is out of date. Pull latest changes first.',
+        {
+          workspaceId,
+          baseRevision: baseRev.toString(),
+          currentRevision: workspace.currentRevision.toString(),
+        },
+      );
+    }
+
+    // Apply changes one by one. Each gets revision = currentRevision + 1, then increment.
+    let revisionCounter = workspace.currentRevision;
+    const applied: Array<{ table: SyncTable; rowId: string; revision: string }> = [];
+
+    for (const change of changes) {
+      const rev = revisionCounter + 1n;
+      // A refused row is skipped: no revision, not in `applied`.
+      if ((await this.applyChange(tx, workspaceId, userId, change, rev, ctx)) === REFUSED) continue;
+      revisionCounter = rev;
+      applied.push({
+        table: change.table,
+        rowId: change.rowId,
+        revision: revisionCounter.toString(),
+      });
+    }
+
+    // F4-01: change log in the same transaction, then a bounded prune of
+    // entries past the plan's retention (no timer).
+    await writeChangeEntries(tx, workspaceId, userId, ctx.entries);
+    await pruneChangeLog(tx, workspaceId, retentionCutoff(this.entitlements.changeHistoryDays(account)));
+
+    // Commit new currentRevision
+    await tx.workspace.update({
+      where: { id: workspaceId },
+      data: { currentRevision: revisionCounter },
+    });
+
+    return { newRevision: revisionCounter, applied, refused: ctx.refused, moved: revisionCounter !== baseRev };
   }
 
   /**
@@ -860,6 +883,7 @@ export class SyncService {
       auth: unknown;
       headers: unknown;
       mocks: unknown;
+      forkId?: string | null;
       revision: bigint;
       deletedAt: Date | null;
     },
@@ -889,6 +913,8 @@ export class SyncService {
         auth: c.auth,
         headers: c.headers,
         ...(withMocks ? { mocks: c.mocks } : {}),
+        // F6-03: the root of a fork (server-managed; a push never writes it).
+        ...(withMocks && c.forkId ? { forkId: c.forkId } : {}),
         ...(withMocks && editors?.has(c.id) ? { editors: editors.get(c.id) } : {}),
       },
     };
@@ -1040,7 +1066,7 @@ export class SyncService {
    * Uses Postgres hashtext() which returns int4, then casts via SQL.
    * Here we compute hashtext-equivalent in JS for the lock key.
    */
-  private workspaceLockKey(workspaceId: string): number {
+  workspaceLockKey(workspaceId: string): number {
     // Simple djb2 hash → int32 range
     let hash = 5381;
     for (let i = 0; i < workspaceId.length; i++) {

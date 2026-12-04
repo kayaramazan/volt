@@ -1,0 +1,11 @@
+import './f6b-lib';
+import { connect, shot, sleep, dialogText, clickIn, rowMenu, clickMenu, st, text, volt, evalp } from './f6b-lib';
+import { setSub } from './f8-lib';
+(async () => { const org = st().team.organizationId; const { page, browser } = await connect('A');
+  setSub({ org }, { plan: 'FREE', status: 'ACTIVE', seats: 1 }); await page.reload(); await sleep(5000);
+  await rowMenu(page, 'Payments'); await clickMenu(page, 'Documentation'); await sleep(3000);
+  console.log('DOCS', (await dialogText(page)).slice(0, 500)); console.log(await shot(page, 'f6b-17-docs-offline'));
+  await page.keyboard.press('Escape'); await sleep(500);
+  await evalp(page, `document.querySelector('button[aria-label*="otification"]')?.click()`); await sleep(2000);
+  console.log('NOTIF', (await dialogText(page)).slice(0, 700)); console.log(await shot(page, 'f6b-17-notif'));
+  await browser.close(); process.exit(0); })();

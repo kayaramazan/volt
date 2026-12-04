@@ -8270,12 +8270,12 @@ export declare const SyncStatusContract: {
         pendingChanges: z.ZodNumber;
         errorMessage: z.ZodOptional<z.ZodString>;
     }, "strip", z.ZodTypeAny, {
-        state: "error" | "offline" | "syncing" | "synced" | "conflict";
+        state: "error" | "conflict" | "offline" | "syncing" | "synced";
         lastSyncedAt: string | null;
         pendingChanges: number;
         errorMessage?: string | undefined;
     }, {
-        state: "error" | "offline" | "syncing" | "synced" | "conflict";
+        state: "error" | "conflict" | "offline" | "syncing" | "synced";
         lastSyncedAt: string | null;
         pendingChanges: number;
         errorMessage?: string | undefined;
@@ -18490,12 +18490,12 @@ export declare const IPC: {
             pendingChanges: z.ZodNumber;
             errorMessage: z.ZodOptional<z.ZodString>;
         }, "strip", z.ZodTypeAny, {
-            state: "error" | "offline" | "syncing" | "synced" | "conflict";
+            state: "error" | "conflict" | "offline" | "syncing" | "synced";
             lastSyncedAt: string | null;
             pendingChanges: number;
             errorMessage?: string | undefined;
         }, {
-            state: "error" | "offline" | "syncing" | "synced" | "conflict";
+            state: "error" | "conflict" | "offline" | "syncing" | "synced";
             lastSyncedAt: string | null;
             pendingChanges: number;
             errorMessage?: string | undefined;
@@ -18931,11 +18931,11 @@ export declare const SyncStateChangedEvent: z.ZodObject<{
     state: z.ZodEnum<["offline", "syncing", "synced", "conflict", "error"]>;
     pendingChanges: z.ZodNumber;
 }, "strip", z.ZodTypeAny, {
-    state: "error" | "offline" | "syncing" | "synced" | "conflict";
+    state: "error" | "conflict" | "offline" | "syncing" | "synced";
     type: "sync:stateChanged";
     pendingChanges: number;
 }, {
-    state: "error" | "offline" | "syncing" | "synced" | "conflict";
+    state: "error" | "conflict" | "offline" | "syncing" | "synced";
     type: "sync:stateChanged";
     pendingChanges: number;
 }>;
@@ -18976,11 +18976,11 @@ export declare const MainEvent: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
     state: z.ZodEnum<["offline", "syncing", "synced", "conflict", "error"]>;
     pendingChanges: z.ZodNumber;
 }, "strip", z.ZodTypeAny, {
-    state: "error" | "offline" | "syncing" | "synced" | "conflict";
+    state: "error" | "conflict" | "offline" | "syncing" | "synced";
     type: "sync:stateChanged";
     pendingChanges: number;
 }, {
-    state: "error" | "offline" | "syncing" | "synced" | "conflict";
+    state: "error" | "conflict" | "offline" | "syncing" | "synced";
     type: "sync:stateChanged";
     pendingChanges: number;
 }>, z.ZodObject<{

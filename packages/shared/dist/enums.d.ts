@@ -72,6 +72,15 @@ export declare const ERROR_CODES: {
     readonly COMMENT_HAS_SECRET: "COMMENT_HAS_SECRET";
     readonly FOLDER_READ_ONLY: "FOLDER_READ_ONLY";
     readonly DOCS_TOO_LARGE: "DOCS_TOO_LARGE";
+    readonly FORK_NOT_FOUND: "FORK_NOT_FOUND";
+    readonly FORK_TARGET_INVALID: "FORK_TARGET_INVALID";
+    readonly FORK_TOO_LARGE: "FORK_TOO_LARGE";
+    readonly FORK_LIMIT: "FORK_LIMIT";
+    readonly FORK_DETACHED: "FORK_DETACHED";
+    readonly FORK_ROOT_DELETED: "FORK_ROOT_DELETED";
+    readonly MERGE_STALE: "MERGE_STALE";
+    readonly MERGE_TOO_LARGE: "MERGE_TOO_LARGE";
+    readonly MERGE_UNRESOLVED: "MERGE_UNRESOLVED";
 };
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 export declare const ERROR_MESSAGES_EN: Record<ErrorCode, string>;

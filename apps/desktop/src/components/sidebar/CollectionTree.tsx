@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
-import { BookText, Link as LinkIcon, Lock, MessageSquare, ChevronRight, History, Copy, Download, FileCode2, FolderPlus, Folder, FileText, FilePlus2, KeyRound, MoreHorizontal, Pencil, Search, Server, Trash2, X, Zap, ZapOff } from 'lucide-react';
+import { BookText, GitFork, GitMerge, Link as LinkIcon, Lock, MessageSquare, ChevronRight, History, Copy, Download, FileCode2, FolderPlus, Folder, FileText, FilePlus2, KeyRound, MoreHorizontal, Pencil, Search, Server, Trash2, X, Zap, ZapOff } from 'lucide-react';
 
 import { useChangeHistoryOpener, useMe } from '@/components/history/LastEdited';
 import { useCollabAvailability, useWorkspaceRole } from '@/hooks/useCollab';
@@ -7,6 +7,7 @@ import { useFolderLocks } from '@/hooks/useFolderLocks';
 import { useCopyItemLink } from '@/hooks/useShare';
 import { isFolderLocked } from '@/lib/folder-acl';
 import { LINK_COPY } from '@/lib/share-link';
+import { FORK_COPY } from '@/lib/fork';
 import { selectShare, useShare } from '@/stores/share';
 import { useReveal } from '@/stores/reveal';
 import { lastEditedParts, type EditMeta } from '@/lib/change-history';
@@ -45,6 +46,8 @@ interface CollectionNode {
   sortOrder?: number;
   /** F6-01: 0 / absent = never reached the server (no share link yet). */
   remoteRevision?: string;
+  /** F6b: fork link id on the root of a fork; absent = not a fork. */
+  forkId?: string | null;
 }
 
 interface ExampleSummary {
@@ -117,6 +120,9 @@ interface TreeCtx {
   copyLink: (type: 'r' | 'f', id: string) => void;
   /** F6-02: the OWNER's "Folder access" entry; null when hidden (not owner, old backend, signed out). */
   openAccess: ((collectionId: string) => void) | null;
+  /** F6b: "Fork…" and, on a fork, "Merge…"; null when signed out or on an old backend. */
+  openFork: ((collectionId: string, name: string) => void) | null;
+  openMerge: ((collectionId: string, forkId: string, name: string) => void) | null;
   /** F6-01: folders to open for a revealed link (the target and its ancestors). */
   revealPath: ReadonlySet<string>;
   revealFolderId: string | null;
@@ -285,6 +291,14 @@ export function CollectionTree({ workspaceId }: Props) {
     openAccess:
       signedIn && role === 'OWNER' && shareFlags
         ? (collectionId) => openModal({ kind: 'collection-auth', collectionId, tab: 'access' })
+        : null,
+    openFork:
+      signedIn && shareFlags
+        ? (collectionId, name) => openModal({ kind: 'fork-collection', workspaceId, collectionId, name })
+        : null,
+    openMerge:
+      signedIn && shareFlags
+        ? (collectionId, forkId, name) => openModal({ kind: 'fork-merge', workspaceId, collectionId, forkId, name })
         : null,
     revealPath,
     revealFolderId,
@@ -766,6 +780,12 @@ function CollectionItem({
               {collection.name}
             </span>
             {locked && <Lock size={11} className="shrink-0 text-text-muted" aria-hidden />}
+            {collection.forkId && (
+              <span title={FORK_COPY.badge} className="shrink-0 text-text-muted">
+                <GitFork size={11} aria-hidden />
+                <span className="sr-only">{FORK_COPY.badge}</span>
+              </span>
+            )}
           </button>
         )}
 
@@ -827,6 +847,27 @@ function CollectionItem({
                     onClick: () => tree.copyLink('f', collection.id),
                     disabled: tree.linkStateOf(collection.remoteRevision) === 'disabled',
                     title: tree.linkStateOf(collection.remoteRevision) === 'disabled' ? LINK_COPY.notSynced : undefined,
+                  },
+                ]
+              : []),
+            ...(tree.openFork
+              ? [
+                  {
+                    label: FORK_COPY.menuFork,
+                    icon: <GitFork size={13} />,
+                    onClick: () => tree.openFork?.(collection.id, collection.name),
+                    // A folder that never reached the server has nothing to copy.
+                    disabled: tree.linkStateOf(collection.remoteRevision) === 'disabled',
+                    title: tree.linkStateOf(collection.remoteRevision) === 'disabled' ? LINK_COPY.notSynced : undefined,
+                  },
+                ]
+              : []),
+            ...(tree.openMerge && collection.forkId
+              ? [
+                  {
+                    label: FORK_COPY.menuMerge,
+                    icon: <GitMerge size={13} />,
+                    onClick: () => tree.openMerge?.(collection.id, collection.forkId!, collection.name),
                   },
                 ]
               : []),

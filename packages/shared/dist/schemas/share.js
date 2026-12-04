@@ -86,6 +86,8 @@ exports.PublishedDocView = zod_1.z.object({
     sourceRevision: zod_1.z.string(),
     publishedAt: zod_1.z.string(),
     updatedAt: zod_1.z.string(),
+    /** F6b-00: present when the page is offline: 'plan' = the account's plan no longer includes published pages. */
+    offlineReason: zod_1.z.literal('plan').optional(),
 });
 exports.PublishedDocList = zod_1.z.object({ items: zod_1.z.array(exports.PublishedDocView) });
 //# sourceMappingURL=share.js.map

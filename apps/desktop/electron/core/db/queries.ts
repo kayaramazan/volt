@@ -84,6 +84,7 @@ import {
   type RequestFieldGroup,
 } from './request-merge';
 import { parseEditors, encodeEditors } from '../../../src/lib/folder-acl';
+import { parseForkId } from './fork-column';
 import { SERVER_VERSION_STATE_KEY, applyEditorsBackfill, folderAclHonoured } from './folder-acl';
 import {
   apiRequests,
@@ -1112,6 +1113,23 @@ export function clearDirtyFlags(
 }
 
 /**
+ * True when the workspace has rows the push would send. A workspace-level
+ * `dirty` flag with no dirty row behind it (an edit that was refused and
+ * replaced, a no-op edit) is stale: it is cleared here when nothing else is
+ * dirty, so it cannot block a fork call for good.
+ */
+export function workspaceHasUnpushed(workspaceId: string): boolean {
+  if (countUnpushedRows(workspaceId) > 0) return true;
+  const ws = getDb().select().from(workspaces).where(eq(workspaces.id, workspaceId)).get();
+  if (ws?.dirty) {
+    getDb().transaction((tx) => {
+      if (countDirtyTx(tx, workspaceId) === 0) tx.update(workspaces).set({ dirty: false }).where(eq(workspaces.id, workspaceId)).run();
+    });
+  }
+  return false;
+}
+
+/**
  * Unpushed rows of a workspace (what the push would send, history excluded):
  * COUNT queries only, no row bodies. Used by the view-only / plan pending
  * figures that `sync:status` reads after every edit (review 2nd pass #7).
@@ -1236,6 +1254,8 @@ export function applyPulledChange(
               ...(d.editors !== undefined || folderAclHonoured(getState(SERVER_VERSION_STATE_KEY))
                 ? { editors: encodeEditors(d.editors) }
                 : {}),
+              // F6b: server-managed fork link of a fork root; absent = keep ours, null = not a fork.
+              ...(d.forkId !== undefined ? { forkId: parseForkId(d.forkId) } : {}),
               dirty: mocksPlan?.dirty ?? false,
               remoteRevision: change.revision,
               deletedAt: null,
@@ -1262,6 +1282,7 @@ export function applyPulledChange(
               headers: JSON.stringify(d.headers ?? []),
               mocks: Array.isArray(d.mocks) ? JSON.stringify(d.mocks) : '[]',
               editors: encodeEditors(d.editors),
+              forkId: parseForkId(d.forkId),
               dirty: false,
               remoteRevision: change.revision,
               deletedAt: null,

@@ -64,7 +64,8 @@ export type CollabMembers = z.infer<typeof CollabMembers>;
 
 // ── Notifications ────────────────────────────────────────
 
-export const NotificationKind = z.enum(['mention', 'comment']);
+/** `docs_offline` (F6b-00): a published docs page went offline because of the plan. */
+export const NotificationKind = z.enum(['mention', 'comment', 'docs_offline']);
 export type NotificationKind = z.infer<typeof NotificationKind>;
 
 export const NOTIFICATION_PAGE_SIZE = 30;
@@ -79,9 +80,13 @@ export const NotificationItem = z.object({
   kind: NotificationKind,
   actor: CommentUser.nullable(),
   workspace: z.object({ id: uuid, name: z.string() }),
+  /** `docs_offline`: 'collection' (the published folder). */
   table: CommentTable,
+  /** `docs_offline`: the published collection id. */
   rowId: uuid,
-  commentId: uuid,
+  /** null for `docs_offline` (no comment). */
+  commentId: uuid.nullable(),
+  /** `docs_offline`: the page title. */
   excerpt: z.string(),
   createdAt: z.string().datetime(),
   readAt: z.string().datetime().nullable(),

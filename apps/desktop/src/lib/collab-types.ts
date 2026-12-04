@@ -19,7 +19,7 @@ export type CommentItem = Comment;
 export type CommentPage = SharedCommentPage;
 /** Members of the owning team for the @ picker (GET /collab/members). */
 export type MemberItem = CommentUser;
-export type NotificationKind = 'mention' | 'comment';
+export type NotificationKind = 'mention' | 'comment' | 'docs_offline';
 export type NotificationItem = SharedNotificationItem;
 export type InviteItem = NotificationInvite;
 export type NotificationPage = SharedNotificationPage;

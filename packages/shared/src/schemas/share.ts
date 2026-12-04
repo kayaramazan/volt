@@ -105,6 +105,8 @@ export const PublishedDocView = z.object({
   sourceRevision: z.string(),
   publishedAt: z.string(),
   updatedAt: z.string(),
+  /** F6b-00: present when the page is offline: 'plan' = the account's plan no longer includes published pages. */
+  offlineReason: z.literal('plan').optional(),
 });
 export type PublishedDocView = z.infer<typeof PublishedDocView>;
 

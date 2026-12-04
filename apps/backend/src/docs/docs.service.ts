@@ -15,6 +15,7 @@ import { FixedWindowLimiter } from '../common/rate-limit';
 import { AuditService } from '../audit/audit.service';
 import { EntitlementService } from '../entitlements/entitlement.service';
 import { WorkspaceService } from '../workspace/workspace.service';
+import { notifyDocsOffline } from './docs-offline';
 import { renderDocsPage, subtreeIds, type DocsPage } from './docs-render';
 
 /** Slug: 128 random bits, 22 chars base64url. */
@@ -127,6 +128,7 @@ export class DocsService {
         options: { bodies: input.options.bodies },
         sourceRevision: currentRevision,
         publishedBy: userId,
+        offlineNotifiedAt: null, // F6b-00: back online; a later downgrade tells again
       };
       return existing
         ? tx.publishedDoc.update({ where: key, data })
@@ -162,6 +164,10 @@ export class DocsService {
       orderBy: { publishedAt: 'desc' },
       take: DOCS_LIST_MAX,
       select: {
+        id: true,
+        workspaceId: true,
+        publishedBy: true,
+        offlineNotifiedAt: true,
         collectionId: true,
         slug: true,
         title: true,
@@ -171,7 +177,13 @@ export class DocsService {
         updatedAt: true,
       },
     });
-    return { items: rows.map((r) => this.view(r)) };
+    if (rows.length === 0) return { items: [] };
+    // F6b-00: a plan without published pages takes them offline. Detected here
+    // (read path, no timer): report the reason and tell the publisher once.
+    const { account } = await this.entitlements.forWorkspace(prisma, workspaceId);
+    const offline = this.entitlements.limit(account, 'publishedDocs') <= 0;
+    if (offline) await Promise.all(rows.map((r) => notifyDocsOffline(r).catch(() => false)));
+    return { items: rows.map((r) => this.view(r, offline)) };
   }
 
   private view(r: {
@@ -182,7 +194,7 @@ export class DocsService {
     sourceRevision: bigint;
     publishedAt: Date;
     updatedAt: Date;
-  }): PublishedDocView {
+  }, offline = false): PublishedDocView {
     return {
       collectionId: r.collectionId,
       slug: r.slug,
@@ -192,6 +204,7 @@ export class DocsService {
       sourceRevision: r.sourceRevision.toString(),
       publishedAt: r.publishedAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
+      ...(offline ? { offlineReason: 'plan' as const } : {}),
     };
   }
 }

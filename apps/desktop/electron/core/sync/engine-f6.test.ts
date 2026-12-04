@@ -283,3 +283,95 @@ describe('F6-02 refused rows (folderReadOnly)', () => {
     expect(dev.raw.prepare('SELECT COUNT(*) n FROM conflict_log').get()!.n).toBe(0);
   });
 });
+
+describe('F6b fork link column and withForkSync', () => {
+  const FORK_ID = '66666666-6666-4666-8666-666666666666';
+
+  it('a pulled fork root stores fork_id; the list returns it; an absent field keeps it', async () => {
+    mkWs(dev);
+    srv.put('collection', COL_ID, COL(COL_ID, { forkId: FORK_ID }));
+    await dev.eng.__syncTest.pullWorkspace(WS);
+    expect(dev.raw.prepare('SELECT fork_id FROM collections WHERE id = ?').get(COL_ID)?.fork_id).toBe(FORK_ID);
+    expect((dev.q.listCollections(WS) as Array<{ forkId: string | null }>)[0]!.forkId).toBe(FORK_ID);
+    srv.put('collection', COL_ID, COL(COL_ID, { name: 'renamed' }));
+    await dev.eng.__syncTest.pullWorkspace(WS);
+    expect((dev.q.listCollections(WS) as Array<{ forkId: string | null }>)[0]!.forkId).toBe(FORK_ID);
+    srv.put('collection', COL_ID, COL(COL_ID, { forkId: 'garbage' }));
+    await dev.eng.__syncTest.pullWorkspace(WS);
+    expect((dev.q.listCollections(WS) as Array<{ forkId: string | null }>)[0]!.forkId).toBeNull();
+  });
+
+  it('push never carries forkId (server-managed)', async () => {
+    mkWs(dev);
+    srv.put('collection', COL_ID, COL(COL_ID, { forkId: FORK_ID }));
+    await dev.eng.__syncTest.pullWorkspace(WS);
+    dev.q.updateCollection(COL_ID, { name: 'mine' });
+    await dev.eng.__syncTest.runPushOnce();
+    const sent = srv.pushes.flatMap((p) => p.changes).find((c) => c.table === 'collection');
+    expect(sent?.data).toBeTruthy();
+    expect('forkId' in (sent!.data as object)).toBe(false);
+  });
+
+  it('signed out: the call is refused before anything runs', async () => {
+    mkWs(dev);
+    h.token = null;
+    const fn = vi.fn(async () => ({ ok: true as const, data: 1 }));
+    const res = await dev.eng.withForkSync({ lockWorkspaceId: WS, pushIds: [], requireClean: [], pullAfter: false }, fn);
+    expect(res).toEqual({ ok: false, code: 'SIGNED_OUT' });
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('pushes pending edits first, runs the call, then pulls the locked workspace', async () => {
+    mkWs(dev);
+    srv.put('collection', COL_ID, COL(COL_ID));
+    await dev.eng.__syncTest.pullWorkspace(WS);
+    dev.q.updateCollection(COL_ID, { name: 'mine' });
+    const fn = vi.fn(async () => {
+      // The edit reached the server before the fork call ran.
+      expect(srv.pushes.length).toBeGreaterThan(0);
+      srv.put('collection', '77777777-7777-4777-8777-777777777777', COL('77777777-7777-4777-8777-777777777777', { name: 'from merge' }));
+      return { ok: true as const, data: 'done' };
+    });
+    const res = await dev.eng.withForkSync({ lockWorkspaceId: WS, pushIds: [WS], requireClean: [WS], pullAfter: true }, fn);
+    expect(res).toEqual({ ok: true, data: 'done' });
+    expect((dev.q.listCollections(WS) as Array<{ name: string }>).map((c) => c.name)).toContain('from merge');
+  });
+
+  it('a workspace that stays dirty refuses with PENDING_EDITS and does not call the server', async () => {
+    mkWs(dev);
+    srv.put('collection', COL_ID, COL(COL_ID));
+    await dev.eng.__syncTest.pullWorkspace(WS);
+    dev.q.updateCollection(COL_ID, { name: 'mine' });
+    const seeded = { parked: true } as never;
+    dev.eng.__syncTest.pushRetry.set(WS, seeded);
+    h.fetch = async (p, init) => (p.includes('/sync/push') ? new Response('{}', { status: 500 }) : srv.fetch(p, init));
+    const fn = vi.fn(async () => ({ ok: true as const, data: 1 }));
+    const res = await dev.eng.withForkSync({ lockWorkspaceId: WS, pushIds: [WS], requireClean: [WS], pullAfter: true }, fn);
+    expect(res).toEqual({ ok: false, code: 'PENDING_EDITS' });
+    expect(fn).not.toHaveBeenCalled();
+    // The failed push's backoff state is not wiped by the fork call.
+    expect(dev.eng.__syncTest.pushRetry.get(WS)).toBe(seeded);
+  });
+
+  it('a stale workspace dirty flag (no dirty row behind it) does not block the call and is cleared', async () => {
+    mkWs(dev);
+    srv.put('collection', COL_ID, COL(COL_ID));
+    await dev.eng.__syncTest.pullWorkspace(WS);
+    dev.raw.prepare('UPDATE workspaces SET dirty = 1 WHERE id = ?').run(WS);
+    const fn = vi.fn(async () => ({ ok: true as const, data: 'reached' }));
+    const res = await dev.eng.withForkSync({ lockWorkspaceId: WS, pushIds: [WS], requireClean: [WS], pullAfter: false }, fn);
+    expect(res).toEqual({ ok: true, data: 'reached' });
+    expect(fn).toHaveBeenCalled();
+    expect(dev.raw.prepare('SELECT dirty FROM workspaces WHERE id = ?').get(WS)?.dirty).toBe(0);
+  });
+
+  it('a real dirty row that cannot be pushed still refuses', async () => {
+    mkWs(dev);
+    srv.put('collection', COL_ID, COL(COL_ID));
+    await dev.eng.__syncTest.pullWorkspace(WS);
+    dev.q.updateCollection(COL_ID, { name: 'mine' });
+    h.fetch = async (p, init) => (p.includes('/sync/push') ? new Response('{}', { status: 500 }) : srv.fetch(p, init));
+    const res = await dev.eng.withForkSync({ lockWorkspaceId: WS, pushIds: [WS], requireClean: [WS], pullAfter: false }, async () => ({ ok: true as const, data: 1 }));
+    expect(res).toEqual({ ok: false, code: 'PENDING_EDITS' });
+  });
+});

@@ -60,6 +60,8 @@ const volt = {
   collab: (input: unknown) => ipcRenderer.invoke('collab:call', input),
   // F6: desktop-only; folder access, public docs pages, link base.
   share: (input: unknown) => ipcRenderer.invoke('share:call', input),
+  // F6b: desktop-only; fork, fork status, merge preview and merge.
+  fork: (input: unknown) => ipcRenderer.invoke('fork:call', input),
   on(listener: EventListener): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);

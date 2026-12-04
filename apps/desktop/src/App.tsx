@@ -30,6 +30,9 @@ const ChangeHistoryDialog = lazy(() => import('@/components/history/ChangeHistor
 // F5: comments and notifications dialogs are lazy chunks, mounted only while open.
 const CommentsDialog = lazy(() => import('@/components/collab/CommentsDialog'));
 const NotificationsDialog = lazy(() => import('@/components/collab/NotificationsDialog'));
+// F6b: fork and merge dialogs, separate chunks loaded only when opened.
+const ForkDialog = lazy(() => import('@/components/modals/ForkDialog'));
+const ForkMergeDialog = lazy(() => import('@/components/modals/ForkMergeDialog'));
 
 // Modals
 import { MoveWorkspaceModal } from '@/components/modals/MoveWorkspaceModal';
@@ -75,6 +78,8 @@ export function App() {
   const historyOpen = useModals((m) => m.current.kind === 'change-history');
   const commentsOpen = useModals((m) => m.current.kind === 'comments');
   const notificationsOpen = useModals((m) => m.current.kind === 'notifications');
+  const forkOpen = useModals((m) => m.current.kind === 'fork-collection');
+  const mergeOpen = useModals((m) => m.current.kind === 'fork-merge');
 
   const [offlineSkip, setOfflineSkip] = useState<boolean>(() => {
     return localStorage.getItem(OFFLINE_SKIP_KEY) === 'true';
@@ -276,6 +281,16 @@ export function App() {
       {authStatus?.loggedIn && notificationsOpen && (
         <Suspense fallback={null}>
           <NotificationsDialog />
+        </Suspense>
+      )}
+      {authStatus?.loggedIn && forkOpen && (
+        <Suspense fallback={null}>
+          <ForkDialog />
+        </Suspense>
+      )}
+      {authStatus?.loggedIn && mergeOpen && (
+        <Suspense fallback={null}>
+          <ForkMergeDialog />
         </Suspense>
       )}
       {authStatus?.loggedIn && pendingInvite && (

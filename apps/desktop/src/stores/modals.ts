@@ -34,6 +34,9 @@ type ModalKind =
   // F5-01 / F5-02: comments of a request or folder, and the notifications list (lazy dialogs).
   | { kind: 'comments'; workspaceId: string; table: 'request' | 'collection'; rowId: string; name: string }
   | { kind: 'notifications' }
+  // F6b: fork a collection into another team workspace; fork status and merge (lazy dialogs).
+  | { kind: 'fork-collection'; workspaceId: string; collectionId: string; name: string }
+  | { kind: 'fork-merge'; workspaceId: string; collectionId: string; forkId: string; name: string }
   | {
       kind: 'codegen';
       title: string;

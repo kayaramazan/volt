@@ -49,7 +49,7 @@ export interface PlanDef {
   publishedDocs: number;
   /** F6-02: folder permissions (write allowlist per folder). */
   folderPermissions: boolean;
-  /** F6-03 (F6b): fork and merge. Flag only in F6a. */
+  /** F6-03 (F6b): fork and merge (Business only). */
   forks: boolean;
   changeHistoryDays: number;
   auditLog: boolean;

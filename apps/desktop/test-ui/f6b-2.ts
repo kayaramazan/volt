@@ -1,0 +1,15 @@
+import './f6b-env';
+import './f6-lib';
+import { connect, shot, sleep, evalp, dialogText, clickIn, text, switchWs2, rowMenu } from './f6-lib';
+(async () => { const { page, browser } = await connect('A'); await sleep(500);
+  await clickIn(page, '[role=dialog] button', '^Fork$'); await sleep(4000);
+  console.log('DLG', await dialogText(page)); console.log(await shot(page, 'f6b-2-after-fork'));
+  await page.keyboard.press('Escape'); await sleep(500);
+  console.log('badges', await evalp(page, `[...document.querySelectorAll('[aria-label*="ork"], [title*="ork"]')].map(e=>e.getAttribute('aria-label')||e.title||e.innerText).slice(0,10)`));
+  console.log('tree A', (await text(page)).slice(0,500).replace(/\n/g,'|'));
+  console.log(await switchWs2(page, 'Beta WS')); await sleep(2500);
+  console.log('tree Beta', (await text(page)).slice(0,500).replace(/\n/g,'|'));
+  console.log('badges', await evalp(page, `[...document.querySelectorAll('[aria-label*="ork"], [title*="ork"]')].map(e=>e.getAttribute('aria-label')||e.title||e.innerText).slice(0,10)`));
+  console.log(await shot(page, 'f6b-2-beta-tree'));
+  console.log(await rowMenu(page, 'Payments'));
+  await browser.close(); process.exit(0); })();

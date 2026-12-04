@@ -53,8 +53,9 @@ export default function PublicPageSection({
     };
   }, []);
 
+  // One list request on open, also on a plan without public pages: a page
+  // that went offline at a downgrade is still listed, with `offlineReason`.
   const load = useCallback(async () => {
-    if (!publishAllowed) return;
     setPhase({ kind: 'loading' });
     try {
       const res = (await window.volt.share({ op: 'docs:list', workspaceId })) as ShareResult<PublishedDoc[]>;
@@ -70,7 +71,7 @@ export default function PublicPageSection({
     } catch {
       if (alive.current) setPhase({ kind: 'loadError' });
     }
-  }, [publishAllowed, workspaceId, collectionId]);
+  }, [workspaceId, collectionId]);
 
   useEffect(() => {
     setDoc(null);
@@ -83,6 +84,11 @@ export default function PublicPageSection({
     return (
       <section aria-label={DOCS_COPY.heading} className="mb-3 rounded-md border border-border bg-bg-elevated p-3 text-xs text-text-muted">
         <h3 className="mb-1 text-13 font-medium text-text">{DOCS_COPY.heading}</h3>
+        {doc?.offlineReason === 'plan' && (
+          <p role="status" className="mb-1 text-error">
+            {DOCS_COPY.offlinePlan}
+          </p>
+        )}
         <p className="flex items-center gap-1.5 text-text">
           <Lock size={12} className="shrink-0" aria-hidden />
           {DOCS_COPY.upsell}
@@ -216,15 +222,26 @@ export default function PublicPageSection({
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
             <Input readOnly value={doc.url} aria-label="Public page URL" onFocus={(e) => e.currentTarget.select()} className="font-mono" />
-            <Button size="sm" variant="outline" onClick={() => void copy()}>
-              <Copy size={11} aria-hidden />
-              {DOCS_COPY.copyLink}
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => void voltApi['app:openExternal']({ url: doc.url })} disabled={offline}>
-              <ExternalLink size={11} aria-hidden />
-              {DOCS_COPY.open}
-            </Button>
+            {/* An offline page has no reachable link; Update page republishes it after an upgrade. */}
+            {doc.offlineReason !== 'plan' && (
+              <>
+                <Button size="sm" variant="outline" onClick={() => void copy()}>
+                  <Copy size={11} aria-hidden />
+                  {DOCS_COPY.copyLink}
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => void voltApi['app:openExternal']({ url: doc.url })} disabled={offline}>
+                  <ExternalLink size={11} aria-hidden />
+                  {DOCS_COPY.open}
+                </Button>
+              </>
+            )}
           </div>
+          {doc.offlineReason === 'plan' && (
+            <div role="status" className="flex flex-wrap items-center gap-2 text-error">
+              <span>{DOCS_COPY.offlinePlan}</span>
+              <EntryView entry={upsell} />
+            </div>
+          )}
           <p className="text-text-muted">
             {DOCS_COPY.last(formatRelativeTime(doc.updatedAt))} · {DOCS_COPY.snapshot}
           </p>

@@ -10,7 +10,7 @@
 // polling, no listener of its own.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AtSign, Check, Loader2, MessageSquare, UserPlus, WifiOff } from 'lucide-react';
+import { AtSign, Check, Globe, Loader2, MessageSquare, UserPlus, WifiOff } from 'lucide-react';
 
 import { Dialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
@@ -178,7 +178,9 @@ function NotificationsPanel({ onClose }: { onClose: () => void }) {
     const sel = useSelection.getState();
     if (sel.workspaceId !== n.workspace.id) sel.setWorkspaceId(n.workspace.id);
     if (n.table === 'request') useSelection.getState().selectRequest(n.rowId);
-    open({ kind: 'comments', workspaceId: n.workspace.id, table: n.table, rowId: n.rowId, name });
+    // F6b-00: an offline public page opens the folder's docs (with its plan notice).
+    if (n.kind === 'docs_offline') open({ kind: 'collection-docs', collectionId: n.rowId });
+    else open({ kind: 'comments', workspaceId: n.workspace.id, table: n.table, rowId: n.rowId, name });
   };
 
   const unread = unreadIn(pager);
@@ -252,7 +254,9 @@ function NotificationsPanel({ onClose }: { onClose: () => void }) {
                         gone && 'text-text-muted',
                       )}
                     >
-                      {n.kind === 'mention' ? (
+                      {n.kind === 'docs_offline' ? (
+                        <Globe size={14} className="mt-0.5 shrink-0 text-text-muted" />
+                      ) : n.kind === 'mention' ? (
                         <AtSign size={14} className="mt-0.5 shrink-0 text-text-muted" />
                       ) : (
                         <MessageSquare size={14} className="mt-0.5 shrink-0 text-text-muted" />
@@ -261,7 +265,7 @@ function NotificationsPanel({ onClose }: { onClose: () => void }) {
                         <span className={cn('line-clamp-2 break-words text-xs', gone ? 'text-text-muted' : 'text-text')}>
                           {notificationText(n, name ?? '…')}
                         </span>
-                        {n.excerpt && <span className="mt-0.5 block truncate text-[11px] text-text-muted">{n.excerpt}</span>}
+                        {n.excerpt && n.kind !== 'docs_offline' && <span className="mt-0.5 block truncate text-[11px] text-text-muted">{n.excerpt}</span>}
                         <span className="mt-0.5 flex items-center gap-2 text-[11px] text-text-muted">
                           <span title={absoluteShort(n.createdAt)}>{relativeShort(n.createdAt)}</span>
                           {!n.readAt && <span className="font-medium text-text">New</span>}

@@ -1,0 +1,17 @@
+import './f6b-lib';
+import fs from 'node:fs';
+import { connect, shot, sleep, evalp, dialogText, clickIn, volt, SCRATCH, openMerge, review, dlgBtns } from './f6b-lib';
+(async () => { const { page, browser } = await connect('A'); const ids = JSON.parse(fs.readFileSync(`${SCRATCH}/f6b-ids.json`, 'utf8'));
+  await openMerge(page); await review(page);
+  await clickIn(page, '[role=dialog] button', '^Get invoice'); await sleep(1500);
+  await evalp(page, `document.querySelectorAll('[role=dialog] input[type=radio]')[1].click()`); await sleep(400);
+  await clickIn(page, '[role=dialog] button', '^Merge$'); await sleep(1000);
+  console.log('CONFIRM', await dialogText(page).then((t) => t.slice(-120))); console.log(await dlgBtns(page)); console.log(await shot(page, 'f6b-9-confirm'));
+  await clickIn(page, '[role=dialog] button', '^Merge$'); await sleep(1000);
+  const btns = await dlgBtns(page); console.log('after click', btns);
+  await sleep(5000); console.log('RESULT', await dialogText(page)); console.log(await shot(page, 'f6b-9-merged'));
+  await page.keyboard.press('Escape'); await sleep(500);
+  const r: any = (await volt(page, 'apiRequest:get', { id: ids.fr1 })).v; console.log('fork r1', r.url, '|', r.description, JSON.stringify(r.headers));
+  const fr: any[] = (await volt(page, 'apiRequest:list', { workspaceId: ids.wsB })).v; console.log('fork reqs', fr.map((r) => r.name));
+  const sr: any[] = (await volt(page, 'apiRequest:list', { workspaceId: ids.wsA })).v; console.log('src reqs', sr.map((r) => r.name));
+  await browser.close(); process.exit(0); })();
