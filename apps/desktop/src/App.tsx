@@ -96,7 +96,12 @@ export function App() {
       // we don't show the welcome again. The auth gate handles re-entry.
     };
     window.addEventListener('volt:signed-out', handler);
-    return () => window.removeEventListener('volt:signed-out', handler);
+    // "Sign in to sync" in the top bar / Settings (requestSignIn).
+    window.addEventListener('volt:sign-in-requested', handler);
+    return () => {
+      window.removeEventListener('volt:signed-out', handler);
+      window.removeEventListener('volt:sign-in-requested', handler);
+    };
   }, []);
 
   function markOnboarded() {
