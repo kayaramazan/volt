@@ -9,9 +9,9 @@ Variables let you write a request once and run it against dev, staging and produ
 
 ## Create and switch environments
 
-1. Click the environment selector in the top bar and choose **Manage environments…**. Volt opens an **Environments** tab next to your request tabs.
-2. Click **New environment**, enter a name such as "Production", and add variables as rows of **Variable name** and **Value**.
-3. Click **Save** (or **Create** for a new environment). A dot on the tab means unsaved changes. Close the tab when you are done.
+1. Click the environment selector in the top bar and choose **New environment…**. Volt opens an **Environments** tab next to your request tabs with an empty form. (In the tab, **New environment** also sits at the top of the list.)
+2. Enter a name such as "Production", and add variables as rows of **Variable name** and **Value**.
+3. Click **Create**. To change an environment later, choose **Manage environments…** in the same selector, pick it in the list and click **Save**. A dot on the tab means unsaved changes. Close the tab when you are done.
 4. Pick the environment in the dropdown in the top bar. **No environment** turns environments off.
 
 ![Environments tab with a list of environments and one secret variable](variables-1-dark.png)

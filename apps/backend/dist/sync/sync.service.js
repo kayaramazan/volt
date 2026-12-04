@@ -21,7 +21,9 @@ const app_error_1 = require("../common/app.error");
 const sync_stream_service_1 = require("./sync-stream.service");
 const scrub_variables_1 = require("./scrub-variables");
 const registry_1 = require("./registry");
+const change_log_1 = require("./change-log");
 const entitlement_service_1 = require("../entitlements/entitlement.service");
+const folder_acl_1 = require("./folder-acl");
 /** Returned by applyChange: the row was refused and not written. */
 const REFUSED = 'refused';
 /**
@@ -33,15 +35,13 @@ const REFUSED = 'refused';
  *   3. If baseRevision != currentRevision → REVISION_CONFLICT (client must pull first)
  *   4. For each change:
  *        a. Read existing row (if any)
- *        b. If existing row's revision > baseRevision: that row was changed by someone
- *           else after the client's baseRevision. Save its state to ConflictLog
- *           BEFORE overwriting (last-write-wins, but with audit trail).
- *           [Note: this can't actually happen when baseRevision == currentRevision,
- *            since no row can have revision > workspace revision. Defensive check.]
- *        c. Increment workspace currentRevision
- *        d. Apply change with the new revision
- *   5. Release lock (automatic at transaction commit)
- *   6. Broadcast SSE 'change' event to subscribers
+ *        b. Increment workspace currentRevision
+ *        c. Apply change with the new revision; note the changed fields'
+ *           previous values (F4-01 change log)
+ *   5. Write the change-log entries (coalesced per author) and prune expired
+ *      ones (bounded), in the same transaction
+ *   6. Release lock (automatic at transaction commit)
+ *   7. Broadcast SSE 'change' event to subscribers
  *
  * Pull flow:
  *   1. Return all rows where revision > since, ordered ASC
@@ -62,50 +62,11 @@ let SyncService = SyncService_1 = class SyncService {
     streams;
     logger = new common_1.Logger(SyncService_1.name);
     async push(userId, workspaceId, baseRevision, changes, opts = {}) {
-        const baseRev = BigInt(baseRevision);
         const result = await db_1.prisma.$transaction(async (tx) => {
             // Acquire advisory lock — serializes concurrent pushes for this workspace.
             // pg_advisory_xact_lock auto-releases at end of transaction.
-            const lockKey = this.workspaceLockKey(workspaceId);
-            await tx.$executeRaw `SELECT pg_advisory_xact_lock(${lockKey})`;
-            // Re-read currentRevision under lock — this is the authoritative value.
-            const workspace = await tx.workspace.findUniqueOrThrow({
-                where: { id: workspaceId },
-                select: { currentRevision: true },
-            });
-            // F8-04: a lapsed account's over-cap workspace takes no writes. Checked
-            // before the revision so a read-only client does not loop on 409s.
-            const { account, ws } = await this.entitlements.forWorkspace(tx, workspaceId);
-            await this.entitlements.assertWritable(tx, account, ws);
-            const ctx = { account, refusals: !!opts.refusals, refused: [], live: new Map() };
-            if (workspace.currentRevision !== baseRev) {
-                throw new app_error_1.AppError('REVISION_CONFLICT', 409, 'Your workspace is out of date. Pull latest changes first.', {
-                    workspaceId,
-                    baseRevision,
-                    currentRevision: workspace.currentRevision.toString(),
-                });
-            }
-            // Apply changes one by one. Each gets revision = currentRevision + 1, then increment.
-            let revisionCounter = workspace.currentRevision;
-            const applied = [];
-            for (const change of changes) {
-                const rev = revisionCounter + 1n;
-                // A refused row is skipped: no revision, not in `applied`.
-                if ((await this.applyChange(tx, workspaceId, userId, change, rev, ctx)) === REFUSED)
-                    continue;
-                revisionCounter = rev;
-                applied.push({
-                    table: change.table,
-                    rowId: change.rowId,
-                    revision: revisionCounter.toString(),
-                });
-            }
-            // Commit new currentRevision
-            await tx.workspace.update({
-                where: { id: workspaceId },
-                data: { currentRevision: revisionCounter },
-            });
-            return { newRevision: revisionCounter, applied, refused: ctx.refused, moved: revisionCounter !== baseRev };
+            await tx.$executeRaw `SELECT pg_advisory_xact_lock(${this.workspaceLockKey(workspaceId)})`;
+            return this.pushLocked(tx, userId, workspaceId, BigInt(baseRevision), changes, opts);
         }, { timeout: exports.SYNC_PUSH_TX_TIMEOUT_MS });
         // Notify SSE subscribers (outside the transaction — after commit)
         if (result.moved)
@@ -115,6 +76,68 @@ let SyncService = SyncService_1 = class SyncService {
             applied: result.applied,
             ...(opts.refusals ? { refused: result.refused } : {}),
         };
+    }
+    /** Tell open desktops of a workspace that it moved (after the writing transaction committed). */
+    announce(workspaceId, revision) {
+        this.streams.broadcastChange(workspaceId, revision);
+    }
+    /**
+     * The body of a push, for a transaction that already holds the workspace's
+     * advisory lock (`push` takes it; F6-03 merge takes both locks itself and
+     * calls this for the target). Writes the rows, the change log and the new
+     * workspace revision; the caller commits and broadcasts.
+     */
+    async pushLocked(tx, userId, workspaceId, baseRev, changes, opts = {}) {
+        // Re-read currentRevision under lock — this is the authoritative value.
+        const workspace = await tx.workspace.findUniqueOrThrow({
+            where: { id: workspaceId },
+            select: { currentRevision: true },
+        });
+        // F8-04: a lapsed account's over-cap workspace takes no writes. Checked
+        // before the revision so a read-only client does not loop on 409s.
+        const { account, ws } = await this.entitlements.forWorkspace(tx, workspaceId);
+        await this.entitlements.assertWritable(tx, account, ws);
+        const ctx = {
+            account,
+            refusals: !!opts.refusals,
+            refused: [],
+            live: new Map(),
+            entries: [],
+            restore: !!opts.restore,
+            acl: ws.ownerTeamId ? await this.loadAcl(tx, ws.ownerTeamId, workspaceId, userId) : null,
+        };
+        if (workspace.currentRevision !== baseRev) {
+            throw new app_error_1.AppError('REVISION_CONFLICT', 409, 'Your workspace is out of date. Pull latest changes first.', {
+                workspaceId,
+                baseRevision: baseRev.toString(),
+                currentRevision: workspace.currentRevision.toString(),
+            });
+        }
+        // Apply changes one by one. Each gets revision = currentRevision + 1, then increment.
+        let revisionCounter = workspace.currentRevision;
+        const applied = [];
+        for (const change of changes) {
+            const rev = revisionCounter + 1n;
+            // A refused row is skipped: no revision, not in `applied`.
+            if ((await this.applyChange(tx, workspaceId, userId, change, rev, ctx)) === REFUSED)
+                continue;
+            revisionCounter = rev;
+            applied.push({
+                table: change.table,
+                rowId: change.rowId,
+                revision: revisionCounter.toString(),
+            });
+        }
+        // F4-01: change log in the same transaction, then a bounded prune of
+        // entries past the plan's retention (no timer).
+        await (0, change_log_1.writeChangeEntries)(tx, workspaceId, userId, ctx.entries);
+        await (0, change_log_1.pruneChangeLog)(tx, workspaceId, (0, change_log_1.retentionCutoff)(this.entitlements.changeHistoryDays(account)));
+        // Commit new currentRevision
+        await tx.workspace.update({
+            where: { id: workspaceId },
+            data: { currentRevision: revisionCounter },
+        });
+        return { newRevision: revisionCounter, applied, refused: ctx.refused, moved: revisionCounter !== baseRev };
     }
     /**
      * `tables` (F3-00): which SyncTables to return. Omitted = the legacy three,
@@ -150,18 +173,40 @@ let SyncService = SyncService_1 = class SyncService {
             // older desktop builds.
             Promise.resolve([]),
         ]);
+        // F6-02: `editors` of pulled folders (partial index; only rules are read).
+        // Present only when a rule exists: an absent value means "no rule".
+        const editors = new Map();
+        if (withMocks && collections.length > 0) {
+            const rows = await db_1.prisma.$queryRaw `
+        SELECT id::text AS id, editors::text[] AS editors FROM collections
+        WHERE workspace_id = ${workspaceId}::uuid AND editors IS NOT NULL AND revision > ${since}`;
+            for (const r of rows)
+                editors.set(r.id, r.editors);
+        }
+        // F4: last writer of each row (one users query for the whole pull).
+        const writers = [];
+        const meta = (ch, row) => {
+            const r = row;
+            if (r.updatedAt instanceof Date)
+                ch.updatedAt = r.updatedAt.toISOString();
+            writers.push([ch, typeof r.updatedBy === 'string' ? r.updatedBy : null]);
+            return ch;
+        };
         // Merge by revision asc into a single ordered stream.
         const fetched = [
-            ...collections.map((c) => this.collectionToChange(c, withMocks)),
-            ...requests.map((r) => this.requestToChange(r)),
-            ...environments.map((e) => this.environmentToChange(e)),
+            ...collections.map((c) => meta(this.collectionToChange(c, withMocks, editors), c)),
+            ...requests.map((r) => meta(this.requestToChange(r), r)),
+            ...environments.map((e) => meta(this.environmentToChange(e), e)),
             ...history.map((h) => this.historyToChange(h)),
-            ...(await docsP).flatMap((rows, i) => rows.map((row) => this.docToChange(registry[i].table, row))),
+            ...(await docsP).flatMap((rows, i) => rows.map((row) => meta(this.docToChange(registry[i].table, row), row))),
         ].sort((a, b) => {
             const ar = BigInt(a.revision);
             const br = BigInt(b.revision);
             return ar < br ? -1 : ar > br ? 1 : 0;
         });
+        const actors = await this.actors(writers.map(([, id]) => id));
+        for (const [ch, id] of writers)
+            ch.updatedBy = id ? actors.get(id) : null;
         return {
             currentRevision: workspace.currentRevision.toString(),
             changes: fetched,
@@ -182,13 +227,36 @@ let SyncService = SyncService_1 = class SyncService {
         const rows = await db_1.prisma.workspace.findMany({ where, select: { id: true } });
         return this.streams.broadcastAccount(rows.map((r) => r.id));
     }
+    /**
+     * F4: names of authors, one query. A missing user (account deleted, no FK)
+     * reads as "Deleted user".
+     */
+    async actors(ids) {
+        const want = [...new Set([...ids].filter((x) => !!x))];
+        const out = new Map();
+        if (want.length === 0)
+            return out;
+        const users = await db_1.prisma.user.findMany({ where: { id: { in: want } }, select: { id: true, name: true } });
+        for (const u of users)
+            out.set(u.id, { id: u.id, name: u.name });
+        for (const id of want)
+            if (!out.has(id))
+                out.set(id, { id, name: shared_1.DELETED_USER_NAME, deleted: true });
+        return out;
+    }
+    /** Old conflict rows (F4: no new writes). `author` is null for a deleted account. */
     async listConflicts(workspaceId) {
-        return db_1.prisma.conflictLog.findMany({
+        const rows = await db_1.prisma.conflictLog.findMany({
             where: { workspaceId },
             orderBy: { overwrittenAt: 'desc' },
-            include: { author: { select: { id: true, name: true } } },
             take: 100,
         });
+        const users = await db_1.prisma.user.findMany({
+            where: { id: { in: [...new Set(rows.map((r) => r.overwrittenBy).filter((x) => !!x))] } },
+            select: { id: true, name: true },
+        });
+        const byId = new Map(users.map((u) => [u.id, u]));
+        return rows.map((r) => ({ ...r, author: (r.overwrittenBy && byId.get(r.overwrittenBy)) || null }));
     }
     /**
      * Load a conflict entry. Unknown id → 404 WORKSPACE_NOT_FOUND (same answer
@@ -202,29 +270,40 @@ let SyncService = SyncService_1 = class SyncService {
         return conflict;
     }
     /**
-     * Restore an overwritten row by reapplying its previous state as a new change.
-     * The "winner" of the original conflict is overwritten in turn — recorded
-     * as a fresh conflict entry. The caller must have authorized EDITOR on
-     * `conflict.workspaceId` (see findConflict).
+     * Restore an overwritten row by reapplying its previous state as a new
+     * change (F4-03: through restoreRow, so it writes an `op=restore` history
+     * entry). The caller must have authorized EDITOR on `conflict.workspaceId`
+     * (see findConflict).
      */
     async restoreConflict(userId, conflict) {
-        // Build a synthetic upsert change from the previous state.
-        const change = {
-            op: 'upsert',
-            table: conflict.table,
-            rowId: conflict.rowId,
-            data: conflict.previousState,
-        };
-        // Read current revision to use as baseRevision (we want to apply now).
-        const workspace = await db_1.prisma.workspace.findUniqueOrThrow({
-            where: { id: conflict.workspaceId },
-            select: { currentRevision: true },
+        return this.restoreRow(userId, conflict.workspaceId, conflict.table, conflict.rowId, conflict.previousState);
+    }
+    /**
+     * F4-03: write `data` to a row as a synthetic upsert through push() (plan
+     * checks included: 403 PLAN_READ_ONLY, 402 when the row is refused). The
+     * caller authorized EDITOR on `workspaceId`. A concurrent push answers 409
+     * REVISION_CONFLICT (retry).
+     */
+    async restoreRow(userId, workspaceId, table, rowId, data, baseRevision) {
+        const change = { op: 'upsert', table, rowId, data };
+        // `baseRevision`: the revision `data` was built against (history restore,
+        // F4 review M1); a push since then answers 409. Without it (conflict
+        // restore) the current revision is used: apply now.
+        const base = baseRevision ??
+            (await db_1.prisma.workspace.findUniqueOrThrow({
+                where: { id: workspaceId },
+                select: { currentRevision: true },
+            })).currentRevision.toString();
+        const out = await this.push(userId, workspaceId, base, [change], {
+            refusals: true,
+            restore: true,
         });
-        const out = await this.push(userId, conflict.workspaceId, workspace.currentRevision.toString(), [change], { refusals: true });
         // A row the plan refused was not restored at all: say so (a collection
         // whose mocks were refused is restored without the extra mocks).
         const refused = out.refused?.[0];
         if (refused && out.applied.length === 0) {
+            if (refused.limit === shared_1.FOLDER_READ_ONLY_LIMIT)
+                throw new app_error_1.AppError('FOLDER_READ_ONLY', 403);
             throw new app_error_1.AppError('PLAN_LIMIT_EXCEEDED', 402, undefined, {
                 details: { limit: refused.limit, max: refused.max, used: refused.max, plan: refused.plan, upgradable: true },
             });
@@ -241,8 +320,7 @@ let SyncService = SyncService_1 = class SyncService {
     }
     async applyChange(tx, workspaceId, userId, change, newRevision, ctx) {
         if (change.op === 'delete') {
-            await this.deleteRow(tx, workspaceId, userId, change.table, change.rowId, newRevision, ctx);
-            return;
+            return this.deleteRow(tx, workspaceId, userId, change.table, change.rowId, newRevision, ctx);
         }
         // upsert
         return this.upsertRow(tx, workspaceId, userId, change.table, change.rowId, change.data, newRevision, ctx);
@@ -274,6 +352,104 @@ let SyncService = SyncService_1 = class SyncService {
     refuse(ctx, table, rowId, limit, max) {
         ctx.refused.push({ table, rowId, limit, max, plan: ctx.account.eff.limits });
     }
+    /** F6-02: folder rules for a pusher who is not the workspace OWNER (OWNER always passes). */
+    async loadAcl(tx, teamId, workspaceId, userId) {
+        const acl = await folder_acl_1.FolderAcl.load(tx, workspaceId, userId);
+        if (!acl)
+            return null;
+        const m = await tx.teamMember.findFirst({ where: { teamId, userId }, select: { role: true } });
+        return m?.role === 'OWNER' ? null : acl;
+    }
+    /**
+     * F6-02: a write to a folder the pusher may not edit. A new desktop gets the
+     * row back with the server's copy (`current`, or `deleted`); an older one is
+     * acknowledged silently (the row stays on that device, like the plan path).
+     */
+    async refuseFolder(tx, ctx, table, rowId, existing) {
+        if (!ctx.refusals) {
+            // Older desktop: the F3 400 it handles (parks this row, resends the rest).
+            throw new app_error_1.AppError('SYNC_ROW_LIMIT', 400, 'You can view this folder but not edit it.', { table, rowId });
+        }
+        const entry = { table, rowId, limit: shared_1.FOLDER_READ_ONLY_LIMIT, max: 0, plan: ctx.account.eff.limits };
+        if (!existing || existing.deletedAt) {
+            entry.deleted = true;
+        }
+        else if (table === 'request') {
+            entry.current = this.requestToChange(existing).data;
+        }
+        else {
+            const ed = await this.editorsOf([rowId], tx);
+            entry.current = this.collectionToChange(existing, true, ed).data;
+        }
+        if (entry.current && existing) {
+            const e = existing;
+            entry.current = {
+                ...entry.current,
+                revision: e.revision?.toString(),
+                updatedBy: e.updatedBy ?? null,
+                updatedAt: e.updatedAt?.toISOString(),
+            };
+        }
+        ctx.refused.push(entry);
+        return REFUSED;
+    }
+    /** `editors` of collections (raw: Prisma cannot read a nullable list). Rows without a rule are absent. */
+    async editorsOf(ids, db = db_1.prisma) {
+        if (ids.length === 0)
+            return new Map();
+        const rows = await db.$queryRaw `
+      SELECT id::text AS id, editors::text[] AS editors FROM collections
+      WHERE id = ANY(${ids}::uuid[]) AND editors IS NOT NULL`;
+        return new Map(rows.map((r) => [r.id, r.editors]));
+    }
+    /**
+     * F6-02: set or clear a folder's `editors` (OWNER, Business; the caller
+     * checked both). A synthetic push: it takes the workspace lock, gets a
+     * revision, a change-log entry (field `editors`) and an SSE `change`, and
+     * never answers 409 (a rule is applied now). Ids that are not team members
+     * are dropped. An unchanged rule does not move the revision.
+     */
+    async setFolderAccess(userId, workspaceId, teamId, collectionId, editors) {
+        const out = await db_1.prisma.$transaction(async (tx) => {
+            await tx.$executeRaw `SELECT pg_advisory_xact_lock(${this.workspaceLockKey(workspaceId)})`;
+            const ws = await tx.workspace.findUniqueOrThrow({
+                where: { id: workspaceId },
+                select: { currentRevision: true },
+            });
+            const { account, ws: ref } = await this.entitlements.forWorkspace(tx, workspaceId);
+            await this.entitlements.assertWritable(tx, account, ref);
+            const col = await tx.collection.findUnique({ where: { id: collectionId }, select: { workspaceId: true, deletedAt: true } });
+            if (!col || col.workspaceId !== workspaceId || col.deletedAt)
+                throw new app_error_1.AppError('ROW_NOT_FOUND', 404);
+            let next = null;
+            if (editors) {
+                const members = await tx.teamMember.findMany({
+                    where: { teamId, userId: { in: editors } },
+                    select: { userId: true },
+                });
+                const ok = new Set(members.map((m) => m.userId));
+                next = [...new Set(editors)].filter((id) => ok.has(id));
+            }
+            const before = (await this.editorsOf([collectionId], tx)).get(collectionId) ?? null;
+            const same = JSON.stringify(before) === JSON.stringify(next);
+            if (same)
+                return { revision: ws.currentRevision, editors: next, moved: false };
+            const rev = ws.currentRevision + 1n;
+            await tx.$executeRaw `
+        UPDATE collections
+        SET editors = ${next === null ? db_1.Prisma.sql `NULL` : db_1.Prisma.sql `${next}::uuid[]`},
+            revision = ${rev}, updated_by = ${userId}::uuid, updated_at = now()
+        WHERE id = ${collectionId}::uuid`;
+            await (0, change_log_1.writeChangeEntries)(tx, workspaceId, userId, [
+                { table: 'collection', rowId: collectionId, revision: rev, op: 'update', fields: ['editors'], before: { editors: before }, omitted: [], flipped: [] },
+            ]);
+            await tx.workspace.update({ where: { id: workspaceId }, data: { currentRevision: rev } });
+            return { revision: rev, editors: next, moved: true };
+        }, { timeout: exports.SYNC_PUSH_TX_TIMEOUT_MS });
+        if (out.moved)
+            this.streams.broadcastChange(workspaceId, out.revision);
+        return { collectionId, editors: out.editors, newRevision: out.revision.toString() };
+    }
     async upsertRow(tx, workspaceId, userId, table, rowId, data, newRevision, ctx) {
         switch (table) {
             case 'collection': {
@@ -281,8 +457,14 @@ let SyncService = SyncService_1 = class SyncService {
                 if (existing && existing.workspaceId !== workspaceId) {
                     throw new app_error_1.AppError('WORKSPACE_NOT_FOUND', 403, 'Row belongs to another workspace.');
                 }
-                if (existing) {
-                    await this.logConflict(tx, workspaceId, userId, 'collection', existing);
+                // F6-02: own chain (rename, edit, undelete) plus the new parent's chain
+                // on create or move. `editors` is never part of `cols`: always kept.
+                if (ctx.acl) {
+                    const newParent = data.parentId ?? null;
+                    const moved = !existing || existing.parentId !== newParent;
+                    if (!(existing ? ctx.acl.canEdit(rowId) : true) || (moved && !ctx.acl.canEdit(newParent))) {
+                        return this.refuseFolder(tx, ctx, 'collection', rowId, existing);
+                    }
                 }
                 // F3-03: `mocks` is validated (caps included) when present; a push
                 // from an older desktop omits it and keeps the stored list.
@@ -305,40 +487,35 @@ let SyncService = SyncService_1 = class SyncService {
                         mocks = parsed.data;
                     }
                 }
+                // Absent fields keep the stored value (defaults for a new row).
+                const cols = {
+                    parentId: data.parentId ?? null,
+                    name: data.name ?? existing?.name ?? 'Untitled',
+                    description: data.description ?? existing?.description ?? '',
+                    sortOrder: data.sortOrder ?? existing?.sortOrder ?? 0,
+                    variables: (0, scrub_variables_1.scrubVariables)(data.variables ?? existing?.variables ?? []),
+                    auth: data.auth ?? existing?.auth ?? { type: 'inherit' },
+                    headers: data.headers ?? existing?.headers ?? [],
+                    mocks: mocks ?? existing?.mocks ?? [],
+                };
                 await tx.collection.upsert({
                     where: { id: rowId },
-                    create: {
-                        id: rowId,
-                        workspaceId,
-                        parentId: data.parentId ?? null,
-                        name: data.name ?? 'Untitled',
-                        description: data.description ?? '',
-                        sortOrder: data.sortOrder ?? 0,
-                        variables: (0, scrub_variables_1.scrubVariables)(data.variables ?? []),
-                        auth: data.auth ?? { type: 'inherit' },
-                        headers: data.headers ?? [],
-                        mocks: mocks ?? [],
-                        revision: newRevision,
-                    },
-                    update: {
-                        parentId: data.parentId ?? null,
-                        name: data.name ?? existing?.name ?? 'Untitled',
-                        description: data.description ?? existing?.description ?? '',
-                        sortOrder: data.sortOrder ?? existing?.sortOrder ?? 0,
-                        variables: (0, scrub_variables_1.scrubVariables)(data.variables ?? existing?.variables ?? []),
-                        auth: data.auth ?? existing?.auth ?? { type: 'inherit' },
-                        headers: data.headers ?? existing?.headers ?? [],
-                        mocks: mocks ?? existing?.mocks ?? [],
-                        revision: newRevision,
-                        deletedAt: null,
-                    },
+                    create: { id: rowId, workspaceId, ...cols, revision: newRevision, updatedBy: userId },
+                    update: { ...cols, revision: newRevision, deletedAt: null, updatedBy: userId },
                 });
+                ctx.acl?.note(rowId, cols.parentId);
+                this.track(ctx, 'collection', rowId, newRevision, existing, cols);
                 break;
             }
             case 'request': {
                 const existing = await tx.apiRequest.findUnique({ where: { id: rowId } });
                 if (existing && existing.workspaceId !== workspaceId) {
                     throw new app_error_1.AppError('WORKSPACE_NOT_FOUND', 403);
+                }
+                // F6-02: the folder the request is in now and the one it moves to.
+                if (ctx.acl &&
+                    !(ctx.acl.canEdit(data.collectionId ?? null) && (!existing || ctx.acl.canEdit(existing.collectionId)))) {
+                    return this.refuseFolder(tx, ctx, 'request', rowId, existing);
                 }
                 if (!existing || existing.deletedAt) {
                     const max = this.entitlements.limit(ctx.account, 'requestsPerWorkspace');
@@ -355,51 +532,29 @@ let SyncService = SyncService_1 = class SyncService {
                         return;
                     }
                 }
-                if (existing) {
-                    await this.logConflict(tx, workspaceId, userId, 'request', existing);
-                }
+                const cols = {
+                    collectionId: data.collectionId ?? null,
+                    name: data.name ?? existing?.name ?? 'Untitled',
+                    method: data.method ?? existing?.method ?? 'GET',
+                    url: data.url ?? existing?.url ?? '',
+                    headers: data.headers ?? existing?.headers ?? [],
+                    queryParams: data.queryParams ?? existing?.queryParams ?? [],
+                    pathVariables: data.pathVariables ?? existing?.pathVariables ?? [],
+                    bodyType: data.bodyType ?? existing?.bodyType ?? 'none',
+                    body: data.body ?? existing?.body ?? {},
+                    auth: data.auth ?? existing?.auth ?? { type: 'none' },
+                    preRequestScript: data.preRequestScript ?? existing?.preRequestScript ?? '',
+                    postResponseScript: data.postResponseScript ?? existing?.postResponseScript ?? '',
+                    description: data.description ?? existing?.description ?? '',
+                    examples: data.examples ?? existing?.examples ?? [],
+                    sortOrder: data.sortOrder ?? existing?.sortOrder ?? 0,
+                };
                 await tx.apiRequest.upsert({
                     where: { id: rowId },
-                    create: {
-                        id: rowId,
-                        workspaceId,
-                        collectionId: data.collectionId ?? null,
-                        name: data.name ?? 'Untitled',
-                        method: data.method ?? 'GET',
-                        url: data.url ?? '',
-                        headers: data.headers ?? [],
-                        queryParams: data.queryParams ?? [],
-                        pathVariables: data.pathVariables ?? [],
-                        bodyType: data.bodyType ?? 'none',
-                        body: data.body ?? {},
-                        auth: data.auth ?? { type: 'none' },
-                        preRequestScript: data.preRequestScript ?? '',
-                        postResponseScript: data.postResponseScript ?? '',
-                        description: data.description ?? '',
-                        examples: data.examples ?? [],
-                        sortOrder: data.sortOrder ?? 0,
-                        revision: newRevision,
-                    },
-                    update: {
-                        collectionId: data.collectionId ?? null,
-                        name: data.name ?? existing?.name ?? 'Untitled',
-                        method: data.method ?? existing?.method ?? 'GET',
-                        url: data.url ?? existing?.url ?? '',
-                        headers: data.headers ?? existing?.headers ?? [],
-                        queryParams: data.queryParams ?? existing?.queryParams ?? [],
-                        pathVariables: data.pathVariables ?? existing?.pathVariables ?? [],
-                        bodyType: data.bodyType ?? existing?.bodyType ?? 'none',
-                        body: data.body ?? existing?.body ?? {},
-                        auth: data.auth ?? existing?.auth ?? { type: 'none' },
-                        preRequestScript: data.preRequestScript ?? existing?.preRequestScript ?? '',
-                        postResponseScript: data.postResponseScript ?? existing?.postResponseScript ?? '',
-                        description: data.description ?? existing?.description ?? '',
-                        examples: data.examples ?? existing?.examples ?? [],
-                        sortOrder: data.sortOrder ?? existing?.sortOrder ?? 0,
-                        revision: newRevision,
-                        deletedAt: null,
-                    },
+                    create: { id: rowId, workspaceId, ...cols, revision: newRevision, updatedBy: userId },
+                    update: { ...cols, revision: newRevision, deletedAt: null, updatedBy: userId },
                 });
+                this.track(ctx, 'request', rowId, newRevision, existing, cols);
                 break;
             }
             case 'environment': {
@@ -407,33 +562,23 @@ let SyncService = SyncService_1 = class SyncService {
                 if (existing && existing.workspaceId !== workspaceId) {
                     throw new app_error_1.AppError('WORKSPACE_NOT_FOUND', 403);
                 }
-                if (existing) {
-                    await this.logConflict(tx, workspaceId, userId, 'environment', existing);
-                }
+                const cols = {
+                    name: data.name ?? existing?.name ?? 'Environment',
+                    sortOrder: data.sortOrder ?? existing?.sortOrder ?? 0,
+                    variables: (0, scrub_variables_1.scrubVariables)(data.variables ?? existing?.variables ?? []),
+                };
                 await tx.environment.upsert({
                     where: { id: rowId },
-                    create: {
-                        id: rowId,
-                        workspaceId,
-                        name: data.name ?? 'Environment',
-                        sortOrder: data.sortOrder ?? 0,
-                        variables: (0, scrub_variables_1.scrubVariables)(data.variables ?? []),
-                        revision: newRevision,
-                    },
-                    update: {
-                        name: data.name ?? existing?.name ?? 'Environment',
-                        sortOrder: data.sortOrder ?? existing?.sortOrder ?? 0,
-                        variables: (0, scrub_variables_1.scrubVariables)(data.variables ?? existing?.variables ?? []),
-                        revision: newRevision,
-                        deletedAt: null,
-                    },
+                    create: { id: rowId, workspaceId, ...cols, revision: newRevision, updatedBy: userId },
+                    update: { ...cols, revision: newRevision, deletedAt: null, updatedBy: userId },
                 });
+                this.track(ctx, 'environment', rowId, newRevision, existing, cols);
                 break;
             }
             case 'history': {
                 // History is device-private and must not be stored server-side.
                 // Older desktop builds still upload it: accept the change (so their
-                // dirty flags clear) but drop the data.
+                // dirty flags clear) but drop the data. No change-log entry.
                 break;
             }
             default: {
@@ -453,11 +598,6 @@ let SyncService = SyncService_1 = class SyncService {
                 if (existing && existing.workspaceId !== workspaceId) {
                     throw new app_error_1.AppError('WORKSPACE_NOT_FOUND', 403, 'Row belongs to another workspace.');
                 }
-                // R3: an overwrite by the row's last writer is not a conflict (every
-                // autosave would otherwise copy up to 512 KB into conflict_log).
-                if (existing && existing.updatedBy !== userId) {
-                    await this.logConflict(tx, workspaceId, userId, table, this.withoutWriter(existing));
-                }
                 // A new (or un-deleted) row counts against the live-row cap: the plan
                 // limit (F8-03), never above the technical cap of the descriptor.
                 if (desc.planLimit && (!existing || existing.deletedAt)) {
@@ -473,39 +613,51 @@ let SyncService = SyncService_1 = class SyncService {
                         throw new app_error_1.AppError('SYNC_ROW_LIMIT', 400, desc.maxLivePerWorkspace?.message(max), { table, rowId });
                     }
                 }
+                const cols = desc.toData(parsed.data, existing);
                 await model.upsert({
                     where: { id: rowId },
-                    create: { id: rowId, workspaceId, ...desc.toData(parsed.data), revision: newRevision, updatedBy: userId },
-                    update: { ...desc.toData(parsed.data, existing), revision: newRevision, deletedAt: null, updatedBy: userId },
+                    create: { id: rowId, workspaceId, ...cols, revision: newRevision, updatedBy: userId },
+                    update: { ...cols, revision: newRevision, deletedAt: null, updatedBy: userId },
                 });
+                this.track(ctx, table, rowId, newRevision, existing, cols);
                 break;
             }
         }
     }
     async deleteRow(tx, workspaceId, userId, table, rowId, newRevision, ctx) {
-        // Soft delete + log conflict if there's prior state worth restoring.
+        // Soft delete; the change log records it (content stays restorable).
         switch (table) {
             case 'collection': {
                 const existing = await tx.collection.findUnique({ where: { id: rowId } });
                 if (!existing || existing.workspaceId !== workspaceId)
                     return;
-                await this.logConflict(tx, workspaceId, userId, 'collection', existing);
+                // F6-02: own chain and every locked descendant (else an editor of a
+                // parent folder could delete a protected subtree).
+                if (ctx.acl && !ctx.acl.canDeleteFolder(rowId)) {
+                    return this.refuseFolder(tx, ctx, 'collection', rowId, existing);
+                }
+                this.trackDelete(ctx, 'collection', rowId, newRevision, existing);
                 await tx.collection.update({
                     where: { id: rowId },
-                    data: { deletedAt: new Date(), revision: newRevision },
+                    data: { deletedAt: new Date(), revision: newRevision, updatedBy: userId },
                 });
+                // F6-04: deleting a published collection unpublishes its page, in this transaction.
+                await tx.publishedDoc.deleteMany({ where: { workspaceId, collectionId: rowId } });
                 break;
             }
             case 'request': {
                 const existing = await tx.apiRequest.findUnique({ where: { id: rowId } });
                 if (!existing || existing.workspaceId !== workspaceId)
                     return;
+                if (ctx.acl && !ctx.acl.canEdit(existing.collectionId)) {
+                    return this.refuseFolder(tx, ctx, 'request', rowId, existing);
+                }
                 if (!existing.deletedAt)
                     this.releaseRow(ctx, 'requestsPerWorkspace');
-                await this.logConflict(tx, workspaceId, userId, 'request', existing);
+                this.trackDelete(ctx, 'request', rowId, newRevision, existing);
                 await tx.apiRequest.update({
                     where: { id: rowId },
-                    data: { deletedAt: new Date(), revision: newRevision },
+                    data: { deletedAt: new Date(), revision: newRevision, updatedBy: userId },
                 });
                 break;
             }
@@ -513,10 +665,10 @@ let SyncService = SyncService_1 = class SyncService {
                 const existing = await tx.environment.findUnique({ where: { id: rowId } });
                 if (!existing || existing.workspaceId !== workspaceId)
                     return;
-                await this.logConflict(tx, workspaceId, userId, 'environment', existing);
+                this.trackDelete(ctx, 'environment', rowId, newRevision, existing);
                 await tx.environment.update({
                     where: { id: rowId },
-                    data: { deletedAt: new Date(), revision: newRevision },
+                    data: { deletedAt: new Date(), revision: newRevision, updatedBy: userId },
                 });
                 break;
             }
@@ -541,9 +693,7 @@ let SyncService = SyncService_1 = class SyncService {
                     return;
                 if (desc.planLimit && !existing.deletedAt)
                     this.releaseRow(ctx, desc.planLimit);
-                if (existing.updatedBy !== userId) {
-                    await this.logConflict(tx, workspaceId, userId, table, this.withoutWriter(existing));
-                }
+                this.trackDelete(ctx, table, rowId, newRevision, existing);
                 await model.update({
                     where: { id: rowId },
                     data: { deletedAt: new Date(), revision: newRevision, updatedBy: userId },
@@ -552,33 +702,20 @@ let SyncService = SyncService_1 = class SyncService {
             }
         }
     }
-    /** Registry row as conflict previous state: the writer column is bookkeeping, not content. */
-    withoutWriter(row) {
-        const { updatedBy: _w, ...rest } = row;
-        return rest;
-    }
-    async logConflict(tx, workspaceId, overwrittenBy, table, previousState) {
-        await tx.conflictLog.create({
-            data: {
-                workspaceId,
-                table,
-                rowId: previousState.id,
-                previousState: this.serializeForJson(previousState),
-                overwrittenBy,
-            },
+    /** F4-01: note the change-log entry of an upsert (nothing when no field changed). */
+    track(ctx, table, rowId, revision, existing, written) {
+        const e = (0, change_log_1.entryFor)(table, existing, written, {
+            restore: ctx.restore,
         });
+        if (e)
+            ctx.entries.push({ ...e, rowId, revision });
     }
-    /**
-     * Prisma row → plain JSON (drops BigInt revision, Date fields → ISO strings).
-     */
-    serializeForJson(obj) {
-        return JSON.parse(JSON.stringify(obj, (_k, v) => {
-            if (typeof v === 'bigint')
-                return v.toString();
-            return v;
-        }));
+    trackDelete(ctx, table, rowId, revision, existing) {
+        const e = (0, change_log_1.deleteEntryFor)(table, existing);
+        if (e)
+            ctx.entries.push({ ...e, rowId, revision });
     }
-    collectionToChange(c, withMocks) {
+    collectionToChange(c, withMocks, editors) {
         if (c.deletedAt) {
             return {
                 op: 'delete',
@@ -602,6 +739,9 @@ let SyncService = SyncService_1 = class SyncService {
                 auth: c.auth,
                 headers: c.headers,
                 ...(withMocks ? { mocks: c.mocks } : {}),
+                // F6-03: the root of a fork (server-managed; a push never writes it).
+                ...(withMocks && c.forkId ? { forkId: c.forkId } : {}),
+                ...(withMocks && editors?.has(c.id) ? { editors: editors.get(c.id) } : {}),
             },
         };
     }

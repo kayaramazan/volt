@@ -10,6 +10,8 @@ exports.SyncModule = void 0;
 const common_1 = require("@nestjs/common");
 const sync_controller_1 = require("./sync.controller");
 const sync_service_1 = require("./sync.service");
+const fork_service_1 = require("./fork.service");
+const change_history_service_1 = require("./change-history.service");
 const sync_stream_service_1 = require("./sync-stream.service");
 const auth_module_1 = require("../auth/auth.module");
 const workspace_module_1 = require("../workspace/workspace.module");
@@ -20,7 +22,7 @@ exports.SyncModule = SyncModule = __decorate([
     (0, common_1.Module)({
         imports: [auth_module_1.AuthModule, workspace_module_1.WorkspaceModule],
         controllers: [sync_controller_1.SyncController],
-        providers: [sync_service_1.SyncService, sync_stream_service_1.SyncStreamService],
+        providers: [sync_service_1.SyncService, sync_stream_service_1.SyncStreamService, change_history_service_1.ChangeHistoryService, fork_service_1.ForkService],
         exports: [sync_service_1.SyncService, sync_stream_service_1.SyncStreamService],
     })
 ], SyncModule);

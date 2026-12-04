@@ -36,8 +36,10 @@ exports.chainBoardDescriptor = {
     toData: (d, existing) => ({
         name: d.name ?? existing?.name ?? 'Untitled chain',
         board: (d.board ?? existing?.board ?? EMPTY_BOARD),
+        // UI-NAV-01: absent keeps the stored group (older clients never send it), null clears it.
+        folder: d.folder === undefined ? (existing?.folder ?? null) : d.folder,
     }),
-    toWire: (row) => ({ id: row.id, name: row.name, board: row.board }),
+    toWire: (row) => ({ id: row.id, name: row.name, board: row.board, folder: row.folder ?? null }),
     planLimit: 'chainBoardsPerWorkspace',
     maxLivePerWorkspace: {
         max: shared_1.CHAIN_BOARDS_MAX_PER_WORKSPACE,

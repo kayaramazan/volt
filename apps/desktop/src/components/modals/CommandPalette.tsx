@@ -7,7 +7,7 @@ import { useSelection } from '@/stores/selection';
 import { useModals } from '@/stores/modals';
 import { chainsOf, reportChainError, useChain } from '@/stores/chain';
 import { methodColorClass, cn } from '@/lib/util';
-import { GLOBALS_TARGET, chainIdOfTab, isChainTab } from '@/lib/tabs';
+import { GLOBALS_TARGET, NEW_ENV_TARGET, chainIdOfTab, isChainTab } from '@/lib/tabs';
 import { useChangeHistoryOpener } from '@/components/history/LastEdited';
 import { useCollabAvailability } from '@/hooks/useCollab';
 import { useCollab } from '@/stores/collab';
@@ -300,6 +300,17 @@ export function CommandPalette() {
               </span>
             </Command.Item>
           ))}
+          <Command.Item
+            value="new environment create add"
+            onSelect={() => {
+              close();
+              useSelection.getState().openEnvironmentsTab({ environmentId: NEW_ENV_TARGET });
+            }}
+            className="cmd-item"
+          >
+            <Layers size={13} />
+            <span>New environment…</span>
+          </Command.Item>
           <Command.Item
             value="manage environments edit variables"
             onSelect={() => {

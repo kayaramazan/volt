@@ -16,7 +16,7 @@ import {
 import { useSelection } from '@/stores/selection';
 import { isSourceDirty, stashPanelDraft, takePanelDraft, usePanelDrafts } from '@/stores/panelDrafts';
 import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
-import { ENVIRONMENTS_TAB_KEY, GLOBALS_TARGET } from '@/lib/tabs';
+import { ENVIRONMENTS_TAB_KEY, GLOBALS_TARGET, NEW_ENV_TARGET } from '@/lib/tabs';
 import { cn } from '@/lib/util';
 
 const GLOBALS_TAB = GLOBALS_TARGET;
@@ -116,6 +116,16 @@ export default function EnvironmentsPanel({ workspaceId }: { workspaceId: string
     if (autoSelectedRef.current) return;
     if (dirtyRef.current) {
       autoSelectedRef.current = true;
+      return;
+    }
+    if (target?.environmentId === NEW_ENV_TARGET) {
+      // "New environment…" from the top bar / command palette.
+      autoSelectedRef.current = true;
+      setSelectedId(null);
+      setName('');
+      setVariables([]);
+      // After the menu / palette that asked for it has closed and handed focus back to its opener.
+      setTimeout(() => nameRef.current?.focus(), 100);
       return;
     }
     if (target?.environmentId) {
@@ -287,6 +297,21 @@ export default function EnvironmentsPanel({ workspaceId }: { workspaceId: string
 
             <div className="my-1 border-t border-border" />
 
+            {/* At the top of the list so it is found without scrolling; selected while the form is "new". */}
+            {!wsReadOnly && (
+              <button
+                type="button"
+                onClick={newEnvironment}
+                className={cn(
+                  'flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-xs',
+                  selectedId === null ? 'bg-bg-elevated text-accent' : 'text-accent hover:bg-bg-elevated/60',
+                )}
+              >
+                <Plus size={11} />
+                New environment
+              </button>
+            )}
+
             {(environments ?? []).map((e) => (
               <button
                 key={e.id}
@@ -304,15 +329,12 @@ export default function EnvironmentsPanel({ workspaceId }: { workspaceId: string
               </button>
             ))}
             {(environments ?? []).length === 0 && (
-              <p className="px-2 py-1 text-xs text-text-muted">No environments yet.</p>
+              <p className="px-2 py-1 text-xs text-text-muted">
+                No environments yet. An environment holds values like a base URL or token per stage (Local,
+                Staging, Production).
+              </p>
             )}
           </div>
-          {!wsReadOnly && (
-            <Button size="sm" variant="ghost" onClick={newEnvironment} className="mt-2 justify-start">
-              <Plus size={12} />
-              New environment
-            </Button>
-          )}
         </div>
 
         {/* Right: the Globals entry is the GlobalsEditor itself (F3-01). */}
