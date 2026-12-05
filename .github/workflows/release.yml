@@ -128,6 +128,16 @@ jobs:
       - name: Build shared package
         run: pnpm --filter @volt/shared build
 
+      # Newest installed Xcode: older notarytool versions do not accept an
+      # individual App Store Connect API key (one without an issuer).
+      - name: Select newest Xcode
+        if: matrix.platform == 'mac'
+        run: |
+          xcode=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+          xcrun notarytool --version
+
       # Import the Developer ID certificate into our own keychain. electron-builder's
       # CSC_LINK import fails to unlock its temporary keychain on recent macOS.
       - name: Import macOS signing certificate

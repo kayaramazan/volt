@@ -60,8 +60,13 @@ exports.default = async function notarize(context) {
       result = JSON.parse(run('xcrun', ['notarytool', 'submit', zip, ...creds, '--wait', '--output-format', 'json']));
     } catch (e) {
       // notarytool exits non-zero on Invalid; its JSON is still on stdout.
-      result = JSON.parse(e.stdout || '{}');
-      if (!result.id) throw e;
+      try {
+        result = JSON.parse(e.stdout || '{}');
+      } catch {
+        result = {};
+      }
+      // No submission id: notarytool failed before uploading (bad key, network).
+      if (!result.id) throw new Error(`notarytool submit failed:\n${e.stderr || ''}${e.stdout || ''}`);
     }
     if (result.status !== 'Accepted') {
       let log = '';
