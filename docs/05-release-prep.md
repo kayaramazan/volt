@@ -110,7 +110,7 @@ Code signing is *not* optional for the desktop app. Without it:
    Connect API key (Users and Access → Integrations → App Store Connect API, role
    Developer): `APPLE_API_KEY` → the full contents of `AuthKey_XXXX.p8`,
    `APPLE_API_KEY_ID` → the key ID, `APPLE_API_ISSUER` → the Issuer ID shown above
-   the key list.
+   the key list (team keys only; leave it unset for an individual `ApiKey_*.p8`).
 
 How the mac build uses them: electron-builder signs with the certificate, then
 `scripts/after-sign.cjs` embeds the widget (re-sealing the bundle) and only then

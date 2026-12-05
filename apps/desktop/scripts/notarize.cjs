@@ -5,7 +5,7 @@
 //
 // Credentials, either:
 //   - App Store Connect API key: APPLE_API_KEY (path to the .p8, or its
-//     contents), APPLE_API_KEY_ID, APPLE_API_ISSUER; or
+//     contents), APPLE_API_KEY_ID, and APPLE_API_ISSUER for team keys; or
 //   - Apple ID: APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID.
 // Runs only when one set is complete and the app is signed with a "Developer
 // ID Application" identity, so local builds with an Apple Development cert
@@ -22,10 +22,10 @@ function run(cmd, args) {
 exports.default = async function notarize(context) {
   if (context.electronPlatformName !== 'darwin') return;
   const env = process.env;
-  const useApiKey = Boolean(env.APPLE_API_KEY && env.APPLE_API_KEY_ID && env.APPLE_API_ISSUER);
+  const useApiKey = Boolean(env.APPLE_API_KEY && env.APPLE_API_KEY_ID);
   const useAppleId = Boolean(env.APPLE_ID && env.APPLE_APP_SPECIFIC_PASSWORD && env.APPLE_TEAM_ID);
   if (!useApiKey && !useAppleId) {
-    console.warn('  • notarize: no APPLE_API_KEY/_ID/_ISSUER or APPLE_ID/APPLE_APP_SPECIFIC_PASSWORD/APPLE_TEAM_ID; skipping notarization');
+    console.warn('  • notarize: no APPLE_API_KEY/APPLE_API_KEY_ID or APPLE_ID/APPLE_APP_SPECIFIC_PASSWORD/APPLE_TEAM_ID; skipping notarization');
     return;
   }
   const appPath = path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`);
@@ -49,7 +49,9 @@ exports.default = async function notarize(context) {
         fs.writeFileSync(keyFile, keyPath, { mode: 0o600 });
         keyPath = keyFile;
       }
-      creds = ['--key', keyPath, '--key-id', env.APPLE_API_KEY_ID, '--issuer', env.APPLE_API_ISSUER];
+      // Team keys need the issuer; individual keys (ApiKey_*.p8) have none.
+      creds = ['--key', keyPath, '--key-id', env.APPLE_API_KEY_ID];
+      if (env.APPLE_API_ISSUER) creds.push('--issuer', env.APPLE_API_ISSUER);
     } else {
       creds = ['--apple-id', env.APPLE_ID, '--password', env.APPLE_APP_SPECIFIC_PASSWORD, '--team-id', env.APPLE_TEAM_ID];
     }
