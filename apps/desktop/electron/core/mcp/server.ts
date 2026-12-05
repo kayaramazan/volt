@@ -5,14 +5,17 @@
 // way the UI does: browse collections, add folders/requests, import, export,
 // edit environments and send saved requests.
 //
-//   claude mcp add --transport http volt http://127.0.0.1:7465/mcp
+//   claude mcp add --transport http volt http://127.0.0.1:7465/mcp \
+//     --header "Authorization: Bearer <token>"
 //
 // Sessions: `initialize` hands out an Mcp-Session-Id that only labels the
 // client in the MCP panel (core/mcp/activity.ts); unknown ids are accepted.
 //
 // Security: loopback-only bind, Host header must be a loopback name (DNS
 // rebinding), and requests carrying a non-loopback Origin are refused, so web
-// pages in a browser can't drive it.
+// pages in a browser can't drive it. Every request must also carry the
+// Bearer token from the MCP panel (core/mcp/token.ts), so other programs on
+// this computer can't either.
 //
 // Port: VOLT_MCP_PORT env var > app_state `mcp.port` > 7465.
 
@@ -23,6 +26,7 @@ import { app } from 'electron';
 import { getState } from '../db/queries';
 import { MCP_TOOLS, callTool, toolErrorMessage } from './tools';
 import { closeClient, recordCall, registerClient, touchClient } from './activity';
+import { getMcpToken, isAuthorized, rotateMcpToken } from './token';
 
 const DEFAULT_PORT = 7465;
 const STATE_PORT_KEY = 'mcp.port';
@@ -58,8 +62,15 @@ export function getMcpStatus() {
     running: state.server != null && state.server.listening,
     port: state.port,
     url: `http://127.0.0.1:${state.port}/mcp`,
+    token: getMcpToken(),
     error: state.error ?? undefined,
   };
+}
+
+/** Replace the token; connected agents must be added again with the new snippet. */
+export function rotateMcpServerToken() {
+  rotateMcpToken();
+  return getMcpStatus();
 }
 
 export function startMcpServer(): Promise<void> {
@@ -136,6 +147,17 @@ async function handleHttp(req: http.IncomingMessage, res: http.ServerResponse) {
   }
   if (!isLoopbackHost(req.headers.host) || !isAllowedOrigin(req.headers.origin)) {
     return sendJson(res, 403, rpcError(null, -32000, 'Forbidden origin'));
+  }
+  if (!isAuthorized(req.headers.authorization, getMcpToken())) {
+    return sendJson(
+      res,
+      401,
+      rpcError(
+        null,
+        -32001,
+        'Missing or wrong token. In Volt, open MCP server and copy the connection snippet for your agent again.',
+      ),
+    );
   }
   const sessionHeader = req.headers['mcp-session-id'];
   const sessionId = typeof sessionHeader === 'string' && sessionHeader ? sessionHeader : null;

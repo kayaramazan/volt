@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { startApp, stopApp, sleep, volt, setSub, st, ud, SCRATCH, shot, text, click, setTheme, loginAs } from './f8-lib';
 const who = process.argv[2] ?? 'OWN';
-const rpc = async (url: string, method: string, params: any, id = 1) => { const t = performance.now(); try { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id, method, params }), signal: AbortSignal.timeout(10000) }); const body = await r.text(); return { status: r.status, ms: Math.round(performance.now() - t), body: body.slice(0, 400) }; } catch (e: any) { return { err: String(e?.message ?? e), ms: Math.round(performance.now() - t) }; } };
+let mcpToken = '';
+const rpc = async (url: string, method: string, params: any, id = 1) => { const t = performance.now(); try { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${mcpToken}` }, body: JSON.stringify({ jsonrpc: '2.0', id, method, params }), signal: AbortSignal.timeout(10000) }); const body = await r.text(); return { status: r.status, ms: Math.round(performance.now() - t), body: body.slice(0, 400) }; } catch (e: any) { return { err: String(e?.message ?? e), ms: Math.round(performance.now() - t) }; } };
 (async () => { const s = st(); const d = JSON.parse(fs.readFileSync(`${SCRATCH}/r2-OWN.json`, 'utf8'));
   stopApp();
   if (who === 'OWN') {
@@ -31,7 +32,7 @@ const rpc = async (url: string, method: string, params: any, id = 1) => { const 
   if (who === 'OWN') show('conflict:restore', await volt(p, 'conflict:restore', { id: 'cf1' }));
   // MCP
   const info: any = (await volt(p, 'mcp:info')).v; const port = info?.status?.port ?? info?.status?.url; console.log('mcp status', JSON.stringify(info?.status).slice(0, 150));
-  const url = String(info?.status?.url ?? `http://127.0.0.1:${port}/mcp`);
+  const url = String(info?.status?.url ?? `http://127.0.0.1:${port}/mcp`); mcpToken = String(info?.status?.token ?? '');
   console.log('MCP initialize', JSON.stringify(await rpc(url, 'initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'f8', version: '1' } })).slice(0, 300));
   const call = async (name: string, args: any) => console.log('MCP', name.padEnd(18), JSON.stringify(await rpc(url, 'tools/call', { name, arguments: args }, 2)).slice(0, 420));
   await call('create_request', { workspaceId: ws.id, collectionId: d.col, name: 'mcpx', method: 'GET', url: 'http://x' });

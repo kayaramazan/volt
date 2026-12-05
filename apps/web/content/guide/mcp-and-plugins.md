@@ -14,11 +14,11 @@ Volt runs a local server that speaks the Model Context Protocol while the app is
 ### Connect an agent
 
 1. Open **MCP server**. Open **Tools** in the top bar and choose **MCP**, choose **MCP server…** in the command palette (⌘K), or use the **MCP server** button in Settings.
-2. The top of the dialog shows "Listening on" and the URL. Click the copy icon to copy it. The default is `http://127.0.0.1:7465/mcp`.
-3. On the **Connect** tab, copy the snippet for your agent:
-   - **Claude Code:** a `claude mcp add --transport http volt <url>` command.
-   - **Cursor, VS Code and other clients with HTTP support:** an `mcp.json` entry.
-   - **Clients that only support stdio** (for example Claude Desktop): an entry that uses `mcp-remote`.
+2. The top of the dialog shows "Listening on" and the URL. The default is `http://127.0.0.1:7465/mcp`.
+3. On the **Connect** tab, copy the snippet for your agent. Each snippet already contains your token:
+   - **Claude Code:** a `claude mcp add --transport http volt <url> --header "Authorization: Bearer <token>"` command.
+   - **Cursor, VS Code and other clients with HTTP support:** an `mcp.json` entry with an `Authorization` header.
+   - **Clients that only support stdio** (for example Claude Desktop): an entry that uses `mcp-remote` and passes the header through the `VOLT_MCP_AUTH` environment variable.
 
 ![MCP server dialog on the Connect tab with the URL and client snippets](mcp-and-plugins-1-dark.png)
 
@@ -39,7 +39,9 @@ The **Activity** tab shows each connected agent and a log of its calls, with arg
 ### Security
 
 - The server listens on `127.0.0.1` only and refuses requests from web pages.
-- Any program on your computer can connect without a token. Only run agents you trust.
+- Every request must carry your token, so other programs on your computer can't connect. The **Token** row on the **Connect** tab shows it (shortened) with a copy icon.
+- The snippets contain the token. Treat them like a password. If one leaks, click **New token** and add your agents again with the new snippet; agents still using the old token get an error until then.
+- An agent you connect can do anything the tools allow, including deleting requests. Only connect agents you trust.
 - Change the port with the `VOLT_MCP_PORT` environment variable before you start Volt. If the port is in use, the dialog tells you.
 
 ## Plugins

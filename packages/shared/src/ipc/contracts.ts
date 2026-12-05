@@ -254,8 +254,16 @@ export const McpStatusContract = {
     running: z.boolean(),
     port: z.number().int().min(1).max(65535),
     url: z.string(),
+    /** Bearer token agents must send (core/mcp/token.ts). Local only, never synced. */
+    token: z.string(),
     error: z.string().optional(),
   }),
+} as const;
+
+/** Replace the MCP token. Agents using the old one must be added again. */
+export const McpRotateTokenContract = {
+  input: z.object({}),
+  output: McpStatusContract.output,
 } as const;
 
 /** Everything the in-app MCP panel shows: status, tool docs, clients, call log. */
@@ -1041,6 +1049,7 @@ export const IPC = {
   'mcp:status': McpStatusContract,
   'mcp:info': McpInfoContract,
   'mcp:clearActivity': McpClearActivityContract,
+  'mcp:rotateToken': McpRotateTokenContract,
   'mock:status': MockStatusContract,
   'mock:start': MockStartContract,
   'mock:stop': MockStopContract,

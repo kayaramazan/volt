@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, ChevronDown, ChevronRight, Copy, Trash2 } from 'lucide-react';
+import { Bot, ChevronDown, ChevronRight, Copy, KeyRound, RefreshCw, Trash2 } from 'lucide-react';
 
 import { Dialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
@@ -14,6 +14,7 @@ import { useModals } from '@/stores/modals';
 import { onVoltEvent, voltApi } from '@/lib/volt-api';
 import { toast } from '@/stores/toasts';
 import { cn } from '@/lib/util';
+import { maskToken, mcpSnippets } from '@/lib/mcp-snippets';
 
 type McpInfo = Awaited<ReturnType<(typeof voltApi)['mcp:info']>>;
 type McpTool = McpInfo['tools'][number];
@@ -78,7 +79,7 @@ export function McpModal() {
               </TabsTrigger>
             </TabsList>
             <TabsContent value="connect" className="pt-3">
-              <ConnectTab url={data.status.url} onShowTools={() => setTab('tools')} />
+              <ConnectTab status={data.status} onShowTools={() => setTab('tools')} />
             </TabsContent>
             <TabsContent value="tools" className="pt-3">
               <ToolsTab tools={data.tools} />
@@ -121,7 +122,7 @@ function Snippet({ label, text }: { label: string; text: string }) {
     <div className="space-y-1">
       <p className="text-[11px] font-medium text-text">{label}</p>
       <div className="relative">
-        <pre className="overflow-x-auto rounded border border-border bg-bg p-2 pr-9 font-mono text-[11px] text-text">
+        <pre className="whitespace-pre-wrap break-all rounded border border-border bg-bg p-2 pr-9 font-mono text-[11px] text-text">
           {text}
         </pre>
         <Button
@@ -138,13 +139,43 @@ function Snippet({ label, text }: { label: string; text: string }) {
   );
 }
 
-function ConnectTab({ url, onShowTools }: { url: string; onShowTools: () => void }) {
-  const jsonConfig = JSON.stringify({ mcpServers: { volt: { type: 'http', url } } }, null, 2);
-  const bridgeConfig = JSON.stringify(
-    { mcpServers: { volt: { command: 'npx', args: ['-y', 'mcp-remote', url] } } },
-    null,
-    2,
+function TokenRow({ token }: { token: string }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const rotate = async () => {
+    if (!confirm('Create a new token? Agents using the current one stop working until you add them again with the new snippet.')) return;
+    setBusy(true);
+    try {
+      await voltApi['mcp:rotateToken']({});
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['mcp-info'] }),
+        qc.invalidateQueries({ queryKey: ['mcp-status'] }),
+      ]);
+      toast.success('New token created. Copy the snippet for your agent again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex items-center gap-2 rounded-md border border-border bg-bg px-3 py-2">
+      <KeyRound size={12} className="flex-shrink-0 text-text-muted" />
+      <span className="text-text-muted">Token</span>
+      <code className="font-mono text-text">{maskToken(token)}</code>
+      <span className="ml-auto flex items-center gap-1">
+        <Button size="icon" variant="ghost" title="Copy token" onClick={() => copy(token)}>
+          <Copy size={12} />
+        </Button>
+        <Button size="sm" variant="ghost" onClick={rotate} disabled={busy}>
+          <RefreshCw size={12} className={cn('mr-1', busy && 'animate-spin')} />
+          New token
+        </Button>
+      </span>
+    </div>
   );
+}
+
+function ConnectTab({ status, onShowTools }: { status: McpInfo['status']; onShowTools: () => void }) {
+  const snippets = mcpSnippets(status.url, status.token);
   return (
     <div className="space-y-4 text-xs text-text-muted">
       <p>
@@ -152,9 +183,11 @@ function ConnectTab({ url, onShowTools }: { url: string; onShowTools: () => void
         same data as this window: changes show up here right away and sync like your own edits.
       </p>
 
-      <Snippet label="Claude Code" text={`claude mcp add --transport http volt ${url}`} />
-      <Snippet label="Cursor, VS Code and other clients with HTTP support (mcp.json)" text={jsonConfig} />
-      <Snippet label="Clients that only support stdio (e.g. Claude Desktop) via mcp-remote" text={bridgeConfig} />
+      <TokenRow token={status.token} />
+
+      <Snippet label="Claude Code" text={snippets.claudeCode} />
+      <Snippet label="Cursor, VS Code and other clients with HTTP support (mcp.json)" text={snippets.httpJson} />
+      <Snippet label="Clients that only support stdio (e.g. Claude Desktop) via mcp-remote" text={snippets.stdioJson} />
 
       <div className="space-y-1">
         <p className="text-[11px] font-medium text-text">What agents can do</p>
@@ -173,8 +206,9 @@ function ConnectTab({ url, onShowTools }: { url: string; onShowTools: () => void
       <div className="space-y-1">
         <p className="text-[11px] font-medium text-text">Security</p>
         <p>
-          The server listens on 127.0.0.1 only and refuses requests from web pages, so websites can&apos;t reach it.
-          Any program running on this computer can connect without a token. Change the port with the{' '}
+          The server listens on 127.0.0.1 only and refuses requests from web pages. Every request must carry the token
+          above, so other programs on this computer can&apos;t use it either. The snippets include the token: treat them
+          like a password, and use <span className="text-text">New token</span> if one leaks. Change the port with the{' '}
           <code className="font-mono text-text">VOLT_MCP_PORT</code> environment variable.
         </p>
       </div>
