@@ -3,9 +3,13 @@
 // afterSign hook, and re-sealing the bundle afterwards would leave the app with
 // a signature Apple never saw. That is why package.json sets mac.notarize=false.
 //
-// Runs only when all of APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and APPLE_TEAM_ID
-// are set and the app is signed with a "Developer ID Application" identity, so
-// local builds with an Apple Development cert skip it with a note.
+// Credentials, either:
+//   - App Store Connect API key: APPLE_API_KEY (path to the .p8, or its
+//     contents), APPLE_API_KEY_ID, APPLE_API_ISSUER; or
+//   - Apple ID: APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID.
+// Runs only when one set is complete and the app is signed with a "Developer
+// ID Application" identity, so local builds with an Apple Development cert
+// skip it with a note.
 const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -17,9 +21,11 @@ function run(cmd, args) {
 
 exports.default = async function notarize(context) {
   if (context.electronPlatformName !== 'darwin') return;
-  const { APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID } = process.env;
-  if (!APPLE_ID || !APPLE_APP_SPECIFIC_PASSWORD || !APPLE_TEAM_ID) {
-    console.warn('  • notarize: APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD / APPLE_TEAM_ID not set; skipping notarization');
+  const env = process.env;
+  const useApiKey = Boolean(env.APPLE_API_KEY && env.APPLE_API_KEY_ID && env.APPLE_API_ISSUER);
+  const useAppleId = Boolean(env.APPLE_ID && env.APPLE_APP_SPECIFIC_PASSWORD && env.APPLE_TEAM_ID);
+  if (!useApiKey && !useAppleId) {
+    console.warn('  • notarize: no APPLE_API_KEY/_ID/_ISSUER or APPLE_ID/APPLE_APP_SPECIFIC_PASSWORD/APPLE_TEAM_ID; skipping notarization');
     return;
   }
   const appPath = path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`);
@@ -31,10 +37,22 @@ exports.default = async function notarize(context) {
   }
 
   const zip = path.join(os.tmpdir(), `volt-notarize-${process.pid}-${Date.now()}.zip`);
+  let keyFile = null; // temp copy when APPLE_API_KEY holds the key itself
   try {
     run('ditto', ['-c', '-k', '--keepParent', appPath, zip]);
     console.log('  • notarize: submitting to Apple (usually a few minutes)…');
-    const creds = ['--apple-id', APPLE_ID, '--password', APPLE_APP_SPECIFIC_PASSWORD, '--team-id', APPLE_TEAM_ID];
+    let creds;
+    if (useApiKey) {
+      let keyPath = env.APPLE_API_KEY;
+      if (keyPath.includes('BEGIN PRIVATE KEY')) {
+        keyFile = path.join(os.tmpdir(), `volt-notarize-${process.pid}.p8`);
+        fs.writeFileSync(keyFile, keyPath, { mode: 0o600 });
+        keyPath = keyFile;
+      }
+      creds = ['--key', keyPath, '--key-id', env.APPLE_API_KEY_ID, '--issuer', env.APPLE_API_ISSUER];
+    } else {
+      creds = ['--apple-id', env.APPLE_ID, '--password', env.APPLE_APP_SPECIFIC_PASSWORD, '--team-id', env.APPLE_TEAM_ID];
+    }
     let result;
     try {
       result = JSON.parse(run('xcrun', ['notarytool', 'submit', zip, ...creds, '--wait', '--output-format', 'json']));
@@ -56,5 +74,6 @@ exports.default = async function notarize(context) {
     console.log(`  • notarize: accepted and stapled (submission ${result.id})`);
   } finally {
     fs.rmSync(zip, { force: true });
+    if (keyFile) fs.rmSync(keyFile, { force: true });
   }
 };

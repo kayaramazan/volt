@@ -106,13 +106,19 @@ Code signing is *not* optional for the desktop app. Without it:
    - `APPLE_APP_SPECIFIC_PASSWORD` → account.apple.com → Sign-In and Security → App-Specific Passwords
    - `APPLE_TEAM_ID` → the 10-character Team ID (developer.apple.com → Membership)
 
+   Instead of the three `APPLE_*` values above you can notarize with an App Store
+   Connect API key (Users and Access → Integrations → App Store Connect API, role
+   Developer): `APPLE_API_KEY` → the full contents of `AuthKey_XXXX.p8`,
+   `APPLE_API_KEY_ID` → the key ID, `APPLE_API_ISSUER` → the Issuer ID shown above
+   the key list.
+
 How the mac build uses them: electron-builder signs with the certificate, then
 `scripts/after-sign.cjs` embeds the widget (re-sealing the bundle) and only then
 notarizes and staples (`scripts/notarize.cjs`). electron-builder's own notarization
 is off (`mac.notarize: false`) because it runs before the afterSign hook and would
 notarize a bundle that is changed afterwards. Notarization is skipped unless the app
-is signed with a "Developer ID Application" identity and all three `APPLE_*` values
-are set.
+is signed with a "Developer ID Application" identity and one of the two credential
+sets is complete.
 
 The widget is embedded only when the app is signed by team `2WPVK976M4` (the App
 Group prefix in the entitlements). A Developer ID from another team builds a working
