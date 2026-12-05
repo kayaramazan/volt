@@ -22,6 +22,8 @@ export const ENVIRONMENTS_TAB_KEY = 'environments:all';
 export const MOCKS_TAB_PREFIX = 'mocks:';
 /** Selection inside the Environments tab that means "Globals" rather than an environment id. */
 export const GLOBALS_TARGET = '__globals__';
+/** Environments tab target that opens the empty "new environment" form. */
+export const NEW_ENV_TARGET = '__new__';
 
 export const mocksTabKey = (collectionId: string): string => `${MOCKS_TAB_PREFIX}${collectionId}`;
 

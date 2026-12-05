@@ -24,7 +24,7 @@ import { Select } from '@/components/ui/Select';
 import { restoreBodyPointerEvents } from '@/components/ui/Dialog';
 import { requestSignIn, useAuthStatus, useEnvironments, useMockStatus, useSetActiveEnv, useActiveEnv, useSyncStatus, useWorkspaces } from '@/hooks/useData';
 import { useSelection } from '@/stores/selection';
-import { GLOBALS_TARGET } from '@/lib/tabs';
+import { GLOBALS_TARGET, NEW_ENV_TARGET } from '@/lib/tabs';
 import { useModals } from '@/stores/modals';
 import { voltApi } from '@/lib/volt-api';
 import { cn } from '@/lib/util';
@@ -165,6 +165,7 @@ export function TopBar() {
             useSelection.getState().openEnvironmentsTab({ environmentId: activeEnv?.environmentId ?? null })
           }
           onGlobals={() => useSelection.getState().openEnvironmentsTab({ environmentId: GLOBALS_TARGET })}
+          onNew={() => useSelection.getState().openEnvironmentsTab({ environmentId: NEW_ENV_TARGET })}
         />
       </div>
 
@@ -304,6 +305,7 @@ function EnvironmentMenu({
   onChange,
   onManage,
   onGlobals,
+  onNew,
 }: {
   options: Array<{ value: string; label: string }>;
   value: string;
@@ -311,6 +313,7 @@ function EnvironmentMenu({
   onChange: (id: string) => void;
   onManage: () => void;
   onGlobals: () => void;
+  onNew: () => void;
 }) {
   const label = options.find((o) => o.value === value)?.label ?? 'No environment';
   return (
@@ -342,6 +345,10 @@ function EnvironmentMenu({
             </DropdownMenu.RadioGroup>
           </div>
           <DropdownMenu.Separator className="my-1 h-px bg-border" />
+          <DropdownMenu.Item onSelect={onNew} className={MENU_ITEM}>
+            <Plus size={13} className="absolute left-2 text-text-muted" />
+            New environment…
+          </DropdownMenu.Item>
           <DropdownMenu.Item onSelect={onManage} className={MENU_ITEM}>
             <Settings2 size={13} className="absolute left-2 text-text-muted" />
             Manage environments…
