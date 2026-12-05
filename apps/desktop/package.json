@@ -1,6 +1,6 @@
 {
   "name": "@volt/desktop",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "description": "Volt — fast, local-first API client",
   "main": "dist-electron/main.js",
