@@ -2,8 +2,10 @@ name: Release Desktop
 
 # Push a tag like desktop-0.4.2 (or v0.4.2) to build macOS, Windows and Linux
 # installers and attach them to a DRAFT GitHub Release. Publish the draft by
-# hand once it looks right: the website links to
-# https://github.com/kayaramazan/volt/releases/latest/download/<file>, which
+# hand once it looks right. This repository is private, so releases go to the
+# public kayaramazan/volt-releases repository (RELEASES_TOKEN must be able to
+# write to it); the in-app updater reads that repository too. The website links to
+# https://github.com/kayaramazan/volt-releases/releases/latest/download/<file>, which
 # only resolves to published, non-prerelease releases.
 #
 # Signing is optional. Without the secrets below the builds are unsigned
@@ -23,7 +25,11 @@ on:
         required: true
 
 permissions:
-  contents: write # create the release and upload files
+  contents: read # releases are written to RELEASE_REPO with RELEASES_TOKEN
+
+env:
+  # Public repository that hosts the installers (see apps/desktop/electron/core/update/updater.ts).
+  RELEASE_REPO: kayaramazan/volt-releases
 
 jobs:
   create-release:
@@ -59,10 +65,10 @@ jobs:
       # scripts/release-mac.sh publishes releases itself; never touch those.
       - name: Refuse to modify a published release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          draft=$(gh release view "$TAG" --repo "$RELEASE_REPO" --json isDraft --jq .isDraft 2>/dev/null || echo none)
           if [ "$draft" = "false" ]; then
             echo "::error::Release $TAG is already published. Delete it or use a new version."
             exit 1
@@ -71,6 +77,8 @@ jobs:
       - name: Create draft release
         uses: softprops/action-gh-release@v2
         with:
+          repository: ${{ env.RELEASE_REPO }}
+          token: ${{ secrets.RELEASES_TOKEN }}
           tag_name: ${{ steps.tag.outputs.tag }}
           name: Volt ${{ steps.tag.outputs.version }}
           draft: true
@@ -196,6 +204,8 @@ jobs:
       - name: Upload to the draft release
         uses: softprops/action-gh-release@v2
         with:
+          repository: ${{ env.RELEASE_REPO }}
+          token: ${{ secrets.RELEASES_TOKEN }}
           tag_name: ${{ needs.create-release.outputs.tag }}
           draft: true
           fail_on_unmatched_files: true
