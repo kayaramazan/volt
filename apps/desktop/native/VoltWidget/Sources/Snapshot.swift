@@ -5,7 +5,7 @@ import Foundation
 /// The file never contains request URLs, headers or secrets — only display
 /// data plus the loopback port/token used to ask a running Volt to send.
 enum VoltShared {
-    static let appGroup = "2WPVK976M4.dev.volt.shared"
+    static let appGroup = "7K8SDL5G3Q.dev.volt.shared"
 
     static var snapshotURL: URL? {
         FileManager.default

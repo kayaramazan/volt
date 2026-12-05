@@ -127,7 +127,7 @@ notarize a bundle that is changed afterwards. Notarization is skipped unless the
 is signed with a "Developer ID Application" identity and one of the two credential
 sets is complete.
 
-The widget is embedded only when the app is signed by team `2WPVK976M4` (the App
+The widget is embedded only when the app is signed by team `7K8SDL5G3Q` (the App
 Group prefix in the entitlements). A Developer ID from another team builds a working
 app without the widget.
 

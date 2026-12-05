@@ -9,7 +9,7 @@ const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const TEAM_ID = '2WPVK976M4'; // must match the App Group prefix in the entitlements
+const TEAM_ID = '7K8SDL5G3Q'; // must match the App Group prefix in the entitlements
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'native/VoltWidget/build/out');
 

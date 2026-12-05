@@ -31,3 +31,9 @@ xcuserdata/
 agentdb.rvf*
 .claude/settings.local.json
 .test-dist*/
+
+# Signing material: never commit
+*.p8
+*.p12
+*.cer
+*.certSigningRequest
