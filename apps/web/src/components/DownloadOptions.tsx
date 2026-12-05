@@ -65,7 +65,8 @@ export function DownloadOptions() {
           </span>
         )}
         <p className="font-mono text-[13px] text-text-muted">
-          v{release.version} · {release.sizeMb} MB
+          v{release.version}
+          {release.sizeMb ? ` · ${release.sizeMb} MB` : null}
         </p>
       </div>
       <ul className="mt-16 grid w-full grid-cols-1 gap-4 text-left md:grid-cols-3">

@@ -21,16 +21,22 @@ export const site = {
   measuredOn: 'Measured on the installed app, Apple Silicon, December 2026.',
 } as const;
 
+// Installers are attached to GitHub Releases by .github/workflows/release.yml
+// with fixed file names, so these links always point at the latest published
+// release. Bump `version` when a release is published.
+const latestDownload = 'https://github.com/kayaramazan/volt/releases/latest/download';
+
 export const release = {
-  version: '[VERSION]',
-  sizeMb: '[SIZE]',
-  minMacos: '[VERSION]',
+  version: '0.4.2',
+  /** Download size in MB; `null` hides it. */
+  sizeMb: null as string | null,
+  minMacos: '10.15',
   /** Direct download URLs. `null` keeps the button but points it nowhere yet. */
   urls: {
-    macDmg: null as string | null,
-    winExe: null as string | null,
-    linuxAppImage: null as string | null,
-    linuxDeb: null as string | null,
+    macDmg: `${latestDownload}/Volt-mac-universal.dmg` as string | null,
+    winExe: `${latestDownload}/Volt-Setup-x64.exe` as string | null,
+    linuxAppImage: `${latestDownload}/Volt-linux-x86_64.AppImage` as string | null,
+    linuxDeb: `${latestDownload}/Volt-linux-amd64.deb` as string | null,
   },
   cliInstall: '[CLI INSTALL COMMAND]',
 } as const;

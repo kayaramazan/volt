@@ -93,18 +93,30 @@ Code signing is *not* optional for the desktop app. Without it:
 
 **macOS process:**
 
-1. Enroll in Apple Developer Program ($99/year); takes 1–3 days for verification
-2. In Apple Developer dashboard: create a "Developer ID Application" certificate
-3. Export it from Keychain as `.p12` with a password
-4. Convert to base64: `base64 -i cert.p12 -o cert.p12.b64`
-5. Set GitHub secrets:
-   - `MAC_CERTIFICATE_BASE64` → contents of `cert.p12.b64`
+1. Enroll in the Apple Developer Program ($99/year); verification takes 1–3 days.
+2. Xcode → Settings → Accounts → Manage Certificates → **+** → "Developer ID Application"
+   (or create it on developer.apple.com → Certificates).
+3. Keychain Access → My Certificates → right-click "Developer ID Application: … (TEAMID)" →
+   Export → `.p12` with a password. Export the certificate *with* its private key.
+4. `base64 -i cert.p12 | pbcopy`
+5. GitHub → repo Settings → Secrets and variables → Actions → New repository secret:
+   - `MAC_CERTIFICATE_BASE64` → the base64 text
    - `MAC_CERTIFICATE_PASSWORD` → the export password
-6. For notarization (required for macOS 10.15+):
-   - Create an app-specific password at appleid.apple.com → Security
-   - Set `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` secrets
+   - `APPLE_ID` → the Apple Account email of the developer account
+   - `APPLE_APP_SPECIFIC_PASSWORD` → account.apple.com → Sign-In and Security → App-Specific Passwords
+   - `APPLE_TEAM_ID` → the 10-character Team ID (developer.apple.com → Membership)
 
-The release workflow's `mac` job picks these up automatically.
+How the mac build uses them: electron-builder signs with the certificate, then
+`scripts/after-sign.cjs` embeds the widget (re-sealing the bundle) and only then
+notarizes and staples (`scripts/notarize.cjs`). electron-builder's own notarization
+is off (`mac.notarize: false`) because it runs before the afterSign hook and would
+notarize a bundle that is changed afterwards. Notarization is skipped unless the app
+is signed with a "Developer ID Application" identity and all three `APPLE_*` values
+are set.
+
+The widget is embedded only when the app is signed by team `2WPVK976M4` (the App
+Group prefix in the entitlements). A Developer ID from another team builds a working
+app without the widget.
 
 **Windows process:**
 
@@ -115,6 +127,25 @@ The release workflow's `mac` job picks these up automatically.
    - `WIN_CERTIFICATE_PASSWORD`
 
 The first few signed builds will still show SmartScreen warnings until Microsoft accumulates "reputation" for your cert — this takes ~1 month of regular downloads to clear.
+
+### Cutting a release
+
+1. Bump `version` in `apps/desktop/package.json` and `release.version` in
+   `apps/web/src/content/site.ts`, commit, push to `main`.
+2. `git tag desktop-X.Y.Z && git push origin desktop-X.Y.Z`. The tag must match the
+   package version or the workflow stops. `-alpha`/`-beta`/`-rc` versions become
+   prereleases.
+3. `.github/workflows/release.yml` builds on macOS, Windows and Linux and attaches
+   these files to a **draft** release:
+   `Volt-mac-universal.dmg`, `Volt-mac-universal.zip`, `Volt-Setup-x64.exe`,
+   `Volt-linux-x86_64.AppImage`, `Volt-linux-amd64.deb`.
+4. Download and try them, write the notes, publish the draft. The website links to
+   `https://github.com/kayaramazan/volt/releases/latest/download/<file>`, so the fixed
+   names keep the links valid for every release.
+
+Do not publish a release whose mac build is unsigned: the in-app updater on existing
+installs rejects it (`codesign --verify` fails), and Apple Silicon Macs report a
+downloaded unsigned app as damaged.
 
 **Until you have certs:** ship unsigned builds with a clear note on the download page. Users will need to right-click → Open on macOS and override SmartScreen on Windows.
 
@@ -134,9 +165,13 @@ Skip blogs, careers pages, testimonials at launch. They're noise until you have 
 
 ## 5. Auto-update
 
-`electron-updater` is wired up via electron-builder's `publish.provider: github`. On app startup, it checks the GitHub Releases feed and downloads the new version in the background. The user sees a "Restart to update" prompt.
+The app updates itself from GitHub Releases without electron-updater
+(`apps/desktop/electron/core/update/updater.ts`): it reads the newest published,
+non-prerelease release with a higher semver in its tag, and on macOS downloads the
+`*mac*.zip` asset, verifies the signature and bundle id, and swaps the bundle on
+restart. Windows and Linux only get a "new version" notice that opens the release page.
 
-**To trigger an update**, publish a new GitHub Release with version higher than current. The `latest.yml` / `latest-mac.yml` files (uploaded by the release workflow) are the manifest.
+**To trigger an update**, publish a release (see "Cutting a release").
 
 **Update channels:** for MVP, single channel (`stable`). Beta channel can be added later by appending `-beta.N` to the version (e.g. `v1.1.0-beta.1`) — the release workflow already marks these as prerelease.
 

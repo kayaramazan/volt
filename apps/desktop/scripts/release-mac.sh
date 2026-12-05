@@ -9,6 +9,11 @@
 # release `desktop-<version>` on $VOLT_RELEASE_REPO (default kayaramazan/volt)
 # with the zip attached. The updater looks for a *mac*.zip asset and a semver
 # in the tag; the app inside must report the same CFBundleShortVersionString.
+#
+# Prefer the CI release (.github/workflows/release.yml, docs/05-release-prep.md):
+# it builds all three platforms with the file names the website links to. The
+# tag this script creates also starts that workflow, which stops on its own
+# because the release is already published.
 set -euo pipefail
 
 VERSION="${1:-}"
