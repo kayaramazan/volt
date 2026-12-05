@@ -99,6 +99,13 @@ Code signing is *not* optional for the desktop app. Without it:
 3. Keychain Access → My Certificates → right-click "Developer ID Application: … (TEAMID)" →
    Export → `.p12` with a password. Export the certificate *with* its private key.
 4. `base64 -i cert.p12 | pbcopy`
+
+   The `.p12` should also contain Apple's "Developer ID Certification Authority (G2)"
+   intermediate, or codesign reports the identity as not trusted on machines that
+   lack it. From a key + `.cer` pair (e.g. a CSR made with openssl):
+   `/usr/bin/openssl pkcs12 -export -inkey key.pem -in cert.pem -certfile DeveloperIDG2CA.pem -out cert.p12`
+   (`DeveloperIDG2CA.cer` is on apple.com/certificateauthority; use the system
+   LibreSSL, since OpenSSL 3 writes a `.p12` that `security import` rejects).
 5. GitHub → repo Settings → Secrets and variables → Actions → New repository secret:
    - `MAC_CERTIFICATE_BASE64` → the base64 text
    - `MAC_CERTIFICATE_PASSWORD` → the export password

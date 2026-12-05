@@ -38,6 +38,9 @@ exports.default = async function embedWidget(context) {
     return;
   }
   const timestamp = identity.startsWith('Developer ID') ? ['--timestamp'] : ['--timestamp=none'];
+  // On CI the certificate lives in electron-builder's temporary keychain.
+  const keychainFile = (await context.packager.codeSigningInfo?.value)?.keychainFile;
+  const keychain = keychainFile ? ['--keychain', keychainFile] : [];
   const version = context.packager.appInfo.version;
 
   const plugins = path.join(appPath, 'Contents/PlugIns');
@@ -48,16 +51,16 @@ exports.default = async function embedWidget(context) {
   const plist = path.join(dstAppex, 'Contents/Info.plist');
   sh('plutil', ['-replace', 'CFBundleShortVersionString', '-string', version, plist]);
   sh('plutil', ['-replace', 'CFBundleVersion', '-string', version, plist]);
-  sh('codesign', ['--force', '--sign', identity, '--options', 'runtime', ...timestamp,
+  sh('codesign', ['--force', '--sign', identity, ...keychain, '--options', 'runtime', ...timestamp,
     '--entitlements', path.join(ROOT, 'native/VoltWidget/VoltWidget.entitlements'), dstAppex]);
 
   const dstHelper = path.join(appPath, 'Contents/MacOS/volt-widget-reload');
   fs.copyFileSync(helper, dstHelper);
   fs.chmodSync(dstHelper, 0o755);
-  sh('codesign', ['--force', '--sign', identity, '--options', 'runtime', ...timestamp, dstHelper]);
+  sh('codesign', ['--force', '--sign', identity, ...keychain, '--options', 'runtime', ...timestamp, dstHelper]);
 
   // Re-seal the outer bundle so its signature covers the new files.
-  sh('codesign', ['--force', '--sign', identity, '--options', 'runtime', ...timestamp,
+  sh('codesign', ['--force', '--sign', identity, ...keychain, '--options', 'runtime', ...timestamp,
     '--entitlements', path.join(ROOT, 'build/entitlements.mac.plist'), appPath]);
   sh('codesign', ['--verify', '--deep', '--strict', appPath]);
   console.log(`  • widget: embedded VoltWidget.appex (signed by ${identity})`);
