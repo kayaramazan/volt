@@ -80,10 +80,12 @@ VOLT_USER_DATA_DIR="$HOME/Library/Application Support/@volt/desktop-dev" pnpm de
 While the desktop app is open it serves an MCP endpoint (Streamable HTTP) at `http://127.0.0.1:7465/mcp`. AI agents can use it to browse and search collections, add collections, folders, requests and environments, import and export, and send saved requests. A send behaves like the Send button and uses the active environment, auth and scripts.
 
 ```bash
-claude mcp add --transport http volt http://127.0.0.1:7465/mcp
+claude mcp add --transport http volt http://127.0.0.1:7465/mcp --header "Authorization: Bearer <token>"
 ```
 
-The **MCP** button in the top bar (or ⌘K → MCP server) opens the MCP panel. It has connection snippets for Claude Code, Cursor and stdio-only clients, docs for every tool generated from the live catalogue, and an Activity tab that shows connected agents and each tool call with its arguments, result or error, updated live. The activity log stays in memory and resets when Volt restarts. The server only listens on loopback and rejects requests from browser pages, so websites can't call it. Set `VOLT_MCP_PORT` to change the port, for example when a dev build runs next to the installed app.
+Every request needs that Bearer token. Volt creates it on first start and keeps it in local app state (never synced); copy the ready-made snippet, token included, from the MCP panel. **New token** there replaces it, and agents using the old one get 401 until they are added again.
+
+The **MCP** button in the top bar (or ⌘K → MCP server) opens the MCP panel. It has connection snippets for Claude Code, Cursor and stdio-only clients, docs for every tool generated from the live catalogue, and an Activity tab that shows connected agents and each tool call with its arguments, result or error, updated live. The activity log stays in memory and resets when Volt restarts. The server only listens on loopback, rejects requests from browser pages and requires the token, so neither websites nor other programs can call it. Set `VOLT_MCP_PORT` to change the port, for example when a dev build runs next to the installed app.
 
 ## 4. Run the sync backend (optional)
 

@@ -26,7 +26,7 @@ import path from 'node:path';
 
 import { getActiveEnvironment, getCollection, getEnvironment, getRequest, getWorkspace } from '../db/queries';
 
-const APP_GROUP = '2WPVK976M4.dev.volt.shared';
+const APP_GROUP = '7K8SDL5G3Q.dev.volt.shared';
 export const MAX_WIDGET_FAVORITES = 8;
 const RUN_TIMEOUT_MS = 90_000;
 

@@ -21,16 +21,22 @@ export const site = {
   measuredOn: 'Measured on the installed app, Apple Silicon, December 2026.',
 } as const;
 
+// Installers are attached to GitHub Releases by .github/workflows/release.yml
+// with fixed file names, so these links always point at the latest published
+// release. Bump `version` when a release is published.
+const latestDownload = 'https://github.com/kayaramazan/volt/releases/latest/download';
+
 export const release = {
-  version: '[VERSION]',
-  sizeMb: '[SIZE]',
-  minMacos: '[VERSION]',
+  version: '0.4.2',
+  /** Download size in MB; `null` hides it. */
+  sizeMb: null as string | null,
+  minMacos: '10.15',
   /** Direct download URLs. `null` keeps the button but points it nowhere yet. */
   urls: {
-    macDmg: null as string | null,
-    winExe: null as string | null,
-    linuxAppImage: null as string | null,
-    linuxDeb: null as string | null,
+    macDmg: `${latestDownload}/Volt-mac-universal.dmg` as string | null,
+    winExe: `${latestDownload}/Volt-Setup-x64.exe` as string | null,
+    linuxAppImage: `${latestDownload}/Volt-linux-x86_64.AppImage` as string | null,
+    linuxDeb: `${latestDownload}/Volt-linux-amd64.deb` as string | null,
   },
   cliInstall: '[CLI INSTALL COMMAND]',
 } as const;
@@ -56,7 +62,7 @@ export const pillars = [
   },
 ] as const;
 
-export type FeatureIcon = 'send' | 'folder' | 'clock' | 'chain' | 'server' | 'code' | 'terminal' | 'widget';
+export type FeatureIcon = 'send' | 'folder' | 'clock' | 'chain' | 'server' | 'code' | 'terminal' | 'widget' | 'agent';
 
 export const features: ReadonlyArray<{ icon: FeatureIcon; title: string; body: string }> = [
   {
@@ -80,6 +86,11 @@ export const features: ReadonlyArray<{ icon: FeatureIcon; title: string; body: s
     body: 'Lay requests out on a board, pass values from one response into the next request, and run the flow end to end.',
   },
   {
+    icon: 'agent',
+    title: 'MCP server',
+    body: 'Let Claude Code, Cursor or any MCP client build collections, send requests and run chains in your open window.',
+  },
+  {
     icon: 'server',
     title: 'Mock server',
     body: 'Turn any collection into a local mock server. Share the mock definitions with your team; each person runs their own.',
@@ -100,6 +111,28 @@ export const features: ReadonlyArray<{ icon: FeatureIcon; title: string; body: s
     body: 'On macOS, pin a request to your desktop and fire it without opening the app.',
   },
 ];
+
+// Animated demo sections on the home page (components/demo, content/demos.ts).
+export const mcpSection = {
+  eyebrow: 'MCP',
+  title: "Your AI agent works in your app, not in someone else's cloud.",
+  body: 'Volt runs an MCP server on your machine while it is open. Connect Claude Code, Cursor or VS Code, and your agent builds collections, sends requests and sets up chains in the window in front of you. Its changes sync like your own, and every call shows up in the activity log.',
+  points: [
+    'Listens on 127.0.0.1 only, while Volt is open',
+    'Agents connect with a token only you can copy',
+    'Sends requests with your environment, auth and scripts',
+    'Free on every plan',
+  ],
+  worksWith:
+    'Works with Claude Code, Cursor, VS Code and other MCP clients. Volt gives you a ready-to-paste snippet for each.',
+} as const;
+
+export const chainSection = {
+  eyebrow: 'Chains',
+  title: 'Chain requests. Pass values along. Run the whole flow.',
+  body: 'Lay requests out on a board and connect them. Copy a value such as an id or a token from one response into the next request, then run the flow end to end with one click.',
+  points: ['Stop at the first failure, or keep going', 'Change a request for one chain only', 'Works offline on every plan'],
+} as const;
 
 export const teamBlocks = [
   {

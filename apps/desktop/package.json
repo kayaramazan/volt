@@ -1,6 +1,6 @@
 {
   "name": "@volt/desktop",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "description": "Volt — fast, local-first API client",
   "main": "dist-electron/main.js",
@@ -118,9 +118,11 @@
             "volt"
           ]
         }
-      ]
+      ],
+      "artifactName": "Volt-mac-universal.${ext}",
+      "notarize": false
     },
-    "afterSign": "scripts/embed-widget.cjs",
+    "afterSign": "scripts/after-sign.cjs",
     "win": {
       "target": [
         {
@@ -139,8 +141,20 @@
       ],
       "category": "Development",
       "synopsis": "Fast, local-first API client",
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "executableName": "volt-desktop",
+      "maintainer": "Volt"
+    },
+    "nsis": {
+      "artifactName": "Volt-Setup-x64.${ext}"
+    },
+    "appImage": {
+      "artifactName": "Volt-linux-x86_64.${ext}"
+    },
+    "deb": {
+      "artifactName": "Volt-linux-amd64.${ext}"
     },
     "publish": null
-  }
+  },
+  "homepage": "https://github.com/kayaramazan/volt"
 }

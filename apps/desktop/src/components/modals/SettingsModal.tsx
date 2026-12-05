@@ -16,6 +16,7 @@ import {
   PaneShell,
 } from './PaneLayout';
 import { pickSection } from '@/lib/pane-nav';
+import { mcpSnippets } from '@/lib/mcp-snippets';
 import { useModals } from '@/stores/modals';
 import { useSelection } from '@/stores/selection';
 import {
@@ -280,7 +281,7 @@ function McpSection({ open }: { open: boolean }) {
   });
   const { open: openModal } = useModals();
   if (!status) return null;
-  const command = `claude mcp add --transport http volt ${status.url}`;
+  const command = mcpSnippets(status.url, status.token).claudeCode;
   const copy = () => {
     void navigator.clipboard.writeText(command).then(() => toast.success('Copied'));
   };
@@ -311,7 +312,7 @@ function McpSection({ open }: { open: boolean }) {
       <div className="flex items-center justify-between gap-2">
         <p className="text-[10px]">
           AI agents can browse collections, create folders and requests, import, export and send
-          requests while Volt is open.
+          requests while Volt is open. The command includes your token: keep it private.
         </p>
         <Button size="sm" variant="ghost" onClick={() => openModal({ kind: 'mcp' })}>
           Docs &amp; activity

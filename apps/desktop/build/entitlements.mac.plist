@@ -16,7 +16,7 @@
     <!-- Shared container with the widget extension (native/VoltWidget) -->
     <key>com.apple.security.application-groups</key>
     <array>
-        <string>2WPVK976M4.dev.volt.shared</string>
+        <string>7K8SDL5G3Q.dev.volt.shared</string>
     </array>
 </dict>
 </plist>

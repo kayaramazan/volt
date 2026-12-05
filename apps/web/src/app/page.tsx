@@ -1,13 +1,37 @@
 import Link from 'next/link';
-import { AppWindow } from '@/components/AppWindow';
+import { ChainDemo } from '@/components/demo/ChainDemo';
+import { McpDemo } from '@/components/demo/McpDemo';
 import { DownloadButton } from '@/components/DownloadButton';
 import { FeatureIcon } from '@/components/FeatureIcon';
 import { Footer } from '@/components/Footer';
 import { Header } from '@/components/Header';
 import { Bolt } from '@/components/Logo';
-import { companyPoints, features, pillars, pricing, proof, site, teamBlocks } from '@/content/site';
+import {
+  chainSection,
+  companyPoints,
+  features,
+  mcpSection,
+  pillars,
+  pricing,
+  proof,
+  site,
+  teamBlocks,
+} from '@/content/site';
 
 const h2 = 'text-[clamp(30px,3.4vw,44px)] font-bold leading-[1.1] tracking-tight';
+
+function Points({ items }: { items: readonly string[] }) {
+  return (
+    <ul className="flex flex-col gap-2 text-[15px] text-text-soft">
+      {items.map((p) => (
+        <li key={p} className="flex gap-2.5">
+          <span aria-hidden="true" className="mt-[9px] h-1.5 w-1.5 flex-shrink-0 rounded-full bg-accent" />
+          {p}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export default function HomePage() {
   return (
@@ -32,8 +56,8 @@ export default function HomePage() {
             </Link>
           </div>
           <p className="text-sm text-text-muted">Free for individuals. No account needed. macOS, Windows and Linux.</p>
-          <div className="mt-9 flex w-full justify-center">
-            <AppWindow />
+          <div className="mt-9 w-full">
+            <McpDemo startEmpty />
           </div>
         </section>
 
@@ -58,13 +82,57 @@ export default function HomePage() {
           ))}
         </section>
 
+        <section id="mcp" aria-labelledby="mcp-title" className="scroll-mt-6 border-t border-border bg-bg-subtle">
+          <div className="container-site flex flex-col gap-12 py-24">
+            <div className="grid grid-cols-1 gap-x-16 gap-y-8 lg:grid-cols-[1.2fr_1fr] lg:items-end">
+              <div className="flex flex-col gap-3">
+                <p className="eyebrow">{mcpSection.eyebrow}</p>
+                <h2 id="mcp-title" className={h2}>
+                  {mcpSection.title}
+                </h2>
+                <p className="text-lg text-text-muted">{mcpSection.body}</p>
+              </div>
+              <div className="flex min-w-0 flex-col gap-5">
+                <Points items={mcpSection.points} />
+                <p className="text-[15px] text-text-muted">
+                  {mcpSection.worksWith}{' '}
+                  <Link href="/guide/mcp-and-plugins/" className="link">
+                    Setup guide
+                  </Link>
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="chains" aria-labelledby="chains-title" className="scroll-mt-6 border-t border-border">
+          <div className="container-site flex flex-col gap-12 py-24">
+            <div className="grid grid-cols-1 gap-x-16 gap-y-8 lg:grid-cols-[1.2fr_1fr] lg:items-end">
+              <div className="flex flex-col gap-3">
+                <p className="eyebrow">{chainSection.eyebrow}</p>
+                <h2 id="chains-title" className={h2}>
+                  {chainSection.title}
+                </h2>
+                <p className="text-lg text-text-muted">{chainSection.body}</p>
+              </div>
+              <div className="flex flex-col gap-4">
+                <Points items={chainSection.points} />
+                <Link href="/guide/chains/" className="link self-start text-[15px] text-text-muted">
+                  How chains work
+                </Link>
+              </div>
+            </div>
+            <ChainDemo />
+          </div>
+        </section>
+
         <section id="features" className="scroll-mt-6 border-t border-border">
           <div className="container-site flex flex-col gap-12 py-24">
             <div className="flex max-w-[640px] flex-col gap-3">
               <p className="eyebrow">Features</p>
               <h2 className={h2}>Everything you send requests with. Nothing in the way.</h2>
             </div>
-            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {features.map((f) => (
                 <li key={f.title} className="card flex flex-col gap-2.5 p-6">
                   <FeatureIcon name={f.icon} />

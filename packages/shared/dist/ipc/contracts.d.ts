@@ -1786,13 +1786,41 @@ export declare const McpStatusContract: {
         running: z.ZodBoolean;
         port: z.ZodNumber;
         url: z.ZodString;
+        /** Bearer token agents must send (core/mcp/token.ts). Local only, never synced. */
+        token: z.ZodString;
         error: z.ZodOptional<z.ZodString>;
     }, "strip", z.ZodTypeAny, {
+        token: string;
         url: string;
         running: boolean;
         port: number;
         error?: string | undefined;
     }, {
+        token: string;
+        url: string;
+        running: boolean;
+        port: number;
+        error?: string | undefined;
+    }>;
+};
+/** Replace the MCP token. Agents using the old one must be added again. */
+export declare const McpRotateTokenContract: {
+    readonly input: z.ZodObject<{}, "strip", z.ZodTypeAny, {}, {}>;
+    readonly output: z.ZodObject<{
+        running: z.ZodBoolean;
+        port: z.ZodNumber;
+        url: z.ZodString;
+        /** Bearer token agents must send (core/mcp/token.ts). Local only, never synced. */
+        token: z.ZodString;
+        error: z.ZodOptional<z.ZodString>;
+    }, "strip", z.ZodTypeAny, {
+        token: string;
+        url: string;
+        running: boolean;
+        port: number;
+        error?: string | undefined;
+    }, {
+        token: string;
         url: string;
         running: boolean;
         port: number;
@@ -1807,13 +1835,17 @@ export declare const McpInfoContract: {
             running: z.ZodBoolean;
             port: z.ZodNumber;
             url: z.ZodString;
+            /** Bearer token agents must send (core/mcp/token.ts). Local only, never synced. */
+            token: z.ZodString;
             error: z.ZodOptional<z.ZodString>;
         }, "strip", z.ZodTypeAny, {
+            token: string;
             url: string;
             running: boolean;
             port: number;
             error?: string | undefined;
         }, {
+            token: string;
             url: string;
             running: boolean;
             port: number;
@@ -1911,6 +1943,7 @@ export declare const McpInfoContract: {
         }>, "many">;
     }, "strip", z.ZodTypeAny, {
         status: {
+            token: string;
             url: string;
             running: boolean;
             port: number;
@@ -1950,6 +1983,7 @@ export declare const McpInfoContract: {
         }[];
     }, {
         status: {
+            token: string;
             url: string;
             running: boolean;
             port: number;
@@ -11130,13 +11164,17 @@ export declare const IPC: {
             running: z.ZodBoolean;
             port: z.ZodNumber;
             url: z.ZodString;
+            /** Bearer token agents must send (core/mcp/token.ts). Local only, never synced. */
+            token: z.ZodString;
             error: z.ZodOptional<z.ZodString>;
         }, "strip", z.ZodTypeAny, {
+            token: string;
             url: string;
             running: boolean;
             port: number;
             error?: string | undefined;
         }, {
+            token: string;
             url: string;
             running: boolean;
             port: number;
@@ -11150,13 +11188,17 @@ export declare const IPC: {
                 running: z.ZodBoolean;
                 port: z.ZodNumber;
                 url: z.ZodString;
+                /** Bearer token agents must send (core/mcp/token.ts). Local only, never synced. */
+                token: z.ZodString;
                 error: z.ZodOptional<z.ZodString>;
             }, "strip", z.ZodTypeAny, {
+                token: string;
                 url: string;
                 running: boolean;
                 port: number;
                 error?: string | undefined;
             }, {
+                token: string;
                 url: string;
                 running: boolean;
                 port: number;
@@ -11254,6 +11296,7 @@ export declare const IPC: {
             }>, "many">;
         }, "strip", z.ZodTypeAny, {
             status: {
+                token: string;
                 url: string;
                 running: boolean;
                 port: number;
@@ -11293,6 +11336,7 @@ export declare const IPC: {
             }[];
         }, {
             status: {
+                token: string;
                 url: string;
                 running: boolean;
                 port: number;
@@ -11340,6 +11384,29 @@ export declare const IPC: {
             ok: true;
         }, {
             ok: true;
+        }>;
+    };
+    readonly 'mcp:rotateToken': {
+        readonly input: z.ZodObject<{}, "strip", z.ZodTypeAny, {}, {}>;
+        readonly output: z.ZodObject<{
+            running: z.ZodBoolean;
+            port: z.ZodNumber;
+            url: z.ZodString;
+            /** Bearer token agents must send (core/mcp/token.ts). Local only, never synced. */
+            token: z.ZodString;
+            error: z.ZodOptional<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            token: string;
+            url: string;
+            running: boolean;
+            port: number;
+            error?: string | undefined;
+        }, {
+            token: string;
+            url: string;
+            running: boolean;
+            port: number;
+            error?: string | undefined;
         }>;
     };
     readonly 'mock:status': {
