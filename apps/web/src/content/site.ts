@@ -56,7 +56,7 @@ export const pillars = [
   },
 ] as const;
 
-export type FeatureIcon = 'send' | 'folder' | 'clock' | 'chain' | 'server' | 'code' | 'terminal' | 'widget';
+export type FeatureIcon = 'send' | 'folder' | 'clock' | 'chain' | 'server' | 'code' | 'terminal' | 'widget' | 'agent';
 
 export const features: ReadonlyArray<{ icon: FeatureIcon; title: string; body: string }> = [
   {
@@ -80,6 +80,11 @@ export const features: ReadonlyArray<{ icon: FeatureIcon; title: string; body: s
     body: 'Lay requests out on a board, pass values from one response into the next request, and run the flow end to end.',
   },
   {
+    icon: 'agent',
+    title: 'MCP server',
+    body: 'Let Claude Code, Cursor or any MCP client build collections, send requests and run chains in your open window.',
+  },
+  {
     icon: 'server',
     title: 'Mock server',
     body: 'Turn any collection into a local mock server. Share the mock definitions with your team; each person runs their own.',
@@ -100,6 +105,28 @@ export const features: ReadonlyArray<{ icon: FeatureIcon; title: string; body: s
     body: 'On macOS, pin a request to your desktop and fire it without opening the app.',
   },
 ];
+
+// Animated demo sections on the home page (components/demo, content/demos.ts).
+export const mcpSection = {
+  eyebrow: 'MCP',
+  title: "Your AI agent works in your app, not in someone else's cloud.",
+  body: 'Volt runs an MCP server on your machine while it is open. Connect Claude Code, Cursor or VS Code, and your agent builds collections, sends requests and sets up chains in the window in front of you. Its changes sync like your own, and every call shows up in the activity log.',
+  points: [
+    'Listens on 127.0.0.1 only, while Volt is open',
+    'Agents connect with a token only you can copy',
+    'Sends requests with your environment, auth and scripts',
+    'Free on every plan',
+  ],
+  worksWith:
+    'Works with Claude Code, Cursor, VS Code and other MCP clients. Volt gives you a ready-to-paste snippet for each.',
+} as const;
+
+export const chainSection = {
+  eyebrow: 'Chains',
+  title: 'Chain requests. Pass values along. Run the whole flow.',
+  body: 'Lay requests out on a board and connect them. Copy a value such as an id or a token from one response into the next request, then run the flow end to end with one click.',
+  points: ['Stop at the first failure, or keep going', 'Change a request for one chain only', 'Works offline on every plan'],
+} as const;
 
 export const teamBlocks = [
   {

@@ -41,6 +41,13 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M12 19h8" />
     </>
   ),
+  agent: (
+    <>
+      <rect x="4" y="8" width="16" height="12" rx="3" />
+      <path d="M12 8V4M9 4h6" />
+      <path d="M9 13v1.5M15 13v1.5" />
+    </>
+  ),
   widget: (
     <>
       <rect x="3" y="3" width="8" height="8" rx="2" />
