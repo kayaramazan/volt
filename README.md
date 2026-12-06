@@ -68,7 +68,7 @@ After running the backend seed:
 
 ## Auto-update
 
-The desktop app updates itself from **GitHub Releases** of `kayaramazan/volt` — no installer, no manual drag-to-Applications. Code: `apps/desktop/electron/core/update/updater.ts`.
+The desktop app updates itself from **GitHub Releases** of `kayaramazan/volt-releases` (a public, release-only repository; the source repository is private) — no installer, no manual drag-to-Applications. Code: `apps/desktop/electron/core/update/updater.ts`.
 
 ### What the user sees
 
@@ -79,7 +79,7 @@ The desktop app updates itself from **GitHub Releases** of `kayaramazan/volt` �
 
 ### How it works
 
-1. **Check** — `GET api.github.com/repos/kayaramazan/volt/releases`, skipping drafts and pre-releases. The version is the semver found in the tag (`desktop-0.2.0`, `v0.2.0`, `0.2.0` all work) and must be higher than the running `app.getVersion()`.
+1. **Check** — `GET api.github.com/repos/kayaramazan/volt-releases/releases`, skipping drafts and pre-releases. The version is the semver found in the tag (`desktop-0.2.0`, `v0.2.0`, `0.2.0` all work) and must be higher than the running `app.getVersion()`.
 2. **Pick asset** — a `.zip` whose name contains `mac` (universal preferred, else the matching arch).
 3. **Download** to `~/Library/Application Support/@volt/desktop/updates/`, unpack with `ditto`.
 4. **Verify** before it's offered for install:

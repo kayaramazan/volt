@@ -77,7 +77,7 @@ export function readOnlyCause(
 
 /**
  * Sidebar context-menu entries a viewer keeps (UI spec). "Auth & headers…"
- * opens CollectionAuthModal, which renders view-only for a viewer: folder
+ * opens the folder tab's Authorization section, view-only for a viewer: folder
  * auth and headers affect every request the viewer sends, so they can see them.
  * "Mocks…" (F3-03) opens the collection's mock routes read-only; a viewer can
  * still run the local mock server.

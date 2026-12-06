@@ -13,15 +13,12 @@ type ModalKind =
   | { kind: 'move-workspace'; workspaceId: string }
   | { kind: 'settings' }
   | { kind: 'teams' }
-  | { kind: 'collection-docs'; collectionId: string }
   | { kind: 'request-docs'; requestId: string }
   | { kind: 'add-example'; requestId: string }
   | { kind: 'export-collection'; collectionId: string; collectionName: string }
   | { kind: 'global-search' }
   | { kind: 'response-diff'; leftId: string; rightId: string }
   | { kind: 'websocket' }
-  | { kind: 'collection-variables'; collectionId: string }
-  | { kind: 'collection-auth'; collectionId: string; tab?: 'auth' | 'headers' | 'access' }
   | { kind: 'mock-settings' }
   | { kind: 'plugins' }
   | { kind: 'mcp' }

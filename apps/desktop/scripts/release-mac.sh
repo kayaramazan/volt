@@ -6,7 +6,7 @@
 #
 # Steps: bump apps/desktop/package.json → widget + vite + electron-builder
 # (universal .app, signed with the local identity) → zip with ditto → create
-# release `desktop-<version>` on $VOLT_RELEASE_REPO (default kayaramazan/volt)
+# release `desktop-<version>` on $VOLT_RELEASE_REPO (default kayaramazan/volt-releases)
 # with the zip attached. The updater looks for a *mac*.zip asset and a semver
 # in the tag; the app inside must report the same CFBundleShortVersionString.
 #
@@ -29,7 +29,7 @@ while [[ $# -gt 0 ]]; do
 done
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "usage: release-mac.sh <x.y.z> [--notes text] [--draft]" >&2; exit 1; }
 
-REPO="${VOLT_RELEASE_REPO:-kayaramazan/volt}"
+REPO="${VOLT_RELEASE_REPO:-kayaramazan/volt-releases}"
 TAG="desktop-$VERSION"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"

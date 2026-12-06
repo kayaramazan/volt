@@ -28,8 +28,8 @@ import { getState, setState } from '../db/queries';
 
 const execFileP = promisify(execFile);
 
-/** Releases are published here (see scripts/release-mac.sh). */
-export const UPDATE_REPO = 'kayaramazan/volt';
+/** Public repository the installers are published to (.github/workflows/release.yml). The source repository is private. */
+export const UPDATE_REPO = 'kayaramazan/volt-releases';
 const BUNDLE_ID = 'dev.volt.app';
 const FIRST_CHECK_DELAY_MS = 15_000;
 const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;

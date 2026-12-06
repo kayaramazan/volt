@@ -143,6 +143,12 @@ The first few signed builds will still show SmartScreen warnings until Microsoft
 
 ### Cutting a release
 
+The source repository is private, so installers are published to the public
+`kayaramazan/volt-releases` repository, which holds only a README and releases. The
+in-app updater reads that repository. The workflow writes to it with the
+`RELEASES_TOKEN` secret (a token with write access to `volt-releases`; a fine-grained
+token limited to that repository with Contents: read and write is enough).
+
 1. Bump `version` in `apps/desktop/package.json` and `release.version` in
    `apps/web/src/content/site.ts`, commit, push to `main`.
 2. `git tag desktop-X.Y.Z && git push origin desktop-X.Y.Z`. The tag must match the
@@ -153,7 +159,7 @@ The first few signed builds will still show SmartScreen warnings until Microsoft
    `Volt-mac-universal.dmg`, `Volt-mac-universal.zip`, `Volt-Setup-x64.exe`,
    `Volt-linux-x86_64.AppImage`, `Volt-linux-amd64.deb`.
 4. Download and try them, write the notes, publish the draft. The website links to
-   `https://github.com/kayaramazan/volt/releases/latest/download/<file>`, so the fixed
+   `https://github.com/kayaramazan/volt-releases/releases/latest/download/<file>`, so the fixed
    names keep the links valid for every release.
 
 Do not publish a release whose mac build is unsigned: the in-app updater on existing

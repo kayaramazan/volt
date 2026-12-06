@@ -179,7 +179,8 @@ function NotificationsPanel({ onClose }: { onClose: () => void }) {
     if (sel.workspaceId !== n.workspace.id) sel.setWorkspaceId(n.workspace.id);
     if (n.table === 'request') useSelection.getState().selectRequest(n.rowId);
     // F6b-00: an offline public page opens the folder's docs (with its plan notice).
-    if (n.kind === 'docs_offline') open({ kind: 'collection-docs', collectionId: n.rowId });
+    // The folder's Overview holds the Public page section.
+    if (n.kind === 'docs_offline') useSelection.getState().openFolderTab(n.rowId, { section: 'overview' });
     else open({ kind: 'comments', workspaceId: n.workspace.id, table: n.table, rowId: n.rowId, name });
   };
 

@@ -43,8 +43,6 @@ import { ImportModal } from '@/components/modals/ImportModal';
 import { CommandPalette } from '@/components/modals/CommandPalette';
 import { SettingsModal } from '@/components/modals/SettingsModal';
 import { TeamsModal } from '@/components/modals/TeamsModal';
-import { CollectionDocsModal } from '@/components/modals/CollectionDocsModal';
-import { CollectionAuthModal } from '@/components/modals/CollectionAuthModal';
 import { RequestDocsModal } from '@/components/modals/RequestDocsModal';
 import { AddExampleModal } from '@/components/modals/AddExampleModal';
 import { CodeGenModal } from '@/components/modals/CodeGenModal';
@@ -52,7 +50,6 @@ import { ExportCollectionModal } from '@/components/modals/ExportCollectionModal
 import { GlobalSearchModal } from '@/components/modals/GlobalSearchModal';
 import { ResponseDiffModal } from '@/components/modals/ResponseDiffModal';
 import { WebSocketModal } from '@/components/modals/WebSocketModal';
-import { CollectionVariablesModal } from '@/components/modals/CollectionVariablesModal';
 import { MockSettingsModal } from '@/components/modals/MockSettingsModal';
 import { PluginsModal } from '@/components/modals/PluginsModal';
 import { McpModal } from '@/components/modals/McpModal';
@@ -255,8 +252,6 @@ export function App() {
       <CommandPalette />
       <SettingsModal />
       <TeamsModal />
-      <CollectionDocsModal />
-      <CollectionAuthModal />
       <RequestDocsModal />
       <AddExampleModal />
       <CodeGenModal />
@@ -264,7 +259,6 @@ export function App() {
       <GlobalSearchModal />
       <ResponseDiffModal />
       <WebSocketModal />
-      <CollectionVariablesModal />
       <MockSettingsModal />
       <PluginsModal />
       <McpModal />

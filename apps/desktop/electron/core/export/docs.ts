@@ -31,29 +31,35 @@
 //   #### Example name
 //   <code block with response body>
 
+import { resolveEffectiveAuth } from '@volt/shared';
 import { bakeInheritance } from './inherit';
 import {
   listCollections,
   listRequests,
 } from '../db/queries';
 
-interface CollectionRow {
+export interface CollectionRow {
   id: string;
   parentId: string | null;
   name: string;
   description?: string;
-  variables?: Array<{ key: string; value: string }>;
+  variables?: Array<{ key: string; value: string; secret?: boolean }>;
   sortOrder?: number;
+  auth?: unknown;
+  headers?: unknown;
 }
 
-interface RequestRow {
+type Row = { key: string; value: string; enabled?: boolean; description?: string };
+
+export interface RequestRow {
   id: string;
   collectionId: string | null;
   name: string;
   method: string;
   url: string;
-  headers: Array<{ key: string; value: string; enabled?: boolean }>;
-  queryParams: Array<{ key: string; value: string; enabled?: boolean }>;
+  headers: Row[];
+  queryParams: Row[];
+  pathVariables?: Row[];
   bodyType: string;
   body: Record<string, unknown>;
   auth: Record<string, unknown>;
@@ -67,15 +73,42 @@ interface RequestRow {
   sortOrder?: number;
 }
 
-export function exportDocs(
-  workspaceId: string,
-  rootCollectionId: string | null,
-): { content: string; filename: string } {
+export interface PreparedDocs {
+  rootRow: CollectionRow | null;
+  rootName: string;
+  rootDescription: string;
+  rootVariables: NonNullable<CollectionRow['variables']>;
+  requestsIn: (collectionId: string | null) => RequestRow[];
+  childrenOf: (parentId: string | null) => CollectionRow[];
+  /** Effective auth per request id: type plus the folder it is inherited from. */
+  authInfo: Map<string, { type: string; source: string | null }>;
+  /** Auth of a folder: its own type or the inherited one. */
+  folderAuth: (c: CollectionRow) => { type: string; source: string | null };
+}
+
+export function prepareDocs(workspaceId: string, rootCollectionId: string | null): PreparedDocs {
   const collections = listCollections(workspaceId) as unknown as CollectionRow[];
-  const requests = bakeInheritance(
-    listRequests(workspaceId) as unknown as RequestRow[],
-    collections as never,
-  );
+  const rawRequests = listRequests(workspaceId) as unknown as RequestRow[];
+  const byId = new Map(collections.map((c) => [c.id, c]));
+  const chainOf = (collectionId: string | null): CollectionRow[] => {
+    const chain: CollectionRow[] = [];
+    let cur = collectionId ? byId.get(collectionId) : undefined;
+    while (cur && chain.length < 100) {
+      chain.push(cur);
+      cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+    }
+    return chain;
+  };
+  const authInfo = new Map<string, { type: string; source: string | null }>();
+  for (const r of rawRequests) {
+    const { auth, source } = resolveEffectiveAuth(r.auth, chainOf(r.collectionId) as never);
+    authInfo.set(r.id, { type: auth.type, source: source?.name ?? null });
+  }
+  const folderAuth = (c: CollectionRow) => {
+    const { auth, source } = resolveEffectiveAuth(c.auth, chainOf(c.id) as never);
+    return { type: auth.type, source: source && source.id !== c.id ? (source.name ?? null) : null };
+  };
+  const requests = bakeInheritance(rawRequests, collections as never);
 
   const included = rootCollectionId
     ? collectDescendants(rootCollectionId, collections)
@@ -88,11 +121,8 @@ export function exportDocs(
     : requests;
 
   const rootRow = rootCollectionId
-    ? collections.find((c) => c.id === rootCollectionId)
+    ? collections.find((c) => c.id === rootCollectionId) ?? null
     : null;
-  const rootName = rootRow?.name ?? 'Volt Export';
-  const rootDescription = rootRow?.description ?? '';
-  const rootVariables = rootRow?.variables ?? [];
 
   const requestsIn = (collectionId: string | null): RequestRow[] => {
     return filteredRequests
@@ -104,7 +134,26 @@ export function exportDocs(
       .filter((c) => c.parentId === parentId)
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name));
   };
+  return {
+    rootRow,
+    rootName: rootRow?.name ?? 'Volt Export',
+    rootDescription: rootRow?.description ?? '',
+    rootVariables: rootRow?.variables ?? [],
+    requestsIn,
+    childrenOf,
+    authInfo,
+    folderAuth,
+  };
+}
 
+export function exportDocs(
+  workspaceId: string,
+  rootCollectionId: string | null,
+): { content: string; filename: string } {
+  const { rootRow, rootName, rootDescription, rootVariables, requestsIn, childrenOf, authInfo, folderAuth } =
+    prepareDocs(workspaceId, rootCollectionId);
+
+  const ctx: Ctx = { requestsIn, childrenOf, authInfo, folderAuth };
   const lines: string[] = [];
   lines.push(`# ${rootName}`);
   lines.push('');
@@ -112,6 +161,7 @@ export function exportDocs(
     lines.push(rootDescription);
     lines.push('');
   }
+  if (rootRow) lines.push(...folderMeta(rootRow, ctx));
   if (rootVariables.length) {
     lines.push('## Variables');
     lines.push('');
@@ -120,19 +170,18 @@ export function exportDocs(
   }
 
   // Render the root's direct requests, then recurse into sub-collections.
-  // If we're exporting a specific root, requestsIn(rootRow.id) handles those.
   const rootScopeId = rootRow?.id ?? null;
   const rootScopeRequests = requestsIn(rootScopeId);
   if (rootScopeRequests.length) {
     lines.push('## Requests');
     lines.push('');
     for (const req of rootScopeRequests) {
-      lines.push(...renderRequest(req, 3));
+      lines.push(...renderRequest(req, 3, ctx));
     }
   }
 
   for (const child of childrenOf(rootScopeId)) {
-    renderCollection(child, 2, lines, childrenOf, requestsIn);
+    renderCollection(child, 2, lines, ctx);
   }
 
   const safeName = rootName.replace(/[^a-z0-9-_]+/gi, '_');
@@ -142,13 +191,31 @@ export function exportDocs(
   };
 }
 
-function renderCollection(
-  coll: CollectionRow,
-  depth: number,
-  lines: string[],
-  childrenOf: (parentId: string | null) => CollectionRow[],
-  requestsIn: (collectionId: string | null) => RequestRow[],
-) {
+interface Ctx {
+  requestsIn: PreparedDocs['requestsIn'];
+  childrenOf: PreparedDocs['childrenOf'];
+  authInfo: PreparedDocs['authInfo'];
+  folderAuth: PreparedDocs['folderAuth'];
+}
+
+export function authLabel(a: { type: string; source: string | null } | undefined): string {
+  if (!a || a.type === 'none') return 'No auth';
+  const names: Record<string, string> = {
+    bearer: 'Bearer token',
+    basic: 'Basic auth',
+    apiKey: 'API key',
+    oauth2: 'OAuth 2.0',
+  };
+  return `${names[a.type] ?? a.type}${a.source ? ` (inherited from ${a.source})` : ''}`;
+}
+
+/** Folder authorization + variable names (never values) for a sub-folder. */
+function folderMeta(coll: CollectionRow, ctx: Ctx): string[] {
+  const out: string[] = [`**Authorization:** ${authLabel(ctx.folderAuth(coll))}`, ''];
+  return out;
+}
+
+function renderCollection(coll: CollectionRow, depth: number, lines: string[], ctx: Ctx) {
   const heading = '#'.repeat(Math.min(depth, 6));
   lines.push(`${heading} ${coll.name}`);
   lines.push('');
@@ -156,19 +223,48 @@ function renderCollection(
     lines.push(coll.description);
     lines.push('');
   }
+  lines.push(...folderMeta(coll, ctx));
   if (coll.variables?.length) {
     lines.push(...variableTable(coll.variables));
     lines.push('');
   }
-  for (const req of requestsIn(coll.id)) {
-    lines.push(...renderRequest(req, depth + 1));
+  for (const req of ctx.requestsIn(coll.id)) {
+    lines.push(...renderRequest(req, depth + 1, ctx));
   }
-  for (const child of childrenOf(coll.id)) {
-    renderCollection(child, depth + 1, lines, childrenOf, requestsIn);
+  for (const child of ctx.childrenOf(coll.id)) {
+    renderCollection(child, depth + 1, lines, ctx);
   }
 }
 
-function renderRequest(req: RequestRow, depth: number): string[] {
+/** Header names whose literal values are never exported. */
+const SECRET_NAME =
+  /(secret|token|passw(or)?d|api[-_ ]?key|apikey|authorization|credential|private[-_ ]?key|session|cookie)/i;
+export const SECRET_MASK = '••••••';
+
+/** Value shown for a header / param: literal values of secret-looking names are masked. */
+export function safeValue(key: string, value: string): string {
+  if (!value || !SECRET_NAME.test(key)) return value ?? '';
+  const stripped = value.replace(/\{\{\s*\$?[\w.-]+\s*\}\}/g, '').replace(/^\s*(Bearer|Basic)\s+/i, '').trim();
+  return stripped === '' && value.includes('{{') ? value : SECRET_MASK;
+}
+
+function rowsTable(title: string, firstCol: string, rows: Row[] | undefined): string[] {
+  const list = (rows ?? []).filter((r) => r.enabled !== false && r.key);
+  if (!list.length) return [];
+  const hasDesc = list.some((r) => r.description);
+  const out = [`**${title}**`, ''];
+  out.push(hasDesc ? `| ${firstCol} | Value | Description |` : `| ${firstCol} | Value |`);
+  out.push(hasDesc ? '| --- | --- | --- |' : '| --- | --- |');
+  for (const r of list) {
+    const cells = [escapeCell(r.key), escapeCell(safeValue(r.key, r.value))];
+    if (hasDesc) cells.push(escapeCell(r.description ?? ''));
+    out.push(`| ${cells.join(' | ')} |`);
+  }
+  out.push('');
+  return out;
+}
+
+function renderRequest(req: RequestRow, depth: number, ctx: Ctx): string[] {
   const heading = '#'.repeat(Math.min(depth, 6));
   const lines: string[] = [];
   lines.push(`${heading} \`${req.method.toUpperCase()}\` ${escapeMd(req.name)}`);
@@ -183,30 +279,12 @@ function renderRequest(req: RequestRow, depth: number): string[] {
   lines.push(req.url);
   lines.push('```');
   lines.push('');
+  lines.push(`**Authorization:** ${authLabel(ctx.authInfo.get(req.id))}`);
+  lines.push('');
 
-  const headers = (req.headers ?? []).filter((h) => h.enabled !== false && h.key);
-  if (headers.length) {
-    lines.push('**Headers**');
-    lines.push('');
-    lines.push('| Header | Value |');
-    lines.push('| --- | --- |');
-    for (const h of headers) {
-      lines.push(`| ${escapeCell(h.key)} | ${escapeCell(h.value)} |`);
-    }
-    lines.push('');
-  }
-
-  const queryParams = (req.queryParams ?? []).filter((q) => q.enabled !== false && q.key);
-  if (queryParams.length) {
-    lines.push('**Query parameters**');
-    lines.push('');
-    lines.push('| Key | Value |');
-    lines.push('| --- | --- |');
-    for (const q of queryParams) {
-      lines.push(`| ${escapeCell(q.key)} | ${escapeCell(q.value)} |`);
-    }
-    lines.push('');
-  }
+  lines.push(...rowsTable('Headers', 'Header', req.headers));
+  lines.push(...rowsTable('Query parameters', 'Key', req.queryParams));
+  lines.push(...rowsTable('Path variables', 'Key', req.pathVariables));
 
   if (req.bodyType !== 'none') {
     lines.push('**Body**');
@@ -233,9 +311,15 @@ function renderRequest(req: RequestRow, depth: number): string[] {
           `*Status:* \`${status ?? '?'}\` · *Duration:* ${ms ?? 0}ms · *Size:* ${size ?? 0} bytes`,
         );
         lines.push('');
+        const rh = exampleHeaders(resp);
+        if (rh.length) {
+          lines.push('| Response header | Value |', '| --- | --- |');
+          for (const [k, v] of rh) lines.push(`| ${escapeCell(k)} | ${escapeCell(safeValue(k, v))} |`);
+          lines.push('');
+        }
         if (text) {
           lines.push('```' + fenceLangFromMime(ct ?? ''));
-          lines.push(text);
+          lines.push(prettyBody(text, ct ?? ''));
           lines.push('```');
           lines.push('');
         }
@@ -253,6 +337,37 @@ function renderRequest(req: RequestRow, depth: number): string[] {
   return lines;
 }
 
+/** Response headers of an example, whatever shape the snapshot stored them in. */
+export function exampleHeaders(resp: unknown): Array<[string, string]> {
+  const h = (resp as { headers?: unknown } | null)?.headers;
+  if (Array.isArray(h)) {
+    return (h as unknown[])
+      .map((x): [string, string] =>
+        Array.isArray(x)
+          ? [String(x[0] ?? ''), String(x[1] ?? '')]
+          : [
+              String((x as { key?: string; name?: string }).key ?? (x as { name?: string }).name ?? ''),
+              String((x as { value?: string }).value ?? ''),
+            ],
+      )
+      .filter(([k]) => k);
+  }
+  if (h && typeof h === 'object') {
+    return Object.entries(h as Record<string, unknown>).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : String(v)]);
+  }
+  return [];
+}
+
+/** Pretty-print JSON bodies (bounded: very large bodies are left as stored). */
+export function prettyBody(text: string, mime: string): string {
+  if (text.length > 200_000 || !(/json/i.test(mime) || /^\s*[[{]/.test(text))) return text;
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2);
+  } catch {
+    return text;
+  }
+}
+
 function bodyBlock(req: RequestRow): string[] {
   const b = req.body ?? {};
   switch (req.bodyType) {
@@ -267,7 +382,7 @@ function bodyBlock(req: RequestRow): string[] {
       const out: string[] = ['| Field | Value |', '| --- | --- |'];
       for (const f of fields) {
         if (f.enabled === false) continue;
-        out.push(`| ${escapeCell(f.key)} | ${escapeCell(f.value)} |`);
+        out.push(`| ${escapeCell(f.key)} | ${escapeCell(safeValue(f.key, f.value))} |`);
       }
       return out;
     }
@@ -283,12 +398,12 @@ function bodyBlock(req: RequestRow): string[] {
         [];
       const out: string[] = ['| Field | Type | Value |', '| --- | --- | --- |'];
       for (const f of fields) {
-        out.push(`| ${escapeCell(f.key)} | ${f.kind} | ${escapeCell(f.value)} |`);
+        out.push(`| ${escapeCell(f.key)} | ${f.kind} | ${escapeCell(f.kind === 'file' ? (f.value.split(/[\\/]/).pop() ?? '') : safeValue(f.key, f.value))} |`);
       }
       return out;
     }
     case 'binary':
-      return ['```', `Binary file: ${(b.filePath as string) ?? ''}`, '```'];
+      return ['```', `Binary file: ${((b.filePath as string) ?? '').split(/[\\/]/).pop() ?? ''}`, '```'];
     default:
       return [];
   }
@@ -299,7 +414,7 @@ function variableTable(vars: Array<{ key: string; value: string; secret?: boolea
   const lines = ['| Variable | Value |', '| --- | --- |'];
   for (const v of vars) {
     // F1-04: secret values are not exported.
-    lines.push(`| \`${escapeCell(v.key)}\` | ${v.secret === true ? '&lt;secret&gt;' : escapeCell(v.value)} |`);
+    lines.push(`| \`${escapeCell(v.key)}\` | ${v.secret === true || SECRET_NAME.test(v.key) ? '&lt;secret&gt;' : escapeCell(v.value)} |`);
   }
   return lines;
 }

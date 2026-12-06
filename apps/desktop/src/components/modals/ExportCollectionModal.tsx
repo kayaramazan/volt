@@ -8,7 +8,7 @@ import { useSelection } from '@/stores/selection';
 import { voltApi } from '@/lib/volt-api';
 import { cn } from '@/lib/util';
 
-type Format = 'postman' | 'insomnia' | 'openapi' | 'markdown';
+type Format = 'postman' | 'insomnia' | 'openapi' | 'markdown' | 'html';
 
 const OPTIONS: Array<{ id: Format; label: string; sub: string }> = [
   {
@@ -30,6 +30,11 @@ const OPTIONS: Array<{ id: Format; label: string; sub: string }> = [
     id: 'markdown',
     label: 'Markdown documentation',
     sub: 'Generated docs: collection description + every request URL/headers/body/examples in a single .md.',
+  },
+  {
+    id: 'html',
+    label: 'HTML documentation',
+    sub: 'The same docs as one self-contained web page (no scripts; light and dark).',
   },
 ];
 

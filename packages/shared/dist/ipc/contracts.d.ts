@@ -4267,14 +4267,14 @@ export declare const CollectionExportContract: {
     readonly input: z.ZodObject<{
         workspaceId: z.ZodString;
         collectionId: z.ZodOptional<z.ZodString>;
-        format: z.ZodEnum<["postman", "insomnia", "openapi", "markdown"]>;
+        format: z.ZodEnum<["postman", "insomnia", "openapi", "markdown", "html"]>;
     }, "strip", z.ZodTypeAny, {
         workspaceId: string;
-        format: "postman" | "insomnia" | "openapi" | "markdown";
+        format: "html" | "postman" | "insomnia" | "openapi" | "markdown";
         collectionId?: string | undefined;
     }, {
         workspaceId: string;
-        format: "postman" | "insomnia" | "openapi" | "markdown";
+        format: "html" | "postman" | "insomnia" | "openapi" | "markdown";
         collectionId?: string | undefined;
     }>;
     readonly output: z.ZodObject<{
@@ -13729,14 +13729,14 @@ export declare const IPC: {
         readonly input: z.ZodObject<{
             workspaceId: z.ZodString;
             collectionId: z.ZodOptional<z.ZodString>;
-            format: z.ZodEnum<["postman", "insomnia", "openapi", "markdown"]>;
+            format: z.ZodEnum<["postman", "insomnia", "openapi", "markdown", "html"]>;
         }, "strip", z.ZodTypeAny, {
             workspaceId: string;
-            format: "postman" | "insomnia" | "openapi" | "markdown";
+            format: "html" | "postman" | "insomnia" | "openapi" | "markdown";
             collectionId?: string | undefined;
         }, {
             workspaceId: string;
-            format: "postman" | "insomnia" | "openapi" | "markdown";
+            format: "html" | "postman" | "insomnia" | "openapi" | "markdown";
             collectionId?: string | undefined;
         }>;
         readonly output: z.ZodObject<{

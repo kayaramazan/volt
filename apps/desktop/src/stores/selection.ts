@@ -11,16 +11,18 @@ import {
   chainIdOfTab,
   chainTabKey,
   isChainTab,
+  folderIdOfTab,
+  folderTabKey,
   isPanelTab,
   isRequestTab,
-  mocksIdOfTab,
-  mocksTabKey,
+  normalizeTabKey,
   parseTab,
+  type FolderSection,
 } from '@/lib/tabs';
 
 /** Same key as ACTIVE_CHAIN_KEY in stores/chain.ts (a test pins that). */
 export const LEGACY_ACTIVE_CHAIN_KEY = 'volt:chain-active';
-const SELECTION_VERSION = 4;
+const SELECTION_VERSION = 5;
 
 interface SelectionState {
   workspaceId: string | null;
@@ -34,12 +36,21 @@ interface SelectionState {
   /** Active chain board. Always null while a request or panel tab is active. */
   activeChainId: string | null;
   /**
-   * Active panel tab (`environments:all` or `mocks:<collectionId>`), else null.
+   * Active panel tab (`environments:all` or `folder:<collectionId>`), else null.
    * requestId and activeChainId are null while this is set.
    */
   activePanelKey: string | null;
   /** Where the Environments tab should land (not persisted); `nonce` makes repeats re-apply. */
   envTarget: EnvTarget | null;
+  /** Section shown in each open folder tab (not persisted; defaults to overview). */
+  folderSections: Record<string, FolderSection>;
+  /** Request to scroll to in a folder's docs (not persisted); `nonce` makes repeats re-apply. */
+  folderFocus: FolderFocus | null;
+  /**
+   * Document open in each folder tab's Documentation editor: the folder itself,
+   * a sub-folder or a request id (not persisted; defaults to the folder).
+   */
+  folderDocTargets: Record<string, string>;
   /**
    * Example to focus inside the active request. Set when the user clicks an
    * example row in the sidebar (or clicks one in the Examples panel). Cleared
@@ -68,12 +79,19 @@ interface SelectionState {
   /** Drop any open CHAIN tab whose chain no longer exists. Request tabs are left alone. */
   pruneChainTabs: (existingChainIds: Set<string>) => void;
   selectRequest: (id: string | null) => void;
-  /** Drop any open MOCKS tab whose collection no longer exists. */
-  pruneMocksTabs: (existingCollectionIds: Set<string>) => void;
+  /** Drop any open FOLDER tab whose collection no longer exists. */
+  pruneFolderTabs: (existingCollectionIds: Set<string>) => void;
   /** Open (or activate) the Environments tab, optionally landing on an environment / Globals and a variable. */
   openEnvironmentsTab: (target?: { environmentId?: string | null; focusKey?: string | null }) => void;
-  /** Open (or activate) a collection's Mocks tab. */
-  openMocksTab: (collectionId: string) => void;
+  /**
+   * Open (or activate) a folder's tab, optionally on a section, or on its docs
+   * scrolled to one request.
+   */
+  openFolderTab: (collectionId: string, target?: { section?: FolderSection; requestId?: string | null }) => void;
+  /** Switch the section shown in a folder tab. */
+  setFolderSection: (collectionId: string, section: FolderSection) => void;
+  /** Open a folder tab's Documentation editor on one document (folder, sub-folder or request id). */
+  openFolderDocs: (collectionId: string, targetId?: string) => void;
   /** Open (or activate) a chain as a tab. Past MAX_CHAIN_TABS the oldest other chain tab closes. */
   openChainTab: (chainId: string) => void;
   /** Select a request and focus a specific example inside it. */
@@ -90,6 +108,12 @@ interface SelectionState {
 }
 
 export type ResponseLayout = 'bottom' | 'right';
+
+export interface FolderFocus {
+  collectionId: string;
+  requestId: string;
+  nonce: number;
+}
 
 export interface EnvTarget {
   /** Environment id, GLOBALS_TARGET, or null for "the first environment". */
@@ -119,7 +143,7 @@ function activation(key: string | null): Activation {
     case 'chain':
       return { requestId: null, activeChainId: tab.id, activePanelKey: null };
     case 'environments':
-    case 'mocks':
+    case 'folder':
       return { requestId: null, activeChainId: null, activePanelKey: key };
     default:
       return { requestId: key, activeChainId: null, activePanelKey: null };
@@ -137,8 +161,9 @@ export function migrateSelection(
 ): Partial<SelectionState> {
   const raw = (persisted && typeof persisted === 'object' ? persisted : {}) as Record<string, unknown>;
   const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
+  // Version 5: a collection's `mocks:<id>` tab became its `folder:<id>` tab.
   const tabs = Array.isArray(raw.openTabs)
-    ? [...new Set(raw.openTabs.filter((t): t is string => typeof t === 'string' && !!t))]
+    ? [...new Set(raw.openTabs.filter((t): t is string => typeof t === 'string' && !!t).map(normalizeTabKey))]
     : [];
   let requestId = str(raw.requestId);
   let activeChainId = str(raw.activeChainId);
@@ -159,6 +184,7 @@ export function migrateSelection(
   }
   // Version 4: panel tabs. A persisted active panel must be a known panel key and open.
   let activePanelKey = str(raw.activePanelKey);
+  if (activePanelKey) activePanelKey = normalizeTabKey(activePanelKey);
   if (activePanelKey && (!isPanelTab(activePanelKey) || activeChainId)) activePanelKey = null;
   if (activePanelKey) {
     requestId = null;
@@ -198,6 +224,9 @@ export const useSelection = create<SelectionState>()(
       activeChainId: null,
       activePanelKey: null,
       envTarget: null,
+      folderSections: {},
+      folderFocus: null,
+      folderDocTargets: {},
       selectedExampleId: null,
       responsePanelOpen: true,
       sidebarOpen: true,
@@ -216,6 +245,9 @@ export const useSelection = create<SelectionState>()(
           activeChainId: null,
           activePanelKey: null,
           envTarget: null,
+          folderSections: {},
+          folderFocus: null,
+          folderDocTargets: {},
           openTabs: [],
           selectedExampleId: null,
         });
@@ -249,10 +281,10 @@ export const useSelection = create<SelectionState>()(
         const activeGone = activeChainId !== null && !existingChainIds.has(activeChainId);
         set({ openTabs: tabs, ...(activeGone ? { ...activation(tabs[tabs.length - 1] ?? null), selectedExampleId: null } : {}) });
       },
-      pruneMocksTabs: (existingCollectionIds) => {
+      pruneFolderTabs: (existingCollectionIds) => {
         const { openTabs, activePanelKey } = get();
         const tabs = openTabs.filter((t) => {
-          const id = mocksIdOfTab(t);
+          const id = folderIdOfTab(t);
           return id === null || existingCollectionIds.has(id);
         });
         if (tabs.length === openTabs.length) return;
@@ -273,14 +305,30 @@ export const useSelection = create<SelectionState>()(
           selectedExampleId: null,
         });
       },
-      openMocksTab: (collectionId) => {
-        const key = mocksTabKey(collectionId);
-        const tabs = get().openTabs;
+      openFolderTab: (collectionId, target) => {
+        const key = folderTabKey(collectionId);
+        const { openTabs: tabs, folderSections, folderFocus } = get();
+        const requestId = target?.requestId ?? null;
+        // Focusing a request always lands on the docs (overview).
+        const section = requestId ? 'overview' : target?.section;
         set({
           openTabs: tabs.includes(key) ? tabs : [...tabs, key],
           ...activation(key),
           selectedExampleId: null,
+          ...(section ? { folderSections: { ...folderSections, [collectionId]: section } } : {}),
+          ...(requestId
+            ? { folderFocus: { collectionId, requestId, nonce: (folderFocus?.nonce ?? 0) + 1 } }
+            : {}),
         });
+      },
+      setFolderSection: (collectionId, section) => {
+        const cur = get().folderSections;
+        if (cur[collectionId] === section) return;
+        set({ folderSections: { ...cur, [collectionId]: section } });
+      },
+      openFolderDocs: (collectionId, targetId) => {
+        get().openFolderTab(collectionId, { section: 'docs' });
+        set({ folderDocTargets: { ...get().folderDocTargets, [collectionId]: targetId ?? collectionId } });
       },
       selectRequest: (id) => {
         if (!id) {
