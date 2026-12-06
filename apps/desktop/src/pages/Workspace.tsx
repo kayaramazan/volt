@@ -13,7 +13,7 @@ import { ChainBoard } from '@/components/chain/ChainBoard';
 import { useCollections, useRequest, useRequests, useSyncStatus, useWorkspaces } from '@/hooks/useData';
 import { useSelection } from '@/stores/selection';
 import { useChain } from '@/stores/chain';
-import { isChainTab, isMocksTab, parseTab } from '@/lib/tabs';
+import { isChainTab, isFolderTab, parseTab } from '@/lib/tabs';
 import { useDrafts } from '@/stores/drafts';
 import { stashDisplayBody } from '@/lib/response-body';
 import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
@@ -22,9 +22,9 @@ import { isFolderLocked } from '@/lib/folder-acl';
 import { ReadOnlyContext, readOnlyCause } from '@/lib/readonly';
 import { planStripsNeeded, planStatusOf } from '@/lib/plan';
 
-// Environments and Mocks tabs (formerly modals): loaded the first time one is shown.
+// Environments and Folder tabs (formerly modals): loaded the first time one is shown.
 const EnvironmentsPanel = lazy(() => import('@/components/panels/EnvironmentsPanel'));
-const MocksPanel = lazy(() => import('@/components/panels/MocksPanel'));
+const FolderPage = lazy(() => import('@/components/folder/FolderPage'));
 
 // F1-02: viewer-only hint strip, loaded only for view-only workspaces.
 const ReadOnlyHint = lazy(() => import('@/components/readonly/ReadOnlyUi').then((m) => ({ default: m.ReadOnlyHint })));
@@ -61,7 +61,7 @@ export function Workspace({ workspaceId }: Props) {
     setResponsePanelOpen,
     pruneTabs,
     pruneChainTabs,
-    pruneMocksTabs,
+    pruneFolderTabs,
   } = useSelection();
   const setLastResponse = useDrafts((s) => s.setLastResponse);
   const inFlight = useDrafts((s) => s.inFlight);
@@ -87,12 +87,12 @@ export function Workspace({ workspaceId }: Props) {
     for (const id of drafts.keys()) if (!ids.has(id)) forgetRequest(id);
   }, [requests, pruneTabs]);
 
-  // Mocks tabs for collections that no longer exist close.
+  // Folder tabs for collections that no longer exist close.
   const { data: collections } = useCollections(workspaceId);
   useEffect(() => {
-    if (!collections || !useSelection.getState().openTabs.some(isMocksTab)) return;
-    pruneMocksTabs(new Set(collections.map((c) => c.id)));
-  }, [collections, pruneMocksTabs]);
+    if (!collections || !useSelection.getState().openTabs.some(isFolderTab)) return;
+    pruneFolderTabs(new Set(collections.map((c) => c.id)));
+  }, [collections, pruneFolderTabs]);
 
   // The chain store's "active chain" follows the active chain tab (conflict
   // notices and the MCP bridge key off it).
@@ -188,7 +188,7 @@ export function Workspace({ workspaceId }: Props) {
 function ActivePanel({ tabKey, workspaceId }: { tabKey: string; workspaceId: string }) {
   const tab = parseTab(tabKey);
   if (tab.kind === 'environments') return <EnvironmentsPanel key={workspaceId} workspaceId={workspaceId} />;
-  if (tab.kind === 'mocks') return <MocksPanel key={`${workspaceId}:${tab.id}`} workspaceId={workspaceId} collectionId={tab.id} />;
+  if (tab.kind === 'folder') return <FolderPage key={`${workspaceId}:${tab.id}`} workspaceId={workspaceId} collectionId={tab.id} />;
   return null;
 }
 

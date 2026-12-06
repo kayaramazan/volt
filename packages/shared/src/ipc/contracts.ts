@@ -481,7 +481,7 @@ export const CollectionExportContract = {
     workspaceId: uuid,
     // If omitted, exports everything in the workspace under a synthetic root.
     collectionId: uuid.optional(),
-    format: z.enum(['postman', 'insomnia', 'openapi', 'markdown']),
+    format: z.enum(['postman', 'insomnia', 'openapi', 'markdown', 'html']),
   }),
   output: z.object({
     success: z.boolean(),

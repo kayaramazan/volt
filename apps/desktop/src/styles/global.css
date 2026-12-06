@@ -101,7 +101,7 @@
   animation: volt-indeterminate 1.2s linear infinite;
 }
 
-/* Minimal "prose" styling for the markdown preview in CollectionDocsModal.
+/* Minimal "prose" styling for the markdown preview in the folder docs (FolderDocs).
    Intentionally small — we just need readable hierarchy on top of Tailwind's
    preflight reset. */
 .prose-volt h1 { font-size: 1.4rem; font-weight: 700; margin: 0.75rem 0 0.5rem; }

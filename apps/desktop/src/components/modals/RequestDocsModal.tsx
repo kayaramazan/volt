@@ -13,7 +13,7 @@ import { useEffectiveTheme } from '@/stores/theme';
 
 type ViewMode = 'edit' | 'split' | 'preview';
 
-/** Per-request markdown documentation editor. Mirrors CollectionDocsModal. */
+/** Markdown documentation of a request outside any folder (requests in a folder use the folder docs tab). */
 export function RequestDocsModal() {
   const editorTheme = useEffectiveTheme();
   const { current, close } = useModals();

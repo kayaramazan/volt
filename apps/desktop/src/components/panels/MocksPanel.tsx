@@ -57,8 +57,8 @@ function blank(): Mock {
 }
 
 /**
- * Mocks tab of one collection (was a modal). Only mounted while the tab is
- * active; the debounced write is flushed on unmount, so nothing is lost when
+ * Mocks section of a folder tab (components/folder/FolderPage; the page
+ * header shows the folder name). Only mounted while the section is shown; the debounced write is flushed on unmount, so nothing is lost when
  * another tab is shown or this one is closed.
  */
 export default function MocksPanel({ workspaceId, collectionId }: { workspaceId: string; collectionId: string }) {
@@ -177,12 +177,6 @@ export default function MocksPanel({ workspaceId, collectionId }: { workspaceId:
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg">
-      <div className="flex h-11 flex-shrink-0 items-center gap-2 border-b border-border px-4">
-        <Server size={14} className="text-accent" aria-hidden />
-        <h2 className="truncate text-sm font-semibold text-text">
-          {collection ? `Mocks · ${collection.name}` : 'Mocks'}
-        </h2>
-      </div>
       {!collection ? (
         <p className="p-4 text-xs text-text-muted">Collection not found.</p>
       ) : (

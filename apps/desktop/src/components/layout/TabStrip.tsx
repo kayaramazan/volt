@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import { Layers, Loader2, Server, Workflow, X } from 'lucide-react';
+import { Folder, Layers, Loader2, Workflow, X } from 'lucide-react';
 
 import { useSelection, activeTabKey } from '@/stores/selection';
 import { useChain } from '@/stores/chain';
-import { chainIdOfTab, isRequestTab, mocksIdOfTab, parseTab } from '@/lib/tabs';
+import { chainIdOfTab, folderIdOfTab, isRequestTab, parseTab } from '@/lib/tabs';
 import { isPanelDirty, usePanelDrafts } from '@/stores/panelDrafts';
 import { useDrafts, isDraftDirty } from '@/stores/drafts';
 import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
@@ -26,7 +26,7 @@ export function TabStrip() {
   const selectRequest = useSelection((s) => s.selectRequest);
   const openChainTab = useSelection((s) => s.openChainTab);
   const openEnvironmentsTab = useSelection((s) => s.openEnvironmentsTab);
-  const openMocksTab = useSelection((s) => s.openMocksTab);
+  const openFolderTab = useSelection((s) => s.openFolderTab);
   const panelDirty = usePanelDrafts((s) => s.dirty);
   const reorderTab = useSelection((s) => s.reorderTab);
   const drafts = useDrafts((s) => s.drafts);
@@ -138,13 +138,13 @@ export function TabStrip() {
           </button>
         );
         const panel = parseTab(id).kind;
-        if (panel === 'environments' || panel === 'mocks') {
+        if (panel === 'environments' || panel === 'folder') {
           const dirty = isPanelDirty({ dirty: panelDirty }, id);
           return (
             <div
               key={id}
               {...tabProps}
-              onClick={() => (panel === 'environments' ? openEnvironmentsTab() : openMocksTab(mocksIdOfTab(id)!))}
+              onClick={() => (panel === 'environments' ? openEnvironmentsTab() : openFolderTab(folderIdOfTab(id)!))}
               className={tabClass}
             >
               {active && <span className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-accent" />}
@@ -154,7 +154,7 @@ export function TabStrip() {
                   <span className="max-w-[140px] truncate">Environments</span>
                 </>
               ) : (
-                <MocksTabLabel workspaceId={workspaceId} collectionId={mocksIdOfTab(id)!} />
+                <FolderTabLabel workspaceId={workspaceId} collectionId={folderIdOfTab(id)!} />
               )}
               {dirty && <span className="text-accent" aria-label="Unsaved changes">•</span>}
               {closeBtn}
@@ -201,14 +201,13 @@ export function TabStrip() {
   );
 }
 
-/** Mocks tab label: icon and "Mocks · <collection>" (from the cached collections list). */
-function MocksTabLabel({ workspaceId, collectionId }: { workspaceId: string | null; collectionId: string }) {
+/** Folder tab label: icon and the folder name (from the cached collections list). */
+function FolderTabLabel({ workspaceId, collectionId }: { workspaceId: string | null; collectionId: string }) {
   const { data: collections } = useCollections(workspaceId);
-  const name = collections?.find((c) => c.id === collectionId)?.name;
-  const label = name ? `Mocks · ${name}` : 'Mocks';
+  const label = collections?.find((c) => c.id === collectionId)?.name ?? 'Folder';
   return (
     <>
-      <Server size={12} className="text-accent" aria-hidden />
+      <Folder size={12} className="text-accent" aria-hidden />
       <span className="max-w-[160px] truncate" title={label}>
         {label}
       </span>

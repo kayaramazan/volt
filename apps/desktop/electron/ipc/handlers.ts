@@ -132,6 +132,7 @@ import { exportPostman } from '../core/export/postman';
 import { exportInsomnia } from '../core/export/insomnia';
 import { exportOpenAPI } from '../core/export/openapi';
 import { exportDocs } from '../core/export/docs';
+import { exportDocsHtml } from '../core/export/docs-html';
 import {
   checkForUpdates,
   downloadUpdate,
@@ -738,7 +739,7 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
       const { workspaceId, collectionId, format } = input as {
         workspaceId: string;
         collectionId?: string;
-        format: 'postman' | 'insomnia' | 'openapi' | 'markdown';
+        format: 'postman' | 'insomnia' | 'openapi' | 'markdown' | 'html';
       };
       try {
         const { content, filename } =
@@ -748,7 +749,9 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
               ? exportInsomnia(workspaceId, collectionId ?? null)
               : format === 'openapi'
                 ? exportOpenAPI(workspaceId, collectionId ?? null)
-                : exportDocs(workspaceId, collectionId ?? null);
+                : format === 'html'
+                  ? exportDocsHtml(workspaceId, collectionId ?? null)
+                  : exportDocs(workspaceId, collectionId ?? null);
         const window = BrowserWindow.getFocusedWindow();
         const isMd = format === 'markdown';
         const save = await dialog.showSaveDialog(window ?? undefined!, {
@@ -756,7 +759,9 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
           defaultPath: filename,
           filters: isMd
             ? [{ name: 'Markdown', extensions: ['md'] }]
-            : [{ name: 'JSON', extensions: ['json'] }],
+            : format === 'html'
+              ? [{ name: 'HTML', extensions: ['html'] }]
+              : [{ name: 'JSON', extensions: ['json'] }],
         });
         if (save.canceled || !save.filePath) {
           return { success: false, cancelled: true };

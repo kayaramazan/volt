@@ -29,6 +29,7 @@ import {
   useWidgetFavorites,
 } from '@/hooks/useData';
 import { useSelection } from '@/stores/selection';
+import { folderTabKey } from '@/lib/tabs';
 import { useModals } from '@/stores/modals';
 import { toast } from '@/stores/toasts';
 import { showReadOnlyHint } from '@/stores/readonly';
@@ -290,7 +291,7 @@ export function CollectionTree({ workspaceId }: Props) {
     copyLink: (type, id) => void copyLink(type, id),
     openAccess:
       signedIn && role === 'OWNER' && shareFlags
-        ? (collectionId) => openModal({ kind: 'collection-auth', collectionId, tab: 'access' })
+        ? (collectionId) => useSelection.getState().openFolderTab(collectionId, { section: 'access' })
         : null,
     openFork:
       signedIn && shareFlags
@@ -664,6 +665,7 @@ function CollectionItem({
     return () => cancelAnimationFrame(id);
   }, [onRevealPath, isRevealTarget]);
   const activeRequestId = useSelection((s) => s.requestId);
+  const folderTabActive = useSelection((s) => s.activePanelKey === folderTabKey(collection.id));
   // Reveal the active request: open every folder on its path whenever the
   // active request changes (the user can still collapse it afterwards).
   useEffect(() => {
@@ -733,6 +735,7 @@ function CollectionItem({
         className={cn(
           'group relative flex items-center justify-between rounded px-1.5 py-1 hover:bg-bg-elevated',
           isRevealTarget && 'bg-accent/10',
+          folderTabActive && 'bg-bg-elevated',
           dropZone === 'into' && 'bg-accent/10 ring-1 ring-accent/40',
           tree.dragging?.kind === 'collection' &&
             tree.dragging.id === collection.id &&
@@ -760,7 +763,15 @@ function CollectionItem({
         ) : (
           <button
             type="button"
-            onClick={() => setOpen(!open)}
+            onClick={() => {
+              // First click opens the folder tab (and unfolds the folder); clicking
+              // the folder whose tab is already showing folds/unfolds it.
+              if (folderTabActive) setOpen(!open);
+              else {
+                useSelection.getState().openFolderTab(collection.id);
+                setOpen(true);
+              }
+            }}
             onDoubleClick={() => (readOnlyRow ? showReadOnlyHint() : setRenaming(true))}
             aria-label={locked ? `${collection.name}, read only` : undefined}
             onPointerEnter={(e) => {
@@ -771,11 +782,23 @@ function CollectionItem({
             }}
             className="flex flex-1 items-center gap-1.5 truncate text-left text-13"
           >
-            <ChevronRight
-              size={12}
-              className={cn('text-text-muted transition-transform', expanded && 'rotate-90')}
-            />
-            <Folder size={13} className={onActivePath ? 'text-accent' : 'text-text-muted'} />
+            {/* Pointer-only target: the row button (keyboard included) opens the tab and folds. */}
+            <span
+              aria-hidden
+              onClick={(e) => {
+                // The arrow only folds; the rest of the row also opens the folder tab.
+                e.stopPropagation();
+                setOpen(!open);
+              }}
+              onDoubleClick={(e) => e.stopPropagation()}
+              className="-m-1 flex items-center p-1"
+            >
+              <ChevronRight
+                size={12}
+                className={cn('text-text-muted transition-transform', expanded && 'rotate-90')}
+              />
+            </span>
+            <Folder size={13} className={onActivePath || folderTabActive ? 'text-accent' : 'text-text-muted'} />
             <span className={cn('truncate text-text', onActivePath && 'font-medium')}>
               {collection.name}
             </span>
@@ -815,23 +838,22 @@ function CollectionItem({
             {
               label: 'Auth & headers…',
               icon: <KeyRound size={13} />,
-              onClick: () => openModal({ kind: 'collection-auth', collectionId: collection.id }),
+              onClick: () => useSelection.getState().openFolderTab(collection.id, { section: 'auth' }),
             },
             {
               label: 'Variables…',
               icon: <Braces size={13} />,
-              onClick: () => openModal({ kind: 'collection-variables', collectionId: collection.id }),
+              onClick: () => useSelection.getState().openFolderTab(collection.id, { section: 'variables' }),
             },
             {
               label: 'Documentation',
               icon: <BookText size={13} />,
-              onClick: () =>
-                openModal({ kind: 'collection-docs', collectionId: collection.id }),
+              onClick: () => useSelection.getState().openFolderTab(collection.id, { section: 'overview' }),
             },
             {
               label: 'Mocks…',
               icon: <Server size={13} />,
-              onClick: () => useSelection.getState().openMocksTab(collection.id),
+              onClick: () => useSelection.getState().openFolderTab(collection.id, { section: 'mocks' }),
             },
             {
               label: 'Export…',
@@ -1114,7 +1136,10 @@ function RequestItem({
             {
               label: 'Documentation',
               icon: <BookText size={13} />,
-              onClick: () => openModal({ kind: 'request-docs', requestId: request.id }),
+              onClick: () =>
+                request.collectionId
+                  ? useSelection.getState().openFolderTab(request.collectionId, { requestId: request.id })
+                  : openModal({ kind: 'request-docs', requestId: request.id }),
             },
             {
               label: 'Add example',
