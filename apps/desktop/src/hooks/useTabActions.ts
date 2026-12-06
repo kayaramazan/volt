@@ -49,11 +49,10 @@ export function useTabActions() {
     [isTabDirty],
   );
 
-  /** Close every tab except `keepId` (or all when omitted). Prompts once if any is dirty. */
-  const closeOtherTabs = useCallback(
-    (keepId: string | null) => {
-      const { openTabs } = useSelection.getState();
-      const targets = openTabs.filter((t) => t !== keepId);
+  /** Close several tabs at once. Prompts once if any of them is dirty. */
+  const closeTabs = useCallback(
+    (targets: string[]) => {
+      if (targets.length === 0) return;
       if (targets.some(isTabDirty)) {
         const ok = confirm('Some tabs have unsaved changes. Close them and discard those edits?');
         if (!ok) return;
@@ -66,5 +65,11 @@ export function useTabActions() {
     [isTabDirty],
   );
 
-  return { isTabDirty, closeTab, closeOtherTabs };
+  /** Close every tab except `keepId` (or all when omitted). Prompts once if any is dirty. */
+  const closeOtherTabs = useCallback(
+    (keepId: string | null) => closeTabs(useSelection.getState().openTabs.filter((t) => t !== keepId)),
+    [closeTabs],
+  );
+
+  return { isTabDirty, closeTab, closeTabs, closeOtherTabs };
 }
