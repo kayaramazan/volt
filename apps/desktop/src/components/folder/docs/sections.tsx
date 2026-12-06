@@ -54,8 +54,8 @@ export interface DocsEnv {
   setLang: (l: Language) => void;
   inlineSnippet: boolean;
   canEdit: (folderId: string | null) => boolean;
-  saveFolderDescription: (id: string, description: string) => Promise<unknown>;
-  saveRequestDescription: (id: string, description: string) => Promise<unknown>;
+  /** Open the full-page Documentation editor on a folder or request. */
+  editDescription: (id: string) => void;
   openRequest: (id: string) => void;
   select: (id: string) => void;
 }
@@ -177,7 +177,7 @@ export const FolderSection = memo(function FolderSection({
       <DescriptionBlock
         value={node.description}
         canEdit={env.canEdit(node.id)}
-        onSave={(d) => env.saveFolderDescription(node.id, d)}
+        onEdit={() => env.editDescription(node.id)}
         emptyText={node.isRoot ? 'No documentation for this folder yet.' : 'No description yet.'}
         label="folder description"
       />
@@ -413,7 +413,7 @@ export const RequestSection = memo(function RequestSection({
       <DescriptionBlock
         value={node.description}
         canEdit={env.canEdit(req.collectionId)}
-        onSave={(d) => env.saveRequestDescription(node.id, d)}
+        onEdit={() => env.editDescription(node.id)}
         label="request description"
       />
       <AuthLine type={auth.type} source={auth.source} />

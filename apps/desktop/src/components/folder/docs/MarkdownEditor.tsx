@@ -10,10 +10,16 @@ export default function MarkdownEditor({
   value,
   onChange,
   placeholder,
+  fill = false,
+  onSave,
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
+  /** Fill the parent's height (the full-page Documentation editor). */
+  fill?: boolean;
+  /** Cmd/Ctrl+S. */
+  onSave?: () => void;
 }) {
   const theme = useEffectiveTheme();
   return (
@@ -30,9 +36,14 @@ export default function MarkdownEditor({
         highlightActiveLine: false,
         highlightActiveLineGutter: false,
       }}
-      minHeight="120px"
-      maxHeight="420px"
-      className="overflow-auto text-13"
+      {...(fill ? { height: '100%' } : { minHeight: '120px', maxHeight: '420px' })}
+      onKeyDown={(e) => {
+        if (onSave && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+          e.preventDefault();
+          onSave();
+        }
+      }}
+      className={fill ? 'h-full overflow-hidden text-[14px]' : 'overflow-auto text-13'}
       style={{ fontFamily: "'JetBrains Mono', 'SF Mono', Menlo, monospace" }}
       placeholder={placeholder}
     />

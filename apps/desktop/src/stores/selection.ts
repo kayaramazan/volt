@@ -47,6 +47,11 @@ interface SelectionState {
   /** Request to scroll to in a folder's docs (not persisted); `nonce` makes repeats re-apply. */
   folderFocus: FolderFocus | null;
   /**
+   * Document open in each folder tab's Documentation editor: the folder itself,
+   * a sub-folder or a request id (not persisted; defaults to the folder).
+   */
+  folderDocTargets: Record<string, string>;
+  /**
    * Example to focus inside the active request. Set when the user clicks an
    * example row in the sidebar (or clicks one in the Examples panel). Cleared
    * when switching to a different request or closing the owning tab.
@@ -85,6 +90,8 @@ interface SelectionState {
   openFolderTab: (collectionId: string, target?: { section?: FolderSection; requestId?: string | null }) => void;
   /** Switch the section shown in a folder tab. */
   setFolderSection: (collectionId: string, section: FolderSection) => void;
+  /** Open a folder tab's Documentation editor on one document (folder, sub-folder or request id). */
+  openFolderDocs: (collectionId: string, targetId?: string) => void;
   /** Open (or activate) a chain as a tab. Past MAX_CHAIN_TABS the oldest other chain tab closes. */
   openChainTab: (chainId: string) => void;
   /** Select a request and focus a specific example inside it. */
@@ -219,6 +226,7 @@ export const useSelection = create<SelectionState>()(
       envTarget: null,
       folderSections: {},
       folderFocus: null,
+      folderDocTargets: {},
       selectedExampleId: null,
       responsePanelOpen: true,
       sidebarOpen: true,
@@ -239,6 +247,7 @@ export const useSelection = create<SelectionState>()(
           envTarget: null,
           folderSections: {},
           folderFocus: null,
+          folderDocTargets: {},
           openTabs: [],
           selectedExampleId: null,
         });
@@ -316,6 +325,10 @@ export const useSelection = create<SelectionState>()(
         const cur = get().folderSections;
         if (cur[collectionId] === section) return;
         set({ folderSections: { ...cur, [collectionId]: section } });
+      },
+      openFolderDocs: (collectionId, targetId) => {
+        get().openFolderTab(collectionId, { section: 'docs' });
+        set({ folderDocTargets: { ...get().folderDocTargets, [collectionId]: targetId ?? collectionId } });
       },
       selectRequest: (id) => {
         if (!id) {

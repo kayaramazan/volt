@@ -15,8 +15,6 @@ import {
   useCollections,
   useEnvironments,
   useRequests,
-  useUpdateCollection,
-  useUpdateRequest,
 } from '@/hooks/useData';
 import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
 import { useFolderLocks } from '@/hooks/useFolderLocks';
@@ -97,8 +95,6 @@ export default function FolderDocs({
   const { data: requestsData } = useRequests(workspaceId);
   const { data: environments } = useEnvironments(workspaceId);
   const { data: activeEnv } = useActiveEnv(workspaceId);
-  const updateCollection = useUpdateCollection();
-  const updateRequest = useUpdateRequest();
   const readOnly = useWorkspaceReadOnly(workspaceId);
   const folderLocks = useFolderLocks(workspaceId);
 
@@ -252,12 +248,11 @@ export default function FolderDocs({
       setLang,
       inlineSnippet: bucket !== 'wide',
       canEdit,
-      saveFolderDescription: (id, description) => updateCollection.mutateAsync({ id, description } as never),
-      saveRequestDescription: (id, description) => updateRequest.mutateAsync({ id, description }),
+      editDescription: (id) => useSelection.getState().openFolderDocs(collectionId, id),
       openRequest: (id) => useSelection.getState().selectRequest(id),
       select: (id) => setSelectedId((cur) => (cur === id ? cur : id)),
     };
-  }, [collections, environments, activeEnv, mode, lang, setLang, bucket, canEdit, updateCollection, updateRequest]);
+  }, [collections, environments, activeEnv, mode, lang, setLang, bucket, canEdit, collectionId]);
 
   // ─── export ───────────────────────────────────────────────────
   async function runExport(format: 'markdown' | 'html') {

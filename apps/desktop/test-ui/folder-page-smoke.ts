@@ -4,7 +4,8 @@
 //   - clicking the folder in the sidebar opens its tab on Overview
 //   - every section renders; rename from the header works
 //   - Variables: an edit marks the tab dirty, survives a tab switch, saves
-//   - the request menu "Documentation" lands on the folder docs
+//   - Overview "Edit" opens the full-page Documentation editor (Write |
+//     Preview), edits save, the document picker switches to a request
 //   - the secret value never appears on the docs page
 // and screenshots each section in dark and light.
 //
@@ -115,7 +116,7 @@ const SECRET = 'sk_live_supersecret_123';
       const bodyText = await page.locator('body').innerText();
       check(`[${scheme}] secret value is not on the page`, !bodyText.includes(SECRET));
       await shot(`${scheme}-overview`);
-      for (const s of ['Authorization', 'Headers', 'Variables', 'Mocks']) {
+      for (const s of ['Documentation', 'Authorization', 'Headers', 'Variables', 'Mocks']) {
         await tabs.getByRole('tab', { name: new RegExp(`^${s}`) }).click();
         await page.waitForTimeout(300);
         await shot(`${scheme}-${s.toLowerCase()}`);
@@ -152,7 +153,32 @@ const SECRET = 'sk_live_supersecret_123';
       saved.find((c) => c.id === folder.id)?.variables.find((v) => v.key === 'baseUrl')?.value === 'https://staging.example.com',
     );
 
-    void create;
+    // Documentation: Overview "Edit" → full-page editor on the folder → write → preview → save.
+    await tabs.getByRole('tab', { name: /^Overview/ }).click();
+    await page.getByRole('button', { name: /^Edit/ }).first().click();
+    await page.getByRole('tab', { name: 'Write' }).waitFor({ timeout: 8000 });
+    check('Edit opens the Documentation section', (await tabs.getByRole('tab', { name: /^Documentation/, selected: true }).count()) === 1);
+    const editor = page.locator('.cm-content');
+    await editor.click();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.type('\n\n## Errors\n\nReturns `402` when the card is declined.');
+    await page.waitForTimeout(200);
+    check('docs edit marks the section dirty', (await tabs.getByLabel('Unsaved changes').count()) === 1);
+    await page.getByRole('tab', { name: 'Preview' }).click();
+    await page.getByRole('heading', { name: 'Errors' }).waitFor({ timeout: 4000 }).catch(() => undefined);
+    check('preview renders the markdown', (await page.getByRole('heading', { name: 'Errors' }).count()) === 1);
+    await shot('docs-preview');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.waitForTimeout(600);
+    const docs = await ipc<Array<{ id: string; description?: string }>>('collection:list', { workspaceId: ws.id });
+    check('docs save', !!docs.find((c) => c.id === folder.id)?.description?.includes('## Errors'));
+    // Picker: switch to a request; Write shows its description.
+    await page.getByRole('combobox', { name: 'Document' }).selectOption(create.id);
+    await page.getByRole('tab', { name: 'Write' }).click();
+    await page.waitForTimeout(400);
+    check('picker switches to the request', (await editor.innerText()).includes('Creates a draft invoice'));
+    await shot('docs-write');
+
   } catch (e) {
     console.log('FAIL  unexpected error', e);
     if (out) await page.screenshot({ path: join(out, 'failed.png') });

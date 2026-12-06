@@ -277,6 +277,19 @@ describe('panel tabs in the store', () => {
     expect(sel().folderFocus).toBeNull();
   });
 
+  it('openFolderDocs opens the Documentation section on a document (the folder by default)', () => {
+    sel().openFolderDocs('a', 'r7');
+    expect(sel().openTabs).toEqual(['folder:a']);
+    expect(activeTabKey(sel())).toBe('folder:a');
+    expect(sel().folderSections.a).toBe('docs');
+    expect(sel().folderDocTargets.a).toBe('r7');
+    sel().openFolderDocs('a');
+    expect(sel().folderDocTargets.a).toBe('a');
+    expect(sel().openTabs).toEqual(['folder:a']);
+    sel().setWorkspaceId('w2');
+    expect(sel().folderDocTargets).toEqual({});
+  });
+
   it('pruneFolderTabs closes tabs of removed collections only; other prunes leave panel tabs', () => {
     sel().selectRequest('r1');
     sel().openFolderTab('a');

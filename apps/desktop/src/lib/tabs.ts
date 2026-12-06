@@ -17,7 +17,7 @@ export const chainIdOfTab = (key: string): string | null =>
 
 // Panel tabs: editors that used to be modals. One Environments tab per
 // workspace (which also holds Globals) and one Folder tab per collection
-// (overview/docs, auth, headers, variables, mocks, access).
+// (overview, documentation editor, auth, headers, variables, mocks, access).
 
 export const ENVIRONMENTS_TAB_KEY = 'environments:all';
 export const FOLDER_TAB_PREFIX = 'folder:';
@@ -29,7 +29,7 @@ export const GLOBALS_TARGET = '__globals__';
 export const NEW_ENV_TARGET = '__new__';
 
 /** Sections of a folder tab, in strip order. `access` only shows in team workspaces. */
-export const FOLDER_SECTIONS = ['overview', 'auth', 'headers', 'variables', 'mocks', 'access'] as const;
+export const FOLDER_SECTIONS = ['overview', 'docs', 'auth', 'headers', 'variables', 'mocks', 'access'] as const;
 export type FolderSection = (typeof FOLDER_SECTIONS)[number];
 export const isFolderSection = (v: unknown): v is FolderSection =>
   typeof v === 'string' && (FOLDER_SECTIONS as readonly string[]).includes(v);

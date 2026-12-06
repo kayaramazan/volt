@@ -1,5 +1,5 @@
 // Folder tab: everything a folder can do on one page, as sections — overview
-// (documentation), auth, headers, variables, mocks and, in team workspaces,
+// (rendered docs), documentation (full-page markdown editor), auth, headers, variables, mocks and, in team workspaces,
 // access. Opened by clicking a folder in the sidebar or any folder menu entry.
 // Replaces the Documentation, Auth & headers, Variables and Mocks dialogs/tabs.
 
@@ -29,12 +29,14 @@ import { FolderAuthSection, FolderHeadersSection, FolderVariablesSection, type F
 
 // Heavy or rarely used sections load on first show.
 const FolderDocs = lazy(() => import('@/components/folder/FolderDocs'));
+const FolderDocumentation = lazy(() => import('@/components/folder/FolderDocumentation'));
 const MocksPanel = lazy(() => import('@/components/panels/MocksPanel'));
 const PublicPageSection = lazy(() => import('@/components/modals/PublicPageSection'));
 const FolderAccessTab = lazy(() => import('@/components/modals/FolderAccessTab'));
 
 const SECTION_LABEL: Record<FolderSection, string> = {
   overview: 'Overview',
+  docs: 'Documentation',
   auth: 'Authorization',
   headers: 'Headers',
   variables: 'Variables',
@@ -74,7 +76,7 @@ export default function FolderPage({ workspaceId, collectionId }: { workspaceId:
   const planReadOnly = cause === 'plan';
 
   const sections = useMemo(
-    () => (['overview', 'auth', 'headers', 'variables', 'mocks', ...(showAccess ? ['access'] : [])] as FolderSection[]),
+    () => (['overview', 'docs', 'auth', 'headers', 'variables', 'mocks', ...(showAccess ? ['access'] : [])] as FolderSection[]),
     [showAccess],
   );
   const stored = useSelection((s) => s.folderSections[collectionId]);
@@ -83,7 +85,9 @@ export default function FolderPage({ workspaceId, collectionId }: { workspaceId:
   const focus = useSelection((s) => (s.folderFocus?.collectionId === collectionId ? s.folderFocus : null));
 
   const panelDirty = usePanelDrafts((s) => s.dirty);
-  const sectionDirty = (s: FolderSection) => isPanelDirty({ dirty: panelDirty }, tabKey) && `${tabKey}#${s}` in panelDirty;
+  // Documentation drafts are keyed per document (`docs:<id>`), hence the prefix match.
+  const sectionDirty = (s: FolderSection) =>
+    isPanelDirty({ dirty: panelDirty }, tabKey) && Object.keys(panelDirty).some((k) => k.startsWith(`${tabKey}#${s}`));
 
   if (!collection) {
     return <p className="p-4 text-xs text-text-muted">{collections ? 'This folder no longer exists.' : 'Loading…'}</p>;
@@ -160,6 +164,19 @@ export default function FolderPage({ workspaceId, collectionId }: { workspaceId:
               </Suspense>
             </div>
           </div>
+        )}
+        {section === 'docs' && (
+          <Suspense fallback={<p className="p-4 text-xs text-text-muted">Loading documentation…</p>}>
+            <FolderDocumentation
+              workspaceId={workspaceId}
+              tabKey={tabKey}
+              collection={collection}
+              collections={(collections ?? []) as FolderRow[]}
+              workspaceReadOnly={workspaceReadOnly}
+              folderLocks={folderLocks}
+              readOnlyText={readOnlyText}
+            />
+          </Suspense>
         )}
         {section === 'auth' && (
           <FolderAuthSection
