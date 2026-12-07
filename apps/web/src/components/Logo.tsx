@@ -10,7 +10,7 @@ export function Logo({ size = 22 }: { size?: number }) {
   return (
     <span className="inline-flex items-center gap-2 font-bold">
       <Bolt size={size} />
-      <span>Volt</span>
+      <span>Chita</span>
     </span>
   );
 }

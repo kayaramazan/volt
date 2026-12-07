@@ -75,7 +75,7 @@ async function bootstrap() {
 
   const port = Number(process.env.PORT ?? 4000);
   await app.listen(port, '0.0.0.0');
-  logger.log(`🚀 Volt backend on :${port}`);
+  logger.log(`🚀 Chita backend on :${port}`);
   logger.log(`   CORS origins: ${corsOrigins.join(', ')}; web (credentials): ${[...webOrigins()].join(', ') || 'none'}`);
 }
 

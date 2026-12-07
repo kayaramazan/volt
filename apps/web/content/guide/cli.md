@@ -1,11 +1,11 @@
 ---
 title: Command line
-description: Send your saved requests from a terminal or CI with the volt command.
+description: Send your saved requests from a terminal or CI with the chita command.
 order: 110
 section: Tools
 ---
 
-The `volt` command sends the requests you have saved in the app. It reads the same local database as the desktop app, so it uses the same collections, environments and variables. It works offline and on every plan.
+The `chita` command sends the requests you have saved in the app. It reads the same local database as the desktop app, so it uses the same collections, environments and variables. It works offline and on every plan.
 
 ## Install
 
@@ -14,10 +14,10 @@ The CLI is a separate command from the app. Installation instructions are on the
 ## List what you have
 
 ```sh
-volt list workspaces
-volt list collections --workspace Personal
-volt list requests --workspace Personal
-volt list environments --workspace Personal
+chita list workspaces
+chita list collections --workspace Personal
+chita list requests --workspace Personal
+chita list environments --workspace Personal
 ```
 
 Each line starts with an id. If you only have one workspace, you can leave out `--workspace`. Add `--json` for machine-readable output.
@@ -27,26 +27,26 @@ Each line starts with an id. If you only have one workspace, you can leave out `
 Send by path, as `workspace/folder/request`:
 
 ```sh
-volt send Personal/auth/login
+chita send Personal/auth/login
 ```
 
 You can also give just the end of the path. Matching is not case-sensitive:
 
 ```sh
-volt send auth/login
-volt send login
+chita send auth/login
+chita send login
 ```
 
-If more than one request matches, the command lists them and stops. Add more of the path, or use the id from `volt list requests`:
+If more than one request matches, the command lists them and stops. Add more of the path, or use the id from `chita list requests`:
 
 ```sh
-volt send --id 7f3c0c2e-...
+chita send --id 7f3c0c2e-...
 ```
 
 The status, time and size go to stderr, and the response body goes to stdout, so you can pipe it:
 
 ```sh
-volt send auth/login --body-only | jq .token
+chita send auth/login --body-only | jq .token
 ```
 
 ## Flags
@@ -61,7 +61,7 @@ volt send auth/login --body-only | jq .token
 | `--no-var-warnings` | Hide warnings about unresolved `{{variables}}` |
 | `-h`, `--help` | Show help |
 
-`volt where` prints the path of the database it reads.
+`chita where` prints the path of the database it reads.
 
 ## Exit codes
 
@@ -74,18 +74,18 @@ volt send auth/login --body-only | jq .token
 Use them in CI:
 
 ```sh
-volt send "Personal/health/ping" --env Staging --no-var-warnings --body-only > /dev/null \
+chita send "Personal/health/ping" --env Staging --no-var-warnings --body-only > /dev/null \
   || { echo "health check failed"; exit 1; }
 ```
 
 ## Which database it reads
 
-By default the CLI looks for `volt.db` in the app's data folder (for example `~/Library/Application Support/Volt` on macOS). You can point it elsewhere:
+By default the CLI looks for `volt.db` in the app's data folder (for example `~/Library/Application Support/Chita` on macOS). You can point it elsewhere:
 
 - `VOLT_DB` is the full path to a `volt.db` file.
 - `VOLT_USER_DATA` is the folder that contains `volt.db`.
 
-Exit code 2 with a message about the database means the CLI could not find it. Run `volt where` to see where it looked.
+Exit code 2 with a message about the database means the CLI could not find it. Run `chita where` to see where it looked.
 
 ## Limits
 

@@ -5,7 +5,7 @@ order: 40
 section: Requests
 ---
 
-Besides HTTP, Volt handles three other request types. Pick the type in the **New request** dialog (⌘N / Ctrl+N). All of them work on the Free plan and offline.
+Besides HTTP, Chita handles three other request types. Pick the type in the **New request** dialog (⌘N / Ctrl+N). All of them work on the Free plan and offline.
 
 ## GraphQL
 
@@ -14,17 +14,17 @@ Besides HTTP, Volt handles three other request types. Pick the type in the **New
 3. Put variables in **Variables (JSON)**, for example `{ "id": 1 }`.
 4. Press **Send (⌘↵)**.
 
-Volt sends a normal HTTP POST with a JSON body that carries the query and the variables. Headers, auth, environments and `{{variables}}` work the same as for HTTP requests. See [HTTP requests and responses](/guide/requests/).
+Chita sends a normal HTTP POST with a JSON body that carries the query and the variables. Headers, auth, environments and `{{variables}}` work the same as for HTTP requests. See [HTTP requests and responses](/guide/requests/).
 
-> **Note** Volt does not fetch the schema or offer schema-based autocomplete. The query editor is a plain code editor.
+> **Note** Chita does not fetch the schema or offer schema-based autocomplete. The query editor is a plain code editor.
 
 ## gRPC
 
-Volt calls gRPC methods from a `.proto` file on your disk.
+Chita calls gRPC methods from a `.proto` file on your disk.
 
 1. Press ⌘N and choose Type **gRPC**.
 2. Enter the address in the URL field: `host:port` for a plaintext connection, or prefix `grpcs://` (or use port 443) for TLS. Example: `localhost:50051`.
-3. Click **Choose .proto…** and pick your file. Volt reads the services from it. After you edit the file, use the reload button next to it to read the services again. The button's label changes to **Change proto…** once a file is chosen.
+3. Click **Choose .proto…** and pick your file. Chita reads the services from it. After you edit the file, use the reload button next to it to read the services again. The button's label changes to **Change proto…** once a file is chosen.
 4. Choose a service and a method. Streaming methods are marked **(streaming)**.
 5. In the **Message** tab, write the request message as JSON. Use the **Metadata** tab for headers.
 
@@ -50,7 +50,7 @@ WebSocket connections open in a scratchpad.
 2. Enter a URL such as `wss://example.com/socket` and click **Connect**.
 3. To send headers or subprotocols with the handshake, expand **Headers** and **Subprotocols** before connecting. Enter subprotocols comma-separated, for example `graphql-ws, json`. They apply on the next **Connect**.
 4. Type a message (plain text or JSON) and click **Send**.
-5. The message log shows each message with its time and a direction arrow: → for sent and ← for received. When the connection closes, Volt shows the close code and its meaning.
+5. The message log shows each message with its time and a direction arrow: → for sent and ← for received. When the connection closes, Chita shows the close code and its meaning.
 6. Click **Disconnect** to close.
 
 

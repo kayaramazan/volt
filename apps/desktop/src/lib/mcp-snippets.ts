@@ -10,7 +10,7 @@ export interface McpSnippets {
   stdioJson: string;
 }
 
-const SERVER_NAME = 'volt';
+const SERVER_NAME = 'chita';
 
 export function mcpSnippets(url: string, token: string): McpSnippets {
   const auth = `Bearer ${token}`;

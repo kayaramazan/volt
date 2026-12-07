@@ -12,6 +12,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 
+// The service name stays "Volt" after the rename to Chita: existing sessions
+// and secret values are stored under it.
 // A test/dev instance with an overridden data dir must never touch the real
 // app's keychain entries, so it gets its own service name.
 const SERVICE = process.env.VOLT_USER_DATA_DIR

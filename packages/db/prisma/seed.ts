@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('🌱 Seeding Volt backend...');
+  console.log('🌱 Seeding Chita backend...');
 
   // Wipe existing demo data (idempotent)
   await prisma.conflictLog.deleteMany();

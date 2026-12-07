@@ -24,7 +24,7 @@ Use `{{name}}` anywhere in the URL, headers, body or auth to insert a variable. 
 
 Open the **Auth** tab and choose a type:
 
-- **Inherit from parent** uses the nearest folder's auth. Under the type picker, Volt shows what it currently resolves to.
+- **Inherit from parent** uses the nearest folder's auth. Under the type picker, Chita shows what it currently resolves to.
 - **No auth**
 - **Bearer token** takes a **Token**.
 - **Basic auth** takes a **Username** and **Password**.
@@ -39,7 +39,7 @@ Open the **Auth** tab and choose a type:
 
 The **Settings** tab has three options:
 
-- **Automatically follow redirects.** Turn it off to see 3xx responses as they are. Volt follows up to 10 hops.
+- **Automatically follow redirects.** Turn it off to see 3xx responses as they are. Chita follows up to 10 hops.
 - **Verify TLS certificates.** Turn it off to accept self-signed or expired certificates, for example on a local dev server.
 - **Request timeout**, in milliseconds. `0` means no timeout.
 
@@ -65,11 +65,11 @@ Above the body you can:
 
 ### Large responses
 
-Responses over 1 MiB are shown as plain text to keep the app fast. A strip reads "Large response (…). Shown as plain text to stay fast." Click **Format anyway** to pretty-print, and the strip then reads "Formatting enabled for this response." with a **Plain text** button to switch back. If formatting fails, Volt keeps the plain text. Very large responses are not shown at all. Use **Save** to write them to a file.
+Responses over 1 MiB are shown as plain text to keep the app fast. A strip reads "Large response (…). Shown as plain text to stay fast." Click **Format anyway** to pretty-print, and the strip then reads "Formatting enabled for this response." with a **Plain text** button to switch back. If formatting fails, Chita keeps the plain text. Very large responses are not shown at all. Use **Save** to write them to a file.
 
 ## Move the response
 
-The response sits below the request by default. Click the panel icon at the top right of the response (**Show response on the right** / **Show response at the bottom**), or choose the same entry in the command palette (⌘K), to put it beside the request instead. Volt remembers the choice and the panel sizes for each layout.
+The response sits below the request by default. Click the panel icon at the top right of the response (**Show response on the right** / **Show response at the bottom**), or choose the same entry in the command palette (⌘K), to put it beside the request instead. Chita remembers the choice and the panel sizes for each layout.
 
 ## Save an example
 

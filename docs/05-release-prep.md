@@ -156,8 +156,8 @@ token limited to that repository with Contents: read and write is enough).
    prereleases.
 3. `.github/workflows/release.yml` builds on macOS, Windows and Linux and attaches
    these files to a **draft** release:
-   `Volt-mac-universal.dmg`, `Volt-mac-universal.zip`, `Volt-Setup-x64.exe`,
-   `Volt-linux-x86_64.AppImage`, `Volt-linux-amd64.deb`.
+   `Chita-mac-universal.dmg`, `Chita-mac-universal.zip`, `Chita-Setup-x64.exe`,
+   `Chita-linux-x86_64.AppImage`, `Chita-linux-amd64.deb`.
 4. Download and try them, write the notes, publish the draft. The website links to
    `https://github.com/kayaramazan/volt-releases/releases/latest/download/<file>`, so the fixed
    names keep the links valid for every release.

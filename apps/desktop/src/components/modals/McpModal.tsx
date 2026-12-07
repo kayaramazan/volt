@@ -57,7 +57,7 @@ export function McpModal() {
       open={isOpen}
       onOpenChange={(v) => !v && close()}
       title="MCP server"
-      description="Let AI agents browse, edit and run your API collections while Volt is open."
+      description="Let AI agents browse, edit and run your API collections while Chita is open."
       className="h-[80vh] max-w-4xl"
     >
       {!data ? (
@@ -179,7 +179,7 @@ function ConnectTab({ status, onShowTools }: { status: McpInfo['status']; onShow
   return (
     <div className="space-y-4 text-xs text-text-muted">
       <p>
-        Volt serves the Model Context Protocol over Streamable HTTP while the app is open. Connected agents work on the
+        Chita serves the Model Context Protocol over Streamable HTTP while the app is open. Connected agents work on the
         same data as this window: changes show up here right away and sync like your own edits.
       </p>
 
@@ -342,7 +342,7 @@ function ActivityTab({ info }: { info: McpInfo }) {
         </div>
         {info.clients.length === 0 ? (
           <p className="rounded border border-dashed border-border px-3 py-4 text-center text-text-muted">
-            No agent has connected since Volt started. Use the Connect tab to add Volt to your agent.
+            No agent has connected since Chita started. Use the Connect tab to add Chita to your agent.
           </p>
         ) : (
           <div className="divide-y divide-border overflow-hidden rounded border border-border">

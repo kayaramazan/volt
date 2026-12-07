@@ -15,7 +15,7 @@ export function EmptyState() {
       <div className="flex h-full items-center justify-center bg-bg p-8">
         <div className="text-center">
           <Zap className="mx-auto mb-3 h-8 w-8 text-accent" />
-          <h2 className="text-sm font-medium text-text">Welcome to Volt</h2>
+          <h2 className="text-sm font-medium text-text">Welcome to Chita</h2>
           <p className="mt-1 text-xs text-text-muted">Create your first workspace to get started.</p>
           <Button
             variant="primary"

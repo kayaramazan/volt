@@ -12,7 +12,7 @@ import { cn } from '@/lib/util';
  * already defines the same header (case-insensitive). Rendered with the same
  * row layout as KeyValueEditor so it sits naturally above per-request headers.
  * Static values pass through verbatim; `<auto>` is computed by the engine
- * (Host from URL, Volt-Token = UUID).
+ * (Host from URL, Chita-Token = UUID).
  */
 export function AutoHeadersEditor() {
   const { data } = useAutoHeaders();

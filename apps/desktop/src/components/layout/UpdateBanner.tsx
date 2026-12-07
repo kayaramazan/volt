@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { useUpdateActions, useUpdateStatus } from '@/hooks/useUpdate';
 
 /**
- * Small bottom-left card shown when a newer Volt release exists. With
+ * Small bottom-left card shown when a newer Chita release exists. With
  * auto-update on, the download runs in the background and the card only
  * appears once the update is ready to install.
  */
@@ -26,7 +26,7 @@ export function UpdateBanner() {
       <div className="flex items-start gap-2">
         <div className="flex-1">
           <p className="font-medium text-text">
-            {s.state === 'ready' ? `Volt ${s.latestVersion} is ready` : `Volt ${s.latestVersion} is available`}
+            {s.state === 'ready' ? `Chita ${s.latestVersion} is ready` : `Chita ${s.latestVersion} is available`}
           </p>
           <p className="mt-0.5 text-text-muted">
             {s.state === 'ready'

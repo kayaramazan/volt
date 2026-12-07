@@ -37,7 +37,7 @@ export const COMMENT_COPY = {
   adminNote: 'Ask your company admin to upgrade.',
   noMembers: 'Members unavailable. Mentions are off for now.',
   noMatch: 'No matching members',
-  hiddenOlder: 'Older comments are hidden to keep Volt fast. Close and reopen to start from the latest.',
+  hiddenOlder: 'Older comments are hidden to keep Chita fast. Close and reopen to start from the latest.',
   deletedUser: 'Deleted user',
   unknownMention: '@unknown',
   notSynced: 'Comments are available once this item has synced.',

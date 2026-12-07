@@ -14,7 +14,7 @@ export function Header({ current }: { current?: 'pricing' | 'download' | 'guide'
   return (
     <header className="border-b border-border">
       <div className="container-site flex flex-wrap items-center gap-x-8 gap-y-2 py-3">
-        <Link href="/" className="flex min-h-[44px] items-center text-xl hover:text-accent" aria-label="Volt home">
+        <Link href="/" className="flex min-h-[44px] items-center text-xl hover:text-accent" aria-label="Chita home">
           <Logo />
         </Link>
         <nav aria-label="Main" className="flex flex-grow flex-wrap items-center gap-x-7 text-[15px]">

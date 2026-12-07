@@ -74,7 +74,7 @@ export interface Report {
 
 /** The Electron main process: in dev the launched pid is the npm shim, not the app. */
 export function mainPidOf(rootPid: number, rows = processTree(rootPid)): number {
-  const m = rows.find((p) => !/--type=/.test(p.command) && /Electron|Volt/.test(p.command.split(' ')[0]) && !/node_modules\/\.bin\//.test(p.command));
+  const m = rows.find((p) => !/--type=/.test(p.command) && /Electron|Chita/.test(p.command.split(' ')[0]) && !/node_modules\/\.bin\//.test(p.command));
   return m?.pid ?? rootPid;
 }
 

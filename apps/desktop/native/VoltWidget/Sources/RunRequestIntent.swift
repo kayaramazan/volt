@@ -2,14 +2,14 @@ import AppIntents
 import AppKit
 import Foundation
 
-/// Fired by a widget button. Asks the running Volt (over its loopback bridge)
+/// Fired by a widget button. Asks the running Chita (over its loopback bridge)
 /// to resolve + send the saved request exactly like the Send button does, so
-/// environments, auth and scripts all apply and secrets never leave Volt.
-/// If Volt isn't running, falls back to `volt://run/<id>`, which launches
-/// Volt and runs the request there.
+/// environments, auth and scripts all apply and secrets never leave Chita.
+/// If Chita isn't running, falls back to `volt://run/<id>`, which launches
+/// Chita and runs the request there.
 struct RunRequestIntent: AppIntent {
-    static var title: LocalizedStringResource = "Run Volt Request"
-    static var description = IntentDescription("Sends a saved Volt request.")
+    static var title: LocalizedStringResource = "Run Chita Request"
+    static var description = IntentDescription("Sends a saved Chita request.")
     static var isDiscoverable = false
 
     @Parameter(title: "Request ID")
@@ -25,7 +25,7 @@ struct RunRequestIntent: AppIntent {
         if let bridge = WidgetSnapshot.load()?.bridge, await Self.runViaBridge(requestId, bridge) {
             return .result()
         }
-        // Volt isn't running (or didn't answer): launch it through the URL
+        // Chita isn't running (or didn't answer): launch it through the URL
         // scheme; it runs the request once its window is up.
         let encoded = requestId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? requestId
         if let url = URL(string: "volt://run/\(encoded)") {
@@ -34,8 +34,8 @@ struct RunRequestIntent: AppIntent {
         return .result()
     }
 
-    /// True when Volt answered (the request itself may still have failed —
-    /// Volt records that in the snapshot and the widget shows it).
+    /// True when Chita answered (the request itself may still have failed —
+    /// Chita records that in the snapshot and the widget shows it).
     private static func runViaBridge(_ id: String, _ bridge: WidgetSnapshot.Bridge) async -> Bool {
         guard let url = URL(string: "http://127.0.0.1:\(bridge.port)/run") else { return false }
         var req = URLRequest(url: url, timeoutInterval: 25)

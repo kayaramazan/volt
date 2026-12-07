@@ -14,12 +14,12 @@ const OPTIONS: Array<{ id: Format; label: string; sub: string }> = [
   {
     id: 'postman',
     label: 'Postman Collection v2.1',
-    sub: 'Re-importable into Postman or Volt. Carries auth, headers, body, query params.',
+    sub: 'Re-importable into Postman or Chita. Carries auth, headers, body, query params.',
   },
   {
     id: 'insomnia',
     label: 'Insomnia v4',
-    sub: 'Insomnia’s flat resources export. Also re-importable into Volt.',
+    sub: 'Insomnia’s flat resources export. Also re-importable into Chita.',
   },
   {
     id: 'openapi',

@@ -61,7 +61,7 @@ export function openDb(): Database.Database {
   const p = dbPath();
   if (!fs.existsSync(p)) {
     throw new VoltCliError(
-      `No Volt database found at ${p}. Open the desktop app at least once, or set VOLT_DB to point at a different file.`,
+      `No Chita database found at ${p}. Open the desktop app at least once, or set VOLT_DB to point at a different file.`,
     );
   }
   // Read-only would be safer but better-sqlite3 needs write access for WAL.

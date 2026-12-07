@@ -38,7 +38,7 @@ function sink(port: number) {
     cwd: backendDir, stdio: 'ignore',
     env: { ...process.env, DATABASE_URL: pg.url, SESSION_SECRET: 'volt-ui-test-secret-not-for-production', PORT: String(port), NODE_ENV: 'development',
       CORS_ORIGINS: 'http://localhost:5173', WEB_ORIGINS: 'http://localhost:3101,http://localhost:3200', WEB_APP_URL: 'http://localhost:3200',
-      SMTP_URL: `smtp://127.0.0.1:${smtpPort}`, MAIL_FROM: 'Volt <noreply@volt.test>', PUBLIC_URL: 'http://localhost:3200',
+      SMTP_URL: `smtp://127.0.0.1:${smtpPort}`, MAIL_FROM: 'Chita <noreply@volt.test>', PUBLIC_URL: 'http://localhost:3200',
       BACKEND_BUILD: BUILD, FAKE_STRIPE_STATE: stateFile,
       ...(stripe ? { STRIPE_SECRET_KEY: 'sk_test_fake', STRIPE_PRICE_PRO_MONTHLY: 'price_pm', STRIPE_PRICE_PRO_YEARLY: 'price_py', STRIPE_PRICE_BUSINESS_MONTHLY: 'price_bm', STRIPE_PRICE_BUSINESS_YEARLY: 'price_by' } : {}) },
   });

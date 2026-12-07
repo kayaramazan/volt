@@ -29,7 +29,7 @@ In the desktop app, open **Settings**; the **Plan** section is at the top of **A
 
 ### Limits
 
-Limits apply to synced data. When you reach 90% of a limit, Volt shows a line such as "You're using 3 of 3 workspaces." When you hit the limit, the dialog explains it and offers a link to the web (**Add seats in browser** or **Upgrade in browser**). Users who are not owners see "Ask a company owner to upgrade."
+Limits apply to synced data. When you reach 90% of a limit, Chita shows a line such as "You're using 3 of 3 workspaces." When you hit the limit, the dialog explains it and offers a link to the web (**Add seats in browser** or **Upgrade in browser**). Users who are not owners see "Ask a company owner to upgrade."
 
 ## Your account on the web
 
@@ -63,7 +63,7 @@ Choose **Create a company**. Your Business trial starts at once, with no card ne
 - Added seats are charged straight away, prorated for the rest of the period.
 - Removed seats free up at once, and the bill drops at your next renewal. There is no refund for the current period.
 - Switching from monthly to yearly applies at once. Yearly to monthly starts at your next renewal. Make the switch on the web.
-- Payments are handled by Stripe. Volt never stores card numbers.
+- Payments are handled by Stripe. Chita never stores card numbers.
 
 ## What happens if
 
@@ -74,7 +74,7 @@ Choose **Create a company**. Your Business trial starts at once, with no card ne
 3. Pay again, or trim down, and editing returns.
 
 
-In a read-only workspace Volt says "This workspace is read-only because of your plan." You can still read and send requests. Published docs pages go offline, comments stay readable but no new ones can be written, and change history older than your new window is removed.
+In a read-only workspace Chita says "This workspace is read-only because of your plan." You can still read and send requests. Published docs pages go offline, comments stay readable but no new ones can be written, and change history older than your new window is removed.
 
 ### You never paid
 

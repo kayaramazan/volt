@@ -6,9 +6,9 @@
 // folder, requests keep `inherit`), variables, descriptions, every body mode, disabled
 // headers/params, saved examples (`response[]`) and item order.
 //
-// Scripts: Postman scripts use the `pm.*` API, which Volt doesn't provide, so
+// Scripts: Postman scripts use the `pm.*` API, which Chita doesn't provide, so
 // they are imported commented-out (nothing silently breaks on send). Scripts
-// Volt itself exported are restored verbatim.
+// Chita itself exported are restored verbatim.
 
 import {
   createCollection,
@@ -122,9 +122,9 @@ export interface ImportSummary {
 
 const ALLOWED_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 const RAW_LANGUAGES = ['json', 'xml', 'html', 'text', 'javascript'];
-const PRE_MARKER = '// Volt pre-request script (uses volt.* API, not pm.*):';
-const POST_MARKER = '// Volt post-response script (uses volt.* API, not pm.*):';
-const PM_MARKER = '// Imported from Postman. Scripts use the pm.* API, which Volt does not provide —';
+const PRE_MARKER = '// Chita pre-request script (uses volt.* API, not pm.*):';
+const POST_MARKER = '// Chita post-response script (uses volt.* API, not pm.*):';
+const PM_MARKER = '// Imported from Postman. Scripts use the pm.* API, which Chita does not provide —';
 const PM_MARKER_2 = '// port this to the volt.* API and remove the leading comment markers to enable it.';
 
 interface ImportCtx {
@@ -263,7 +263,7 @@ function importRequest(
   }));
 
   // URL + query params. The query string is lifted into the Params table so
-  // it doesn't get sent twice (Volt appends queryParams to the URL on send).
+  // it doesn't get sent twice (Chita appends queryParams to the URL on send).
   const { url, params, pathVars } = mapUrl(r.url);
   const queryParams = params.map((q, i) => ({
     id: rowId('q', i),
@@ -342,8 +342,8 @@ function execText(exec?: string[] | string): string {
 /**
  * Postman scripts run as-is: the sandbox provides a Postman-compatible `pm`
  * API. Two legacy shapes are unwrapped so older exports still round-trip:
- * scripts an older Volt build exported commented-out behind a marker, and
- * scripts an older Volt build imported commented-out.
+ * scripts an older Chita build exported commented-out behind a marker, and
+ * scripts an older Chita build imported commented-out.
  */
 function convertScript(text: string, voltMarker: string, ctx: ImportCtx): string {
   const lines = text.split('\n');
@@ -460,7 +460,7 @@ function pathVarsFromUrl(url: string, declared: PostmanVariable[]): MappedParam[
   return out;
 }
 
-/** Pull `?a=1&b=2` off a URL into param rows. Values are decoded; Volt re-encodes on send. */
+/** Pull `?a=1&b=2` off a URL into param rows. Values are decoded; Chita re-encodes on send. */
 function splitUrlQuery(url: string): { url: string; params: MappedParam[] } {
   const q = url.indexOf('?');
   if (q < 0) return { url, params: [] };

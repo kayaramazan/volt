@@ -5,17 +5,17 @@ order: 100
 section: Sync and account
 ---
 
-Volt works fully without an account. Sign in only when you want to sync your workspaces to another device or join a team.
+Chita works fully without an account. Sign in only when you want to sync your workspaces to another device or join a team.
 
 > **Note** Plans and limits are listed on the [pricing page](/pricing/). This page quotes the limits that apply today.
 
 ## Create an account
 
-1. Open Volt. On the sign-in screen choose **Create account** (or **Continue offline** to skip it).
+1. Open Chita. On the sign-in screen choose **Create account** (or **Continue offline** to skip it).
 2. Enter **Your name**, your email and a password of **At least 8 characters**.
 3. Choose **Create account**.
 
-Volt then shows the banner "Verify your email address to join teams and send invites." Open the link in the email we send you. Use **Resend email** if it did not arrive. You need a verified email to send and accept team invites.
+Chita then shows the banner "Verify your email address to join teams and send invites." Open the link in the email we send you. Use **Resend email** if it did not arrive. You need a verified email to send and accept team invites.
 
 If you chose **Continue offline**, the top bar shows **Sign in to sync** instead. Choose it (or **Sign in** under **Settings → Account**) to open the sign-in screen again; **Continue offline** there takes you back.
 
@@ -41,12 +41,12 @@ If you chose **Continue offline**, the top bar shows **Sign in to sync** instead
 | Synced personal workspaces | 3 | 20 | 100 |
 | Requests per synced workspace | 500 | 5,000 | 20,000 |
 
-Limits apply to synced workspaces only. A local-only workspace has no cap. When you reach 90% of a limit, Volt shows a hint in the dialog where you create the item. Team workspaces follow your company plan; see [Company, plans and billing](/guide/company-and-billing/).
+Limits apply to synced workspaces only. A local-only workspace has no cap. When you reach 90% of a limit, Chita shows a hint in the dialog where you create the item. Team workspaces follow your company plan; see [Company, plans and billing](/guide/company-and-billing/).
 
 ## Work offline
 
 
-When Volt cannot reach the server, the top bar shows **Offline** (hover text: "Offline. Click to force sync."). Everything you do in the app still works. Edits are saved locally and sent when the connection returns. If a teammate changed the same item in the meantime, see [When two edits collide](/guide/conflicts/).
+When Chita cannot reach the server, the top bar shows **Offline** (hover text: "Offline. Click to force sync."). Everything you do in the app still works. Edits are saved locally and sent when the connection returns. If a teammate changed the same item in the meantime, see [When two edits collide](/guide/conflicts/).
 
 Features that need the server say so when you are offline, for example comments, restoring a version or publishing a page.
 
@@ -65,7 +65,7 @@ In **Settings**, select **Workspace**, then choose **Delete workspace** in the *
 ## What happens if
 
 - **You sign out:** your synced workspaces stay on this computer, and syncing stops until you sign in again.
-- **You lose access to a workspace** (a team removed you, or someone deleted it): Volt removes it from your device on the next sync. If it still held edits that had not synced, Volt keeps it as a local-only copy named "(offline copy)" so nothing is lost.
+- **You lose access to a workspace** (a team removed you, or someone deleted it): Chita removes it from your device on the next sync. If it still held edits that had not synced, Chita keeps it as a local-only copy named "(offline copy)" so nothing is lost.
 - **You cannot sign in:** use **Forgot password?**, or **Continue offline** to keep working locally.
 
 ## Next

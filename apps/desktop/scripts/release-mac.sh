@@ -48,17 +48,17 @@ npx vite build
 rm -rf "release/$VERSION/mac-universal"
 npx electron-builder --mac dir --universal --publish never
 
-APP="release/$VERSION/mac-universal/Volt.app"
+APP="release/$VERSION/mac-universal/Chita.app"
 BUILT="$(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - "$APP/Contents/Info.plist")"
 [[ "$BUILT" == "$VERSION" ]] || { echo "built app reports $BUILT, expected $VERSION" >&2; exit 1; }
 /usr/bin/codesign --verify --deep --strict "$APP"
 
-ZIP="release/$VERSION/Volt-$VERSION-mac-universal.zip"
+ZIP="release/$VERSION/Chita-$VERSION-mac-universal.zip"
 rm -f "$ZIP"
 /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
 
 echo "▶ publish $TAG → $REPO"
-gh release create "$TAG" "$ZIP" --repo "$REPO" --title "Volt $VERSION" \
-  --notes "${NOTES:-Volt $VERSION}" $DRAFT
+gh release create "$TAG" "$ZIP" --repo "$REPO" --title "Chita $VERSION" \
+  --notes "${NOTES:-Chita $VERSION}" $DRAFT
 
 echo "✓ released $TAG — remember to commit the version bump in apps/desktop/package.json"

@@ -53,7 +53,7 @@ type ViewOnlyStatus = { viewOnlyPending?: { count: number; workspaceIds: string[
  * Top navigation bar.
  *
  * Sections, left → right:
- *   ⚡ Volt logo
+ *   ⚡ Chita logo
  *   Workspace dropdown
  *   Environment dropdown
  *   Sync status indicator (animated when syncing)
@@ -105,7 +105,7 @@ export function TopBar() {
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-1.5">
           <Zap size={14} className="text-accent" />
-          <span className="text-13 font-semibold tracking-tight text-text">Volt</span>
+          <span className="text-13 font-semibold tracking-tight text-text">Chita</span>
         </div>
 
         <div className="h-4 w-px bg-border" />

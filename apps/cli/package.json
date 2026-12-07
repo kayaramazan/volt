@@ -2,10 +2,11 @@
   "name": "@volt/cli",
   "version": "0.1.0",
   "private": true,
-  "description": "Volt CLI — send saved requests from the same volt.db the desktop app uses.",
+  "description": "Chita CLI — send saved requests from the same volt.db the desktop app uses.",
   "type": "commonjs",
   "main": "./dist/index.js",
   "bin": {
+    "chita": "./dist/index.js",
     "volt": "./dist/index.js"
   },
   "scripts": {

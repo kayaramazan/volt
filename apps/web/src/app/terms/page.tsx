@@ -7,7 +7,7 @@ import { planLimits, pricing, site } from '@/content/site';
 // The page is kept out of search engines until then.
 export const metadata: Metadata = {
   title: 'Terms of service',
-  description: 'The terms for using Volt and its paid plans.',
+  description: 'The terms for using Chita and its paid plans.',
   robots: { index: false },
 };
 
@@ -21,20 +21,20 @@ export default function TermsPage() {
     >
       <LegalSection title="Who we are">
         <p>
-          Volt is provided by {site.company}, {site.companyAddress}.
+          Chita is provided by {site.company}, {site.companyAddress}.
         </p>
       </LegalSection>
 
       <LegalSection title="Your account">
         <p>
-          You can use Volt without an account. If you create one, keep your sign-in details safe and tell us if you
+          You can use Chita without an account. If you create one, keep your sign-in details safe and tell us if you
           think someone else has used them. You are responsible for what happens under your account.
         </p>
       </LegalSection>
 
       <LegalSection title="Acceptable use">
         <p>
-          Use Volt only with systems you are allowed to send requests to. Do not use our sync service to store or
+          Use Chita only with systems you are allowed to send requests to. Do not use our sync service to store or
           share unlawful content, or try to disrupt it for others.
         </p>
       </LegalSection>

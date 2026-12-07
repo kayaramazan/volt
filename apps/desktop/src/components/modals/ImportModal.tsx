@@ -31,7 +31,7 @@ interface Source {
 
 /**
  * Auto-detecting import modal. The user drops a file, picks one via the
- * native dialog, or pastes text. Volt sniffs the content for the format
+ * native dialog, or pastes text. Chita sniffs the content for the format
  * (Postman / Insomnia / OpenAPI / HAR / cURL) and shows a badge. The Import
  * button is only enabled once detection succeeds.
  */
@@ -117,7 +117,7 @@ export function ImportModal() {
     // any file via "All files" since the content sniffer is the real check.
     const r = await voltApi['app:showFilePicker']({
       filters: [
-        { name: 'Volt-importable', extensions: ['json', 'yaml', 'yml', 'har'] },
+        { name: 'Chita-importable', extensions: ['json', 'yaml', 'yml', 'har'] },
         { name: 'HAR (HTTP Archive)', extensions: ['har'] },
         { name: 'JSON', extensions: ['json'] },
         { name: 'YAML', extensions: ['yaml', 'yml'] },
@@ -194,7 +194,7 @@ export function ImportModal() {
         }
       }}
       title="Import"
-      description="Drop a file or paste — Volt detects Postman, Insomnia, OpenAPI, HAR, or cURL automatically."
+      description="Drop a file or paste — Chita detects Postman, Insomnia, OpenAPI, HAR, or cURL automatically."
       className="max-w-xl"
     >
       {result ? (

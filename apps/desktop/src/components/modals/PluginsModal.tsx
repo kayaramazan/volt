@@ -1,4 +1,4 @@
-// Plugins manager. Lists the user's installed Volt plugins (single .js
+// Plugins manager. Lists the user's installed Chita plugins (single .js
 // files dropped in the plugins folder), shows any load errors, and offers
 // Reload + Open folder actions. Plugin authoring docs live in the README
 // the runtime auto-writes into the plugins folder.
@@ -33,7 +33,7 @@ export function PluginsModal() {
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs text-text-muted">
             Drop <span className="font-mono text-text">.js</span> files in the plugins folder. Each file
-            becomes a Volt plugin running in its own sandboxed{' '}
+            becomes a Chita plugin running in its own sandboxed{' '}
             <span className="font-mono text-text">vm</span> context.
           </p>
           <div className="flex flex-shrink-0 items-center gap-1">

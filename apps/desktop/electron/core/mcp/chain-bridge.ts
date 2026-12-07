@@ -53,7 +53,7 @@ export async function callChainOp<T = unknown>(
     whenRendererReady(),
     new Promise<never>((_, reject) => {
       readyTimer = setTimeout(
-        () => reject(new Error('The Volt window is not ready. Open Volt and try again.')),
+        () => reject(new Error('The Chita window is not ready. Open Chita and try again.')),
         READY_TIMEOUT_MS,
       );
     }),

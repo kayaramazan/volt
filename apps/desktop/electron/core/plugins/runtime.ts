@@ -281,7 +281,8 @@ const SANDBOX_SETUP = String.raw`
 
   const expose = (name, value) => defineProperty(globalThis, name, { value, writable: true, configurable: true, enumerable: false });
   expose('console', console);
-  expose('volt', volt);
+  expose('volt', volt); // pre-rename name, kept for existing plugins
+  expose('chita', volt);
   expose('Buffer', Buffer);
   expose('TextEncoder', TextEncoder);
   expose('TextDecoder', TextDecoder);
@@ -413,10 +414,10 @@ function ensureDirWithReadme(dir: string) {
   }
 }
 
-const README_CONTENTS = `# Volt plugins
+const README_CONTENTS = `# Chita plugins
 
-Drop \`.js\` files in this folder. Each file becomes a Volt plugin: it runs
-in its own sandboxed \`vm\` context with a small \`volt.*\` API.
+Drop \`.js\` files in this folder. Each file becomes a Chita plugin: it runs
+in its own sandboxed \`vm\` context with a small \`chita.*\` API (\`volt.*\` still works).
 
 The plugin id is the filename without \`.js\`. Filenames starting with an
 underscore are ignored, so you can keep helper files like \`_lib.js\` around.
@@ -424,9 +425,9 @@ underscore are ignored, so you can keep helper files like \`_lib.js\` around.
 ## Available APIs
 
 \`\`\`js
-volt.plugin({ name: 'My plugin', version: '1.0.0' });
+chita.plugin({ name: 'My plugin', version: '1.0.0' });
 
-volt.transformer.register({
+chita.transformer.register({
   id: 'pretty-base64',
   name: 'Decode base64',
   description: 'Decode a base64-encoded body as UTF-8 text.',
@@ -439,7 +440,7 @@ volt.transformer.register({
   },
 });
 
-volt.log('hello from the plugin');
+chita.log('hello from the plugin');
 \`\`\`
 
 You can also return a plain string from \`transform\` — the response keeps
@@ -458,15 +459,15 @@ Available globals: the JavaScript built-ins (\`JSON\`, \`Math\`, \`Date\`, …),
 - Register UI panels — coming in a future build
 
 After editing a plugin file, click **Reload plugins** in the Plugins panel
-(or restart Volt) to pick up changes.
+(or restart Chita) to pick up changes.
 `;
 
-const EXAMPLE_PLUGIN = `// example.js — a sample Volt plugin that pretty-prints JSON responses.
+const EXAMPLE_PLUGIN = `// example.js — a sample Chita plugin that pretty-prints JSON responses.
 // Open this folder via Settings → Plugins → Open plugins folder…
 
-volt.plugin({ name: 'Pretty JSON', version: '0.1.0' });
+chita.plugin({ name: 'Pretty JSON', version: '0.1.0' });
 
-volt.transformer.register({
+chita.transformer.register({
   id: 'pretty-json',
   name: 'Pretty JSON (4-space indent)',
   description: 'Re-indents application/json bodies with 4 spaces.',

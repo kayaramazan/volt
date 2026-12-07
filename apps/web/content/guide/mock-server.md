@@ -30,7 +30,7 @@ Path patterns understand `:name` (one path segment) and `*` (anything). When sev
 - In the **Mocks** tab, click **Start server** when it says "Mock server is stopped."
 - Or click the **Mocks** indicator in the top bar. It reads **Mocks off** when stopped and **Mocks :3001** when running. The **Mock server** dialog lets you set the **Port** and click **Start** or **Stop**. The default port is 3001, and you must stop the server before you change the port.
 
-When it runs, the tab shows "Running on 127.0.0.1:3001" and the number of active mocks. Send a request from Volt, a browser or any tool to `http://127.0.0.1:3001/users/42`.
+When it runs, the tab shows "Running on 127.0.0.1:3001" and the number of active mocks. Send a request from Chita, a browser or any tool to `http://127.0.0.1:3001/users/42`.
 
 Behaviour to know:
 
@@ -38,7 +38,7 @@ Behaviour to know:
 - It serves the enabled mocks of the **active workspace only**. If you switch workspace, the routes switch with it.
 - You can toggle or edit mocks without restarting the server.
 - A request that matches no mock gets a `404` with a small JSON body that says "No matching mock".
-- Browsers can call it: Volt answers CORS preflight requests for you, unless you define an `OPTIONS` mock.
+- Browsers can call it: Chita answers CORS preflight requests for you, unless you define an `OPTIONS` mock.
 
 ## Mocks in team workspaces
 

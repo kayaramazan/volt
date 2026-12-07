@@ -1,9 +1,9 @@
 import Foundation
 
-/// Shared with the Electron app (electron/core/widget/bridge.ts). Volt writes
+/// Shared with the Electron app (electron/core/widget/bridge.ts). Chita writes
 /// `widget.json` into the App Group container; the widget only reads it.
 /// The file never contains request URLs, headers or secrets — only display
-/// data plus the loopback port/token used to ask a running Volt to send.
+/// data plus the loopback port/token used to ask a running Chita to send.
 enum VoltShared {
     static let appGroup = "7K8SDL5G3Q.dev.volt.shared"
 

@@ -29,7 +29,7 @@ type HistoryRow = {
  * Recent requests list. Searchable. Clicking jumps to the saved request if
  * it still exists; otherwise the recorded snapshot is re-created as a new
  * request at the workspace root (the closest thing to Postman's "open from
- * history" since Volt has no unsaved scratch tabs).
+ * history" since Chita has no unsaved scratch tabs).
  */
 export function HistoryPane({ workspaceId }: Props) {
   const [search, setSearch] = useState('');

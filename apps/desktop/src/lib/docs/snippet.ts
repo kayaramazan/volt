@@ -1,6 +1,6 @@
 // Pure helpers that decide what a docs snippet may show. The actual request
 // resolution is done by `resolveLocally` (RequestEditor) so snippets match what
-// Volt sends; this module only sanitizes the inputs so no secret can reach it.
+// Chita sends; this module only sanitizes the inputs so no secret can reach it.
 //
 // Rules: a variable flagged `secret`, or whose name looks secret, renders as
 // SECRET_MASK; literal credentials (auth fields, sensitive headers) that are not

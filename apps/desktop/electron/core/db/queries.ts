@@ -1917,7 +1917,7 @@ export function deleteOAuthToken(key: string): void {
 // request itself. Stored in app_state under `settings.auto_headers`.
 //
 // Dynamic values: the literal string "<auto>" tells the engine to compute it
-// at send time (currently used for Host + Volt-Token).
+// at send time (currently used for Host + Chita-Token).
 // ─────────────────────────────────────────────────────────
 
 export interface AutoHeader {
@@ -1958,12 +1958,12 @@ export function getAutoHeaders(): AutoHeader[] {
 }
 
 /** Defaults — match what Postman/Insomnia send by convention so server logs
- *  look the same. Volt-Token is per-request UUID for correlation. */
+ *  look the same. Chita-Token is per-request UUID for correlation. */
 function defaultAutoHeaders(): AutoHeader[] {
   return [
     {
       key: 'User-Agent',
-      value: 'Volt/0.1.0',
+      value: 'Chita/0.1.0',
       enabled: true,
       builtin: true,
       description: 'Identifies this client in server logs.',
@@ -1997,7 +1997,7 @@ function defaultAutoHeaders(): AutoHeader[] {
       description: 'Computed from the request URL at send time.',
     },
     {
-      key: 'Volt-Token',
+      key: 'Chita-Token',
       value: '<auto>',
       enabled: false,
       builtin: true,

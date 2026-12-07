@@ -60,7 +60,7 @@ const KINDS: KindMeta[] = [
 /**
  * New Request entry-point. The user picks a request kind first (HTTP /
  * GraphQL / WebSocket / gRPC); the form below shows just the inputs that
- * kind needs. WebSocket opens the live scratchpad immediately because Volt
+ * kind needs. WebSocket opens the live scratchpad immediately because Chita
  * doesn't yet have a "saved WS request" type.
  */
 export function NewRequestModal() {

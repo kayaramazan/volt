@@ -9,6 +9,7 @@
 //   6. Wire up quit handlers
 
 import { app, BrowserWindow, dialog, Menu, session, shell } from 'electron';
+import fs from 'node:fs';
 import path from 'node:path';
 
 import { closeDb, getDb } from './core/db/connection';
@@ -22,7 +23,8 @@ import { startSync, stopSync } from './core/sync/engine';
 import { initWidgetBridge, whenRendererReady } from './core/widget/bridge';
 import { deepLinks } from './core/deeplink-main';
 import { attachCollabWindow } from './core/collab/ipc';
-import { voltUrlsFromArgv } from './core/deeplink';
+import { APP_SCHEMES, voltUrlsFromArgv } from './core/deeplink';
+import { relocateLegacyBundle, resolveUserDataDir } from './core/brand-migration';
 import {
   checkForUpdates,
   downloadUpdate,
@@ -43,6 +45,18 @@ app.commandLine.appendSwitch('disk-cache-size', '52428800'); // 50 MB
 // Must run before the lock and before anything reads app.getPath('userData').
 if (process.env.VOLT_USER_DATA_DIR) {
   app.setPath('userData', process.env.VOLT_USER_DATA_DIR);
+} else if (app.isPackaged) {
+  // Volt → Chita: a 0.4.x update leaves the new app at …/Volt.app; rename it
+  // once and start again from Chita.app (core/brand-migration.ts).
+  if (process.platform === 'darwin') {
+    const relocated = relocateLegacyBundle(process.execPath, fs);
+    if (relocated) {
+      app.relaunch({ execPath: relocated, args: process.argv.slice(1) });
+      app.exit(0);
+    }
+  }
+  // …and carry the old data folder (<appData>/Volt) over to <appData>/Chita.
+  app.setPath('userData', resolveUserDataDir(app.getPath('appData'), fs));
 }
 
 // Single-instance lock — second launch focuses existing window instead of duplicating.
@@ -56,15 +70,17 @@ let mainWindow: BrowserWindow | null = null;
 
 // volt:// deep links (widget run/open, invite, reset, verify). macOS delivers
 // them via open-url, which can fire before the app is ready (when the link
-// launched Volt); Windows/Linux pass them in argv (first launch and
+// launched Chita); Windows/Linux pass them in argv (first launch and
 // second-instance). The router queues up to 4 until the renderer is ready.
 app.on('open-url', (event, url) => {
   event.preventDefault();
   deepLinks.handle(url);
 });
 for (const url of voltUrlsFromArgv(process.argv)) deepLinks.handle(url);
-if (app.isPackaged && !app.isDefaultProtocolClient('volt')) {
-  app.setAsDefaultProtocolClient('volt');
+if (app.isPackaged) {
+  for (const scheme of APP_SCHEMES) {
+    if (!app.isDefaultProtocolClient(scheme)) app.setAsDefaultProtocolClient(scheme);
+  }
 }
 
 app.on('second-instance', (_event, argv) => {
@@ -76,7 +92,7 @@ app.on('second-instance', (_event, argv) => {
 });
 
 // Dev builds run the stock Electron binary, so the dock/taskbar shows the
-// Electron logo. Use the Volt icon there too; packaged builds get it from the
+// Electron logo. Use the Chita icon there too; packaged builds get it from the
 // bundle (build/icon.icns / icon.png via electron-builder).
 const DEV_ICON_PATH = path.join(__dirname, '../build/icon.png');
 if (!app.isPackaged && process.platform === 'darwin') {
@@ -184,7 +200,7 @@ function createMainWindow(): BrowserWindow {
     height: 900,
     minWidth: 900,
     minHeight: 600,
-    title: 'Volt',
+    title: 'Chita',
     // Window/taskbar icon on Windows/Linux in dev (packaged builds embed it).
     ...(!app.isPackaged && process.platform !== 'darwin' ? { icon: DEV_ICON_PATH } : {}),
     backgroundColor: '#0a0a0a',
@@ -341,8 +357,8 @@ async function checkForUpdatesInteractive(win: BrowserWindow) {
   if (s.state === 'ready') {
     const r = await dialog.showMessageBox(win, {
       type: 'info',
-      message: `Volt ${s.latestVersion} is ready to install.`,
-      detail: 'Restart Volt to finish updating.',
+      message: `Chita ${s.latestVersion} is ready to install.`,
+      detail: 'Restart Chita to finish updating.',
       buttons: ['Restart Now', 'Later'],
       defaultId: 0,
       cancelId: 1,
@@ -353,9 +369,9 @@ async function checkForUpdatesInteractive(win: BrowserWindow) {
   if (s.state === 'available') {
     const r = await dialog.showMessageBox(win, {
       type: 'info',
-      message: `Volt ${s.latestVersion} is available (you have ${s.currentVersion}).`,
+      message: `Chita ${s.latestVersion} is available (you have ${s.currentVersion}).`,
       detail: s.canInstall
-        ? 'Download it now? Volt restarts once the update is ready.'
+        ? 'Download it now? Chita restarts once the update is ready.'
         : 'Open the release page to download it.',
       buttons: [s.canInstall ? 'Download' : 'Open Release Page', 'Later'],
       defaultId: 0,
@@ -376,7 +392,7 @@ async function checkForUpdatesInteractive(win: BrowserWindow) {
   }
   void dialog.showMessageBox(win, {
     type: 'info',
-    message: 'Volt is up to date.',
+    message: 'Chita is up to date.',
     detail: `Version ${s.currentVersion}`,
   });
 }

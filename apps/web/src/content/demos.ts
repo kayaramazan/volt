@@ -23,7 +23,7 @@ export const methodLabel: Record<Method, string> = { GET: 'GET', POST: 'POST', P
 export const mcpDemo = {
   workspace: 'Payments API',
   prompt: 'Add a Payments collection with our invoice endpoints, check that List invoices responds, then build a refund chain.',
-  plan: 'I’ll create the collection in Volt and add the requests.',
+  plan: 'I’ll create the collection in Chita and add the requests.',
   collection: 'Payments',
   requests: [
     { method: 'GET', name: 'List invoices', url: '{{baseUrl}}/invoices' },

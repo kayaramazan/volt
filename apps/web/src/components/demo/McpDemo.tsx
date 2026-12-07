@@ -63,7 +63,7 @@ function AgentPane({ step }: { step: number }) {
         </svg>
         <span className="text-[13px] text-text-muted">Your agent</span>
         <span className="flex-grow" />
-        <span className="font-mono text-[11px] text-text-muted">mcp: volt</span>
+        <span className="font-mono text-[11px] text-text-muted">mcp: chita</span>
       </div>
       <div className="flex min-h-[440px] flex-col gap-2.5 p-4 font-mono text-[12.5px] leading-[1.6] sm:min-h-[340px]">
         <div className="flex gap-2">
@@ -85,7 +85,7 @@ function AgentPane({ step }: { step: number }) {
             return (
               <li key={k} className="flex animate-[demo-in_250ms_ease-out] items-baseline gap-x-2 whitespace-nowrap">
                 <span className="text-success">⏺</span>
-                <span className="hidden text-text-muted sm:inline">volt ·</span>
+                <span className="hidden text-text-muted sm:inline">chita ·</span>
                 <span className="text-info">{c.tool}</span>
                 <span className="min-w-0 flex-1 truncate text-text-muted">{c.args}</span>
                 <span className="flex-shrink-0 pl-2 text-[11.5px]">
@@ -115,7 +115,7 @@ function VoltPane({ step }: { step: number }) {
   return (
     <WindowFrame title={`${mcpDemo.workspace} · Production`} className="h-full">
       <div className="flex items-center gap-3 border-b border-border px-3 py-2 text-[12px]">
-        <span className="font-semibold">Volt</span>
+        <span className="font-semibold">Chita</span>
         <span className="flex-grow" />
         <span className={`inline-flex items-center gap-1.5 transition-colors ${active ? 'text-text' : 'text-text-muted'}`}>
           <span className={`h-1.5 w-1.5 rounded-full ${active ? 'animate-pulse bg-success' : 'bg-neutral-600'}`} />
@@ -261,10 +261,10 @@ export function McpDemo({ startEmpty = false }: { startEmpty?: boolean }) {
     <figure ref={ref} data-paused={paused || undefined} className="demo mx-auto w-full max-w-[1080px]">
       <div
         role="img"
-        aria-label={`An AI agent connected to Volt over MCP. Asked to "${mcpDemo.prompt}", it calls ${mcpCalls
+        aria-label={`An AI agent connected to Chita over MCP. Asked to "${mcpDemo.prompt}", it calls ${mcpCalls
           .map((c) => c.tool)
           .filter((t, i, all) => all.indexOf(t) === i)
-          .join(', ')}. In the Volt window the ${mcpDemo.collection} collection and its ${mcpDemo.requests.length} requests appear one by one, List invoices returns ${mcpDemo.response.text} in ${mcpDemo.response.ms} ms, and the ${chainDemo.name} chain opens.`}
+          .join(', ')}. In the Chita window the ${mcpDemo.collection} collection and its ${mcpDemo.requests.length} requests appear one by one, List invoices returns ${mcpDemo.response.text} in ${mcpDemo.response.ms} ms, and the ${chainDemo.name} chain opens.`}
         className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"
       >
         <div aria-hidden="true">

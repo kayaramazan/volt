@@ -212,7 +212,7 @@ describe('adversarial links (tester)', () => {
     if (p.kind === 'invite') expect(p.code).toMatch(/^[A-Za-z0-9_-]{32}$/);
   });
   it('argv: flags and other args before the url are ignored; only volt:// entries pass', () => {
-    const argv = ['/Volt', '--inspect=9229', '--remote-debugging-port=1', 'http://evil', 'file:///etc/passwd', `volt://reset/${TOKEN}`, '--', 'volt:/x'.replace('volt:/x', 'volt://run/1')];
+    const argv = ['/Chita', '--inspect=9229', '--remote-debugging-port=1', 'http://evil', 'file:///etc/passwd', `volt://reset/${TOKEN}`, '--', 'volt:/x'.replace('volt:/x', 'volt://run/1')];
     expect(voltUrlsFromArgv(argv)).toEqual([`volt://reset/${TOKEN}`, 'volt://run/1']);
     expect(voltUrlsFromArgv([`--url=volt://invite/${INVITE}`])).toEqual([]);
     expect(voltUrlsFromArgv([` volt://invite/${INVITE}`])).toEqual([]);
@@ -309,5 +309,16 @@ describe('adversarial links (tester)', () => {
     r.handle(`volt://reset/${TOKEN}`);
     r.handle('volt://invite/bad');
     expect(r.inviteGeneration()).toBe(g0 + 1);
+  });
+});
+
+describe('chita:// scheme (rename)', () => {
+  it('parses chita:// like volt:// and pulls both out of argv', async () => {
+    const { parseDeepLink, voltUrlsFromArgv } = await import('./deeplink');
+    expect(parseDeepLink('chita://open')).toEqual({ kind: 'widget', raw: 'chita://open' });
+    expect(parseDeepLink('CHITA://open').kind).toBe('widget');
+    expect(parseDeepLink('volt://open').kind).toBe('widget');
+    expect(parseDeepLink('chitax://open').kind).toBe('invalid');
+    expect(voltUrlsFromArgv(['/app', 'chita://open', 'volt://open', 'http://x', 'chitax://y'])).toEqual(['chita://open', 'volt://open']);
   });
 });

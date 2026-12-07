@@ -1,4 +1,4 @@
-# Volt
+# Chita
 
 A fast, local-first API client. The Postman alternative that doesn't slow down your laptop.
 
@@ -72,10 +72,10 @@ The desktop app updates itself from **GitHub Releases** of `kayaramazan/volt-rel
 
 ### What the user sees
 
-- ~15 s after launch, then every 4 hours, Volt checks for a newer release.
-- With **auto-update on** (default) the update downloads silently. When it's ready a card appears bottom-left: **Restart now** installs it immediately; otherwise it installs the next time Volt quits.
+- ~15 s after launch, then every 4 hours, Chita checks for a newer release.
+- With **auto-update on** (default) the update downloads silently. When it's ready a card appears bottom-left: **Restart now** installs it immediately; otherwise it installs the next time Chita quits.
 - With auto-update off, the card offers **Download & install** instead.
-- Manual check: **Volt → Check for Updates…** (menu), or **Settings → Updates** (status, *Check now*, auto-update toggle, release notes).
+- Manual check: **Chita → Check for Updates…** (menu), or **Settings → Updates** (status, *Check now*, auto-update toggle, release notes).
 
 ### How it works
 
@@ -86,9 +86,9 @@ The desktop app updates itself from **GitHub Releases** of `kayaramazan/volt-rel
    - `codesign --verify --deep --strict` passes,
    - `CFBundleIdentifier` is `dev.volt.app`,
    - `CFBundleShortVersionString` equals the release version.
-5. **Install** — a detached shell script waits for Volt to exit, moves the old bundle aside, copies the new one into place (restoring the old one if the copy fails), clears quarantine and relaunches (unless it was install-on-quit).
+5. **Install** — a detached shell script waits for Chita to exit, moves the old bundle aside, copies the new one into place (restoring the old one if the copy fails), clears quarantine and relaunches (unless it was install-on-quit).
 
-Why not `electron-updater`? On macOS it relies on Squirrel.Mac, which only accepts updates signed to the running app's designated requirement — effectively a Developer ID + notarization pipeline. Volt is built on developers' machines with development certificates, so the macOS flow is done by hand.
+Why not `electron-updater`? On macOS it relies on Squirrel.Mac, which only accepts updates signed to the running app's designated requirement — effectively a Developer ID + notarization pipeline. Chita is built on developers' machines with development certificates, so the macOS flow is done by hand.
 
 **Limits**
 
@@ -107,15 +107,15 @@ pnpm --filter @volt/desktop release:mac 0.2.0 --notes "Folder auth & headers"
 The script (`apps/desktop/scripts/release-mac.sh`):
 
 1. sets `apps/desktop/package.json` → `version`,
-2. builds `@volt/shared`, the widget, the renderer and a **universal** `Volt.app` signed with your local identity,
-3. checks the built version and signature, zips it with `ditto` as `Volt-<v>-mac-universal.zip`,
+2. builds `@volt/shared`, the widget, the renderer and a **universal** `Chita.app` signed with your local identity,
+3. checks the built version and signature, zips it with `ditto` as `Chita-<v>-mac-universal.zip`,
 4. creates release `desktop-<v>` on GitHub with the zip attached (needs `gh auth login`).
 
-Commit the version bump afterwards. Every installed Volt picks the release up on its next check.
+Commit the version bump afterwards. Every installed Chita picks the release up on its next check.
 
 ## Architecture overview
 
-Volt is **offline-first**. Your local SQLite file (`volt.db` in the app's user-data directory) is the source of truth. The backend is a mirror that other devices and teammates pull from. Last-write-wins sync with visible conflict resolution: nothing is silently lost.
+Chita is **offline-first**. Your local SQLite file (`volt.db` in the app's user-data directory) is the source of truth. The backend is a mirror that other devices and teammates pull from. Last-write-wins sync with visible conflict resolution: nothing is silently lost.
 
 See `docs/SETUP.md` to get running, `docs/02-tech-stack.md` for the full architecture and `docs/03-roadmap.md` for the build plan.
 

@@ -262,7 +262,7 @@ function BillingBody({
               Update billing details
             </button>
           </div>
-          <p className="text-[13px] text-text-muted">Payments are handled by Stripe. Volt never stores card numbers.</p>
+          <p className="text-[13px] text-text-muted">Payments are handled by Stripe. Chita never stores card numbers.</p>
         </section>
       )}
       <ErrorText>{portalError}</ErrorText>

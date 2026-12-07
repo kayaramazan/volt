@@ -5,7 +5,7 @@ import { guideSections } from '@/lib/guide/content';
 
 export const metadata: Metadata = {
   title: 'User guide',
-  description: 'Learn how to use Volt: requests, collections, team workspaces and more.',
+  description: 'Learn how to use Chita: requests, collections, team workspaces and more.',
   alternates: { canonical: '/guide/' },
 };
 
@@ -13,7 +13,7 @@ export default function GuideIndex() {
   return (
     <GuideShell>
       <h1 className="text-[clamp(34px,4vw,48px)] font-bold leading-[1.1] tracking-[-0.03em]">User guide</h1>
-      <p className="mt-3 text-lg text-text-muted">Everything you need to get the most out of Volt.</p>
+      <p className="mt-3 text-lg text-text-muted">Everything you need to get the most out of Chita.</p>
       <div className="mt-10 flex flex-col gap-10">
         {guideSections().map((s) => (
           <section key={s.name} aria-labelledby={`s-${s.name}`} className="flex flex-col gap-3">

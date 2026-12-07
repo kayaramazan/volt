@@ -139,7 +139,7 @@ export function importInsomnia(
     (r): r is InsomniaEnvironment => r._type === 'environment',
   );
   // Insomnia has a "Base Environment" per workspace with sub-environments
-  // parented to it that override its values. Volt environments are flat, so
+  // parented to it that override its values. Chita environments are flat, so
   // each sub-environment is imported merged over its base.
   const envById = new Map(insomniaEnvs.map((e) => [e._id, e] as const));
   const isBase = (e: InsomniaEnvironment) => !envById.has(e.parentId);
@@ -164,7 +164,7 @@ export function importInsomnia(
   return { success: true, summary, rootCollectionId };
 }
 
-/** Insomnia templates `{{ _.name }}` → Volt `{{name}}`. */
+/** Insomnia templates `{{ _.name }}` → Chita `{{name}}`. */
 function convertTemplates(s: string): string {
   return s.replace(/\{\{\s*_\.([\w.-]+)\s*\}\}/g, '{{$1}}');
 }
@@ -227,7 +227,7 @@ function importRequest(
     }));
 
   // Insomnia keeps `?a=1` inside `url` and ALSO lists params in `parameters`.
-  // Volt appends queryParams on send, so lift the inline query into the table.
+  // Chita appends queryParams on send, so lift the inline query into the table.
   const rawUrl = convertTemplates(r.url ?? '');
   const qIdx = rawUrl.indexOf('?');
   const url = qIdx >= 0 ? rawUrl.slice(0, qIdx) : rawUrl;

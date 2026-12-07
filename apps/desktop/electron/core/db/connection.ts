@@ -27,9 +27,9 @@ let _dbPath: string | null = null;
 export function getDbPath(): string {
   if (_dbPath) return _dbPath;
   // app.getPath('userData') returns:
-  //   macOS:   ~/Library/Application Support/Volt
-  //   Windows: %APPDATA%/Volt
-  //   Linux:   ~/.config/Volt
+  //   macOS:   ~/Library/Application Support/Chita
+  //   Windows: %APPDATA%/Chita
+  //   Linux:   ~/.config/Chita
   const userData = app.getPath('userData');
   if (!fs.existsSync(userData)) fs.mkdirSync(userData, { recursive: true });
   _dbPath = path.join(userData, 'volt.db');

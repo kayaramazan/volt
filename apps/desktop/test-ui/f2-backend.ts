@@ -50,7 +50,7 @@ function sink(port: number) {
     throw new Error('backend timeout');
   };
   const plain = await start({});
-  const smtp = await start({ SMTP_URL: `smtp://127.0.0.1:${smtpPort}`, MAIL_FROM: 'Volt <noreply@volt.test>', PUBLIC_URL: 'http://localhost:4000' });
+  const smtp = await start({ SMTP_URL: `smtp://127.0.0.1:${smtpPort}`, MAIL_FROM: 'Chita <noreply@volt.test>', PUBLIC_URL: 'http://localhost:4000' });
   fs.writeFileSync(path.join(SCRATCH, 'f2-env.json'), JSON.stringify({ plain, smtp, smtpPort, pg: pg.url }));
   console.log('ready', plain, smtp);
   const stop = () => { servers.forEach((s) => s.kill('SIGKILL')); pg.stop(); fs.rmSync(BUILD, { recursive: true, force: true }); process.exit(0); };

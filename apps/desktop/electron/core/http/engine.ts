@@ -548,7 +548,7 @@ function mimeTypeForPath(filePath: string): string {
 
 /**
  * Resolve an auto-header value. Static values pass through; the sentinel
- * `<auto>` is computed per-header name (Host from URL, Volt-Token = UUID).
+ * `<auto>` is computed per-header name (Host from URL, Chita-Token = UUID).
  * Returns null to suppress (e.g. Host with unparseable URL).
  */
 function resolveAutoValue(name: string, template: string, url: string): string | null {

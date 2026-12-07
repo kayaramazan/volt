@@ -7,11 +7,11 @@ import { release, site } from '@/content/site';
 
 export const metadata: Metadata = {
   title: 'Download',
-  description: 'Download Volt for macOS, Windows or Linux. Free, no account needed.',
+  description: 'Download Chita for macOS, Windows or Linux. Free, no account needed.',
 };
 
 const steps = [
-  { title: 'Open Volt.', body: 'Nothing to sign up for.' },
+  { title: 'Open Chita.', body: 'Nothing to sign up for.' },
   { title: 'Bring a request.', body: 'Paste a cURL command, or import your Postman collection.' },
   { title: 'Press Send.', body: 'The response is saved to your local history.' },
 ] as const;
@@ -23,7 +23,7 @@ export default function DownloadPage() {
       <main id="main">
         <section className="container-site flex flex-col items-center gap-5 pb-[88px] pt-[88px] text-center">
           <Image src="/app-icon.png" alt="" width={72} height={72} priority />
-          <h1 className="text-[clamp(36px,4.6vw,60px)] font-bold leading-[1.06] tracking-[-0.03em]">Download Volt</h1>
+          <h1 className="text-[clamp(36px,4.6vw,60px)] font-bold leading-[1.06] tracking-[-0.03em]">Download Chita</h1>
           <p className="text-[19px] text-text-muted">Free. No account needed.</p>
           <DownloadOptions />
         </section>
@@ -61,7 +61,7 @@ export default function DownloadPage() {
               <pre className="m-0 p-5 font-mono text-sm leading-[1.8]">
                 <span className="text-text-muted">$</span> {release.cliInstall}
                 {'\n'}
-                <span className="text-text-muted">$</span> volt send &quot;Billing API/List invoices&quot; --env Staging
+                <span className="text-text-muted">$</span> chita send &quot;Billing API/List invoices&quot; --env Staging
                 {'\n'}
                 <span className="text-success">200 OK</span> <span className="text-text-muted">· 42 ms · 1.8 KB</span>
               </pre>
@@ -74,7 +74,7 @@ export default function DownloadPage() {
             <div className="flex flex-col gap-1.5">
               <h2 className="text-[17px] font-semibold">Updates itself</h2>
               <p className="text-text-muted">
-                Volt downloads new versions in the background. You&apos;ll be asked before it restarts.
+                Chita downloads new versions in the background. You&apos;ll be asked before it restarts.
               </p>
             </div>
             <div className="flex flex-col gap-1.5">

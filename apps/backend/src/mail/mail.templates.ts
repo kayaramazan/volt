@@ -20,7 +20,7 @@ export interface RenderedMail {
 }
 
 function layout(bodyHtml: string): string {
-  return `<!doctype html><html><body style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#111">${bodyHtml}<p style="color:#666;font-size:12px">Sent by Volt. If you didn't expect this email, you can ignore it.</p></body></html>`;
+  return `<!doctype html><html><body style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#111">${bodyHtml}<p style="color:#666;font-size:12px">Sent by Chita. If you didn't expect this email, you can ignore it.</p></body></html>`;
 }
 
 function button(link: string, label: string): string {
@@ -36,9 +36,9 @@ export function inviteMail(p: {
   link: string;
 }): RenderedMail {
   const role = p.role === 'VIEWER' ? 'viewer' : 'editor';
-  const subject = oneLine(`${p.inviterName} invited you to ${p.teamName} on Volt`).slice(0, 200);
+  const subject = oneLine(`${p.inviterName} invited you to ${p.teamName} on Chita`).slice(0, 200);
   const text = [
-    `${p.inviterName} (${p.inviterEmail}) invited you to join the team "${p.teamName}" on Volt as ${role}.`,
+    `${p.inviterName} (${p.inviterEmail}) invited you to join the team "${p.teamName}" on Chita as ${role}.`,
     '',
     `Open the invite: ${p.link}`,
     '',
@@ -46,7 +46,7 @@ export function inviteMail(p: {
     "If you didn't expect this email, you can ignore it.",
   ].join('\n');
   const html = layout(
-    `<p><strong>${escapeHtml(p.inviterName)}</strong> (${escapeHtml(p.inviterEmail)}) invited you to join the team <strong>${escapeHtml(p.teamName)}</strong> on Volt as ${role}.</p>` +
+    `<p><strong>${escapeHtml(p.inviterName)}</strong> (${escapeHtml(p.inviterEmail)}) invited you to join the team <strong>${escapeHtml(p.teamName)}</strong> on Chita as ${role}.</p>` +
       button(p.link, 'Open invite') +
       '<p>The invite expires in 7 days. Sign in with this email address to join.</p>',
   );
@@ -54,9 +54,9 @@ export function inviteMail(p: {
 }
 
 export function passwordResetMail(p: { link: string }): RenderedMail {
-  const subject = 'Reset your Volt password';
+  const subject = 'Reset your Chita password';
   const text = [
-    'Someone asked to reset the password for your Volt account.',
+    'Someone asked to reset the password for your Chita account.',
     '',
     `Choose a new password: ${p.link}`,
     '',
@@ -64,7 +64,7 @@ export function passwordResetMail(p: { link: string }): RenderedMail {
     "If you didn't ask for this, you can ignore this email; your password stays the same.",
   ].join('\n');
   const html = layout(
-    '<p>Someone asked to reset the password for your Volt account.</p>' +
+    '<p>Someone asked to reset the password for your Chita account.</p>' +
       button(p.link, 'Choose a new password') +
       "<p>The link expires in 1 hour and works once. If you didn't ask for this, your password stays the same.</p>",
   );
@@ -72,16 +72,16 @@ export function passwordResetMail(p: { link: string }): RenderedMail {
 }
 
 export function verificationMail(p: { link: string }): RenderedMail {
-  const subject = 'Verify your email for Volt';
+  const subject = 'Verify your email for Chita';
   const text = [
-    'Confirm that this email address belongs to your Volt account.',
+    'Confirm that this email address belongs to your Chita account.',
     '',
     `Verify: ${p.link}`,
     '',
     'The link expires in 24 hours.',
   ].join('\n');
   const html = layout(
-    '<p>Confirm that this email address belongs to your Volt account.</p>' +
+    '<p>Confirm that this email address belongs to your Chita account.</p>' +
       button(p.link, 'Verify email') +
       '<p>The link expires in 24 hours.</p>',
   );

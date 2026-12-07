@@ -1,4 +1,4 @@
-// MCP tool catalogue for the local Volt MCP server (see ./server.ts).
+// MCP tool catalogue for the local Chita MCP server (see ./server.ts).
 //
 // Each tool mirrors something the UI can do. Writes go through the same
 // core/db query helpers as the IPC handlers, then (a) mark the workspace
@@ -462,12 +462,12 @@ export const MCP_TOOLS: ToolDef[] = [
     name: 'create_workspace',
     title: 'Create workspace',
     description:
-      'Create a local (personal, not synced) workspace. When signed in to Volt cloud, create workspaces in the app instead.',
+      'Create a local (personal, not synced) workspace. When signed in to Chita cloud, create workspaces in the app instead.',
     inputSchema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
     run: (args) => {
       const a = parse(z.object({ name: z.string().min(1).max(120) }), args);
       if (currentUser()) {
-        throw new Error('Signed in to Volt cloud: create the workspace in the app so it is registered for sync.');
+        throw new Error('Signed in to Chita cloud: create the workspace in the app so it is registered for sync.');
       }
       const ws = createWorkspace({ name: a.name, localOnly: true, ownerUserId: null, ownerTeamId: null });
       if (!ws) throw new Error('Failed to create workspace');
@@ -1121,7 +1121,7 @@ export const MCP_TOOLS: ToolDef[] = [
         },
         stopOnFailure: { type: 'boolean', default: true, description: 'Stop the whole run at the first failure' },
         failOnHttpError: { type: 'boolean', default: true, description: 'Treat HTTP 4xx/5xx as a failure' },
-        open: { type: 'boolean', default: false, description: 'Show the new chain on the board in the Volt window' },
+        open: { type: 'boolean', default: false, description: 'Show the new chain on the board in the Chita window' },
       },
       required: ['workspaceId'],
     },
@@ -1371,7 +1371,7 @@ export const MCP_TOOLS: ToolDef[] = [
   {
     name: 'open_chain',
     title: 'Open request chain',
-    description: 'Show a chain on the board in the Volt window (switches workspace if needed).',
+    description: 'Show a chain on the board in the Chita window (switches workspace if needed).',
     inputSchema: { type: 'object', properties: { chainId: { type: 'string' } }, required: ['chainId'] },
     run: async (args) => callChainOp('open', parse(z.object({ chainId: chainIdSchema }), args)),
   },

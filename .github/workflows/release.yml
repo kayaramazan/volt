@@ -80,11 +80,11 @@ jobs:
           repository: ${{ env.RELEASE_REPO }}
           token: ${{ secrets.RELEASES_TOKEN }}
           tag_name: ${{ steps.tag.outputs.tag }}
-          name: Volt ${{ steps.tag.outputs.version }}
+          name: Chita ${{ steps.tag.outputs.version }}
           draft: true
           prerelease: ${{ steps.tag.outputs.prerelease }}
           body: |
-            ## Volt ${{ steps.tag.outputs.version }}
+            ## Chita ${{ steps.tag.outputs.version }}
 
             <!-- Fill in the release notes before publishing. -->
 
@@ -101,16 +101,16 @@ jobs:
           - os: macos-15
             platform: mac
             files: |
-              apps/desktop/release/*/Volt-mac-universal.dmg
-              apps/desktop/release/*/Volt-mac-universal.zip
+              apps/desktop/release/*/Chita-mac-universal.dmg
+              apps/desktop/release/*/Chita-mac-universal.zip
           - os: windows-latest
             platform: win
-            files: apps/desktop/release/*/Volt-Setup-x64.exe
+            files: apps/desktop/release/*/Chita-Setup-x64.exe
           - os: ubuntu-latest
             platform: linux
             files: |
-              apps/desktop/release/*/Volt-linux-x86_64.AppImage
-              apps/desktop/release/*/Volt-linux-amd64.deb
+              apps/desktop/release/*/Chita-linux-x86_64.AppImage
+              apps/desktop/release/*/Chita-linux-amd64.deb
 
     steps:
       - uses: actions/checkout@v4

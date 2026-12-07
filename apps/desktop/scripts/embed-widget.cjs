@@ -1,5 +1,5 @@
 // electron-builder afterSign hook: embeds the native widget extension and its
-// reload helper into Volt.app, signs them, then re-seals the outer app.
+// reload helper into Chita.app, signs them, then re-seals the outer app.
 //
 // Why afterSign: electron-builder deliberately skips Contents/PlugIns when it
 // signs, and the extension needs its own sandbox entitlements. Inserting it

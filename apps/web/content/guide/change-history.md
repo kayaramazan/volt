@@ -29,7 +29,7 @@ Edits by the same person in a short period are combined into one entry.
 ## Restore a version
 
 1. Open the version you want. The newest one says "This is the current version."
-2. Choose **Restore** and confirm. Volt replaces the current version with the old one. The replaced version stays in the history, so you can undo this.
+2. Choose **Restore** and confirm. Chita replaces the current version with the old one. The replaced version stays in the history, so you can undo this.
 3. If the request is open with unsaved changes, those are lost.
 
 Restoring a deleted request brings it back. Viewers cannot restore, and restoring needs a connection.

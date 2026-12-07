@@ -6,15 +6,15 @@
 import { PLANS, PLAN_GRACE_DAYS, PLAN_TRIAL_DAYS } from '@volt/shared/plans';
 
 export const site = {
-  name: 'Volt',
-  url: 'https://volt.dev', // [TBD] final domain
-  title: 'Volt — A fast, local-first API client',
+  name: 'Chita',
+  url: 'https://getchita.com', // [TBD] register the domain (free on 2026-12-07)
+  title: 'Chita — A fast, local-first API client',
   description:
     'Send requests in under a second. Works offline with no account. Share workspaces, history and reviews with your team when you want to.',
   tagline: 'No telemetry. Your requests never touch our servers.',
   company: '[YOUR COMPANY]',
   companyAddress: '[ADDRESS]',
-  contactEmail: null as string | null, // e.g. 'hello@volt.dev'
+  contactEmail: null as string | null, // e.g. 'hello@getchita.com'
   /** Sign in to the web account area (company, members, billing, trial). */
   signInUrl: '/signin/' as string | null,
   releaseNotesUrl: null as string | null,
@@ -33,10 +33,10 @@ export const release = {
   minMacos: '10.15',
   /** Direct download URLs. `null` keeps the button but points it nowhere yet. */
   urls: {
-    macDmg: `${latestDownload}/Volt-mac-universal.dmg` as string | null,
-    winExe: `${latestDownload}/Volt-Setup-x64.exe` as string | null,
-    linuxAppImage: `${latestDownload}/Volt-linux-x86_64.AppImage` as string | null,
-    linuxDeb: `${latestDownload}/Volt-linux-amd64.deb` as string | null,
+    macDmg: `${latestDownload}/Chita-mac-universal.dmg` as string | null,
+    winExe: `${latestDownload}/Chita-Setup-x64.exe` as string | null,
+    linuxAppImage: `${latestDownload}/Chita-linux-x86_64.AppImage` as string | null,
+    linuxDeb: `${latestDownload}/Chita-linux-amd64.deb` as string | null,
   },
   cliInstall: '[CLI INSTALL COMMAND]',
 } as const;
@@ -116,15 +116,15 @@ export const features: ReadonlyArray<{ icon: FeatureIcon; title: string; body: s
 export const mcpSection = {
   eyebrow: 'MCP',
   title: "Your AI agent works in your app, not in someone else's cloud.",
-  body: 'Volt runs an MCP server on your machine while it is open. Connect Claude Code, Cursor or VS Code, and your agent builds collections, sends requests and sets up chains in the window in front of you. Its changes sync like your own, and every call shows up in the activity log.',
+  body: 'Chita runs an MCP server on your machine while it is open. Connect Claude Code, Cursor or VS Code, and your agent builds collections, sends requests and sets up chains in the window in front of you. Its changes sync like your own, and every call shows up in the activity log.',
   points: [
-    'Listens on 127.0.0.1 only, while Volt is open',
+    'Listens on 127.0.0.1 only, while Chita is open',
     'Agents connect with a token only you can copy',
     'Sends requests with your environment, auth and scripts',
     'Free on every plan',
   ],
   worksWith:
-    'Works with Claude Code, Cursor, VS Code and other MCP clients. Volt gives you a ready-to-paste snippet for each.',
+    'Works with Claude Code, Cursor, VS Code and other MCP clients. Chita gives you a ready-to-paste snippet for each.',
 } as const;
 
 export const chainSection = {
@@ -275,7 +275,7 @@ export const pricing = {
   faq: [
     {
       q: 'Do I need an account?',
-      a: 'No. Volt works fully without one. You only need an account to sync or to join a team.',
+      a: 'No. Chita works fully without one. You only need an account to sync or to join a team.',
     },
     {
       q: 'How does the trial work?',

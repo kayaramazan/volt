@@ -2,10 +2,10 @@
 //
 // HAR is what browser DevTools' "Save all as HAR" produces. Format is a
 // single JSON object with `log.entries[]`; each entry's `request` is the
-// outgoing request we'll turn into a Volt request, grouped under one folder.
+// outgoing request we'll turn into a Chita request, grouped under one folder.
 //
 // We filter out static-asset entries (images, fonts, CSS, etc.) since those
-// are almost never useful to keep as Volt requests. The filter is conservative
+// are almost never useful to keep as Chita requests. The filter is conservative
 // — it only drops things we're confident are noise (matched by both
 // Content-Type *and* the resource extension).
 //
@@ -128,7 +128,7 @@ export function importHar(workspaceId: string, fileContent: string): {
       .map((h, j) => ({ id: rowId('h', j), key: h.name, value: h.value ?? '', enabled: true }));
 
     // The URL in a HAR entry already carries the query string and
-    // `queryString[]` repeats it. Volt appends queryParams on send, so keep
+    // `queryString[]` repeats it. Chita appends queryParams on send, so keep
     // one copy: lift it into the Params table (editable) and strip the URL.
     const qIdx = url.indexOf('?');
     const hashIdx = url.indexOf('#');
@@ -230,7 +230,7 @@ function mapBody(req: HarRequest): { bodyType: string; body: unknown } {
     };
   }
 
-  // x-www-form-urlencoded — either params[] or text. Volt stores decoded
+  // x-www-form-urlencoded — either params[] or text. Chita stores decoded
   // key/value rows and re-encodes on send.
   if (mime === 'application/x-www-form-urlencoded') {
     const pairs = post.text
