@@ -24,7 +24,7 @@ import { initWidgetBridge, whenRendererReady } from './core/widget/bridge';
 import { deepLinks } from './core/deeplink-main';
 import { attachCollabWindow } from './core/collab/ipc';
 import { APP_SCHEMES, voltUrlsFromArgv } from './core/deeplink';
-import { relocateLegacyBundle, resolveUserDataDir } from './core/brand-migration';
+import { relocateLegacyBundle } from './core/brand-migration';
 import {
   checkForUpdates,
   downloadUpdate,
@@ -45,18 +45,15 @@ app.commandLine.appendSwitch('disk-cache-size', '52428800'); // 50 MB
 // Must run before the lock and before anything reads app.getPath('userData').
 if (process.env.VOLT_USER_DATA_DIR) {
   app.setPath('userData', process.env.VOLT_USER_DATA_DIR);
-} else if (app.isPackaged) {
+} else if (app.isPackaged && process.platform === 'darwin') {
   // Volt → Chita: a 0.4.x update leaves the new app at …/Volt.app; rename it
-  // once and start again from Chita.app (core/brand-migration.ts).
-  if (process.platform === 'darwin') {
-    const relocated = relocateLegacyBundle(process.execPath, fs);
-    if (relocated) {
-      app.relaunch({ execPath: relocated, args: process.argv.slice(1) });
-      app.exit(0);
-    }
+  // once and start again from Chita.app (core/brand-migration.ts). The data
+  // folder needs nothing: it comes from package.json "name" (@volt/desktop).
+  const relocated = relocateLegacyBundle(process.execPath, fs);
+  if (relocated) {
+    app.relaunch({ execPath: relocated, args: process.argv.slice(1) });
+    app.exit(0);
   }
-  // …and carry the old data folder (<appData>/Volt) over to <appData>/Chita.
-  app.setPath('userData', resolveUserDataDir(app.getPath('appData'), fs));
 }
 
 // Single-instance lock — second launch focuses existing window instead of duplicating.

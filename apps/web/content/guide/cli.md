@@ -80,7 +80,7 @@ chita send "Personal/health/ping" --env Staging --no-var-warnings --body-only > 
 
 ## Which database it reads
 
-By default the CLI looks for `volt.db` in the app's data folder (for example `~/Library/Application Support/Chita` on macOS). You can point it elsewhere:
+By default the CLI looks for `volt.db` in the app's data folder (for example `~/Library/Application Support/@volt/desktop` on macOS). You can point it elsewhere:
 
 - `VOLT_DB` is the full path to a `volt.db` file.
 - `VOLT_USER_DATA` is the folder that contains `volt.db`.
