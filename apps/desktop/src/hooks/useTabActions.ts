@@ -9,6 +9,7 @@ import { useSelection } from '@/stores/selection';
 import { useDrafts, isDraftDirty } from '@/stores/drafts';
 import { isPanelTab, isRequestTab, parseTab } from '@/lib/tabs';
 import { isPanelDirty, usePanelDrafts } from '@/stores/panelDrafts';
+import { confirmDialog } from '@/stores/confirm';
 
 export function useTabActions() {
   const qc = useQueryClient();
@@ -30,31 +31,41 @@ export function useTabActions() {
 
   /**
    * Close a tab (request id, `chain:<id>` or a panel tab). If the request has unsaved edits the user is asked first;
-   * returns false when they chose to keep the tab open.
+   * resolves false when they chose to keep the tab open.
    */
   const closeTab = useCallback(
-    (id: string, opts: { force?: boolean } = {}): boolean => {
+    async (id: string, opts: { force?: boolean } = {}): Promise<boolean> => {
       if (!opts.force && isTabDirty(id)) {
-        const ok = confirm(
-          isRequestTab(id)
-            ? 'This request has unsaved changes. Close the tab and discard them?'
-            : 'This tab has unsaved changes. Close it and discard them?',
-        );
+        const name = isRequestTab(id) ? qc.getQueryData<{ name?: string }>(['request', id])?.name : undefined;
+        const ok = await confirmDialog({
+          title: 'Discard unsaved changes?',
+          message: `${name ? `"${name}"` : isRequestTab(id) ? 'This request' : 'This tab'} has changes that are not saved. Closing the tab discards them.`,
+          confirmLabel: 'Discard and close',
+          cancelLabel: 'Keep editing',
+          tone: 'danger',
+        });
         if (!ok) return false;
       }
       if (isRequestTab(id)) useDrafts.getState().forgetRequest(id);
       useSelection.getState().closeTab(id);
       return true;
     },
-    [isTabDirty],
+    [isTabDirty, qc],
   );
 
   /** Close several tabs at once. Prompts once if any of them is dirty. */
   const closeTabs = useCallback(
-    (targets: string[]) => {
+    async (targets: string[]) => {
       if (targets.length === 0) return;
-      if (targets.some(isTabDirty)) {
-        const ok = confirm('Some tabs have unsaved changes. Close them and discard those edits?');
+      const dirty = targets.filter(isTabDirty).length;
+      if (dirty > 0) {
+        const ok = await confirmDialog({
+          title: 'Discard unsaved changes?',
+          message: `${dirty === 1 ? 'One of these tabs has' : `${dirty} of these tabs have`} changes that are not saved. Closing them discards those edits.`,
+          confirmLabel: 'Discard and close',
+          cancelLabel: 'Keep editing',
+          tone: 'danger',
+        });
         if (!ok) return;
       }
       for (const id of targets) {

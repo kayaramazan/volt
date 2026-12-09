@@ -15,6 +15,7 @@ import { onVoltEvent, voltApi } from '@/lib/volt-api';
 import { toast } from '@/stores/toasts';
 import { cn } from '@/lib/util';
 import { maskToken, mcpSnippets } from '@/lib/mcp-snippets';
+import { confirmDialog } from '@/stores/confirm';
 
 type McpInfo = Awaited<ReturnType<(typeof voltApi)['mcp:info']>>;
 type McpTool = McpInfo['tools'][number];
@@ -143,7 +144,12 @@ function TokenRow({ token }: { token: string }) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const rotate = async () => {
-    if (!confirm('Create a new token? Agents using the current one stop working until you add them again with the new snippet.')) return;
+    const ok = await confirmDialog({
+      title: 'Create a new token?',
+      message: 'Agents using the current token stop working until you add them again with the new snippet.',
+      confirmLabel: 'Create new token',
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await voltApi['mcp:rotateToken']({});

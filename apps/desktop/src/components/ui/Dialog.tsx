@@ -178,7 +178,14 @@ export function Dialog({
           }}
         >
           {title && (
-            <div className={cn('flex flex-shrink-0 items-start gap-3 border-b border-border px-5', icon ? 'py-4' : 'py-3')}>
+            <div
+              className={cn(
+                'flex flex-shrink-0 gap-3 border-b border-border px-5',
+                icon ? 'py-4' : 'py-3',
+                // A lone title sits level with the icon tile.
+                icon && !description ? 'items-center' : 'items-start',
+              )}
+            >
               {icon && (
                 <span
                   aria-hidden
@@ -198,7 +205,7 @@ export function Dialog({
                 )}
               </div>
               <DialogPrimitive.Close
-                className="-mr-1 -mt-1 flex-shrink-0 rounded p-1 text-text-muted hover:bg-bg hover:text-text"
+                className="-mr-1 -mt-1 flex-shrink-0 self-start rounded p-1 text-text-muted hover:bg-bg hover:text-text"
                 aria-label="Close"
               >
                 <X size={14} />

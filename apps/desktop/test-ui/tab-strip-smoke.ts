@@ -90,9 +90,31 @@ type VoltWindow = { volt: Record<string, (input: object) => Promise<unknown>> };
     await strip.getByRole('tab').nth(1).click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Close tabs to the right' }).waitFor({ timeout: 3000 });
     await shot('dark-menu');
-    page.once('dialog', (d) => void d.accept()); // the dirty tab is among them
+    // The dirty tab is among them: the in-app confirm asks first.
+    let nativeDialogs = 0;
+    page.on('dialog', (d) => { nativeDialogs++; void d.dismiss(); });
     await page.getByRole('menuitem', { name: 'Close tabs to the right' }).click();
+    const confirm = page.getByRole('dialog', { name: 'Discard unsaved changes?' });
+    await confirm.waitFor({ timeout: 3000 });
+    if (out) {
+      const box = (await confirm.boundingBox())!;
+      for (const scheme of ['dark', 'light'] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.waitForTimeout(250);
+        await page.screenshot({ path: join(out, `${scheme}-confirm.png`), clip: { x: box.x - 24, y: box.y - 24, width: box.width + 48, height: box.height + 48 } });
+      }
+      await page.emulateMedia({ colorScheme: 'dark' });
+    }
+    await confirm.getByRole('button', { name: 'Keep editing' }).click();
+    await page.waitForTimeout(300);
+    check('Keep editing closes nothing', (await strip.getByRole('tab').count()) === count && (await confirm.count()) === 0);
+    await strip.getByRole('tab').nth(1).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Close tabs to the right' }).click();
+    await confirm.waitFor({ timeout: 3000 });
+    check('the confirm button has focus', await page.evaluate(() => document.activeElement?.textContent === 'Discard and close'));
+    await page.keyboard.press('Enter');
     await page.waitForTimeout(500);
+    check('no native confirm popup', nativeDialogs === 0);
     check('close to the right leaves two tabs', (await strip.getByRole('tab').count()) === 2);
     await page.waitForTimeout(600);
     check('no overflow: no fades', String(await fades()) === '0,0', String(await fades()));

@@ -10,6 +10,7 @@ import { useSelection } from '@/stores/selection';
 import { toast } from '@/stores/toasts';
 import { voltApi } from '@/lib/volt-api';
 import { cn, formatRelativeTime, methodColorClass, statusColorClass } from '@/lib/util';
+import { confirmDialog } from '@/stores/confirm';
 
 interface Props {
   workspaceId: string;
@@ -80,8 +81,14 @@ export function HistoryPane({ workspaceId }: Props) {
     }
   }
 
-  function onClear() {
-    if (!confirm('Clear all history for this workspace? This cannot be undone.')) return;
+  async function onClear() {
+    const ok = await confirmDialog({
+      title: 'Clear history?',
+      message: 'Every history entry of this workspace is removed. This cannot be undone.',
+      confirmLabel: 'Clear history',
+      tone: 'danger',
+    });
+    if (!ok) return;
     setPicking([]);
     clearHistory.mutate(workspaceId);
   }

@@ -18,6 +18,7 @@ import { isSourceDirty, stashPanelDraft, takePanelDraft, usePanelDrafts } from '
 import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
 import { ENVIRONMENTS_TAB_KEY, GLOBALS_TARGET, NEW_ENV_TARGET } from '@/lib/tabs';
 import { cn } from '@/lib/util';
+import { confirmDialog } from '@/stores/confirm';
 
 const GLOBALS_TAB = GLOBALS_TARGET;
 const SOURCE = 'env';
@@ -215,7 +216,13 @@ export default function EnvironmentsPanel({ workspaceId }: { workspaceId: string
 
   async function remove() {
     if (!selected) return;
-    if (!confirm(`Delete environment "${selected.name}"?`)) return;
+    const ok = await confirmDialog({
+      title: `Delete environment "${selected.name}"?`,
+      message: 'Its variables are deleted. Requests that use them will show them as unresolved.',
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    });
+    if (!ok) return;
     await del.mutateAsync(selected.id);
     // Main process clears the active pointer if this env was active; refetch
     // so the TopBar dropdown and {{var}} resolution drop it immediately.
@@ -224,14 +231,26 @@ export default function EnvironmentsPanel({ workspaceId }: { workspaceId: string
   }
 
   /** Switch the list selection; unsaved edits of the current form are not carried over, so ask first. */
-  function choose(next: string | null) {
+  async function choose(next: string | null) {
     if (next === selectedId) return;
-    if (dirty && !confirm('Discard unsaved changes to this environment?')) return;
+    if (dirty && !(await confirmDialog({
+      title: 'Discard unsaved changes?',
+      message: 'Your edits to this environment are not saved yet.',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep editing',
+      tone: 'danger',
+    }))) return;
     setSelectedId(next);
   }
 
-  function newEnvironment() {
-    if (dirty && !confirm('Discard unsaved changes to this environment?')) return;
+  async function newEnvironment() {
+    if (dirty && !(await confirmDialog({
+      title: 'Discard unsaved changes?',
+      message: 'Your edits to this environment are not saved yet.',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep editing',
+      tone: 'danger',
+    }))) return;
     setSelectedId(null);
     setName('');
     setVariables([]);

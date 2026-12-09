@@ -25,6 +25,7 @@ import { useReadOnlyCause, useWorkspaceReadOnly } from '@/hooks/useReadOnly';
 import { ReadOnlyContext, readOnlyNote } from '@/lib/readonly';
 import { showReadOnlyHint } from '@/stores/readonly';
 import { cn, methodColorClass, rowId } from '@/lib/util';
+import { confirmDialog } from '@/stores/confirm';
 
 const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 
@@ -156,8 +157,14 @@ export default function MocksPanel({ workspaceId, collectionId }: { workspaceId:
     setSelectedId(m.id);
   }
 
-  function deleteMock(id: string) {
-    if (!confirm('Delete this mock?')) return;
+  async function deleteMock(id: string) {
+    const ok = await confirmDialog({
+      title: 'Delete this mock?',
+      message: 'The mock server stops answering this route.',
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    });
+    if (!ok) return;
     const next = mocks.filter((m) => m.id !== id);
     persist(next, true);
     if (selectedId === id) setSelectedId(next[0]?.id ?? null);

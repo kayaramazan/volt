@@ -38,6 +38,7 @@ import { deleteWorkspaceConfirm } from '@/lib/dialog-copy';
 import { writableTeams } from '@/lib/team-permissions';
 import type { TeamSummary } from '@/lib/team-admin-types';
 import { useUpdateActions, useUpdateStatus } from '@/hooks/useUpdate';
+import { confirmDialog } from '@/stores/confirm';
 
 interface MeResponse {
   id: string;
@@ -373,7 +374,14 @@ function WorkspaceSection({ open, onClose }: { open: boolean; onClose: () => voi
     if (!current) return;
     const localOnly = !!(current as { localOnly?: boolean }).localOnly;
     const synced = !localOnly && (!!current.ownerTeamId || !!authStatus?.loggedIn);
-    const ok = confirm(deleteWorkspaceConfirm(current.name, synced));
+    // The copy is "question\n\ndetails": the question becomes the title.
+    const [title, ...details] = deleteWorkspaceConfirm(current.name, synced).split('\n\n');
+    const ok = await confirmDialog({
+      title: title!,
+      message: details.join('\n\n'),
+      confirmLabel: 'Delete workspace',
+      tone: 'danger',
+    });
     if (!ok) return;
     try {
       await remove.mutateAsync(current.id);
