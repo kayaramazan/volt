@@ -7,11 +7,14 @@
 //   chita send Personal/auth/login
 //   chita send --id 7f3c…
 //   chita send 'auth/login' --env Staging --json
+//   chita run Personal/Billing --env Staging --junit report.xml
 //
 // Exit codes:
-//   0  success (2xx response)
-//   1  HTTP error (non-2xx response, or send-time network failure)
+//   0  success (2xx response; for `run`: no failed request or test)
+//   1  HTTP error (non-2xx response, or send-time network failure); a failed run
 //   2  usage / setup error (no DB, unknown request, bad arguments)
+
+import fs from 'node:fs';
 
 import {
   closeDb,
@@ -27,9 +30,8 @@ import {
   type Collection,
   type Workspace,
 } from './db';
-import { collectionChainFor, resolveRequest, type ResolveWarning } from './resolve';
-import { sendRequest } from './send';
 import { dbPath } from './paths';
+import { createSender, formatStep, formatSummary, loadRequests, runFolder, type RunFlags } from './run';
 
 interface Flags {
   workspace?: string;
@@ -40,6 +42,7 @@ interface Flags {
   id?: string;
   help: boolean;
   noVarWarnings: boolean;
+  run: RunFlags;
 }
 
 function parseArgs(argv: string[]): { command: string; positional: string[]; flags: Flags } {
@@ -49,6 +52,17 @@ function parseArgs(argv: string[]): { command: string; positional: string[]; fla
     verbose: false,
     help: false,
     noVarWarnings: false,
+    run: { bail: false, failOnStatus: false, insecure: false, envVars: {}, json: false, verbose: false },
+  };
+  // A flag's value; a missing one is a usage error, not `undefined`.
+  const value = (flag: string, v: string | undefined): string => {
+    if (v === undefined || v.startsWith('--')) throw new VoltCliError(`${flag} needs a value.`);
+    return v;
+  };
+  const number = (flag: string, v: string | undefined, min: number): number => {
+    const n = Number(value(flag, v));
+    if (!Number.isInteger(n) || n < min) throw new VoltCliError(`${flag} needs a whole number of at least ${min}.`);
+    return n;
   };
   const positional: string[] = [];
   let command = argv[0] ?? '';
@@ -91,6 +105,44 @@ function parseArgs(argv: string[]): { command: string; positional: string[]; fla
       case '--help':
         flags.help = true;
         break;
+      // ── run
+      case '-n':
+      case '--iterations':
+        flags.run.iterations = number(a, argv[++i], 1);
+        break;
+      case '-d':
+      case '--data':
+        flags.run.dataFile = value(a, argv[++i]);
+        break;
+      case '--delay':
+        flags.run.delayMs = number(a, argv[++i], 0);
+        break;
+      case '--timeout':
+        flags.run.timeoutMs = number(a, argv[++i], 0);
+        break;
+      case '--bail':
+        flags.run.bail = true;
+        break;
+      case '--fail-on-status':
+        flags.run.failOnStatus = true;
+        break;
+      case '-k':
+      case '--insecure':
+        flags.run.insecure = true;
+        break;
+      case '--junit':
+        flags.run.junitFile = value(a, argv[++i]);
+        break;
+      case '--report':
+        flags.run.jsonFile = value(a, argv[++i]);
+        break;
+      case '--env-var': {
+        const pair = value(a, argv[++i]);
+        const eq = pair.indexOf('=');
+        if (eq < 1) throw new VoltCliError('--env-var needs key=value.');
+        flags.run.envVars[pair.slice(0, eq)] = pair.slice(eq + 1);
+        break;
+      }
       default:
         if (a.startsWith('-')) {
           throw new VoltCliError(`Unknown flag: ${a}`);
@@ -109,6 +161,9 @@ Usage:
   chita send <path>                  Send a saved request. Path is "workspace/.../request"
                                     or just the trailing parts (matched fuzzily).
   chita send --id <uuid>             Send by request id.
+  chita run [path]                   Run every request of a folder, in sidebar order, with
+                                    its scripts and tests. Path is "workspace/folder/sub";
+                                    without one the whole workspace runs.
 
 Flags:
   -w, --workspace <name>            Override the workspace lookup.
@@ -116,15 +171,30 @@ Flags:
   --json                            Output a single JSON object instead of pretty text.
   --body-only                       Print just the response body to stdout.
   -v, --verbose                     Include the resolved request + timing info.
-  --no-var-warnings                 Suppress warnings about unresolved {{vars}}.
   -h, --help                        This help text.
+
+Flags for run:
+  -n, --iterations <count>          Run the folder this many times.
+  -d, --data <file>                 CSV or JSON data file: one iteration per row; the
+                                    columns are available as {{variables}}.
+  --env-var <key=value>             Set or override an environment variable (repeatable).
+  --delay <ms>                      Wait between requests.
+  --timeout <ms>                    Per-request timeout (0 = none).
+  --bail                            Stop at the first failed request.
+  --fail-on-status                  Count 4xx and 5xx responses as failures.
+  -k, --insecure                    Do not verify TLS certificates.
+  --junit <file>                    Write a JUnit XML report.
+  --report <file>                   Write a JSON report.
+  --json                            Print the JSON report to stdout instead of text.
+  -v, --verbose                     Also list passed tests.
 
 Environment:
   VOLT_DB        Override the path to volt.db.
   VOLT_USER_DATA Override the userData directory (parent of volt.db).
 
 Exit codes:
-  0  2xx success     1  non-2xx response or network error     2  usage / lookup error
+  0  2xx success (run: nothing failed)   1  non-2xx response, network error or a
+  failed run   2  usage / lookup error
 `;
 
 async function main(argv: string[]) {
@@ -139,6 +209,8 @@ async function main(argv: string[]) {
       return runList(positional, flags);
     case 'send':
       return runSend(positional, flags);
+    case 'run':
+      return runRun(positional, flags);
     case 'where':
       // Convenience: print the resolved volt.db path and exit.
       process.stdout.write(`${dbPath()}\n`);
@@ -230,7 +302,6 @@ async function runSend(positional: string[], flags: Flags): Promise<number> {
   if (!workspaceObj) throw new VoltCliError(`Workspace ${req.workspaceId} not found.`);
 
   const cols = listCollections(req.workspaceId);
-  const chain = collectionChainFor(req, cols);
 
   // Environment: flag overrides, otherwise active env on the workspace.
   const envs = listEnvironments(req.workspaceId);
@@ -242,34 +313,164 @@ async function runSend(positional: string[], flags: Flags): Promise<number> {
     env = envs.find((e) => e.id === workspaceObj.activeEnvironmentId) ?? null;
   }
 
-  const { resolved, warnings } = resolveRequest(req, {
-    collectionChain: chain,
-    environment: env,
-    globals: listGlobals(req.workspaceId),
-  });
+  // Same path as `chita run` and the app: variables, inherited auth and
+  // headers, path variables, scripts and tests.
+  const saved = loadRequests(req.workspaceId).find((r) => r.id === req.id);
+  if (!saved) throw new VoltCliError(`No request with id ${req.id}`);
+  const send = createSender(
+    {
+      workspaceId: req.workspaceId,
+      name: req.name,
+      folderId: null,
+      collections: cols,
+      environment: env,
+      globals: listGlobals(req.workspaceId),
+    },
+    flags.run,
+  );
+  const { step, output, logs } = await send(
+    saved,
+    { id: saved.id, name: saved.name, method: saved.method, path: [] },
+    { iteration: 0, count: 1, data: undefined },
+  );
 
-  if (!flags.json && !flags.bodyOnly) {
-    process.stderr.write(
-      `▶ ${resolved.method} ${resolved.url}${env ? `  [env: ${env.name}]` : ''}\n`,
+  const quiet = flags.json || flags.bodyOnly;
+  if (!quiet) process.stderr.write(`▶ ${step.method} ${step.url}${env ? `  [env: ${env.name}]` : ''}\n`);
+  if (flags.verbose && !flags.json) for (const line of logs) process.stderr.write(`  ${line}\n`);
+
+  let result: SendResult;
+  if (!output) {
+    result = { ok: false, errorCode: 'NOT_SENT', errorMessage: step.error ?? 'The request was not sent.', durationMs: 0 };
+  } else if (!output.ok) {
+    result = { ok: false, errorCode: output.errorCode, errorMessage: output.errorMessage, durationMs: output.timing?.totalMs ?? 0 };
+  } else {
+    const headers: Record<string, string> = {};
+    for (const [k, v] of output.headers) headers[k.toLowerCase()] = k.toLowerCase() in headers ? `${headers[k.toLowerCase()]}, ${v}` : v;
+    result = {
+      ok: true,
+      statusCode: output.statusCode,
+      headers,
+      // Bodies over 10 MB are spilled to a temp file by the engine.
+      body: output.body ?? (output.bodyTempFile ? fs.readFileSync(output.bodyTempFile) : Buffer.alloc(0)),
+      contentType: output.bodyContentType,
+      durationMs: output.timing.totalMs,
+    };
+  }
+  const code = emitResult(result, { method: step.method, url: step.url }, flags, step.tests);
+
+  // A failed test or script fails the command even on a 2xx response.
+  const failedTests = step.tests.filter((t) => !t.passed && !t.skipped);
+  if (!flags.json) {
+    for (const t of failedTests) process.stderr.write(`✗ ${t.name}${t.error ? `: ${t.error}` : ''}\n`);
+    if (output && step.error && output.ok) process.stderr.write(`✗ ${step.error}\n`);
+  }
+  return failedTests.length > 0 || step.error ? Math.max(code, 1) : code;
+}
+
+// ─────────────────────────────────────────────────────────
+// run
+// ─────────────────────────────────────────────────────────
+
+/** "Personal/Billing/Auth", "Billing/Auth" or "Auth" → the folder; no path → the whole workspace. */
+function findRunTarget(rawPath: string | undefined, flags: Flags): { workspace: Workspace; folder: Collection | null; collections: Collection[] } {
+  let segs = (rawPath ?? '').split('/').map((x) => x.trim()).filter(Boolean);
+  let workspace: Workspace | null = flags.workspace ? findWorkspaceByName(flags.workspace) : null;
+  if (!workspace && segs.length > 0) {
+    const candidate = findWorkspaceByName(segs[0]!);
+    if (candidate) {
+      workspace = candidate;
+      segs = segs.slice(1);
+    }
+  }
+  if (!workspace) workspace = pickWorkspace(flags);
+  const collections = listCollections(workspace.id);
+  if (segs.length === 0) return { workspace, folder: null, collections };
+
+  const want = segs.map((x) => x.toLowerCase());
+  const matches = collections.filter((c) => {
+    const parts = collectionBreadcrumb(c, collections).split('/').map((x) => x.toLowerCase());
+    return parts.length >= want.length && want.every((w, i) => parts[parts.length - want.length + i] === w);
+  });
+  if (matches.length === 0) {
+    throw new VoltCliError(`No folder "${segs.join('/')}" in workspace "${workspace.name}". Try \`chita list collections\`.`);
+  }
+  // A full path from the top wins over a deeper folder with the same ending.
+  const exact = matches.filter((c) => collectionBreadcrumb(c, collections).split('/').length === want.length);
+  const pick = exact.length === 1 ? exact : matches;
+  if (pick.length > 1) {
+    throw new VoltCliError(
+      `"${segs.join('/')}" matches ${pick.length} folders:\n` +
+        pick.map((c) => `  ${collectionBreadcrumb(c, collections)}`).join('\n') +
+        '\nAdd more of the path.',
     );
   }
-  if (!flags.noVarWarnings) emitWarnings(warnings, flags);
-
-  const result = await sendRequest(resolved);
-  return emitResult(result, resolved, flags);
+  return { workspace, folder: pick[0]!, collections };
 }
 
-function emitWarnings(warnings: ResolveWarning[], flags: Flags) {
-  for (const w of warnings) {
-    if (flags.json) continue; // included in the JSON payload instead
-    process.stderr.write(`⚠ ${w.message}\n`);
+async function runRun(positional: string[], flags: Flags): Promise<number> {
+  const { workspace, folder, collections } = findRunTarget(positional[0], flags);
+  const envs = listEnvironments(workspace.id);
+  let env = null;
+  if (flags.env) {
+    env = envs.find((e) => e.name.toLowerCase() === flags.env!.toLowerCase()) ?? null;
+    if (!env) throw new VoltCliError(`Environment "${flags.env}" not found in workspace "${workspace.name}".`);
+  } else if (workspace.activeEnvironmentId) {
+    env = envs.find((e) => e.id === workspace.activeEnvironmentId) ?? null;
   }
+  const name = folder ? collectionBreadcrumb(folder, collections) : workspace.name;
+  const run = { ...flags.run, json: flags.json, verbose: flags.verbose };
+  const quiet = flags.json;
+  if (!quiet) process.stderr.write(`▶ ${name}${env ? `  [env: ${env.name}]` : ''}\n`);
+
+  let lastIteration = -1;
+  const many = (run.iterations ?? 1) > 1 || !!run.dataFile;
+  const { steps, summary } = await runFolder(
+    {
+      workspaceId: workspace.id,
+      name,
+      folderId: folder?.id ?? null,
+      collections,
+      environment: env,
+      globals: listGlobals(workspace.id),
+    },
+    run,
+    {
+      step(step) {
+        if (quiet) return;
+        if (many && step.iteration !== lastIteration) {
+          lastIteration = step.iteration;
+          process.stdout.write(`Iteration ${step.iteration + 1}\n`);
+        }
+        process.stdout.write(formatStep(step, run) + '\n');
+      },
+    },
+  );
+  if (quiet) process.stdout.write(JSON.stringify({ name, summary, steps }, null, 2) + '\n');
+  else process.stdout.write(`\n${summary.failedRequests === 0 ? '✓' : '✗'} ${formatSummary(summary)}\n`);
+  return summary.failedRequests === 0 ? 0 : 1;
 }
+
+interface SendResultOk {
+  ok: true;
+  statusCode: number;
+  headers: Record<string, string>;
+  body: Buffer;
+  contentType: string | null;
+  durationMs: number;
+}
+interface SendResultErr {
+  ok: false;
+  errorCode: string;
+  errorMessage: string;
+  durationMs: number;
+}
+type SendResult = SendResultOk | SendResultErr;
 
 function emitResult(
-  result: Awaited<ReturnType<typeof sendRequest>>,
-  resolved: ReturnType<typeof resolveRequest>['resolved'],
+  result: SendResult,
+  resolved: { method: string; url: string },
   flags: Flags,
+  tests: Array<{ name: string; passed: boolean; error?: string | null; skipped?: boolean }> = [],
 ): number {
   if (!result.ok) {
     if (flags.json) {
@@ -306,6 +507,7 @@ function emitResult(
           headers: result.headers,
           contentType: result.contentType,
           body: parsedBody,
+          tests: tests.length > 0 ? tests : undefined,
           request: flags.verbose ? resolved : undefined,
         },
         null,

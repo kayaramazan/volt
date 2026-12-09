@@ -5,20 +5,9 @@
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 
 import { setVarResolver } from './var-highlight';
-import { isVariableResolved } from './variables';
+import { isVariableResolved, type VarInfo } from './variables';
 
-export type VarScope = 'globals' | 'env' | 'collection';
-
-export interface VarInfo {
-  value: string;
-  scope: VarScope;
-  /** Env id, collection id, or null for globals. */
-  scopeId: string | null;
-  /** Human-readable scope label shown in the popover. */
-  scopeName: string;
-  /** Secret variables are masked wherever their value is previewed. */
-  secret?: boolean;
-}
+export type { VarInfo, VarScope } from './variables';
 
 export interface VariablesContextValue {
   /** Resolved variable name → info (value + which scope it came from). */

@@ -2,11 +2,15 @@
 // data-file iterations, bail and the report.
 //
 //   pnpm exec vite build && pnpm exec tsx test-ui/runner-smoke.ts [out-dir]
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launch } from './launcher';
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const electronPath = require('electron') as unknown as string;
 
 type W = { volt: Record<string, (i: object) => Promise<unknown>> };
 
@@ -150,6 +154,47 @@ pm.test('row is visible to scripts', () => pm.expect(String(pm.iterationData.get
     await dialog.getByRole('button', { name: 'Done' }).waitFor({ timeout: 8000 });
     check('Stop cancels the request in flight and ends the run', Date.now() - t0 < 2500 && !seen.some((s) => s.includes('/me')), `${Date.now() - t0}ms; ${seen.map((s) => s.split(' ')[1]).join(',')}`);
     check('no page errors', errors.length === 0, errors.join(' | '));
+
+    // CLI: the same folder from the same database (`pnpm --filter @volt/cli build` first),
+    // while the app is open, as a user would run it.
+    await ipc('apiRequest:delete', { id: ((await ipc('apiRequest:list', { workspaceId: ws.id })) as Array<{ id: string; name: string }>).find((r) => r.name === 'Slow')!.id });
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    // Async: the test server above lives in this process and must keep answering.
+    const cli = (args: string[]) =>
+      new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve) => {
+        // Electron as Node: in this repo better-sqlite3 is built for Electron's ABI.
+        const p = spawn(electronPath, [join(__dirname, '../../cli/dist/index.js'), ...args], {
+          env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', VOLT_USER_DATA: app.userDataDir },
+        });
+        let stdout = '';
+        let stderr = '';
+        p.stdout.on('data', (d) => (stdout += d));
+        p.stderr.on('data', (d) => (stderr += d));
+        p.on('close', (status) => resolve({ status, stdout, stderr }));
+      });
+    seen.length = 0;
+    const junit = join(tmpdir(), `chita-junit-${Date.now()}.xml`);
+    const r1 = await cli(['run', 'Billing', '--junit', junit]);
+    check('cli: exit code 1 when a test fails', r1.status === 1, `status ${r1.status} ${r1.stderr.slice(0, 300)}`);
+    check('cli: same order and token passed on', seen.map((x) => x.split(' ')[1]).join(',') === '/login,/me,/broken' && /✓ GET +Me +200/.test(r1.stdout), r1.stdout);
+    check('cli: failed test is printed with its reason', /✗ status is 200: expected response to have status code 200 but got 500/.test(r1.stdout));
+    check('cli: summary line', /3 requests, 1 failed · 4 tests, 1 failed/.test(r1.stdout), r1.stdout.split('\n').slice(-2).join(' '));
+    const xml = readFileSync(junit, 'utf-8');
+    check('cli: JUnit report written', xml.includes('tests="4" failures="1" errors="0"') && xml.includes('<testsuite name="Auth / Login"'));
+    seen.length = 0;
+    const r2 = await cli(['run', 'Billing/Auth', '--data', csv, '--json']);
+    const j = JSON.parse(r2.stdout || '{}') as { summary?: { requests: number; ok: boolean; iterations: number } };
+    check('cli: sub-folder with a data file passes with exit 0', r2.status === 0 && j.summary?.requests === 2 && j.summary.ok && j.summary.iterations === 2, r2.stdout.slice(0, 200) + r2.stderr.slice(0, 200));
+    check('cli: each iteration sends its row', seen.map((x) => x.split(' ').slice(2).join(' ')).join('|') === '{"user":"ayse"}|{"user":"kaya, r"}', seen.join('|'));
+    // `send` goes through the same path: globals written by the app's run, scripts and tests.
+    const s1 = await cli(['send', 'Billing/Me', '--body-only']);
+    check('cli send: uses the saved global and passes its test', s1.status === 0 && /"auth":"Bearer tok-/.test(s1.stdout), s1.stdout + s1.stderr);
+    const s2 = await cli(['send', 'Broken']);
+    check('cli send: a failed test is printed and exits 1', s2.status === 1 && /✗ status is 200/.test(s2.stderr), s2.stderr);
+    const r3 = await cli(['run', 'Nope']);
+    check('cli: unknown folder is a usage error', r3.status === 2 && /No folder "Nope"/.test(r3.stderr), r3.stderr);
+    const r4 = await cli(['run', 'Billing', '--bail', '--fail-on-status', '-n', '2']);
+    check('cli: --bail stops at the first failure', /stopped at the first failure/.test(r4.stdout) && r4.status === 1, r4.stdout.split('\n').slice(-2).join(' '));
   } catch (e) {
     check('script ran to the end', false, String(e).slice(0, 500));
     if (out) await page.screenshot({ path: join(out, 'failure.png') });

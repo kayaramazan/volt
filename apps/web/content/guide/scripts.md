@@ -67,4 +67,5 @@ Use `{{authToken}}` in later requests to send the token.
 
 - Postman collections you import keep their scripts and run them, except collection-level scripts, which are skipped. See [Import and export](/guide/import/).
 - Scripts also run when a request is part of a [chain](/guide/chains/) and when an agent sends it over MCP.
-- The [command line](/guide/cli/) does not run scripts. It sends the raw request and warns you.
+- The [command line](/guide/cli/) runs scripts too. There, values a script sets last for that command only and are not saved.
+- In a folder run with a data file, `pm.iterationData.get('column')` reads the current row, and `pm.info.iteration` is the zero-based iteration. See [Run a folder](/guide/collections/#run-a-folder).

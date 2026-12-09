@@ -1,11 +1,11 @@
 ---
 title: Command line
-description: Send your saved requests from a terminal or CI with the chita command.
+description: Send your saved requests and run whole folders with their tests from a terminal or CI.
 order: 110
 section: Tools
 ---
 
-The `chita` command sends the requests you have saved in the app. It reads the same local database as the desktop app, so it uses the same collections, environments and variables. It works offline and on every plan.
+The `chita` command sends the requests you have saved in the app, one at a time or a whole folder with its tests. It reads the same local database as the desktop app, so it uses the same collections, environments and variables. It works offline and on every plan.
 
 ## Install
 
@@ -49,6 +49,52 @@ The status, time and size go to stderr, and the response body goes to stdout, so
 chita send auth/login --body-only | jq .token
 ```
 
+## Run a folder
+
+`chita run` sends every request of a folder in sidebar order, runs the Pre-request and Post-response scripts, and reports each `pm.test` result. It is the same runner as **Run folder…** in the app, and there is no limit on how often you run it.
+
+```sh
+chita run Personal/Billing
+chita run Billing/Auth --env Staging
+chita run                       # the whole workspace
+```
+
+```
+▶ Billing  [env: Staging]
+  ✓ POST   Auth / Login  200  41ms  2/2 tests
+  ✓ GET    Me  200  18ms  1/1 tests
+  ✗ GET    Invoices  500  22ms  0/1 tests
+      ✗ status is 200: expected response to have status code 200 but got 500
+
+✗ 3 requests, 1 failed · 4 tests, 1 failed · 81ms
+```
+
+A request fails when it gets no response, a script throws, or a test fails. A 4xx or 5xx response alone does not fail it unless you add `--fail-on-status`.
+
+Variables that a script sets (`pm.environment.set`, `pm.globals.set`) are visible to the requests that follow in the same run. They are not saved: the CLI changes nothing in your database and records no history.
+
+| Flag | What it does |
+|---|---|
+| `-n`, `--iterations <count>` | Run the folder this many times |
+| `-d`, `--data <file>` | CSV or JSON data file. Each row is one iteration, and its columns are available as `{{variables}}` and `pm.iterationData` |
+| `--env-var <key=value>` | Set or override an environment variable for this run. Repeat it for more |
+| `--delay <ms>` | Wait between requests |
+| `--timeout <ms>` | Per-request timeout. `0` means none |
+| `--bail` | Stop at the first failed request |
+| `--fail-on-status` | Count 4xx and 5xx responses as failures |
+| `-k`, `--insecure` | Do not verify TLS certificates |
+| `--junit <file>` | Write a JUnit XML report |
+| `--report <file>` | Write a JSON report |
+| `--json` | Print the JSON report to stdout instead of text |
+| `-v`, `--verbose` | Also list passed tests |
+
+In CI, keep secrets out of the database copy and pass them in:
+
+```sh
+chita run "Personal/Smoke tests" --env Staging \
+  --env-var apiKey="$API_KEY" --junit report.xml
+```
+
 ## Flags
 
 | Flag | What it does |
@@ -58,7 +104,6 @@ chita send auth/login --body-only | jq .token
 | `--json` | Print one JSON object with status, headers and body |
 | `--body-only` (or `--body`) | Print only the response body |
 | `-v`, `--verbose` | Include response headers (and the resolved request with `--json`) |
-| `--no-var-warnings` | Hide warnings about unresolved `{{variables}}` |
 | `-h`, `--help` | Show help |
 
 `chita where` prints the path of the database it reads.
@@ -67,14 +112,14 @@ chita send auth/login --body-only | jq .token
 
 | Code | Meaning |
 |---|---|
-| 0 | The response was 2xx |
-| 1 | A non-2xx response, or a network error |
+| 0 | The response was 2xx and no test failed. For `run`: no request failed |
+| 1 | A non-2xx response, a network error, a failed test, or a failed run |
 | 2 | A usage or setup error, such as an unknown request, a bad flag or no database |
 
 Use them in CI:
 
 ```sh
-chita send "Personal/health/ping" --env Staging --no-var-warnings --body-only > /dev/null \
+chita send "Personal/health/ping" --env Staging --body-only > /dev/null \
   || { echo "health check failed"; exit 1; }
 ```
 
@@ -90,7 +135,7 @@ Exit code 2 with a message about the database means the CLI could not find it. R
 ## Limits
 
 - The CLI reads your local database, including your local values for secret variables. Treat a CI machine accordingly, because it needs a copy of that database.
-- It does not run Pre-request or Post-response scripts. It sends the raw request and warns you.
-- It sends no body for form-data and binary bodies, and it warns you. Raw, URL-encoded and GraphQL bodies work.
-- Auth types Bearer token, Basic auth and API key are supported. An API key meant for the query string is sent as a header instead. OAuth 2.0 is not supported, so the request goes out unauthenticated, with a warning.
+- OAuth 2.0 requests are not sent: the token is fetched by the desktop app. The request is reported as failed.
+- gRPC and WebSocket requests are skipped by `run`.
+- `pm.execution.setNextRequest` is not supported: a run always follows sidebar order.
 - It does not sync anything. Run the desktop app to sync a workspace.
