@@ -235,6 +235,15 @@ function createMainWindow(): BrowserWindow {
     scheduleHistoryBodyCleanup();
   });
 
+  // The renderer leaves room for the macOS window buttons except in full
+  // screen (hooks/useMacTrafficLights.ts); also resend after a reload.
+  const sendFullScreen = () => {
+    if (!win.isDestroyed()) win.webContents.send('volt:event', { kind: 'window:fullscreen', on: win.isFullScreen() });
+  };
+  win.on('enter-full-screen', sendFullScreen);
+  win.on('leave-full-screen', sendFullScreen);
+  win.webContents.on('did-finish-load', sendFullScreen);
+
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null;
   });
