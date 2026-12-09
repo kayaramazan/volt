@@ -76,6 +76,7 @@ import { ACCOUNT_PATHS, openAccountWeb, voltIpcError, webOrigin } from '../core/
 import { authedFetch, currentUser, expireSession, login as authLogin, logout as authLogout, register as authRegister } from '../core/auth/manager';
 import { executeRequest, cancelRequest, isTempResponsePath } from '../core/http/engine';
 import { bodyCache } from '../core/http/body-cache';
+import { getNetworkSettings, hasProxyPassword, setNetworkSettings, storedJar } from '../core/http/network';
 import { bodyText, resolveBody, toPayload } from '../core/http/body-view';
 import {
   applyScriptRequestView,
@@ -1103,6 +1104,33 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
       }
     }
 
+    case 'network:get': {
+      const n = getNetworkSettings();
+      return { proxy: { ...n.proxy, hasPassword: await hasProxyPassword() }, cookiesEnabled: n.cookiesEnabled };
+    }
+    case 'network:set': {
+      const { proxy, cookiesEnabled } = input as {
+        proxy: { mode: 'off' | 'system' | 'custom'; url: string; username: string; bypass: string; password?: string | null };
+        cookiesEnabled: boolean;
+      };
+      try {
+        const { password: proxyPassword, ...rest } = proxy;
+        const n = await setNetworkSettings({ proxy: rest, cookiesEnabled, proxyPassword });
+        return {
+          ok: true,
+          settings: { proxy: { ...n.proxy, hasPassword: await hasProxyPassword() }, cookiesEnabled: n.cookiesEnabled },
+        };
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : String(e) };
+      }
+    }
+    case 'cookies:list':
+      return storedJar().all();
+    case 'cookies:delete':
+      return { removed: storedJar().remove(input as { domain: string; name?: string; path?: string }) };
+    case 'cookies:clear':
+      storedJar().clear();
+      return { ok: true };
     case 'autoHeaders:get':
       return getAutoHeaders();
     case 'autoHeaders:set': {

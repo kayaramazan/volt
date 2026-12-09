@@ -30,6 +30,7 @@ We also keep [change history](/guide/change-history/) for synced workspaces, and
 - **Request history**, the list of requests you sent and their responses.
 - **Secret values.** A variable marked secret keeps its value on your device only. Teammates see the variable name and enter their own value.
 - **Globals set by scripts.** They stay on the device where the script ran.
+- **Cookies and proxy settings.** Stored cookies stay on your device, and the proxy password is kept in your OS keychain.
 - Which requests you send, and when.
 
 ## Secrets in team workspaces

@@ -25,6 +25,8 @@ import {
   type RunSummary,
 } from '@volt/shared';
 
+import { CookieJar } from '../../desktop/electron/core/http/cookies';
+import { envProxyFor } from '../../desktop/electron/core/http/proxy';
 import {
   cancelRequest,
   executeRequest,
@@ -59,6 +61,10 @@ export interface RunFlags {
   failOnStatus: boolean;
   timeoutMs?: number;
   insecure: boolean;
+  /** Proxy for every request; overrides the environment variables. */
+  proxy?: string;
+  /** Do not keep cookies between the requests of this command. */
+  noCookies: boolean;
   junitFile?: string;
   jsonFile?: string;
   envVars: Record<string, string>;
@@ -155,7 +161,7 @@ export interface RunPlan {
   globals: Record<string, unknown>;
 }
 
-export type SenderFlags = Pick<RunFlags, 'envVars' | 'timeoutMs' | 'insecure'>;
+export type SenderFlags = Pick<RunFlags, 'envVars' | 'timeoutMs' | 'insecure' | 'proxy' | 'noCookies'>;
 
 export interface SentRequest {
   step: RunStepResult;
@@ -188,7 +194,16 @@ export function createSender(plan: RunPlan, flags: SenderFlags) {
       ? { id: plan.environment?.id ?? 'cli-env', name: plan.environment?.name ?? 'CLI', variables: envVars }
       : null;
 
-  setEngineHost({ autoHeaders: loadAutoHeaders });
+  // Cookies live for this command; the proxy comes from --proxy or the usual
+  // HTTPS_PROXY / HTTP_PROXY / NO_PROXY variables.
+  const jar = flags.noCookies ? null : new CookieJar();
+  const fixedProxy = flags.proxy ? envProxyFor(new URL('https://proxy.invalid'), { HTTPS_PROXY: flags.proxy }) : null;
+  if (flags.proxy && !fixedProxy) throw new VoltCliError('--proxy needs host:port or an http(s):// URL.');
+  setEngineHost({
+    autoHeaders: loadAutoHeaders,
+    cookieJar: () => jar,
+    proxyFor: async (url) => fixedProxy ?? envProxyFor(url, process.env),
+  });
   setScriptHost({
     getGlobal: (_ws, key) => globals[key],
     setGlobal: (_ws, key, value) => {

@@ -26,6 +26,7 @@ import { attachCollabWindow } from './core/collab/ipc';
 import { APP_SCHEMES, voltUrlsFromArgv } from './core/deeplink';
 import { relocateLegacyBundle } from './core/brand-migration';
 import { watchChildProcesses, watchWindow, writeLog } from './core/crash-log';
+import { flushCookies } from './core/http/network';
 import {
   checkForUpdates,
   downloadUpdate,
@@ -118,6 +119,7 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => {
+  flushCookies();
   // A downloaded update is applied after we exit (auto-update on).
   installOnQuit();
   stopUpdater();

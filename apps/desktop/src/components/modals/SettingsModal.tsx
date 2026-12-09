@@ -55,6 +55,8 @@ interface MeResponse {
   }>;
 }
 
+import { NetworkSection } from '@/components/modals/NetworkSection';
+
 // F8-07: plan section, loaded only for signed-in users.
 const PlanSection = lazy(() =>
   import('@/components/plan/PlanUi').then((m) => ({ default: m.PlanSection })),
@@ -65,6 +67,7 @@ const SECTIONS = [
   { id: 'workspace', label: 'Workspace' },
   { id: 'appearance', label: 'Appearance' },
   { id: 'mcp', label: 'MCP server' },
+  { id: 'network', label: 'Network' },
   { id: 'updates', label: 'Updates' },
   { id: 'about', label: 'About' },
 ] as const;
@@ -236,6 +239,8 @@ export function SettingsModal() {
                 <McpSection open={isOpen} />
               </section>
             )}
+
+            {active === 'network' && <NetworkSection open={isOpen} />}
 
             {active === 'updates' && (
               <section>

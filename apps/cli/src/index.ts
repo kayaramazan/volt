@@ -52,7 +52,7 @@ function parseArgs(argv: string[]): { command: string; positional: string[]; fla
     verbose: false,
     help: false,
     noVarWarnings: false,
-    run: { bail: false, failOnStatus: false, insecure: false, envVars: {}, json: false, verbose: false },
+    run: { bail: false, failOnStatus: false, insecure: false, noCookies: false, envVars: {}, json: false, verbose: false },
   };
   // A flag's value; a missing one is a usage error, not `undefined`.
   const value = (flag: string, v: string | undefined): string => {
@@ -130,6 +130,12 @@ function parseArgs(argv: string[]): { command: string; positional: string[]; fla
       case '--insecure':
         flags.run.insecure = true;
         break;
+      case '--proxy':
+        flags.run.proxy = value(a, argv[++i]);
+        break;
+      case '--no-cookies':
+        flags.run.noCookies = true;
+        break;
       case '--junit':
         flags.run.junitFile = value(a, argv[++i]);
         break;
@@ -171,18 +177,21 @@ Flags:
   --json                            Output a single JSON object instead of pretty text.
   --body-only                       Print just the response body to stdout.
   -v, --verbose                     Include the resolved request + timing info.
+  --timeout <ms>                    Per-request timeout (0 = none).
+  -k, --insecure                    Do not verify TLS certificates.
+  --proxy <url>                     Send through this proxy. Without it HTTPS_PROXY,
+                                    HTTP_PROXY and NO_PROXY are used.
+  --no-cookies                      Do not keep cookies between requests.
+  --env-var <key=value>             Set or override an environment variable (repeatable).
   -h, --help                        This help text.
 
 Flags for run:
   -n, --iterations <count>          Run the folder this many times.
   -d, --data <file>                 CSV or JSON data file: one iteration per row; the
                                     columns are available as {{variables}}.
-  --env-var <key=value>             Set or override an environment variable (repeatable).
   --delay <ms>                      Wait between requests.
-  --timeout <ms>                    Per-request timeout (0 = none).
   --bail                            Stop at the first failed request.
   --fail-on-status                  Count 4xx and 5xx responses as failures.
-  -k, --insecure                    Do not verify TLS certificates.
   --junit <file>                    Write a JUnit XML report.
   --report <file>                   Write a JSON report.
   --json                            Print the JSON report to stdout instead of text.

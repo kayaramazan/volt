@@ -6229,7 +6229,7 @@ var require_contracts = __commonJS({
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.EnvCreateContract = exports2.EnvListContract = exports2.RequestDeleteContract = exports2.RequestUpdateContract = exports2.RequestCreateContract = exports2.RequestGetContract = exports2.RequestListContract = exports2.CollectionExportContract = exports2.CollectionDuplicateContract = exports2.CollectionDeleteContract = exports2.CollectionUpdateContract = exports2.CollectionCreateContract = exports2.CollectionListContract = exports2.WorkspaceDeleteContract = exports2.WorkspaceRenameContract = exports2.McpChainResultContract = exports2.WidgetRunResultContract = exports2.WidgetReadyContract = exports2.WidgetSetFavoriteContract = exports2.WidgetFavoritesContract = exports2.WorkspaceCreateContract = exports2.WorkspaceListContract = exports2.WsCloseContract = exports2.WsSendContract = exports2.WsOpenContract = exports2.MockSetWorkspaceContract = exports2.MockStopContract = exports2.MockStartContract = exports2.MockStatusContract = exports2.McpClearActivityContract = exports2.McpInfoContract = exports2.McpRotateTokenContract = exports2.McpStatusContract = exports2.PluginsApplyTransformerContract = exports2.PluginsOpenFolderContract = exports2.PluginsReloadContract = exports2.PluginsListContract = exports2.GrpcStreamCloseContract = exports2.GrpcStreamHalfCloseContract = exports2.GrpcStreamSendContract = exports2.GrpcOpenStreamContract = exports2.GrpcInvokeContract = exports2.GrpcLoadProtoContract = exports2.ResponseCopyContract = exports2.ResponseSaveContract = exports2.ResponseReleaseContract = exports2.ResponseGetBodyContract = exports2.ResponseSaveBodyContract = exports2.RequestCancelContract = exports2.RequestSendContract = void 0;
     exports2.OAuthGetAuthUrlContract = exports2.OAuthEnsureTokenContract = exports2.ChainImportLegacyContract = exports2.ChainSetViewportContract = exports2.ChainDeleteContract = exports2.ChainSetFolderContract = exports2.ChainCreateContract = exports2.ChainSaveContract = exports2.ChainGetContract = exports2.ChainListContract = exports2.GlobalsDeleteContract = exports2.GlobalsSetContract = exports2.GlobalsSaveContract = exports2.GlobalsGetContract = exports2.GlobalsListContract = exports2.TeamAuditLogContract = exports2.TeamBillingPortalContract = exports2.TeamBillingCheckoutContract = exports2.TeamBillingContract = exports2.TeamAcceptInviteContract = exports2.TeamInviteContract = exports2.TeamCreateContract = exports2.TeamListContract = exports2.ReadFileTextContract = exports2.ShowFilePickerContract = exports2.OpenExternalContract = exports2.AppInfoContract = exports2.UpdateSetAutoContract = exports2.UpdateInstallContract = exports2.UpdateDownloadContract = exports2.UpdateCheckContract = exports2.UpdateGetStatusContract = exports2.UpdateStatusSchema = exports2.ImportSourceContract = exports2.ConflictRestoreContract = exports2.ConflictDismissContract = exports2.ConflictListContract = exports2.SyncForceContract = exports2.SyncStatusContract = exports2.AuthLogoutContract = exports2.AuthRegisterContract = exports2.AuthLoginContract = exports2.AuthStatusContract = exports2.HistoryClearContract = exports2.HistoryGetContract = exports2.HistoryListContract = exports2.EnvGetActiveContract = exports2.EnvSetActiveContract = exports2.EnvDeleteContract = exports2.EnvUpdateContract = void 0;
-    exports2.MainEvent = exports2.DataChangedEvent = exports2.ConflictDetectedEvent = exports2.SyncStateChangedEvent = exports2.IPC = exports2.AutoHeadersSetContract = exports2.AutoHeadersGetContract = exports2.OAuthExchangeCodeContract = void 0;
+    exports2.MainEvent = exports2.DataChangedEvent = exports2.ConflictDetectedEvent = exports2.SyncStateChangedEvent = exports2.IPC = exports2.CookiesClearContract = exports2.CookiesDeleteContract = exports2.CookiesListContract = exports2.NetworkSetContract = exports2.NetworkGetContract = exports2.AutoHeadersSetContract = exports2.AutoHeadersGetContract = exports2.OAuthExchangeCodeContract = void 0;
     var zod_1 = require_zod();
     var index_1 = require_dist();
     var uuid2 = zod_1.z.string().uuid();
@@ -6998,6 +6998,55 @@ var require_contracts = __commonJS({
       input: zod_1.z.object({ items: zod_1.z.array(AutoHeaderSchema) }),
       output: zod_1.z.object({ ok: zod_1.z.literal(true) })
     };
+    var ProxySettingsSchema = zod_1.z.object({
+      mode: zod_1.z.enum(["off", "system", "custom"]),
+      url: zod_1.z.string().max(2e3),
+      username: zod_1.z.string().max(500),
+      bypass: zod_1.z.string().max(4e3)
+    });
+    var NetworkSettingsOutput = zod_1.z.object({
+      proxy: ProxySettingsSchema.extend({ hasPassword: zod_1.z.boolean() }),
+      cookiesEnabled: zod_1.z.boolean()
+    });
+    exports2.NetworkGetContract = {
+      input: zod_1.z.object({}),
+      output: NetworkSettingsOutput
+    };
+    exports2.NetworkSetContract = {
+      input: zod_1.z.object({
+        // password: a string replaces it, null removes it, absent keeps it.
+        proxy: ProxySettingsSchema.extend({ password: zod_1.z.string().max(2e3).nullable().optional() }),
+        cookiesEnabled: zod_1.z.boolean()
+      }),
+      output: zod_1.z.discriminatedUnion("ok", [
+        zod_1.z.object({ ok: zod_1.z.literal(true), settings: NetworkSettingsOutput }),
+        zod_1.z.object({ ok: zod_1.z.literal(false), error: zod_1.z.string() })
+      ])
+    };
+    var StoredCookieSchema = zod_1.z.object({
+      name: zod_1.z.string(),
+      value: zod_1.z.string(),
+      domain: zod_1.z.string(),
+      hostOnly: zod_1.z.boolean(),
+      path: zod_1.z.string(),
+      secure: zod_1.z.boolean(),
+      httpOnly: zod_1.z.boolean(),
+      expiresAt: zod_1.z.number().nullable(),
+      createdAt: zod_1.z.number()
+    });
+    exports2.CookiesListContract = {
+      input: zod_1.z.object({}),
+      output: zod_1.z.array(StoredCookieSchema)
+    };
+    exports2.CookiesDeleteContract = {
+      // Only `domain`: every cookie of that domain.
+      input: zod_1.z.object({ domain: zod_1.z.string(), name: zod_1.z.string().optional(), path: zod_1.z.string().optional() }),
+      output: zod_1.z.object({ removed: zod_1.z.number().int() })
+    };
+    exports2.CookiesClearContract = {
+      input: zod_1.z.object({}),
+      output: zod_1.z.object({ ok: zod_1.z.literal(true) })
+    };
     exports2.IPC = {
       "request:send": exports2.RequestSendContract,
       "request:cancel": exports2.RequestCancelContract,
@@ -7086,6 +7135,11 @@ var require_contracts = __commonJS({
       "oauth:exchangeCode": exports2.OAuthExchangeCodeContract,
       "autoHeaders:get": exports2.AutoHeadersGetContract,
       "autoHeaders:set": exports2.AutoHeadersSetContract,
+      "network:get": exports2.NetworkGetContract,
+      "network:set": exports2.NetworkSetContract,
+      "cookies:list": exports2.CookiesListContract,
+      "cookies:delete": exports2.CookiesDeleteContract,
+      "cookies:clear": exports2.CookiesClearContract,
       "sync:status": exports2.SyncStatusContract,
       "sync:force": exports2.SyncForceContract,
       "conflict:list": exports2.ConflictListContract,
@@ -15437,7 +15491,7 @@ var require_proxy_agent = __commonJS({
         return this.#client.destroy(err);
       }
     };
-    var ProxyAgent = class extends DispatcherBase {
+    var ProxyAgent2 = class extends DispatcherBase {
       constructor(opts) {
         super();
         if (!opts || typeof opts === "object" && !(opts instanceof URL2) && !opts.uri) {
@@ -15578,7 +15632,7 @@ var require_proxy_agent = __commonJS({
         throw new InvalidArgumentError("Proxy-Authorization should be sent in ProxyAgent constructor");
       }
     }
-    module2.exports = ProxyAgent;
+    module2.exports = ProxyAgent2;
   }
 });
 
@@ -15588,7 +15642,7 @@ var require_env_http_proxy_agent = __commonJS({
     "use strict";
     var DispatcherBase = require_dispatcher_base();
     var { kClose, kDestroy, kClosed, kDestroyed, kDispatch, kNoProxyAgent, kHttpProxyAgent, kHttpsProxyAgent } = require_symbols();
-    var ProxyAgent = require_proxy_agent();
+    var ProxyAgent2 = require_proxy_agent();
     var Agent2 = require_agent();
     var DEFAULT_PORTS = {
       "http:": 80,
@@ -15612,13 +15666,13 @@ var require_env_http_proxy_agent = __commonJS({
         this[kNoProxyAgent] = new Agent2(agentOpts);
         const HTTP_PROXY = httpProxy ?? process.env.http_proxy ?? process.env.HTTP_PROXY;
         if (HTTP_PROXY) {
-          this[kHttpProxyAgent] = new ProxyAgent({ ...agentOpts, uri: HTTP_PROXY });
+          this[kHttpProxyAgent] = new ProxyAgent2({ ...agentOpts, uri: HTTP_PROXY });
         } else {
           this[kHttpProxyAgent] = this[kNoProxyAgent];
         }
         const HTTPS_PROXY = httpsProxy ?? process.env.https_proxy ?? process.env.HTTPS_PROXY;
         if (HTTPS_PROXY) {
-          this[kHttpsProxyAgent] = new ProxyAgent({ ...agentOpts, uri: HTTPS_PROXY });
+          this[kHttpsProxyAgent] = new ProxyAgent2({ ...agentOpts, uri: HTTPS_PROXY });
         } else {
           this[kHttpsProxyAgent] = this[kHttpProxyAgent];
         }
@@ -22881,7 +22935,7 @@ var require_parse = __commonJS({
     var { isCTLExcludingHtab } = require_util7();
     var { collectASequenceOfCodePointsFast } = require_data_url();
     var assert = require("node:assert");
-    function parseSetCookie(header) {
+    function parseSetCookie2(header) {
       if (isCTLExcludingHtab(header)) {
         return null;
       }
@@ -23007,7 +23061,7 @@ var require_parse = __commonJS({
       return parseUnparsedAttributes(unparsedAttributes, cookieAttributeList);
     }
     module2.exports = {
-      parseSetCookie,
+      parseSetCookie: parseSetCookie2,
       parseUnparsedAttributes
     };
   }
@@ -23017,7 +23071,7 @@ var require_parse = __commonJS({
 var require_cookies = __commonJS({
   "../../node_modules/.pnpm/undici@6.25.0/node_modules/undici/lib/web/cookies/index.js"(exports2, module2) {
     "use strict";
-    var { parseSetCookie } = require_parse();
+    var { parseSetCookie: parseSetCookie2 } = require_parse();
     var { stringify } = require_util7();
     var { webidl } = require_webidl();
     var { Headers } = require_headers();
@@ -23055,7 +23109,7 @@ var require_cookies = __commonJS({
       if (!cookies) {
         return [];
       }
-      return cookies.map((pair) => parseSetCookie(pair));
+      return cookies.map((pair) => parseSetCookie2(pair));
     }
     function setCookie(headers, cookie) {
       webidl.argumentLengthCheck(arguments, 2, "setCookie");
@@ -25385,7 +25439,7 @@ var require_undici = __commonJS({
     var Pool = require_pool();
     var BalancedPool = require_balanced_pool();
     var Agent2 = require_agent();
-    var ProxyAgent = require_proxy_agent();
+    var ProxyAgent2 = require_proxy_agent();
     var EnvHttpProxyAgent = require_env_http_proxy_agent();
     var RetryAgent = require_retry_agent();
     var errors = require_errors2();
@@ -25408,7 +25462,7 @@ var require_undici = __commonJS({
     module2.exports.Pool = Pool;
     module2.exports.BalancedPool = BalancedPool;
     module2.exports.Agent = Agent2;
-    module2.exports.ProxyAgent = ProxyAgent;
+    module2.exports.ProxyAgent = ProxyAgent2;
     module2.exports.EnvHttpProxyAgent = EnvHttpProxyAgent;
     module2.exports.RetryAgent = RetryAgent;
     module2.exports.RetryHandler = RetryHandler;
@@ -25763,6 +25817,195 @@ var import_node_fs3 = __toESM(require("node:fs"));
 var import_node_crypto3 = require("node:crypto");
 var import_shared3 = __toESM(require_dist());
 
+// ../desktop/electron/core/http/cookies.ts
+var MAX_COOKIES = 3e3;
+var MAX_PER_DOMAIN = 180;
+var MAX_COOKIE_BYTES = 4096;
+function isIp(host3) {
+  return /^\d{1,3}(\.\d{1,3}){3}$/.test(host3) || host3.includes(":");
+}
+function domainMatches(host3, cookie) {
+  if (host3 === cookie.domain) return true;
+  if (cookie.hostOnly || isIp(host3)) return false;
+  return host3.endsWith(`.${cookie.domain}`);
+}
+function pathMatches(requestPath, cookiePath) {
+  if (requestPath === cookiePath) return true;
+  if (!requestPath.startsWith(cookiePath)) return false;
+  return cookiePath.endsWith("/") || requestPath[cookiePath.length] === "/";
+}
+function defaultPath(pathname) {
+  if (!pathname.startsWith("/")) return "/";
+  const i = pathname.lastIndexOf("/");
+  return i <= 0 ? "/" : pathname.slice(0, i);
+}
+function parseSetCookie(header, url, now) {
+  if (header.length > MAX_COOKIE_BYTES) return null;
+  const parts = header.split(";");
+  const first = parts.shift() ?? "";
+  const eq = first.indexOf("=");
+  if (eq < 1) return null;
+  const name = first.slice(0, eq).trim();
+  let value = first.slice(eq + 1).trim();
+  if (!name) return null;
+  if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1);
+  const host3 = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  let domain = host3;
+  let hostOnly = true;
+  let path3 = defaultPath(url.pathname);
+  let secure = false;
+  let httpOnly = false;
+  let expiresAt = null;
+  let maxAge = null;
+  for (const part of parts) {
+    const i = part.indexOf("=");
+    const key = (i < 0 ? part : part.slice(0, i)).trim().toLowerCase();
+    const val = i < 0 ? "" : part.slice(i + 1).trim();
+    if (key === "domain" && val) {
+      const d = val.toLowerCase().replace(/^\./, "");
+      if (d !== host3 && (isIp(host3) || !host3.endsWith(`.${d}`) || !d.includes("."))) return null;
+      domain = d;
+      hostOnly = false;
+    } else if (key === "path" && val.startsWith("/")) {
+      path3 = val;
+    } else if (key === "secure") {
+      secure = true;
+    } else if (key === "httponly") {
+      httpOnly = true;
+    } else if (key === "max-age" && /^-?\d+$/.test(val)) {
+      maxAge = Number(val);
+    } else if (key === "expires") {
+      const t = Date.parse(val);
+      if (!Number.isNaN(t)) expiresAt = t;
+    }
+  }
+  if (maxAge !== null) expiresAt = maxAge <= 0 ? 0 : now + maxAge * 1e3;
+  if (secure && url.protocol !== "https:" && host3 !== "localhost" && host3 !== "127.0.0.1") return null;
+  return { name, value, domain, hostOnly, path: path3, secure, httpOnly, expiresAt, createdAt: now };
+}
+var CookieJar = class {
+  constructor(initial = [], onChange = () => {
+  }) {
+    this.onChange = onChange;
+    this.cookies = initial.filter(
+      (c) => c && typeof c.name === "string" && typeof c.domain === "string" && typeof c.path === "string"
+    );
+  }
+  cookies;
+  /** Cookies that are still valid, oldest first. */
+  all(now = Date.now()) {
+    return this.cookies.filter((c) => c.expiresAt === null || c.expiresAt > now);
+  }
+  /** Store the Set-Cookie headers of a response from `url`. */
+  setFromResponse(url, setCookieHeaders, now = Date.now()) {
+    let changed = false;
+    for (const header of setCookieHeaders) {
+      const c = parseSetCookie(header, url, now);
+      if (!c) continue;
+      const i = this.cookies.findIndex((x) => x.name === c.name && x.domain === c.domain && x.path === c.path);
+      const alive = c.expiresAt === null || c.expiresAt > now;
+      if (i >= 0) {
+        c.createdAt = this.cookies[i].createdAt;
+        if (alive) this.cookies[i] = c;
+        else this.cookies.splice(i, 1);
+      } else if (alive) this.cookies.push(c);
+      changed = true;
+    }
+    if (!changed) return;
+    this.cookies = this.cookies.filter((c) => c.expiresAt === null || c.expiresAt > now);
+    const perDomain = /* @__PURE__ */ new Map();
+    for (let i = this.cookies.length - 1; i >= 0; i--) {
+      const n = (perDomain.get(this.cookies[i].domain) ?? 0) + 1;
+      perDomain.set(this.cookies[i].domain, n);
+      if (n > MAX_PER_DOMAIN) this.cookies.splice(i, 1);
+    }
+    if (this.cookies.length > MAX_COOKIES) this.cookies.splice(0, this.cookies.length - MAX_COOKIES);
+    this.onChange();
+  }
+  /** Cookies to send to `url`: longest path first, then oldest first. */
+  matching(url, now = Date.now()) {
+    const host3 = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    const secureOk = url.protocol === "https:" || host3 === "localhost" || host3 === "127.0.0.1";
+    const path3 = url.pathname || "/";
+    return this.all(now).filter((c) => domainMatches(host3, c) && pathMatches(path3, c.path) && (!c.secure || secureOk)).sort((a, b) => b.path.length - a.path.length || a.createdAt - b.createdAt);
+  }
+  /**
+   * The Cookie header for a request to `url`. Cookies the request already
+   * carries (typed by the user or set by a script) win over the jar's.
+   */
+  cookieHeader(url, existing, now = Date.now()) {
+    const own = (existing ?? "").split(";").map((p) => p.trim()).filter(Boolean);
+    const ownNames = new Set(own.map((p) => p.split("=")[0].trim()));
+    const fromJar = this.matching(url, now).filter((c) => !ownNames.has(c.name)).map((c) => `${c.name}=${c.value}`);
+    const all = [...own, ...fromJar];
+    return all.length > 0 ? all.join("; ") : null;
+  }
+  remove(match) {
+    const before = this.cookies.length;
+    this.cookies = this.cookies.filter(
+      (c) => !(c.domain === match.domain && (match.name === void 0 || c.name === match.name) && (match.path === void 0 || c.path === match.path))
+    );
+    if (this.cookies.length !== before) this.onChange();
+    return before - this.cookies.length;
+  }
+  clear() {
+    if (this.cookies.length === 0) return;
+    this.cookies = [];
+    this.onChange();
+  }
+};
+
+// ../desktop/electron/core/http/proxy.ts
+function normalizeProxyUrl(input) {
+  const text = input.trim();
+  if (!text) return null;
+  try {
+    const u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `http://${text}`);
+    if (u.protocol !== "http:" && u.protocol !== "https:" || !u.hostname) return null;
+    u.username = "";
+    u.password = "";
+    return u.origin;
+  } catch {
+    return null;
+  }
+}
+function bypassesProxy(url, list) {
+  const host3 = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  const port = url.port || (url.protocol === "https:" ? "443" : "80");
+  for (const raw of list.split(/[\s,]+/)) {
+    let entry = raw.trim().toLowerCase();
+    if (!entry) continue;
+    if (entry === "*") return true;
+    const colon = entry.lastIndexOf(":");
+    if (colon > 0 && entry.indexOf(":") === colon) {
+      if (entry.slice(colon + 1) !== port) continue;
+      entry = entry.slice(0, colon);
+    }
+    entry = entry.replace(/^\[|\]$/g, "").replace(/^\*?\./, "");
+    if (host3 === entry || host3.endsWith(`.${entry}`)) return true;
+  }
+  return false;
+}
+function proxyToken(username, password) {
+  if (!username) return void 0;
+  return `Basic ${Buffer.from(`${username}:${password ?? ""}`).toString("base64")}`;
+}
+function envProxyFor(url, env) {
+  const get = (name) => env[name.toLowerCase()] || env[name.toUpperCase()] || "";
+  if (bypassesProxy(url, get("NO_PROXY"))) return null;
+  const raw = (url.protocol === "https:" ? get("HTTPS_PROXY") : get("HTTP_PROXY")) || get("ALL_PROXY");
+  if (!raw) return null;
+  const uri = normalizeProxyUrl(raw);
+  if (!uri) return null;
+  let token;
+  try {
+    const u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `http://${raw}`);
+    if (u.username) token = proxyToken(decodeURIComponent(u.username), decodeURIComponent(u.password));
+  } catch {
+  }
+  return { uri, token };
+}
+
 // ../desktop/electron/core/http/engine-core.ts
 var import_undici = __toESM(require_undici());
 var import_shared = __toESM(require_dist());
@@ -25775,34 +26018,41 @@ var import_promises = require("node:stream/promises");
 var import_node_zlib = __toESM(require("node:zlib"));
 var host = {
   autoHeaders: () => [],
-  tempDir: () => import_node_path2.default.join(import_node_os2.default.tmpdir(), "chita-temp-responses")
+  tempDir: () => import_node_path2.default.join(import_node_os2.default.tmpdir(), "chita-temp-responses"),
+  proxyFor: async () => null,
+  cookieJar: () => null
 };
 function setEngineHost(h) {
   host = { ...host, ...h };
 }
 var inFlight = /* @__PURE__ */ new Map();
-var _agent = null;
-var _insecureAgent = null;
-function getAgent(ignoreTlsErrors) {
-  if (ignoreTlsErrors) {
-    if (!_insecureAgent) {
-      _insecureAgent = new import_undici.Agent({
-        keepAliveTimeout: 3e4,
-        keepAliveMaxTimeout: 6e4,
-        connect: { timeout: 3e4, rejectUnauthorized: false }
+var AGENT_OPTIONS = { keepAliveTimeout: 3e4, keepAliveMaxTimeout: 6e4 };
+var agents = /* @__PURE__ */ new Map();
+function getDispatcher(ignoreTlsErrors, proxy) {
+  const key = `${ignoreTlsErrors ? "insecure" : "verify"}|${proxy ? `${proxy.uri}|${proxy.token ?? ""}` : ""}`;
+  let agent = agents.get(key);
+  if (!agent) {
+    const tls = ignoreTlsErrors ? { rejectUnauthorized: false } : {};
+    agent = proxy ? new import_undici.ProxyAgent({
+      ...AGENT_OPTIONS,
+      uri: proxy.uri,
+      token: proxy.token,
+      // requestTls: the connection to the target through the tunnel.
+      requestTls: { timeout: 3e4, ...tls },
+      proxyTls: { timeout: 3e4, ...tls }
+    }) : new import_undici.Agent({ ...AGENT_OPTIONS, connect: { timeout: 3e4, ...tls } });
+    if (agents.size >= 8) {
+      const [oldKey, old] = agents.entries().next().value;
+      agents.delete(oldKey);
+      void old.close().catch(() => {
       });
     }
-    return _insecureAgent;
+    agents.set(key, agent);
   }
-  if (!_agent) {
-    _agent = new import_undici.Agent({
-      keepAliveTimeout: 3e4,
-      keepAliveMaxTimeout: 6e4,
-      connect: { timeout: 3e4 }
-    });
-  }
-  return _agent;
+  return agent;
 }
+var MAX_REDIRECTS = 10;
+var REDIRECT_STATUS = /* @__PURE__ */ new Set([301, 302, 303, 307, 308]);
 async function executeRequest(inFlightId, req) {
   const controller = new AbortController();
   inFlight.set(inFlightId, controller);
@@ -25837,15 +26087,63 @@ async function executeRequest(inFlightId, req) {
       if (value !== null) headers[h.key] = value;
     }
     let ttfbMark = null;
-    const response = await (0, import_undici.request)(url, {
-      method: req.method,
-      headers,
-      body,
-      signal: controller.signal,
-      maxRedirections: req.followRedirects ? 10 : 0,
-      dispatcher: getAgent(req.ignoreTlsErrors),
-      throwOnError: false
-    });
+    const jar = host.cookieJar();
+    let hopUrl = url;
+    let hopMethod = req.method;
+    let hopBody = body;
+    let hopHeaders = headers;
+    let response;
+    for (let hop = 0; ; hop++) {
+      const target = new URL(hopUrl);
+      const sendHeaders = { ...hopHeaders };
+      if (jar) {
+        const key = Object.keys(sendHeaders).find((k) => k.toLowerCase() === "cookie");
+        const merged = jar.cookieHeader(target, key ? sendHeaders[key] : void 0);
+        if (key) delete sendHeaders[key];
+        if (merged) sendHeaders.Cookie = merged;
+      }
+      response = await (0, import_undici.request)(hopUrl, {
+        method: hopMethod,
+        headers: sendHeaders,
+        body: hopBody,
+        signal: controller.signal,
+        maxRedirections: 0,
+        dispatcher: getDispatcher(req.ignoreTlsErrors, await host.proxyFor(target)),
+        throwOnError: false
+      });
+      if (jar) {
+        const set = response.headers["set-cookie"];
+        if (set) jar.setFromResponse(target, Array.isArray(set) ? set : [set]);
+      }
+      const location = response.headers.location;
+      if (!req.followRedirects || hop >= MAX_REDIRECTS || !REDIRECT_STATUS.has(response.statusCode) || typeof location !== "string") {
+        break;
+      }
+      let next;
+      try {
+        next = new URL(location, hopUrl);
+      } catch {
+        break;
+      }
+      if (next.protocol !== "http:" && next.protocol !== "https:") break;
+      await response.body.dump();
+      const crossOrigin = next.origin !== target.origin;
+      const toGet = response.statusCode === 303 && hopMethod !== "HEAD";
+      hopHeaders = Object.fromEntries(
+        Object.entries(hopHeaders).filter(([k]) => {
+          const name = k.toLowerCase();
+          if (name === "host") return false;
+          if (crossOrigin && (name === "authorization" || name === "cookie" || name === "proxy-authorization")) return false;
+          if (toGet && name.startsWith("content-")) return false;
+          return true;
+        })
+      );
+      if (toGet) {
+        hopMethod = "GET";
+        hopBody = null;
+      }
+      hopUrl = next.toString();
+    }
     ttfbMark = performance.now();
     timing.ttfbMs = Math.round(ttfbMark - t0);
     const responseHeaders = [];
@@ -28003,7 +28301,14 @@ function createSender(plan, flags) {
     if (k && v != null) globals[k] = typeof v === "string" ? v : JSON.stringify(v);
   }
   const env = plan.environment || envVars.length > 0 ? { id: plan.environment?.id ?? "cli-env", name: plan.environment?.name ?? "CLI", variables: envVars } : null;
-  setEngineHost({ autoHeaders: loadAutoHeaders });
+  const jar = flags.noCookies ? null : new CookieJar();
+  const fixedProxy = flags.proxy ? envProxyFor(new URL("https://proxy.invalid"), { HTTPS_PROXY: flags.proxy }) : null;
+  if (flags.proxy && !fixedProxy) throw new VoltCliError("--proxy needs host:port or an http(s):// URL.");
+  setEngineHost({
+    autoHeaders: loadAutoHeaders,
+    cookieJar: () => jar,
+    proxyFor: async (url) => fixedProxy ?? envProxyFor(url, process.env)
+  });
   setScriptHost({
     getGlobal: (_ws, key) => globals[key],
     setGlobal: (_ws, key, value) => {
@@ -28188,7 +28493,7 @@ function parseArgs(argv) {
     verbose: false,
     help: false,
     noVarWarnings: false,
-    run: { bail: false, failOnStatus: false, insecure: false, envVars: {}, json: false, verbose: false }
+    run: { bail: false, failOnStatus: false, insecure: false, noCookies: false, envVars: {}, json: false, verbose: false }
   };
   const value = (flag, v) => {
     if (v === void 0 || v.startsWith("--")) throw new VoltCliError(`${flag} needs a value.`);
@@ -28262,6 +28567,12 @@ function parseArgs(argv) {
       case "--insecure":
         flags.run.insecure = true;
         break;
+      case "--proxy":
+        flags.run.proxy = value(a, argv[++i]);
+        break;
+      case "--no-cookies":
+        flags.run.noCookies = true;
+        break;
       case "--junit":
         flags.run.junitFile = value(a, argv[++i]);
         break;
@@ -28302,18 +28613,21 @@ Flags:
   --json                            Output a single JSON object instead of pretty text.
   --body-only                       Print just the response body to stdout.
   -v, --verbose                     Include the resolved request + timing info.
+  --timeout <ms>                    Per-request timeout (0 = none).
+  -k, --insecure                    Do not verify TLS certificates.
+  --proxy <url>                     Send through this proxy. Without it HTTPS_PROXY,
+                                    HTTP_PROXY and NO_PROXY are used.
+  --no-cookies                      Do not keep cookies between requests.
+  --env-var <key=value>             Set or override an environment variable (repeatable).
   -h, --help                        This help text.
 
 Flags for run:
   -n, --iterations <count>          Run the folder this many times.
   -d, --data <file>                 CSV or JSON data file: one iteration per row; the
                                     columns are available as {{variables}}.
-  --env-var <key=value>             Set or override an environment variable (repeatable).
   --delay <ms>                      Wait between requests.
-  --timeout <ms>                    Per-request timeout (0 = none).
   --bail                            Stop at the first failed request.
   --fail-on-status                  Count 4xx and 5xx responses as failures.
-  -k, --insecure                    Do not verify TLS certificates.
   --junit <file>                    Write a JUnit XML report.
   --report <file>                   Write a JSON report.
   --json                            Print the JSON report to stdout instead of text.

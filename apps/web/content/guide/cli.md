@@ -71,18 +71,17 @@ chita run                       # the whole workspace
 
 A request fails when it gets no response, a script throws, or a test fails. A 4xx or 5xx response alone does not fail it unless you add `--fail-on-status`.
 
-Variables that a script sets (`pm.environment.set`, `pm.globals.set`) are visible to the requests that follow in the same run. They are not saved: the CLI changes nothing in your database and records no history.
+Variables that a script sets (`pm.environment.set`, `pm.globals.set`) are visible to the requests that follow in the same run, and so are cookies a response sets. They are not saved: the CLI changes nothing in your database and records no history.
+
+The flags of `send` above (`--env`, `--env-var`, `--timeout`, `--insecure`, `--proxy`, `--no-cookies`) work for `run` too.
 
 | Flag | What it does |
 |---|---|
 | `-n`, `--iterations <count>` | Run the folder this many times |
 | `-d`, `--data <file>` | CSV or JSON data file. Each row is one iteration, and its columns are available as `{{variables}}` and `pm.iterationData` |
-| `--env-var <key=value>` | Set or override an environment variable for this run. Repeat it for more |
 | `--delay <ms>` | Wait between requests |
-| `--timeout <ms>` | Per-request timeout. `0` means none |
 | `--bail` | Stop at the first failed request |
 | `--fail-on-status` | Count 4xx and 5xx responses as failures |
-| `-k`, `--insecure` | Do not verify TLS certificates |
 | `--junit <file>` | Write a JUnit XML report |
 | `--report <file>` | Write a JSON report |
 | `--json` | Print the JSON report to stdout instead of text |
@@ -104,6 +103,11 @@ chita run "Personal/Smoke tests" --env Staging \
 | `--json` | Print one JSON object with status, headers and body |
 | `--body-only` (or `--body`) | Print only the response body |
 | `-v`, `--verbose` | Include response headers (and the resolved request with `--json`) |
+| `--timeout <ms>` | Per-request timeout. `0` means none |
+| `-k`, `--insecure` | Do not verify TLS certificates |
+| `--proxy <url>` | Send through this proxy. Without it the `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` environment variables are used |
+| `--no-cookies` | Do not keep cookies between requests |
+| `--env-var <key=value>` | Set or override an environment variable. Repeat it for more |
 | `-h`, `--help` | Show help |
 
 `chita where` prints the path of the database it reads.
@@ -138,4 +142,5 @@ Exit code 2 with a message about the database means the CLI could not find it. R
 - OAuth 2.0 requests are not sent: the token is fetched by the desktop app. The request is reported as failed.
 - gRPC and WebSocket requests are skipped by `run`.
 - `pm.execution.setNextRequest` is not supported: a run always follows sidebar order.
+- The CLI does not read the app's proxy setting or its cookie jar. Use `--proxy` or the environment variables.
 - It does not sync anything. Run the desktop app to sync a workspace.

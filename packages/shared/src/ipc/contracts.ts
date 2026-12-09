@@ -1021,6 +1021,60 @@ export const AutoHeadersSetContract = {
   output: z.object({ ok: z.literal(true) }),
 } as const;
 
+// Network settings (Settings → Network): proxy and cookie jar. Per device,
+// never synced. The proxy password is write-only: it goes to the keychain and
+// only `hasPassword` comes back.
+const ProxySettingsSchema = z.object({
+  mode: z.enum(['off', 'system', 'custom']),
+  url: z.string().max(2_000),
+  username: z.string().max(500),
+  bypass: z.string().max(4_000),
+});
+const NetworkSettingsOutput = z.object({
+  proxy: ProxySettingsSchema.extend({ hasPassword: z.boolean() }),
+  cookiesEnabled: z.boolean(),
+});
+export const NetworkGetContract = {
+  input: z.object({}),
+  output: NetworkSettingsOutput,
+} as const;
+export const NetworkSetContract = {
+  input: z.object({
+    // password: a string replaces it, null removes it, absent keeps it.
+    proxy: ProxySettingsSchema.extend({ password: z.string().max(2_000).nullable().optional() }),
+    cookiesEnabled: z.boolean(),
+  }),
+  output: z.discriminatedUnion('ok', [
+    z.object({ ok: z.literal(true), settings: NetworkSettingsOutput }),
+    z.object({ ok: z.literal(false), error: z.string() }),
+  ]),
+} as const;
+
+const StoredCookieSchema = z.object({
+  name: z.string(),
+  value: z.string(),
+  domain: z.string(),
+  hostOnly: z.boolean(),
+  path: z.string(),
+  secure: z.boolean(),
+  httpOnly: z.boolean(),
+  expiresAt: z.number().nullable(),
+  createdAt: z.number(),
+});
+export const CookiesListContract = {
+  input: z.object({}),
+  output: z.array(StoredCookieSchema),
+} as const;
+export const CookiesDeleteContract = {
+  // Only `domain`: every cookie of that domain.
+  input: z.object({ domain: z.string(), name: z.string().optional(), path: z.string().optional() }),
+  output: z.object({ removed: z.number().int() }),
+} as const;
+export const CookiesClearContract = {
+  input: z.object({}),
+  output: z.object({ ok: z.literal(true) }),
+} as const;
+
 // ─────────────────────────────────────────────────────────
 // Channel registry — single source of truth for the bridge.
 // The preload script reads this to build the typed window.volt API.
@@ -1130,6 +1184,11 @@ export const IPC = {
 
   'autoHeaders:get': AutoHeadersGetContract,
   'autoHeaders:set': AutoHeadersSetContract,
+  'network:get': NetworkGetContract,
+  'network:set': NetworkSetContract,
+  'cookies:list': CookiesListContract,
+  'cookies:delete': CookiesDeleteContract,
+  'cookies:clear': CookiesClearContract,
 
   'sync:status': SyncStatusContract,
   'sync:force': SyncForceContract,

@@ -10,7 +10,7 @@
 // base64, the main process owns the bytes; the IPC handler decides what the
 // renderer gets).
 
-import { Agent, request as undiciRequest } from 'undici';
+import { Agent, ProxyAgent, request as undiciRequest, type Dispatcher } from 'undici';
 import { RESPONSE_BODY_MAX_BYTES, type ResolvedRequest, type SendRequestOutput } from '@volt/shared';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -20,6 +20,8 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import zlib from 'node:zlib';
+
+import type { CookieJar } from './cookies';
 
 
 /**
@@ -31,11 +33,23 @@ export interface EngineHost {
   autoHeaders(): Array<{ key: string; value: string; enabled: boolean }>;
   /** Folder for response bodies too large to keep in memory. */
   tempDir(): string;
+  /** The proxy a request to `url` goes through, or null for a direct connection. */
+  proxyFor(url: URL): Promise<ProxyTarget | null>;
+  /** The cookie jar, or null when cookies are not kept. */
+  cookieJar(): CookieJar | null;
+}
+
+/** An HTTP(S) proxy. `token` is the Proxy-Authorization value ("Basic …"). */
+export interface ProxyTarget {
+  uri: string;
+  token?: string;
 }
 
 let host: EngineHost = {
   autoHeaders: () => [],
   tempDir: () => path.join(os.tmpdir(), 'chita-temp-responses'),
+  proxyFor: async () => null,
+  cookieJar: () => null,
 };
 export function setEngineHost(h: Partial<EngineHost>): void {
   host = { ...host, ...h };
@@ -52,31 +66,39 @@ export type EngineOutput = EngineSuccess | EngineFailure;
 // In-flight requests, keyed by inFlightId. Cancellable via AbortController.
 const inFlight = new Map<string, AbortController>();
 
-// Shared agent — connection pooling improves perf for repeat requests to same host.
-let _agent: Agent | null = null;
-let _insecureAgent: Agent | null = null;
-function getAgent(ignoreTlsErrors: boolean): Agent {
-  if (ignoreTlsErrors) {
-    // Separate pool for TLS-error-tolerant mode. Cached (not per-request) so
-    // we don't leak an Agent + its sockets on every "ignore TLS" send.
-    if (!_insecureAgent) {
-      _insecureAgent = new Agent({
-        keepAliveTimeout: 30_000,
-        keepAliveMaxTimeout: 60_000,
-        connect: { timeout: 30_000, rejectUnauthorized: false },
-      });
+// Shared agents — connection pooling improves perf for repeat requests to the
+// same host. One per (TLS verification, proxy) pair, cached so a send never
+// leaks an agent and its sockets.
+const AGENT_OPTIONS = { keepAliveTimeout: 30_000, keepAliveMaxTimeout: 60_000 };
+const agents = new Map<string, Dispatcher>();
+function getDispatcher(ignoreTlsErrors: boolean, proxy: ProxyTarget | null): Dispatcher {
+  const key = `${ignoreTlsErrors ? 'insecure' : 'verify'}|${proxy ? `${proxy.uri}|${proxy.token ?? ''}` : ''}`;
+  let agent = agents.get(key);
+  if (!agent) {
+    const tls = ignoreTlsErrors ? { rejectUnauthorized: false } : {};
+    agent = proxy
+      ? new ProxyAgent({
+          ...AGENT_OPTIONS,
+          uri: proxy.uri,
+          token: proxy.token,
+          // requestTls: the connection to the target through the tunnel.
+          requestTls: { timeout: 30_000, ...tls },
+          proxyTls: { timeout: 30_000, ...tls },
+        })
+      : new Agent({ ...AGENT_OPTIONS, connect: { timeout: 30_000, ...tls } });
+    // A changed proxy setting leaves old agents behind; keep the map small.
+    if (agents.size >= 8) {
+      const [oldKey, old] = agents.entries().next().value as [string, Dispatcher];
+      agents.delete(oldKey);
+      void old.close().catch(() => {});
     }
-    return _insecureAgent;
+    agents.set(key, agent);
   }
-  if (!_agent) {
-    _agent = new Agent({
-      keepAliveTimeout: 30_000,
-      keepAliveMaxTimeout: 60_000,
-      connect: { timeout: 30_000 },
-    });
-  }
-  return _agent;
+  return agent;
 }
+
+const MAX_REDIRECTS = 10;
+const REDIRECT_STATUS = new Set([301, 302, 303, 307, 308]);
 
 export async function executeRequest(
   inFlightId: string,
@@ -133,15 +155,73 @@ export async function executeRequest(
     // Mark TTFB time after we get the first byte of the response.
     let ttfbMark: number | null = null;
 
-    const response = await undiciRequest(url, {
-      method: req.method,
-      headers,
-      body,
-      signal: controller.signal,
-      maxRedirections: req.followRedirects ? 10 : 0,
-      dispatcher: getAgent(req.ignoreTlsErrors),
-      throwOnError: false,
-    });
+    // Redirects are followed here, not by undici, so that every hop gets the
+    // jar's cookies for its own URL, stores the cookies it sets (a login that
+    // answers 302 + Set-Cookie) and goes through the right proxy.
+    const jar = host.cookieJar();
+    let hopUrl = url;
+    let hopMethod: string = req.method;
+    let hopBody = body;
+    let hopHeaders = headers;
+    let response: Awaited<ReturnType<typeof undiciRequest>>;
+    for (let hop = 0; ; hop++) {
+      const target = new URL(hopUrl);
+      const sendHeaders = { ...hopHeaders };
+      if (jar) {
+        const key = Object.keys(sendHeaders).find((k) => k.toLowerCase() === 'cookie');
+        const merged = jar.cookieHeader(target, key ? sendHeaders[key] : undefined);
+        if (key) delete sendHeaders[key];
+        if (merged) sendHeaders.Cookie = merged;
+      }
+      response = await undiciRequest(hopUrl, {
+        method: hopMethod as never,
+        headers: sendHeaders,
+        body: hopBody,
+        signal: controller.signal,
+        maxRedirections: 0,
+        dispatcher: getDispatcher(req.ignoreTlsErrors, await host.proxyFor(target)),
+        throwOnError: false,
+      });
+      if (jar) {
+        const set = response.headers['set-cookie'];
+        if (set) jar.setFromResponse(target, Array.isArray(set) ? set : [set]);
+      }
+      const location = response.headers.location;
+      if (
+        !req.followRedirects ||
+        hop >= MAX_REDIRECTS ||
+        !REDIRECT_STATUS.has(response.statusCode) ||
+        typeof location !== 'string'
+      ) {
+        break;
+      }
+      let next: URL;
+      try {
+        next = new URL(location, hopUrl);
+      } catch {
+        break;
+      }
+      if (next.protocol !== 'http:' && next.protocol !== 'https:') break;
+      // The redirect's own body is not shown; release the connection.
+      await response.body.dump();
+      const crossOrigin = next.origin !== target.origin;
+      const toGet = response.statusCode === 303 && hopMethod !== 'HEAD';
+      hopHeaders = Object.fromEntries(
+        Object.entries(hopHeaders).filter(([k]) => {
+          const name = k.toLowerCase();
+          if (name === 'host') return false;
+          // Credentials never follow a redirect to another origin.
+          if (crossOrigin && (name === 'authorization' || name === 'cookie' || name === 'proxy-authorization')) return false;
+          if (toGet && name.startsWith('content-')) return false;
+          return true;
+        }),
+      );
+      if (toGet) {
+        hopMethod = 'GET';
+        hopBody = null;
+      }
+      hopUrl = next.toString();
+    }
 
     ttfbMark = performance.now();
     timing.ttfbMs = Math.round(ttfbMark - t0);
