@@ -1,7 +1,15 @@
 // Common utilities shared across the renderer.
 
 import { clsx, type ClassValue } from 'clsx';
-import { twMerge } from 'tailwind-merge';
+import { extendTailwindMerge } from 'tailwind-merge';
+
+// `text-13` is our own font size (tailwind.config.js). Unregistered, the
+// merger takes it for a text colour and drops the real one next to it:
+// cn('text-bg', 'text-13') lost `text-bg`, which left primary buttons with
+// the page text colour (white on yellow in the dark theme).
+const twMerge = extendTailwindMerge({
+  extend: { classGroups: { 'font-size': [{ text: ['13'] }] } },
+});
 
 /**
  * Tailwind-aware className merger. Resolves conflicts so the last

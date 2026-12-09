@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { FolderPlus } from 'lucide-react';
 
 import { Dialog } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
@@ -28,21 +29,46 @@ export function NewCollectionModal() {
     }
   }
 
+  const FORM_ID = 'new-collection-form';
   return (
-    <Dialog open={isOpen} onOpenChange={(v) => !v && close()} title={parentId ? 'New sub-folder' : 'New collection'}>
-      <form onSubmit={submit} className="space-y-3">
-        <div>
-          <label className="mb-1 block text-xs text-text-muted">Name</label>
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Auth API" autoFocus required />
-        </div>
-        <div className="flex justify-end gap-2 pt-2">
-          <Button variant="ghost" type="button" onClick={close}>
-            Cancel
-          </Button>
-          <Button variant="primary" type="submit" disabled={!name.trim() || create.isPending}>
-            Create
-          </Button>
-        </div>
+    <Dialog
+      open={isOpen}
+      onOpenChange={(v) => !v && close()}
+      title={parentId ? 'New folder' : 'New collection'}
+      description={
+        parentId
+          ? 'A folder groups requests inside this collection.'
+          : 'A collection groups related requests, with folders, shared auth and docs.'
+      }
+      icon={<FolderPlus size={17} />}
+      className="max-w-md"
+      footer={
+        <>
+          <span />
+          <div className="flex gap-2">
+            <Button variant="ghost" type="button" onClick={close}>
+              Cancel
+            </Button>
+            <Button variant="primary" type="submit" form={FORM_ID} disabled={!name.trim() || create.isPending}>
+              {parentId ? 'Create folder' : 'Create collection'}
+            </Button>
+          </div>
+        </>
+      }
+    >
+      <form id={FORM_ID} onSubmit={submit}>
+        <label htmlFor="new-collection-name" className="mb-1.5 block text-xs font-medium text-text-muted">
+          Name
+        </label>
+        <Input
+          id="new-collection-name"
+          data-autofocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="bg-bg"
+          placeholder={parentId ? 'Invoices' : 'Payments API'}
+          required
+        />
       </form>
     </Dialog>
   );

@@ -70,6 +70,10 @@ interface DialogProps {
   description?: string;
   children: ReactNode;
   className?: string;
+  /** Icon tile shown left of the title. */
+  icon?: ReactNode;
+  /** Pinned action bar under the (scrollable) body. A form's submit button goes here with `form="<id>"`. */
+  footer?: ReactNode;
   /** Disable close on overlay click + escape. Useful for forms that need explicit close. */
   modal?: boolean;
 }
@@ -85,6 +89,8 @@ export function Dialog({
   description,
   children,
   className,
+  icon,
+  footer,
   modal = false,
 }: DialogProps) {
   // Radix only restores focus to a <Dialog.Trigger>; these dialogs are opened
@@ -172,8 +178,16 @@ export function Dialog({
           }}
         >
           {title && (
-            <div className="flex flex-shrink-0 items-start justify-between border-b border-border px-5 py-3">
-              <div>
+            <div className={cn('flex flex-shrink-0 items-start gap-3 border-b border-border px-5', icon ? 'py-4' : 'py-3')}>
+              {icon && (
+                <span
+                  aria-hidden
+                  className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg border border-border bg-bg text-accent"
+                >
+                  {icon}
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
                 <DialogPrimitive.Title className="text-sm font-semibold text-text">
                   {title}
                 </DialogPrimitive.Title>
@@ -184,7 +198,7 @@ export function Dialog({
                 )}
               </div>
               <DialogPrimitive.Close
-                className="-mr-1 -mt-1 rounded p-1 text-text-muted hover:bg-bg hover:text-text"
+                className="-mr-1 -mt-1 flex-shrink-0 rounded p-1 text-text-muted hover:bg-bg hover:text-text"
                 aria-label="Close"
               >
                 <X size={14} />
@@ -192,6 +206,11 @@ export function Dialog({
             </div>
           )}
           <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
+          {footer && (
+            <div className="flex flex-shrink-0 items-center justify-between gap-3 rounded-b-lg border-t border-border bg-bg/50 px-5 py-3">
+              {footer}
+            </div>
+          )}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
