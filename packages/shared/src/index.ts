@@ -12,4 +12,5 @@ export * from './schemas/fork';
 export * from './schemas/sync';
 export * from './schemas/chain';
 export * from './inherit';
+export * from './runner';
 export * from './ipc/contracts';

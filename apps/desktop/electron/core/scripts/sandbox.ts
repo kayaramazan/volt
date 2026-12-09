@@ -130,6 +130,12 @@ export interface ScriptRunOptions {
    * writes apply to this run only.
    */
   workspaceId?: string | null;
+  /** Runner: zero-based iteration, surfaced as pm.info.iteration. */
+  iteration?: number;
+  /** Runner: total iterations, surfaced as pm.info.iterationCount. */
+  iterationCount?: number;
+  /** Runner: this iteration's data-file row, surfaced as pm.iterationData. */
+  iterationData?: Record<string, unknown>;
 }
 
 export interface EnvContext {
@@ -381,11 +387,14 @@ const SANDBOX_BOOTSTRAP = String.raw`
     replaceIn,
   };
 
+  // One row of the runner's data file (empty outside a data-driven run).
+  const dataRow = init.iterationData || {};
+  const hasData = (key) => Object.prototype.hasOwnProperty.call(dataRow, String(key));
   const iterationData = {
-    get: () => undefined,
-    has: () => false,
-    toObject: () => ({}),
-    toJSON: () => ({}),
+    get: (key) => (hasData(key) ? dataRow[String(key)] : undefined),
+    has: hasData,
+    toObject: () => Object.assign({}, dataRow),
+    toJSON: () => Object.assign({}, dataRow),
   };
 
   // ── header lists (shared by request + response) ──────
@@ -964,8 +973,8 @@ const SANDBOX_BOOTSTRAP = String.raw`
   // ── pm root ──────────────────────────────────────────
   const info = {
     eventName: phase === 'pre' ? 'prerequest' : 'test',
-    iteration: 0,
-    iterationCount: 1,
+    iteration: init.iteration || 0,
+    iterationCount: init.iterationCount || 1,
     requestName: init.requestName || '',
     requestId: init.requestId || '',
   };
@@ -1345,6 +1354,9 @@ async function runScript(
     variables: Object.fromEntries(variables),
     requestName: options.requestName ?? '',
     requestId: options.requestId ?? '',
+    iteration: options.iteration ?? 0,
+    iterationCount: options.iterationCount ?? 1,
+    iterationData: options.iterationData ?? {},
   };
 
   try {

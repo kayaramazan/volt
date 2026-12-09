@@ -77,12 +77,19 @@ export function resolveLocally(
   env: { id: string; name: string; variables?: Array<{ key: string; value: string }> } | null,
   collections: unknown[],
   globals: Record<string, unknown> = {},
-  opts: { maskSecrets?: boolean } = {},
+  opts: {
+    maskSecrets?: boolean;
+    /** Runner data-file row: wins over every other scope for this send. */
+    extraVars?: Record<string, string>;
+  } = {},
 ) {
   // Precedence (Postman): env > collection chain (deepest first) > globals.
   // Disabled rows are skipped; {{$guid}} / {{$timestamp}} / … are generated.
   // Secrets resolve to this device's value (F1-04: local ?? shared).
   const vars = buildVariableMap(globals, env, collections as ScopeCollection[], opts);
+  for (const [k, v] of Object.entries(opts.extraVars ?? {})) {
+    vars.set(k, { value: v, scope: 'env', scopeId: null, scopeName: 'Data file' });
+  }
   const subst = (s: string) => substituteVariables(s, vars);
 
   // Headers: folder headers first (root → deepest), then the request's own
