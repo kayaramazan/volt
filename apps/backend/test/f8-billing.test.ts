@@ -4,6 +4,7 @@
 // out-of-order delivery, grace set once and cleared, seats, refresh.
 import { describe, it, expect, beforeEach, afterAll, beforeAll } from 'vitest';
 import { prisma, SubscriptionStatus } from '@volt/db';
+import { PLANS } from '@volt/shared';
 import { AccountBillingService } from '../src/billing/account-billing.service';
 import { CompanyService } from '../src/company/company.service';
 import { AuditService } from '../src/audit/audit.service';
@@ -446,7 +447,7 @@ describe.skipIf(!dbTestsEnabled())('F8 billing accounts', () => {
     expect(acct.eff).toMatchObject({ state: 'restricted', readOnlyOverflow: false });
     expect(await ent.canWrite(prisma, acct, ws)).toBe(true);
     expect(() => ent.assertAccountWritable(acct)).not.toThrow();
-    expect(() => ent.assert(acct, 'seats', (0 as number) + 4, 1)).toThrow(/plan allows/);
+    expect(() => ent.assert(acct, 'seats', PLANS.FREE.seats, 1)).toThrow(/plan allows/);
 
     // Contrast: once a charge goes through, a later lapse past grace is read-only.
     remote.sub_t!.status = 'active';

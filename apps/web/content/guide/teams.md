@@ -17,7 +17,7 @@ The Teams window has two panes. The left list shows each of your teams with your
 1. Sign in, then open **Teams**.
 2. In the left list choose **Create a team**, enter a name such as "Acme Backend" and choose **Create**.
 
-If you do not have a company yet, creating a team also creates a company with that name. You become its owner and a 7-day Business trial starts, with no card needed. Only company owners and admins can create teams.
+If you do not have a company yet, creating a team also creates a company with that name. You become its owner and a 7-day Business trial starts, with no card needed. When the trial ends without a purchase, the company continues on the Free plan with one team of up to 5 people. Only company owners and admins can create teams.
 
 ## Invite people
 
@@ -68,10 +68,15 @@ Open the **Audit log** tab of a team to see who did what in the team (invites, r
 
 ## Limits by plan
 
-| | Free / Pro | Business |
+| | Free | Business |
 |---|---|---|
-| Shared team workspaces | Not included | Included |
-| Teams per company | n/a | 10 |
+| Shared team workspaces | Included | Included |
+| Teams per company | 1 | 10 |
+| People | Up to 5 | As many seats as you buy |
+| Synced team workspaces | 3 | 100 |
+| Comments, folder access, fork and merge | Not included | Included |
+
+Pro is a plan for one person and does not change these team limits.
 
 Teams created before companies existed keep their earlier limits (5 members and 3 workspaces on the free legacy plan). Those teams do not include comments, folder access, fork and merge.
 

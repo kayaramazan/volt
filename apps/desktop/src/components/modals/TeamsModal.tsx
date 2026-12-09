@@ -1,3 +1,4 @@
+import { PLANS } from '@volt/shared';
 import { lazy, Suspense, useRef, useState, type FormEvent } from 'react';
 import { Plus, Mail, LogIn, Copy, Loader2 } from 'lucide-react';
 
@@ -276,6 +277,7 @@ export function TeamsModal() {
                       <p className="mt-1 text-[11px] text-text-muted">
                         Creating a team also creates a company with this name. You become its owner and a 7-day trial
                         starts.
+                        {PLANS.FREE.teams > 0 && ` After the trial, a team of up to ${PLANS.FREE.seats} people stays free.`}
                       </p>
                     )}
                     {createLimit && (

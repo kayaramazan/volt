@@ -79,17 +79,32 @@ export const PLAN_TRIAL_DAYS = 7;
 export const PLAN_NEAR_LIMIT_RATIO = 0.9;
 const DAY_MS = 86_400_000;
 
+/**
+ * Small teams on the Free plan. While `enabled`, a company on Free (never
+ * billed, or after its trial or subscription ended) keeps one team of up to
+ * `seats` people with shared workspaces, inside the Free workspace and
+ * request caps. Comments, folder permissions, forks and more teams stay paid.
+ *
+ * To make teams a paid feature again, set `enabled` to false and deploy the
+ * backend: Free goes back to 1 seat and no teams. Free teams that exist then
+ * keep working and only stop growing (no new members, teams or team
+ * workspaces) until they subscribe; nothing becomes read-only or is deleted.
+ * The website and the app read this table, so their texts follow.
+ */
+export const FREE_TEAM = { enabled: true, seats: 5, teams: 1 } as const;
+const freeTeam = FREE_TEAM.enabled as boolean;
+
 export const PLANS: Record<PlanTierName, PlanDef> = {
   FREE: {
     scope: 'account',
-    seats: 1,
-    trialSeats: 1,
-    teams: 0,
+    seats: freeTeam ? FREE_TEAM.seats : 1,
+    trialSeats: freeTeam ? FREE_TEAM.seats : 1,
+    teams: freeTeam ? FREE_TEAM.teams : 0,
     workspaces: 3,
     requestsPerWorkspace: 500,
     chainBoardsPerWorkspace: 10,
     mocksPerCollection: 20,
-    sharedWorkspaces: false,
+    sharedWorkspaces: freeTeam,
     collaboration: false,
     publishedDocs: 0,
     folderPermissions: false,
