@@ -907,8 +907,8 @@ export function RequestEditor({ requestId, workspaceId, onResponse, sendRef }: P
             valuePlaceholder="Value"
           />
           {activeRequest.queryParams.length === 0 && !readOnly && (
-            <p className="px-3 py-2 text-xs text-text-muted">
-              Add query parameters here, or type ?key=value in the URL and they appear in this table.
+            <p className="px-8 pb-2 text-xs text-text-muted">
+              Add query parameters here, or type ?key=value in the URL and they show up in this list.
             </p>
           )}
           <PathVariablesTable
@@ -1494,26 +1494,30 @@ function PathVariablesTable({
   const setValue = (key: string, value: string) =>
     onChange(shown.map((r) => (r.key === key ? { ...r, value } : r)));
   return (
-    <div className="border-t border-border">
-      <div className="bg-bg-elevated px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
-        Path variables
+    <div className="border-t border-border p-2">
+      <div className="px-6 pb-1.5 pt-1 text-[11px] font-medium uppercase tracking-wide text-text-muted">Path variables</div>
+      <div className="flex flex-col gap-1.5">
+        {shown.map((row) => (
+          <div key={row.key} className="flex items-center gap-2">
+            <span className="w-4 flex-shrink-0" />
+            <div className="flex min-w-0 flex-1 items-center rounded-md border border-border bg-bg-elevated/60 transition-colors focus-within:border-accent/70 focus-within:ring-1 focus-within:ring-accent/30 hover:border-text-muted/40">
+              <div className="min-w-0 flex-[2]" title={`:${row.key}`}>
+                <span className="block truncate px-2.5 font-mono text-13 text-text-muted">:{row.key}</span>
+              </div>
+              <span className="h-4 w-px flex-shrink-0 bg-border" aria-hidden />
+              <HighlightedInput
+                flat
+                value={row.value}
+                onChange={(e) => setValue(row.key, e.target.value)}
+                placeholder="Value"
+                aria-label={`Value of ${row.key}`}
+                className="min-w-0 flex-[3] focus-within:bg-transparent"
+              />
+            </div>
+            <span className="w-6 flex-shrink-0" />
+          </div>
+        ))}
       </div>
-      {shown.map((row) => (
-        <div key={row.key} className="flex items-center gap-1 border-b border-border/40 px-1 py-0.5">
-          <span className="w-5" />
-          <span className="flex-1 truncate px-2 font-mono text-xs text-text-muted" title={`:${row.key}`}>
-            {row.key}
-          </span>
-          <HighlightedInput
-            flat
-            value={row.value}
-            onChange={(e) => setValue(row.key, e.target.value)}
-            placeholder="Value"
-            className="flex-1"
-          />
-          <span className="w-6" />
-        </div>
-      ))}
     </div>
   );
 }
