@@ -22,6 +22,8 @@ type VoltWindow = { volt: Record<string, (input: object) => Promise<unknown>> };
   const ipc = <T>(ch: string, input: object = {}) =>
     page.evaluate(([c, i]) => (window as unknown as VoltWindow).volt[c as string]!(i as object), [ch, input]) as Promise<T>;
   const strip = page.getByRole('tablist', { name: 'Open tabs' });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (e) => pageErrors.push(e.message));
   const shot = async (name: string) => {
     if (!out) return;
     await page.waitForTimeout(300);
@@ -40,6 +42,8 @@ type VoltWindow = { volt: Record<string, (input: object) => Promise<unknown>> };
       ['POST', 'Create subscription'],
       ['PATCH', 'Update plan'],
       ['DELETE', 'Cancel subscription with a very long name that truncates'],
+      // Enough tabs to overflow the strip, so the edge fades show.
+      ...Array.from({ length: 12 }, (_, n) => ['GET', `Report endpoint ${n + 1}`]),
     ];
     for (const [i, [method, name]] of reqs.entries()) {
       await ipc('apiRequest:create', { workspaceId: ws.id, collectionId: folder.id, name, method, url: `https://api.example.com/${i}`, sortOrder: i });
@@ -53,7 +57,17 @@ type VoltWindow = { volt: Record<string, (input: object) => Promise<unknown>> };
       await page.waitForTimeout(250);
     }
     const count = await strip.getByRole('tab').count();
-    check('tabs open', count >= 6, `${count}`);
+    check('tabs open', count >= 16, `${count}`);
+    // Edge fades: the strip is scrolled to the last (active) tab.
+    const fades = () =>
+      strip.evaluate((el) =>
+        [...el.parentElement!.querySelectorAll(':scope > [aria-hidden].pointer-events-none')].slice(0, 2).map((f) => getComputedStyle(f).opacity),
+      );
+    await page.waitForTimeout(600);
+    check('overflow: left fade shown', (await fades())[0] === '1', String(await fades()));
+    await strip.evaluate((el) => el.scrollTo({ left: 0 }));
+    await page.waitForTimeout(600);
+    check('scrolled to start: only the right fade', String(await fades()) === '0,1', String(await fades()));
 
     // Dirty: edit the URL of the active request.
     await page.locator('input[value^="https://api.example.com/"]').first().click();
@@ -80,6 +94,9 @@ type VoltWindow = { volt: Record<string, (input: object) => Promise<unknown>> };
     await page.getByRole('menuitem', { name: 'Close tabs to the right' }).click();
     await page.waitForTimeout(500);
     check('close to the right leaves two tabs', (await strip.getByRole('tab').count()) === 2);
+    await page.waitForTimeout(600);
+    check('no overflow: no fades', String(await fades()) === '0,0', String(await fades()));
+    check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
   } catch (e) {
     console.log('FAIL  unexpected error', e);
     if (out) await page.screenshot({ path: join(out, 'failed.png') });

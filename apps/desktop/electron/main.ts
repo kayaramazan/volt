@@ -25,6 +25,7 @@ import { deepLinks } from './core/deeplink-main';
 import { attachCollabWindow } from './core/collab/ipc';
 import { APP_SCHEMES, voltUrlsFromArgv } from './core/deeplink';
 import { relocateLegacyBundle } from './core/brand-migration';
+import { watchChildProcesses, watchWindow, writeLog } from './core/crash-log';
 import {
   checkForUpdates,
   downloadUpdate,
@@ -130,6 +131,8 @@ app.on('before-quit', () => {
 // ─────────────────────────────────────────────────────────
 
 app.whenReady().then(async () => {
+  writeLog('start', `Chita ${app.getVersion()} (${process.platform} ${process.arch}, Electron ${process.versions.electron})`);
+  watchChildProcesses();
   // Set strict CSP via session
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     callback({
@@ -214,6 +217,7 @@ function createMainWindow(): BrowserWindow {
     },
   });
   mainWindow = win;
+  watchWindow(win);
   attachCollabWindow(win); // F5: visibility and sleep clear / restore presence
 
   // Install a custom menu so we can override Cmd/Ctrl+W to close the active
