@@ -1,5 +1,5 @@
 "use strict";
-// Volt shared — types and Zod schemas used by both desktop and backend.
+// Chita shared — types and Zod schemas used by both desktop and backend.
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
     var desc = Object.getOwnPropertyDescriptor(m, k);
@@ -27,5 +27,6 @@ __exportStar(require("./schemas/fork"), exports);
 __exportStar(require("./schemas/sync"), exports);
 __exportStar(require("./schemas/chain"), exports);
 __exportStar(require("./inherit"), exports);
+__exportStar(require("./runner"), exports);
 __exportStar(require("./ipc/contracts"), exports);
 //# sourceMappingURL=index.js.map

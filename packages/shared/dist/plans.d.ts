@@ -47,6 +47,23 @@ export declare const PLAN_GRACE_DAYS = 14;
 export declare const PLAN_TRIAL_DAYS = 7;
 /** Near-limit hint threshold (F8-ui A2): shown at 90% or more. */
 export declare const PLAN_NEAR_LIMIT_RATIO = 0.9;
+/**
+ * Small teams on the Free plan. While `enabled`, a company on Free (never
+ * billed, or after its trial or subscription ended) keeps one team of up to
+ * `seats` people with shared workspaces, inside the Free workspace and
+ * request caps. Comments, folder permissions, forks and more teams stay paid.
+ *
+ * To make teams a paid feature again, set `enabled` to false and deploy the
+ * backend: Free goes back to 1 seat and no teams. Free teams that exist then
+ * keep working and only stop growing (no new members, teams or team
+ * workspaces) until they subscribe; nothing becomes read-only or is deleted.
+ * The website and the app read this table, so their texts follow.
+ */
+export declare const FREE_TEAM: {
+    readonly enabled: true;
+    readonly seats: 5;
+    readonly teams: 1;
+};
 export declare const PLANS: Record<PlanTierName, PlanDef>;
 /** Pre-phase-8 team plan names (Prisma `PlanTier` FREE/PRO on a team-owned
  *  subscription row) mapped to their legacy rows. */

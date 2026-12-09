@@ -6,7 +6,7 @@
 // TEAM_LEGACY_* rows equal the pre-phase-8 per-team limits, so teams that
 // existed before companies keep exactly what they had (user decision 3).
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.PLAN_LIMITS = exports.PLANS = exports.PLAN_NEAR_LIMIT_RATIO = exports.PLAN_TRIAL_DAYS = exports.PLAN_GRACE_DAYS = exports.UNLIMITED = exports.PLAN_TIER_NAMES = void 0;
+exports.PLAN_LIMITS = exports.PLANS = exports.FREE_TEAM = exports.PLAN_NEAR_LIMIT_RATIO = exports.PLAN_TRIAL_DAYS = exports.PLAN_GRACE_DAYS = exports.UNLIMITED = exports.PLAN_TIER_NAMES = void 0;
 exports.teamLegacyTier = teamLegacyTier;
 exports.effectivePlan = effectivePlan;
 exports.planLimit = planLimit;
@@ -25,17 +25,31 @@ exports.PLAN_TRIAL_DAYS = 7;
 /** Near-limit hint threshold (F8-ui A2): shown at 90% or more. */
 exports.PLAN_NEAR_LIMIT_RATIO = 0.9;
 const DAY_MS = 86_400_000;
+/**
+ * Small teams on the Free plan. While `enabled`, a company on Free (never
+ * billed, or after its trial or subscription ended) keeps one team of up to
+ * `seats` people with shared workspaces, inside the Free workspace and
+ * request caps. Comments, folder permissions, forks and more teams stay paid.
+ *
+ * To make teams a paid feature again, set `enabled` to false and deploy the
+ * backend: Free goes back to 1 seat and no teams. Free teams that exist then
+ * keep working and only stop growing (no new members, teams or team
+ * workspaces) until they subscribe; nothing becomes read-only or is deleted.
+ * The website and the app read this table, so their texts follow.
+ */
+exports.FREE_TEAM = { enabled: true, seats: 5, teams: 1 };
+const freeTeam = exports.FREE_TEAM.enabled;
 exports.PLANS = {
     FREE: {
         scope: 'account',
-        seats: 1,
-        trialSeats: 1,
-        teams: 0,
+        seats: freeTeam ? exports.FREE_TEAM.seats : 1,
+        trialSeats: freeTeam ? exports.FREE_TEAM.seats : 1,
+        teams: freeTeam ? exports.FREE_TEAM.teams : 0,
         workspaces: 3,
         requestsPerWorkspace: 500,
         chainBoardsPerWorkspace: 10,
         mocksPerCollection: 20,
-        sharedWorkspaces: false,
+        sharedWorkspaces: freeTeam,
         collaboration: false,
         publishedDocs: 0,
         folderPermissions: false,

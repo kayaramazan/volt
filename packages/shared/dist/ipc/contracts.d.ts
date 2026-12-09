@@ -157,6 +157,19 @@ export declare const RequestSendContract: {
         variables: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
         workspaceId: z.ZodOptional<z.ZodString>;
         environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        iteration: z.ZodOptional<z.ZodObject<{
+            index: z.ZodNumber;
+            count: z.ZodNumber;
+            data: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        }, "strip", z.ZodTypeAny, {
+            index: number;
+            count: number;
+            data?: Record<string, unknown> | undefined;
+        }, {
+            index: number;
+            count: number;
+            data?: Record<string, unknown> | undefined;
+        }>>;
     }, "strip", z.ZodTypeAny, {
         request: {
             method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
@@ -198,6 +211,11 @@ export declare const RequestSendContract: {
         requestId?: string | null | undefined;
         requestName?: string | undefined;
         environmentId?: string | null | undefined;
+        iteration?: {
+            index: number;
+            count: number;
+            data?: Record<string, unknown> | undefined;
+        } | undefined;
     }, {
         request: {
             method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
@@ -239,6 +257,11 @@ export declare const RequestSendContract: {
         requestId?: string | null | undefined;
         requestName?: string | undefined;
         environmentId?: string | null | undefined;
+        iteration?: {
+            index: number;
+            count: number;
+            data?: Record<string, unknown> | undefined;
+        } | undefined;
     }>;
     readonly output: z.ZodDiscriminatedUnion<"ok", [z.ZodObject<{
         ok: z.ZodLiteral<true>;
@@ -8445,24 +8468,24 @@ export declare const ImportSourceContract: {
         }>;
         errorMessage: z.ZodOptional<z.ZodString>;
     }, "strip", z.ZodTypeAny, {
-        success: boolean;
         summary: {
             requests: number;
             collections: number;
             environments: number;
             warnings: string[];
         };
+        success: boolean;
         collectionId?: string | undefined;
         requestId?: string | undefined;
         errorMessage?: string | undefined;
     }, {
-        success: boolean;
         summary: {
             requests: number;
             collections: number;
             environments: number;
             warnings: string[];
         };
+        success: boolean;
         collectionId?: string | undefined;
         requestId?: string | undefined;
         errorMessage?: string | undefined;
@@ -9558,6 +9581,236 @@ export declare const AutoHeadersSetContract: {
         ok: true;
     }>;
 };
+export declare const NetworkGetContract: {
+    readonly input: z.ZodObject<{}, "strip", z.ZodTypeAny, {}, {}>;
+    readonly output: z.ZodObject<{
+        proxy: z.ZodObject<{
+            mode: z.ZodEnum<["off", "system", "custom"]>;
+            url: z.ZodString;
+            username: z.ZodString;
+            bypass: z.ZodString;
+        } & {
+            hasPassword: z.ZodBoolean;
+        }, "strip", z.ZodTypeAny, {
+            username: string;
+            url: string;
+            mode: "custom" | "off" | "system";
+            bypass: string;
+            hasPassword: boolean;
+        }, {
+            username: string;
+            url: string;
+            mode: "custom" | "off" | "system";
+            bypass: string;
+            hasPassword: boolean;
+        }>;
+        cookiesEnabled: z.ZodBoolean;
+    }, "strip", z.ZodTypeAny, {
+        proxy: {
+            username: string;
+            url: string;
+            mode: "custom" | "off" | "system";
+            bypass: string;
+            hasPassword: boolean;
+        };
+        cookiesEnabled: boolean;
+    }, {
+        proxy: {
+            username: string;
+            url: string;
+            mode: "custom" | "off" | "system";
+            bypass: string;
+            hasPassword: boolean;
+        };
+        cookiesEnabled: boolean;
+    }>;
+};
+export declare const NetworkSetContract: {
+    readonly input: z.ZodObject<{
+        proxy: z.ZodObject<{
+            mode: z.ZodEnum<["off", "system", "custom"]>;
+            url: z.ZodString;
+            username: z.ZodString;
+            bypass: z.ZodString;
+        } & {
+            password: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        }, "strip", z.ZodTypeAny, {
+            username: string;
+            url: string;
+            mode: "custom" | "off" | "system";
+            bypass: string;
+            password?: string | null | undefined;
+        }, {
+            username: string;
+            url: string;
+            mode: "custom" | "off" | "system";
+            bypass: string;
+            password?: string | null | undefined;
+        }>;
+        cookiesEnabled: z.ZodBoolean;
+    }, "strip", z.ZodTypeAny, {
+        proxy: {
+            username: string;
+            url: string;
+            mode: "custom" | "off" | "system";
+            bypass: string;
+            password?: string | null | undefined;
+        };
+        cookiesEnabled: boolean;
+    }, {
+        proxy: {
+            username: string;
+            url: string;
+            mode: "custom" | "off" | "system";
+            bypass: string;
+            password?: string | null | undefined;
+        };
+        cookiesEnabled: boolean;
+    }>;
+    readonly output: z.ZodDiscriminatedUnion<"ok", [z.ZodObject<{
+        ok: z.ZodLiteral<true>;
+        settings: z.ZodObject<{
+            proxy: z.ZodObject<{
+                mode: z.ZodEnum<["off", "system", "custom"]>;
+                url: z.ZodString;
+                username: z.ZodString;
+                bypass: z.ZodString;
+            } & {
+                hasPassword: z.ZodBoolean;
+            }, "strip", z.ZodTypeAny, {
+                username: string;
+                url: string;
+                mode: "custom" | "off" | "system";
+                bypass: string;
+                hasPassword: boolean;
+            }, {
+                username: string;
+                url: string;
+                mode: "custom" | "off" | "system";
+                bypass: string;
+                hasPassword: boolean;
+            }>;
+            cookiesEnabled: z.ZodBoolean;
+        }, "strip", z.ZodTypeAny, {
+            proxy: {
+                username: string;
+                url: string;
+                mode: "custom" | "off" | "system";
+                bypass: string;
+                hasPassword: boolean;
+            };
+            cookiesEnabled: boolean;
+        }, {
+            proxy: {
+                username: string;
+                url: string;
+                mode: "custom" | "off" | "system";
+                bypass: string;
+                hasPassword: boolean;
+            };
+            cookiesEnabled: boolean;
+        }>;
+    }, "strip", z.ZodTypeAny, {
+        ok: true;
+        settings: {
+            proxy: {
+                username: string;
+                url: string;
+                mode: "custom" | "off" | "system";
+                bypass: string;
+                hasPassword: boolean;
+            };
+            cookiesEnabled: boolean;
+        };
+    }, {
+        ok: true;
+        settings: {
+            proxy: {
+                username: string;
+                url: string;
+                mode: "custom" | "off" | "system";
+                bypass: string;
+                hasPassword: boolean;
+            };
+            cookiesEnabled: boolean;
+        };
+    }>, z.ZodObject<{
+        ok: z.ZodLiteral<false>;
+        error: z.ZodString;
+    }, "strip", z.ZodTypeAny, {
+        error: string;
+        ok: false;
+    }, {
+        error: string;
+        ok: false;
+    }>]>;
+};
+export declare const CookiesListContract: {
+    readonly input: z.ZodObject<{}, "strip", z.ZodTypeAny, {}, {}>;
+    readonly output: z.ZodArray<z.ZodObject<{
+        name: z.ZodString;
+        value: z.ZodString;
+        domain: z.ZodString;
+        hostOnly: z.ZodBoolean;
+        path: z.ZodString;
+        secure: z.ZodBoolean;
+        httpOnly: z.ZodBoolean;
+        expiresAt: z.ZodNullable<z.ZodNumber>;
+        createdAt: z.ZodNumber;
+    }, "strip", z.ZodTypeAny, {
+        name: string;
+        value: string;
+        path: string;
+        createdAt: number;
+        expiresAt: number | null;
+        domain: string;
+        hostOnly: boolean;
+        secure: boolean;
+        httpOnly: boolean;
+    }, {
+        name: string;
+        value: string;
+        path: string;
+        createdAt: number;
+        expiresAt: number | null;
+        domain: string;
+        hostOnly: boolean;
+        secure: boolean;
+        httpOnly: boolean;
+    }>, "many">;
+};
+export declare const CookiesDeleteContract: {
+    readonly input: z.ZodObject<{
+        domain: z.ZodString;
+        name: z.ZodOptional<z.ZodString>;
+        path: z.ZodOptional<z.ZodString>;
+    }, "strip", z.ZodTypeAny, {
+        domain: string;
+        name?: string | undefined;
+        path?: string | undefined;
+    }, {
+        domain: string;
+        name?: string | undefined;
+        path?: string | undefined;
+    }>;
+    readonly output: z.ZodObject<{
+        removed: z.ZodNumber;
+    }, "strip", z.ZodTypeAny, {
+        removed: number;
+    }, {
+        removed: number;
+    }>;
+};
+export declare const CookiesClearContract: {
+    readonly input: z.ZodObject<{}, "strip", z.ZodTypeAny, {}, {}>;
+    readonly output: z.ZodObject<{
+        ok: z.ZodLiteral<true>;
+    }, "strip", z.ZodTypeAny, {
+        ok: true;
+    }, {
+        ok: true;
+    }>;
+};
 export declare const IPC: {
     readonly 'request:send': {
         readonly input: z.ZodObject<{
@@ -9717,6 +9970,19 @@ export declare const IPC: {
             variables: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
             workspaceId: z.ZodOptional<z.ZodString>;
             environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            iteration: z.ZodOptional<z.ZodObject<{
+                index: z.ZodNumber;
+                count: z.ZodNumber;
+                data: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+            }, "strip", z.ZodTypeAny, {
+                index: number;
+                count: number;
+                data?: Record<string, unknown> | undefined;
+            }, {
+                index: number;
+                count: number;
+                data?: Record<string, unknown> | undefined;
+            }>>;
         }, "strip", z.ZodTypeAny, {
             request: {
                 method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
@@ -9758,6 +10024,11 @@ export declare const IPC: {
             requestId?: string | null | undefined;
             requestName?: string | undefined;
             environmentId?: string | null | undefined;
+            iteration?: {
+                index: number;
+                count: number;
+                data?: Record<string, unknown> | undefined;
+            } | undefined;
         }, {
             request: {
                 method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
@@ -9799,6 +10070,11 @@ export declare const IPC: {
             requestId?: string | null | undefined;
             requestName?: string | undefined;
             environmentId?: string | null | undefined;
+            iteration?: {
+                index: number;
+                count: number;
+                data?: Record<string, unknown> | undefined;
+            } | undefined;
         }>;
         readonly output: z.ZodDiscriminatedUnion<"ok", [z.ZodObject<{
             ok: z.ZodLiteral<true>;
@@ -18620,6 +18896,236 @@ export declare const IPC: {
             ok: true;
         }>;
     };
+    readonly 'network:get': {
+        readonly input: z.ZodObject<{}, "strip", z.ZodTypeAny, {}, {}>;
+        readonly output: z.ZodObject<{
+            proxy: z.ZodObject<{
+                mode: z.ZodEnum<["off", "system", "custom"]>;
+                url: z.ZodString;
+                username: z.ZodString;
+                bypass: z.ZodString;
+            } & {
+                hasPassword: z.ZodBoolean;
+            }, "strip", z.ZodTypeAny, {
+                username: string;
+                url: string;
+                mode: "custom" | "off" | "system";
+                bypass: string;
+                hasPassword: boolean;
+            }, {
+                username: string;
+                url: string;
+                mode: "custom" | "off" | "system";
+                bypass: string;
+                hasPassword: boolean;
+            }>;
+            cookiesEnabled: z.ZodBoolean;
+        }, "strip", z.ZodTypeAny, {
+            proxy: {
+                username: string;
+                url: string;
+                mode: "custom" | "off" | "system";
+                bypass: string;
+                hasPassword: boolean;
+            };
+            cookiesEnabled: boolean;
+        }, {
+            proxy: {
+                username: string;
+                url: string;
+                mode: "custom" | "off" | "system";
+                bypass: string;
+                hasPassword: boolean;
+            };
+            cookiesEnabled: boolean;
+        }>;
+    };
+    readonly 'network:set': {
+        readonly input: z.ZodObject<{
+            proxy: z.ZodObject<{
+                mode: z.ZodEnum<["off", "system", "custom"]>;
+                url: z.ZodString;
+                username: z.ZodString;
+                bypass: z.ZodString;
+            } & {
+                password: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            }, "strip", z.ZodTypeAny, {
+                username: string;
+                url: string;
+                mode: "custom" | "off" | "system";
+                bypass: string;
+                password?: string | null | undefined;
+            }, {
+                username: string;
+                url: string;
+                mode: "custom" | "off" | "system";
+                bypass: string;
+                password?: string | null | undefined;
+            }>;
+            cookiesEnabled: z.ZodBoolean;
+        }, "strip", z.ZodTypeAny, {
+            proxy: {
+                username: string;
+                url: string;
+                mode: "custom" | "off" | "system";
+                bypass: string;
+                password?: string | null | undefined;
+            };
+            cookiesEnabled: boolean;
+        }, {
+            proxy: {
+                username: string;
+                url: string;
+                mode: "custom" | "off" | "system";
+                bypass: string;
+                password?: string | null | undefined;
+            };
+            cookiesEnabled: boolean;
+        }>;
+        readonly output: z.ZodDiscriminatedUnion<"ok", [z.ZodObject<{
+            ok: z.ZodLiteral<true>;
+            settings: z.ZodObject<{
+                proxy: z.ZodObject<{
+                    mode: z.ZodEnum<["off", "system", "custom"]>;
+                    url: z.ZodString;
+                    username: z.ZodString;
+                    bypass: z.ZodString;
+                } & {
+                    hasPassword: z.ZodBoolean;
+                }, "strip", z.ZodTypeAny, {
+                    username: string;
+                    url: string;
+                    mode: "custom" | "off" | "system";
+                    bypass: string;
+                    hasPassword: boolean;
+                }, {
+                    username: string;
+                    url: string;
+                    mode: "custom" | "off" | "system";
+                    bypass: string;
+                    hasPassword: boolean;
+                }>;
+                cookiesEnabled: z.ZodBoolean;
+            }, "strip", z.ZodTypeAny, {
+                proxy: {
+                    username: string;
+                    url: string;
+                    mode: "custom" | "off" | "system";
+                    bypass: string;
+                    hasPassword: boolean;
+                };
+                cookiesEnabled: boolean;
+            }, {
+                proxy: {
+                    username: string;
+                    url: string;
+                    mode: "custom" | "off" | "system";
+                    bypass: string;
+                    hasPassword: boolean;
+                };
+                cookiesEnabled: boolean;
+            }>;
+        }, "strip", z.ZodTypeAny, {
+            ok: true;
+            settings: {
+                proxy: {
+                    username: string;
+                    url: string;
+                    mode: "custom" | "off" | "system";
+                    bypass: string;
+                    hasPassword: boolean;
+                };
+                cookiesEnabled: boolean;
+            };
+        }, {
+            ok: true;
+            settings: {
+                proxy: {
+                    username: string;
+                    url: string;
+                    mode: "custom" | "off" | "system";
+                    bypass: string;
+                    hasPassword: boolean;
+                };
+                cookiesEnabled: boolean;
+            };
+        }>, z.ZodObject<{
+            ok: z.ZodLiteral<false>;
+            error: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            error: string;
+            ok: false;
+        }, {
+            error: string;
+            ok: false;
+        }>]>;
+    };
+    readonly 'cookies:list': {
+        readonly input: z.ZodObject<{}, "strip", z.ZodTypeAny, {}, {}>;
+        readonly output: z.ZodArray<z.ZodObject<{
+            name: z.ZodString;
+            value: z.ZodString;
+            domain: z.ZodString;
+            hostOnly: z.ZodBoolean;
+            path: z.ZodString;
+            secure: z.ZodBoolean;
+            httpOnly: z.ZodBoolean;
+            expiresAt: z.ZodNullable<z.ZodNumber>;
+            createdAt: z.ZodNumber;
+        }, "strip", z.ZodTypeAny, {
+            name: string;
+            value: string;
+            path: string;
+            createdAt: number;
+            expiresAt: number | null;
+            domain: string;
+            hostOnly: boolean;
+            secure: boolean;
+            httpOnly: boolean;
+        }, {
+            name: string;
+            value: string;
+            path: string;
+            createdAt: number;
+            expiresAt: number | null;
+            domain: string;
+            hostOnly: boolean;
+            secure: boolean;
+            httpOnly: boolean;
+        }>, "many">;
+    };
+    readonly 'cookies:delete': {
+        readonly input: z.ZodObject<{
+            domain: z.ZodString;
+            name: z.ZodOptional<z.ZodString>;
+            path: z.ZodOptional<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            domain: string;
+            name?: string | undefined;
+            path?: string | undefined;
+        }, {
+            domain: string;
+            name?: string | undefined;
+            path?: string | undefined;
+        }>;
+        readonly output: z.ZodObject<{
+            removed: z.ZodNumber;
+        }, "strip", z.ZodTypeAny, {
+            removed: number;
+        }, {
+            removed: number;
+        }>;
+    };
+    readonly 'cookies:clear': {
+        readonly input: z.ZodObject<{}, "strip", z.ZodTypeAny, {}, {}>;
+        readonly output: z.ZodObject<{
+            ok: z.ZodLiteral<true>;
+        }, "strip", z.ZodTypeAny, {
+            ok: true;
+        }, {
+            ok: true;
+        }>;
+    };
     readonly 'sync:status': {
         readonly input: z.ZodObject<{}, "strip", z.ZodTypeAny, {}, {}>;
         readonly output: z.ZodObject<{
@@ -18769,24 +19275,24 @@ export declare const IPC: {
             }>;
             errorMessage: z.ZodOptional<z.ZodString>;
         }, "strip", z.ZodTypeAny, {
-            success: boolean;
             summary: {
                 requests: number;
                 collections: number;
                 environments: number;
                 warnings: string[];
             };
+            success: boolean;
             collectionId?: string | undefined;
             requestId?: string | undefined;
             errorMessage?: string | undefined;
         }, {
-            success: boolean;
             summary: {
                 requests: number;
                 collections: number;
                 environments: number;
                 warnings: string[];
             };
+            success: boolean;
             collectionId?: string | undefined;
             requestId?: string | undefined;
             errorMessage?: string | undefined;
