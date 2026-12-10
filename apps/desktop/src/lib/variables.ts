@@ -7,7 +7,18 @@
 //   environment > collection (deepest first) > globals
 // Disabled variables (enabled === false) are skipped entirely.
 
-import type { VarInfo } from './variables-context';
+export type VarScope = 'globals' | 'env' | 'collection';
+
+export interface VarInfo {
+  value: string;
+  scope: VarScope;
+  /** Env id, collection id, or null for globals. */
+  scopeId: string | null;
+  /** Human-readable scope label shown in the popover. */
+  scopeName: string;
+  /** Secret variables are masked wherever their value is previewed. */
+  secret?: boolean;
+}
 
 /** Matches `{{name}}` / `{{ name }}` / `{{$dynamic}}`. Group 1 is the name. */
 export const VAR_REGEX = /\{\{\s*(\$?[\w.-]+)\s*\}\}/g;
@@ -47,7 +58,7 @@ function randInt(min: number, max: number): number {
 }
 
 function uuid(): string {
-  const c = globalThis.crypto as Crypto | undefined;
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
   if (c?.randomUUID) return c.randomUUID();
   // RFC4122 v4 fallback
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {

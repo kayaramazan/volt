@@ -91,14 +91,14 @@ export declare const SyncChange: z.ZodDiscriminatedUnion<"op", [z.ZodObject<{
     data: z.ZodRecord<z.ZodString, z.ZodUnknown>;
 }, "strip", z.ZodTypeAny, {
     table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
+    data: Record<string, unknown>;
     rowId: string;
     op: "upsert";
-    data: Record<string, unknown>;
 }, {
     table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
+    data: Record<string, unknown>;
     rowId: string;
     op: "upsert";
-    data: Record<string, unknown>;
 }>, z.ZodObject<{
     op: z.ZodLiteral<"delete">;
     table: z.ZodEnum<["collection", "request", "environment", "history", "globals", "chain_board"]>;
@@ -128,14 +128,14 @@ export declare const SyncPushInput: z.ZodObject<{
         data: z.ZodRecord<z.ZodString, z.ZodUnknown>;
     }, "strip", z.ZodTypeAny, {
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
+        data: Record<string, unknown>;
         rowId: string;
         op: "upsert";
-        data: Record<string, unknown>;
     }, {
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
+        data: Record<string, unknown>;
         rowId: string;
         op: "upsert";
-        data: Record<string, unknown>;
     }>, z.ZodObject<{
         op: z.ZodLiteral<"delete">;
         table: z.ZodEnum<["collection", "request", "environment", "history", "globals", "chain_board"]>;
@@ -155,9 +155,9 @@ export declare const SyncPushInput: z.ZodObject<{
     baseRevision: string;
     changes: ({
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
+        data: Record<string, unknown>;
         rowId: string;
         op: "upsert";
-        data: Record<string, unknown>;
     } | {
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
@@ -169,9 +169,9 @@ export declare const SyncPushInput: z.ZodObject<{
     baseRevision: string;
     changes: ({
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
+        data: Record<string, unknown>;
         rowId: string;
         op: "upsert";
-        data: Record<string, unknown>;
     } | {
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         rowId: string;
@@ -684,9 +684,9 @@ export declare const FetchedChange: z.ZodDiscriminatedUnion<"op", [z.ZodObject<{
 }, "strip", z.ZodTypeAny, {
     table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
     revision: string;
+    data: Record<string, unknown>;
     rowId: string;
     op: "upsert";
-    data: Record<string, unknown>;
     updatedAt?: string | undefined;
     updatedBy?: {
         name: string;
@@ -696,9 +696,9 @@ export declare const FetchedChange: z.ZodDiscriminatedUnion<"op", [z.ZodObject<{
 }, {
     table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
     revision: string;
+    data: Record<string, unknown>;
     rowId: string;
     op: "upsert";
-    data: Record<string, unknown>;
     updatedAt?: string | undefined;
     updatedBy?: {
         name: string;
@@ -773,9 +773,9 @@ export declare const SyncPullOutput: z.ZodObject<{
     }, "strip", z.ZodTypeAny, {
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         revision: string;
+        data: Record<string, unknown>;
         rowId: string;
         op: "upsert";
-        data: Record<string, unknown>;
         updatedAt?: string | undefined;
         updatedBy?: {
             name: string;
@@ -785,9 +785,9 @@ export declare const SyncPullOutput: z.ZodObject<{
     }, {
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         revision: string;
+        data: Record<string, unknown>;
         rowId: string;
         op: "upsert";
-        data: Record<string, unknown>;
         updatedAt?: string | undefined;
         updatedBy?: {
             name: string;
@@ -842,9 +842,9 @@ export declare const SyncPullOutput: z.ZodObject<{
     changes: ({
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         revision: string;
+        data: Record<string, unknown>;
         rowId: string;
         op: "upsert";
-        data: Record<string, unknown>;
         updatedAt?: string | undefined;
         updatedBy?: {
             name: string;
@@ -869,9 +869,9 @@ export declare const SyncPullOutput: z.ZodObject<{
     changes: ({
         table: "request" | "collection" | "environment" | "history" | "globals" | "chain_board";
         revision: string;
+        data: Record<string, unknown>;
         rowId: string;
         op: "upsert";
-        data: Record<string, unknown>;
         updatedAt?: string | undefined;
         updatedBy?: {
             name: string;

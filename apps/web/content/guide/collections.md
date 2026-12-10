@@ -40,6 +40,22 @@ A request shows its inherited headers in an **Inherited headers** list in its He
 
 ![Auth and headers dialog for a folder](collections-2-dark.png)
 
+## Run a folder
+
+To send every request of a folder and see its test results, open the folder's menu and choose **Run folder…**. Requests are sent in sidebar order: sub-folders first, then the folder's own requests. Each one goes out exactly as the **Send** button would send it, with its scripts.
+
+Before the run you can set:
+
+- **Iterations**: how many times to run the folder.
+- **Delay between requests**, in milliseconds.
+- **Data file**: a CSV file with a header line, or a JSON array of objects. Each row is one iteration, and its columns are available as `{{variables}}` and as `pm.iterationData` in scripts.
+- **Stop at the first failure**.
+- **Count 4xx and 5xx responses as failures**. Without it, a request fails only when it gets no response, a script throws, or a `pm.test` fails.
+
+Untick a request to leave it out. While the run is going, **Stop** cancels the request in flight. When it ends, failed requests are open with the reason, and you can save the result as a JUnit or JSON report.
+
+There is no limit on runs, on any plan. To run a folder from a terminal or CI, see [Command line](/guide/cli/).
+
 ## Document your API
 
 Choose **Documentation** from a request's or folder's menu to write notes in Markdown. Request notes and collection notes are separate. Publishing a collection's documentation as a public web page is covered in [Sharing](/guide/sharing/).

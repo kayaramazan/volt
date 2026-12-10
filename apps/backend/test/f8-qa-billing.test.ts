@@ -323,6 +323,8 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: billing state machine, seats, plan li
     // existing content stays writable for everybody (decision 5 reading: "lost a paid plan" only)
     expect((await pushTo(o.id, ws.id, [envUp()])).applied).toHaveLength(1);
     // but cannot grow
+    // past the Free team (FREE_TEAM: the owner plus invites up to the seat cap, one team)
+    for (let i = 1; i < PLANS.FREE.seats; i++) await companies.invite(o.id, org.id, { email: `free${i}@volt.test` });
     expect((await errOf(companies.invite(o.id, org.id, { email: 'a@volt.test' })))?.code).toBe('PLAN_LIMIT_EXCEEDED');
     expect((await errOf(companies.createTeam(o.id, org.id, 'T2')))?.code).toBe('PLAN_LIMIT_EXCEEDED');
   });

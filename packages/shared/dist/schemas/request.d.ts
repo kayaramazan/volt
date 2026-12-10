@@ -1477,6 +1477,19 @@ export declare const SendRequestInput: z.ZodObject<{
     variables: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
     workspaceId: z.ZodOptional<z.ZodString>;
     environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    iteration: z.ZodOptional<z.ZodObject<{
+        index: z.ZodNumber;
+        count: z.ZodNumber;
+        data: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    }, "strip", z.ZodTypeAny, {
+        index: number;
+        count: number;
+        data?: Record<string, unknown> | undefined;
+    }, {
+        index: number;
+        count: number;
+        data?: Record<string, unknown> | undefined;
+    }>>;
 }, "strip", z.ZodTypeAny, {
     request: {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
@@ -1518,6 +1531,11 @@ export declare const SendRequestInput: z.ZodObject<{
     requestId?: string | null | undefined;
     requestName?: string | undefined;
     environmentId?: string | null | undefined;
+    iteration?: {
+        index: number;
+        count: number;
+        data?: Record<string, unknown> | undefined;
+    } | undefined;
 }, {
     request: {
         method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
@@ -1559,6 +1577,11 @@ export declare const SendRequestInput: z.ZodObject<{
     requestId?: string | null | undefined;
     requestName?: string | undefined;
     environmentId?: string | null | undefined;
+    iteration?: {
+        index: number;
+        count: number;
+        data?: Record<string, unknown> | undefined;
+    } | undefined;
 }>;
 export type SendRequestInput = z.infer<typeof SendRequestInput>;
 export declare const ResponseTiming: z.ZodObject<{

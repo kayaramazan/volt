@@ -1,6 +1,7 @@
 // F8-03/F8-04: the plan table and the pure effectivePlan evaluation.
 import { describe, expect, it } from 'vitest';
 import {
+  FREE_TEAM,
   PLANS,
   PLAN_LIMITS,
   PLAN_GRACE_DAYS,
@@ -19,7 +20,10 @@ const at = (days: number) => new Date(NOW.getTime() + days * DAY);
 describe('PLANS table', () => {
   it('has a row for every tier and the roadmap placeholder values', () => {
     expect(Object.keys(PLANS).sort()).toEqual([...PLAN_TIER_NAMES].sort());
-    expect(PLANS.FREE).toMatchObject({ seats: 1, teams: 0, workspaces: 3, requestsPerWorkspace: 500, chainBoardsPerWorkspace: 10, mocksPerCollection: 20, sharedWorkspaces: false, changeHistoryDays: 7, auditLog: false });
+    expect(PLANS.FREE).toMatchObject({ workspaces: 3, requestsPerWorkspace: 500, chainBoardsPerWorkspace: 10, mocksPerCollection: 20, changeHistoryDays: 7, auditLog: false, collaboration: false, folderPermissions: false, forks: false });
+    // Small teams are free while FREE_TEAM.enabled; off = 1 seat, no teams.
+    expect(FREE_TEAM).toMatchObject({ enabled: true, seats: 5, teams: 1 });
+    expect(PLANS.FREE).toMatchObject({ seats: 5, trialSeats: 5, teams: 1, sharedWorkspaces: true });
     expect(PLANS.PRO).toMatchObject({ seats: 1, teams: 0, workspaces: 20, requestsPerWorkspace: 5_000, chainBoardsPerWorkspace: 200, mocksPerCollection: 100, sharedWorkspaces: false, changeHistoryDays: 30, auditLog: false });
     // D5 / F8QA-06: legacy rows keep the pre-phase-8 behaviour, no team cap.
     expect(PLANS.TEAM_LEGACY_FREE.teams).toBe(Number.POSITIVE_INFINITY);
@@ -99,7 +103,7 @@ describe('planLimit / withinLimit', () => {
     expect(withinLimit(trial25, 25)).toBe(false);
     expect(planLimit({ limits: 'BUSINESS', state: 'active' }, 'seats', 25)).toBe(25);
     expect(planLimit({ limits: 'BUSINESS', state: 'grace' }, 'seats', 25)).toBe(25);
-    expect(planLimit({ limits: 'FREE', state: 'restricted' }, 'seats', 25)).toBe(1);
+    expect(planLimit({ limits: 'FREE', state: 'restricted' }, 'seats', 25)).toBe(PLANS.FREE.seats);
     expect(planLimit({ limits: 'TEAM_LEGACY_FREE', state: 'active' }, 'seats')).toBe(5);
   });
 

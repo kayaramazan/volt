@@ -13,6 +13,7 @@ import {
   mcpSection,
   pillars,
   pricing,
+  freeTagline,
   proof,
   site,
   teamBlocks,
@@ -55,7 +56,7 @@ export default function HomePage() {
               See pricing
             </Link>
           </div>
-          <p className="text-sm text-text-muted">Free for individuals. No account needed. macOS, Windows and Linux.</p>
+          <p className="text-sm text-text-muted">{freeTagline} No account needed. macOS, Windows and Linux.</p>
           <div className="mt-9 w-full">
             <McpDemo startEmpty />
           </div>
@@ -210,7 +211,7 @@ export default function HomePage() {
           <div className="container-site flex flex-wrap items-center gap-x-12 gap-y-6 py-20">
             <div className="flex min-w-[280px] flex-1 flex-col gap-2.5">
               <h2 className="text-[32px] font-bold leading-[1.15] tracking-tight">
-                Free for individuals. Simple per-seat pricing for companies.
+                {freeTagline} Simple per-seat pricing for companies.
               </h2>
               <p className="text-text-muted">
                 Start with a {pricing.trialDays}-day trial of any paid plan. Monthly or yearly.

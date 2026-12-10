@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { prisma, PlanTier, SubscriptionStatus, TeamRole } from '@volt/db';
-import type { SyncChange } from '@volt/shared';
+import { PLANS, type SyncChange } from '@volt/shared';
 import { CompanyService } from '../src/company/company.service';
 import { AuditService } from '../src/audit/audit.service';
 import { EntitlementService } from '../src/entitlements/entitlement.service';
@@ -107,7 +107,9 @@ describe.skipIf(!dbTestsEnabled())('F8 QA round 2b', () => {
     const acct = await ent.forOrg(prisma, org.id);
     expect(acct.eff).toMatchObject({ state: 'restricted', readOnlyOverflow: false });
     expect((await pushTo(o.id, ws.id)).applied).toHaveLength(1); // still writable
-    expect(codeOf(await svc.invite(o.id, org.id, { email: 'x@volt.test' }).catch((e) => e))).toBe('PLAN_LIMIT_EXCEEDED'); // only growth blocked
+    // only growth past the Free team is blocked (the owner plus invites up to the seat cap)
+    for (let i = 1; i < PLANS.FREE.seats; i++) await svc.invite(o.id, org.id, { email: `free${i}@volt.test` });
+    expect(codeOf(await svc.invite(o.id, org.id, { email: 'x@volt.test' }).catch((e) => e))).toBe('PLAN_LIMIT_EXCEEDED');
     // and if the charge finally goes through and later fails again, it is a lapse from a paid plan
     clock += 1000;
     setRemote('sub_1', org.id, 'active', 5);

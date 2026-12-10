@@ -16,6 +16,8 @@ type ModalKind =
   | { kind: 'request-docs'; requestId: string }
   | { kind: 'add-example'; requestId: string }
   | { kind: 'export-collection'; collectionId: string; collectionName: string }
+  // Collection runner: run every request of a folder (null = the whole workspace).
+  | { kind: 'runner'; workspaceId: string; folderId: string | null; name: string }
   | { kind: 'global-search' }
   | { kind: 'response-diff'; leftId: string; rightId: string }
   | { kind: 'websocket' }

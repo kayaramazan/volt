@@ -185,6 +185,13 @@ export const planLimits = {
 } as const;
 
 const F = planLimits.free;
+/** Free includes a small team while FREE_TEAM is on (packages/shared/src/plans.ts). */
+const freeTeam = F.teams > 0 && F.sharedWorkspaces;
+/** Short lines for the home and pricing pages. */
+export const freeTagline = freeTeam ? 'Free for individuals and small teams.' : 'Free for individuals.';
+export const pricingLead = freeTeam
+  ? `Free on your own, or with a team of up to ${F.seats}. Per-seat as your company grows.`
+  : 'Free on your own. Per-seat when you bring a team.';
 const P = planLimits.pro;
 const B = planLimits.business;
 /** 5000 → "5,000" without depending on the build machine's locale. */
@@ -202,7 +209,7 @@ export const pricing = {
     {
       id: 'free',
       name: 'Free',
-      audience: 'For individuals.',
+      audience: freeTeam ? 'For individuals and small teams.' : 'For individuals.',
       price: { monthly: '$0', yearly: '$0' },
       unit: { monthly: 'forever', yearly: 'forever' },
       cta: { label: 'Download', href: '/download/' },
@@ -212,6 +219,7 @@ export const pricing = {
         `${num(F.workspaces)} synced workspaces`,
         `${num(F.requestsPerWorkspace)} requests per workspace`,
         'Sync across your devices',
+        ...(freeTeam ? [`One team of up to ${F.seats} people, with shared workspaces`] : []),
         `${F.changeHistoryDays} days of change history`,
         'Share links',
       ],
@@ -277,6 +285,14 @@ export const pricing = {
       q: 'Do I need an account?',
       a: 'No. Chita works fully without one. You only need an account to sync or to join a team.',
     },
+    ...(freeTeam
+      ? [
+          {
+            q: 'Can a team use Chita for free?',
+            a: `Yes. The Free plan includes one team of up to ${F.seats} people with shared workspaces, inside the Free limits (${num(F.workspaces)} synced workspaces, ${num(F.requestsPerWorkspace)} requests each). More people or teams, comments, folder permissions, and fork and merge need Business.`,
+          },
+        ]
+      : []),
     {
       q: 'How does the trial work?',
       a: `${planLimits.trialDays} days of the full plan, no card needed. Start it from your account on the web; a Business trial includes ${num(B.trialSeats)} seats. One trial per account. If you don't buy, nothing is locked or deleted; you just can't grow past the Free limits.`,

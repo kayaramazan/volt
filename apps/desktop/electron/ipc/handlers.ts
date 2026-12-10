@@ -74,9 +74,16 @@ import { TeamAdminInput, buildTeamAdminRequest } from '../core/team-admin';
 import { getDbPath } from '../core/db/connection';
 import { ACCOUNT_PATHS, openAccountWeb, voltIpcError, webOrigin } from '../core/plan-web';
 import { authedFetch, currentUser, expireSession, login as authLogin, logout as authLogout, register as authRegister } from '../core/auth/manager';
-import { executeRequest, cancelRequest, isTempResponsePath, type EngineOutput } from '../core/http/engine';
+import { executeRequest, cancelRequest, isTempResponsePath } from '../core/http/engine';
 import { bodyCache } from '../core/http/body-cache';
+import { getNetworkSettings, hasProxyPassword, setNetworkSettings, storedJar } from '../core/http/network';
 import { bodyText, resolveBody, toPayload } from '../core/http/body-view';
+import {
+  applyScriptRequestView,
+  emptyTiming,
+  toScriptRequestView,
+  toScriptResponseView,
+} from '../core/scripts/views';
 import {
   completeWidgetRun,
   getWidgetFavorites,
@@ -112,8 +119,6 @@ import {
 import {
   runPostResponse,
   runPreRequest,
-  type ScriptRequestView,
-  type ScriptResponseView,
   type ScriptTestResult,
 } from '../core/scripts/runner';
 import { forceSync, getSyncStatus, notifyDirty, startSync, stopSync, refreshRemoteWorkspaces } from '../core/sync/engine';
@@ -316,6 +321,7 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
         environmentId,
         requestName,
         requestId,
+        iteration,
       } = input as {
         inFlightId: string;
         request: ResolvedRequest;
@@ -326,12 +332,17 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
         environmentId?: string | null;
         requestName?: string;
         requestId?: string | null;
+        iteration?: { index: number; count: number; data?: Record<string, unknown> };
       };
       // F3-01: scripts read and write this workspace's globals.
       const scriptOptions = {
         requestName,
         requestId,
         workspaceId: (input as { workspaceId?: string }).workspaceId ?? guessActiveWorkspace(),
+        // Set by the collection runner: pm.info.iteration / pm.iterationData.
+        iteration: iteration?.index,
+        iterationCount: iteration?.count,
+        iterationData: iteration?.data,
       };
 
       const varMap = new Map<string, string>(Object.entries(variables ?? {}));
@@ -1093,6 +1104,33 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
       }
     }
 
+    case 'network:get': {
+      const n = getNetworkSettings();
+      return { proxy: { ...n.proxy, hasPassword: await hasProxyPassword() }, cookiesEnabled: n.cookiesEnabled };
+    }
+    case 'network:set': {
+      const { proxy, cookiesEnabled } = input as {
+        proxy: { mode: 'off' | 'system' | 'custom'; url: string; username: string; bypass: string; password?: string | null };
+        cookiesEnabled: boolean;
+      };
+      try {
+        const { password: proxyPassword, ...rest } = proxy;
+        const n = await setNetworkSettings({ proxy: rest, cookiesEnabled, proxyPassword });
+        return {
+          ok: true,
+          settings: { proxy: { ...n.proxy, hasPassword: await hasProxyPassword() }, cookiesEnabled: n.cookiesEnabled },
+        };
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : String(e) };
+      }
+    }
+    case 'cookies:list':
+      return storedJar().all();
+    case 'cookies:delete':
+      return { removed: storedJar().remove(input as { domain: string; name?: string; path?: string }) };
+    case 'cookies:clear':
+      storedJar().clear();
+      return { ok: true };
     case 'autoHeaders:get':
       return getAutoHeaders();
     case 'autoHeaders:set': {
@@ -1336,37 +1374,6 @@ async function teamApi(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', pathname: st
 // HTTP engine and the friendlier shape scripts see as `volt.request`.
 // ─────────────────────────────────────────────────────────
 
-function toScriptRequestView(req: ResolvedRequest): ScriptRequestView {
-  return {
-    method: req.method,
-    url: req.url,
-    headers: Object.entries(req.headers ?? {}).map(([key, value]) => ({
-      key,
-      value: String(value),
-      enabled: true,
-    })),
-    queryParams: [], // already merged into URL by client-side resolveLocally
-    bodyType: req.body?.type ?? 'none',
-    body: req.body,
-    // The renderer may still attach the unresolved auth block; scripts can read it.
-    auth: (req as ResolvedRequest & { auth?: unknown }).auth,
-  };
-}
-
-function applyScriptRequestView(req: ResolvedRequest, view: ScriptRequestView) {
-  // Script output isn't validated here; the engine rejects bad values at send time.
-  req.method = view.method as ResolvedRequest['method'];
-  req.url = view.url;
-  // Rebuild the headers map from the (possibly mutated) array. Honor the
-  // `enabled` flag so users can disable a header from a script.
-  const headers: Record<string, string> = {};
-  for (const h of view.headers ?? []) {
-    if (h && h.key && h.enabled !== false) headers[h.key] = String(h.value ?? '');
-  }
-  req.headers = headers;
-  req.body = view.body as ResolvedRequest['body'];
-}
-
 /** Shape of `preScript` / `postScript` on the send result (ScriptOutput + test results). */
 interface ScriptOutputView {
   logs: string[];
@@ -1374,55 +1381,3 @@ interface ScriptOutputView {
   tests: ScriptTestResult[];
 }
 
-function toScriptResponseView(
-  output: EngineOutput,
-  display: ResponseBodyPayload | null,
-): ScriptResponseView {
-  if (!output.ok) {
-    return {
-      ok: false,
-      status: null,
-      statusText: '',
-      headers: [],
-      text: output.errorMessage ?? null,
-      json: null,
-      size: 0,
-      durationMs: output.timing?.totalMs ?? 0,
-    };
-  }
-  // Reuse the text already decoded for the viewer instead of decoding again.
-  const text = !output.body?.length
-    ? null
-    : display?.kind === 'text'
-      ? display.text
-      : output.body.toString('utf-8');
-  let json: unknown = null;
-  if (text && /json/i.test(output.bodyContentType ?? '')) {
-    try {
-      json = JSON.parse(text);
-    } catch {
-      /* not JSON */
-    }
-  }
-  return {
-    ok: true,
-    status: output.statusCode,
-    statusText: output.statusText ?? '',
-    headers: output.headers ?? [],
-    text,
-    json,
-    size: output.bodySizeBytes ?? 0,
-    durationMs: output.timing?.totalMs ?? 0,
-  };
-}
-
-function emptyTiming() {
-  return {
-    dnsMs: null,
-    tcpMs: null,
-    tlsMs: null,
-    ttfbMs: null,
-    downloadMs: null,
-    totalMs: 0,
-  };
-}
