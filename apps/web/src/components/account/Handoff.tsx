@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, isApiError, safeAccountPath, signInUrl } from '@/lib/account/api';
 import { AuthTitle } from './AuthFrame';
+import { withBase } from '@/lib/base-path';
 
 /**
  * Desktop -> web sign-in (F8-09): exchanges the one-time token (60 s, single
@@ -37,7 +38,7 @@ export function HandoffExchange({ token, to }: { token: string; to: string | nul
           {failed === 'offline' ? 'Check your connection and open the link again.' : 'Sign in with your email and password instead.'}
         </p>
       </div>
-      <a href={signInUrl(target)} className="btn-primary">
+      <a href={withBase(signInUrl(target))} className="btn-primary">
         Sign in
       </a>
     </>

@@ -5,9 +5,16 @@
 
 import { PLANS, PLAN_GRACE_DAYS, PLAN_TRIAL_DAYS } from '@volt/shared/plans';
 
+// The account area (sign in, company, billing) needs the site and the API on
+// the same registrable domain (the session cookie is SameSite=Lax). A build
+// for a host where that is not true (github.io) sets NEXT_PUBLIC_ACCOUNT=off:
+// the sign-in link goes away and the paid plans point at the download page.
+const accountEnabled = process.env.NEXT_PUBLIC_ACCOUNT !== 'off';
+
 export const site = {
   name: 'Chita',
-  url: 'https://getchita.com', // [TBD] register the domain (free on 2026-12-07)
+  // [TBD] register the domain (free on 2026-12-07). A deploy can override it.
+  url: process.env.NEXT_PUBLIC_SITE_URL || 'https://getchita.com',
   title: 'Chita — A fast, local-first API client',
   description:
     'Send requests in under a second. Works offline with no account. Share workspaces, history and reviews with your team when you want to.',
@@ -16,7 +23,7 @@ export const site = {
   companyAddress: '[ADDRESS]',
   contactEmail: null as string | null, // e.g. 'hello@getchita.com'
   /** Sign in to the web account area (company, members, billing, trial). */
-  signInUrl: '/signin/' as string | null,
+  signInUrl: (accountEnabled ? '/signin/' : null) as string | null,
   releaseNotesUrl: null as string | null,
   measuredOn: 'Measured on the installed app, Apple Silicon, December 2026.',
 } as const;
@@ -230,7 +237,7 @@ export const pricing = {
       audience: 'For power users.',
       price: { monthly: '$[MONTHLY PRICE]', yearly: '$[YEARLY PRICE]' },
       unit: { monthly: 'per month', yearly: 'per month, billed yearly' },
-      cta: { label: `Start ${planLimits.trialDays}-day trial`, href: '/signup/?next=/account/billing/' },
+      cta: accountEnabled ? { label: `Start ${planLimits.trialDays}-day trial`, href: '/signup/?next=/account/billing/' } : { label: 'Download', href: '/download/' },
       highlighted: false,
       points: [
         'Everything in Free',
@@ -247,7 +254,7 @@ export const pricing = {
       audience: 'For companies.',
       price: { monthly: '$[MONTHLY PRICE]', yearly: '$[YEARLY PRICE]' },
       unit: { monthly: 'per seat / month', yearly: 'per seat / month, billed yearly' },
-      cta: { label: `Start ${planLimits.trialDays}-day trial`, href: '/signup/?plan=business' },
+      cta: accountEnabled ? { label: `Start ${planLimits.trialDays}-day trial`, href: '/signup/?plan=business' } : { label: 'Download', href: '/download/' },
       highlighted: true,
       points: [
         'Everything in Pro',

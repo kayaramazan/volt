@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { AuthFrame, AuthTitle } from '@/components/account/AuthFrame';
 import { HandoffExchange } from '@/components/account/Handoff';
 import { queryWithoutToken, readHandoffParams } from '@/lib/account/api';
+import { withBase } from '@/lib/base-path';
 
 /** /account/handoff/#token=&to= (a `?token=` is cleared and ignored) — the desktop "Manage in browser" link (F8-09). Outside the signed-in shell. */
 export default function HandoffPage() {
@@ -24,7 +25,7 @@ export default function HandoffPage() {
       ) : (
         <>
           <AuthTitle title="This sign-in link has expired." subtitle="Sign in with your email and password instead." />
-          <a href="/signin/" className="btn-primary">
+          <a href={withBase('/signin/')} className="btn-primary">
             Sign in
           </a>
         </>

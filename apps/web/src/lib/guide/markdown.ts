@@ -1,6 +1,7 @@
 // Guide Markdown pipeline (pure, no fs). Rendering goes through the shared XSS-safe
 // renderer; this file only prepares input and post-processes its trusted output.
 import { escapeHtml, renderDocsMarkdown } from '@volt/shared/docs-markdown';
+import { withBase } from '@/lib/base-path';
 
 export type GuideMeta = { title: string; description: string; order: number; section: string; plan?: string };
 
@@ -55,8 +56,8 @@ export function resolveImage(file: string, exists: (f: string) => boolean): { sr
   const dot = name.lastIndexOf('.');
   const light = `${name.slice(0, dot)}-light${name.slice(dot)}`;
   const dark = `${name.slice(0, dot)}-dark${name.slice(dot)}`;
-  if (exists(light) && exists(dark)) return { src: `/guide/${light}`, dark: `/guide/${dark}` };
-  return exists(name) ? { src: `/guide/${name}` } : null;
+  if (exists(light) && exists(dark)) return { src: withBase(`/guide/${light}`), dark: withBase(`/guide/${dark}`) };
+  return exists(name) ? { src: withBase(`/guide/${name}`) } : null;
 }
 
 // The shared renderer only emits http(s) URLs. Relative targets are swapped for this
@@ -109,7 +110,7 @@ export function renderGuide(body: string, exists: (file: string) => boolean): { 
     const tag = `<img src="${escapeHtml(img.src)}" alt="${alt}"${rest.replace(/ referrerpolicy="[^"]*"/, '')} decoding="async">`;
     return img.dark ? `<picture><source media="(prefers-color-scheme: dark)" srcset="${escapeHtml(img.dark)}">${tag}</picture>` : tag;
   });
-  html = html.replace(/<a href="https:\/\/guide\.invalid\/link(\/[^"]*)"([^>]*?) rel="[^"]*">/g, (_, path: string, rest: string) => `<a href="${path}"${rest}>`);
+  html = html.replace(/<a href="https:\/\/guide\.invalid\/link(\/[^"]*)"([^>]*?) rel="[^"]*">/g, (_, path: string, rest: string) => `<a href="${withBase(path)}"${rest}>`);
   // Unresolved leftovers must never survive as links.
   html = html.replace(/https:\/\/guide\.invalid\/\S*/g, '');
 
