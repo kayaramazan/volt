@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { site } from '@/content/site';
 import { Logo } from './Logo';
+import { withBase } from '@/lib/base-path';
 
 const nav = [
   { href: '/#features', label: 'Features' },
@@ -31,7 +32,7 @@ export function Header({ current }: { current?: 'pricing' | 'download' | 'guide'
         </nav>
         <div className="flex items-center gap-5 text-[15px]">
           {site.signInUrl && (
-            <a href={site.signInUrl} className="flex min-h-[44px] items-center text-text-muted hover:text-text">
+            <a href={withBase(site.signInUrl)} className="flex min-h-[44px] items-center text-text-muted hover:text-text">
               Sign in
             </a>
           )}

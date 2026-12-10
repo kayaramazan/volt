@@ -8,6 +8,7 @@ import type { MeAccount } from '@/lib/account/types';
 import { bannerFor, canOpen, errorMessage, navFor, pageFromPath, planName, roleName } from '@/lib/account/view';
 import { Bolt } from '../Logo';
 import { Denied, LoadError, Loading } from './ui';
+import { withBase } from '@/lib/base-path';
 
 interface AccountContextValue {
   account: MeAccount;
@@ -84,7 +85,7 @@ export function AccountShell({ children }: { children: ReactNode }) {
         return;
       }
     }
-    window.location.assign('/signin/');
+    window.location.assign(withBase('/signin/'));
   }
 
   if (!account) {

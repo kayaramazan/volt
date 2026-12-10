@@ -18,8 +18,9 @@ import type {
   TeamRow,
   User,
 } from './types';
+import { withBase } from '@/lib/base-path';
 
-export const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api').replace(/\/+$/, '');
+export const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api').replace(/\/+$/, '');
 
 /** An error answer from the API, or `NETWORK` (status 0) when there was none. */
 export class ApiError extends Error {
@@ -180,7 +181,7 @@ export function createClient(deps: ClientDeps) {
 
 function browserSignIn() {
   if (typeof window === 'undefined') return;
-  window.location.assign(signInUrl(window.location.pathname + window.location.search));
+  window.location.assign(withBase(signInUrl(window.location.pathname + window.location.search)));
 }
 
 export const request = createClient({
