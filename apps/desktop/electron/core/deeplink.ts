@@ -1,4 +1,7 @@
-// F2-DL: volt:// deep links (docs/decisions/F2.md).
+// F2-DL: chita:// (and legacy volt://) deep links (docs/decisions/F2.md).
+//
+// Both schemes are registered and parsed the same way: links already sent in
+// emails, shared links and older teammates' apps use volt://.
 //
 // Allowlist: run|open (delegated to the widget bridge), invite, reset, verify.
 // Values are validated against strict patterns; anything else is dropped and
@@ -40,7 +43,7 @@ export function parseDeepLink(raw: string): ParsedLink {
   } catch {
     return { kind: 'invalid' };
   }
-  if (url.protocol !== 'volt:') return { kind: 'invalid' };
+  if (!isAppProtocol(url.protocol)) return { kind: 'invalid' };
   const host = url.hostname.toLowerCase();
   if (host === 'run' || host === 'open') {
     // F6-00: the id reaches the widget bridge only when it is a UUID; no query,
@@ -67,9 +70,19 @@ export function parseDeepLink(raw: string): ParsedLink {
   return host === 'reset' ? { kind: 'reset', token: value } : { kind: 'verify', token: value };
 }
 
-/** Pulls volt:// arguments out of a process argv (Windows/Linux deliver links this way). */
+/** URL schemes the app registers: the current one first, then the legacy one. */
+export const APP_SCHEMES = ['chita', 'volt'] as const;
+
+/** `chita:` or the legacy `volt:` (a URL's `protocol`). */
+export function isAppProtocol(protocol: string): boolean {
+  return (APP_SCHEMES as readonly string[]).includes(protocol.replace(/:$/, '').toLowerCase());
+}
+
+/** Pulls chita:// and volt:// arguments out of a process argv (Windows/Linux deliver links this way). */
 export function voltUrlsFromArgv(argv: readonly string[]): string[] {
-  return argv.filter((a) => typeof a === 'string' && a.slice(0, 7).toLowerCase() === 'volt://');
+  return argv.filter(
+    (a) => typeof a === 'string' && APP_SCHEMES.some((s) => a.slice(0, s.length + 3).toLowerCase() === `${s}://`),
+  );
 }
 
 export interface DeepLinkDeps {

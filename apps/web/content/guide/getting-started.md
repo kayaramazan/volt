@@ -1,21 +1,21 @@
 ---
 title: Getting started
-description: Install Volt, send your first request and save it, with no account needed.
+description: Install Chita, send your first request and save it, with no account needed.
 order: 10
 section: Basics
 ---
 
-Volt is a desktop API client. You can go from install to a first response in under a minute, and you never need an account. Everything is stored in a database on your machine.
+Chita is a desktop API client. You can go from install to a first response in under a minute, and you never need an account. Everything is stored in a database on your machine.
 
 > **Note** Everything on this page works offline and on the Free plan.
 
-## Install Volt
+## Install Chita
 
-Volt ships for macOS (dmg), Windows (exe) and Linux (AppImage or deb). Get the installer for your system from the [download page](/download/), open it and follow your system's usual install steps.
+Chita ships for macOS (dmg), Windows (exe) and Linux (AppImage or deb). Get the installer for your system from the [download page](/download/), open it and follow your system's usual install steps.
 
 ## First launch
 
-On first launch you see **Welcome to Volt** with three cards:
+On first launch you see **Welcome to Chita** with three cards:
 
 - **Import** brings in a Postman, Insomnia, OpenAPI, HAR or cURL file. See [Import and export](/guide/import/).
 - **Start fresh** creates a workspace called **My Workspace** with a sample request you can send right away.

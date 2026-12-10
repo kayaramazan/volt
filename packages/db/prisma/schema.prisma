@@ -1,4 +1,4 @@
-// Volt — Backend Prisma schema (sync mirror)
+// Chita — Backend Prisma schema (sync mirror)
 //
 // Mirrors the local SQLite schema but adds:
 // - User / Session / Device for identity

@@ -1,4 +1,4 @@
-// Export a Volt collection (or whole workspace) to a Markdown document.
+// Export a Chita collection (or whole workspace) to a Markdown document.
 //
 // The output is a single self-contained .md file — useful for sharing with
 // teammates, sticking in a repo, or feeding into a static-site generator.
@@ -136,7 +136,7 @@ export function prepareDocs(workspaceId: string, rootCollectionId: string | null
   };
   return {
     rootRow,
-    rootName: rootRow?.name ?? 'Volt Export',
+    rootName: rootRow?.name ?? 'Chita Export',
     rootDescription: rootRow?.description ?? '',
     rootVariables: rootRow?.variables ?? [],
     requestsIn,

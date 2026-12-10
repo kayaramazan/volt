@@ -6,13 +6,14 @@ import { HeaderKeyInput } from '@/components/ui/HeaderKeyInput';
 import { HighlightedInput } from '@/components/ui/HighlightedInput';
 import { useAutoHeaders, useSetAutoHeaders, type AutoHeader } from '@/hooks/useData';
 import { cn } from '@/lib/util';
+import { confirmDialog } from '@/stores/confirm';
 
 /**
  * Default headers attached to every outgoing request unless the request
  * already defines the same header (case-insensitive). Rendered with the same
  * row layout as KeyValueEditor so it sits naturally above per-request headers.
  * Static values pass through verbatim; `<auto>` is computed by the engine
- * (Host from URL, Volt-Token = UUID).
+ * (Host from URL, Chita-Token = UUID).
  */
 export function AutoHeadersEditor() {
   const { data } = useAutoHeaders();
@@ -73,8 +74,14 @@ export function AutoHeadersEditor() {
   function add() {
     setDraft([...draft, { key: '', value: '', enabled: true } as AutoHeader]);
   }
-  function resetToDefaults() {
-    if (!window.confirm('Reset default headers to the built-in list? Custom entries will be removed.')) return;
+  async function resetToDefaults() {
+    const ok = await confirmDialog({
+      title: 'Reset default headers?',
+      message: 'The list goes back to the built-in headers. Custom entries are removed.',
+      confirmLabel: 'Reset',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (saveTimerRef.current != null) clearTimeout(saveTimerRef.current);
     pendingRef.current = null;
     // An empty list tells main to drop the stored override and return defaults.

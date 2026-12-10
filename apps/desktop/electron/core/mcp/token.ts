@@ -1,6 +1,6 @@
 // Bearer token for the local MCP server.
 //
-// Without it any program on this computer could drive Volt over MCP. Volt
+// Without it any program on this computer could drive Chita over MCP. Chita
 // generates a random token on first start, keeps it in app_state (local
 // SQLite, never synced) and puts it in every connection snippet in the MCP
 // panel. "New token" in the panel replaces it; agents using the old one get

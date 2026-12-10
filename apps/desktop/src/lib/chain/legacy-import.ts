@@ -232,7 +232,7 @@ export function legacyImportIncomplete(): number {
  */
 export function handOverNotice(): string | null {
   if (failed) {
-    return "Your older chains couldn't be moved yet. They are safe on this device. Volt will try again next time you start the app.";
+    return "Your older chains couldn't be moved yet. They are safe on this device. Chita will try again next time you start the app.";
   }
   if (incomplete === 0) return null;
   const n = incomplete === 1 ? '1 older chain' : `${incomplete} older chains`;

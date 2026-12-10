@@ -5,24 +5,24 @@ order: 60
 section: Collections and variables
 ---
 
-Variables let you write a request once and run it against dev, staging and production. Write `{{name}}` in the URL, headers, body or auth, and Volt fills in the value when you send. This page applies to every plan and works offline.
+Variables let you write a request once and run it against dev, staging and production. Write `{{name}}` in the URL, headers, body or auth, and Chita fills in the value when you send. This page applies to every plan and works offline.
 
 ## Create and switch environments
 
-1. Click the environment selector in the top bar and choose **New environment…**. Volt opens an **Environments** tab next to your request tabs with an empty form. (In the tab, **New environment** also sits at the top of the list.)
+1. Click the environment selector in the top bar and choose **New environment…**. Chita opens an **Environments** tab next to your request tabs with an empty form. (In the tab, **New environment** also sits at the top of the list.)
 2. Enter a name such as "Production", and add variables as rows of **Variable name** and **Value**.
 3. Click **Create**. To change an environment later, choose **Manage environments…** in the same selector, pick it in the list and click **Save**. A dot on the tab means unsaved changes. Close the tab when you are done.
 4. Pick the environment in the dropdown in the top bar. **No environment** turns environments off.
 
 ![Environments tab with a list of environments and one secret variable](variables-1-dark.png)
 
-A row can be turned off with its checkbox, and Volt skips it when resolving. Volt warns about duplicate variable names in one environment.
+A row can be turned off with its checkbox, and Chita skips it when resolving. Chita warns about duplicate variable names in one environment.
 
 Variables you use but have not defined stay empty in the sent request and are shown in red in the editor, so a typo is easy to spot.
 
 ## Which value wins
 
-When the same name exists in more than one place, Volt uses the most specific one:
+When the same name exists in more than one place, Chita uses the most specific one:
 
 1. The **active environment**.
 2. **Collection variables**. A closer folder wins over one further up the tree.
@@ -30,7 +30,7 @@ When the same name exists in more than one place, Volt uses the most specific on
 
 Collection variables often come from imported collections (for example the `baseUrl` of an OpenAPI import). You can view and edit them yourself: open a folder's menu in the sidebar and choose **Variables…**. The dialog has the same table as an environment, with an enable checkbox, a name, a **secret** toggle and a value. Secret values stay on your device and are not synced. In a view-only workspace, or a folder you cannot edit, the table is read-only. To override a folder variable, define a variable with the same name in an environment. Hovering a `{{variable}}` in the editor shows its current value and the scope it comes from.
 
-Volt also has built-in dynamic variables, such as `{{$guid}}`, `{{$timestamp}}`, `{{$isoTimestamp}}` and `{{$randomInt}}`. A variable you define with the same name takes precedence over a dynamic one.
+Chita also has built-in dynamic variables, such as `{{$guid}}`, `{{$timestamp}}`, `{{$isoTimestamp}}` and `{{$randomInt}}`. A variable you define with the same name takes precedence over a dynamic one.
 
 ## Globals
 
@@ -50,9 +50,9 @@ Use a secret for tokens and passwords.
 
 A secret that has no value on your device shows "1 secret needs your value." The first send that uses it holds back and asks, and you can then choose to send anyway.
 
-If you turn a secret back into a normal variable, Volt warns "Value will now sync to the team."
+If you turn a secret back into a normal variable, Chita warns "Value will now sync to the team."
 
-> **Warning** In a team workspace, a credential that you type straight into an auth field, rather than referencing a variable, is saved with the request and syncs to everyone. Volt warns you when you do this. To keep it on your device, put the value in a secret variable and reference it as `{{accessToken}}`.
+> **Warning** In a team workspace, a credential that you type straight into an auth field, rather than referencing a variable, is saved with the request and syncs to everyone. Chita warns you when you do this. To keep it on your device, put the value in a secret variable and reference it as `{{accessToken}}`.
 
 ## Path variables
 

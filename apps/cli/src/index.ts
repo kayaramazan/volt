@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Volt CLI — send saved requests against the same volt.db the desktop uses.
+// Chita CLI — send saved requests against the same volt.db the desktop uses.
 //
 // Examples:
-//   volt list workspaces
-//   volt list requests --workspace Personal
-//   volt send Personal/auth/login
-//   volt send --id 7f3c…
-//   volt send 'auth/login' --env Staging --json
+//   chita list workspaces
+//   chita list requests --workspace Personal
+//   chita send Personal/auth/login
+//   chita send --id 7f3c…
+//   chita send 'auth/login' --env Staging --json
 //
 // Exit codes:
 //   0  success (2xx response)
@@ -102,13 +102,13 @@ function parseArgs(argv: string[]): { command: string; positional: string[]; fla
   return { command, positional, flags };
 }
 
-const HELP = `Volt CLI
+const HELP = `Chita CLI
 
 Usage:
-  volt list <workspaces|collections|requests|environments> [--workspace <name>]
-  volt send <path>                  Send a saved request. Path is "workspace/.../request"
+  chita list <workspaces|collections|requests|environments> [--workspace <name>]
+  chita send <path>                  Send a saved request. Path is "workspace/.../request"
                                     or just the trailing parts (matched fuzzily).
-  volt send --id <uuid>             Send by request id.
+  chita send --id <uuid>             Send by request id.
 
 Flags:
   -w, --workspace <name>            Override the workspace lookup.
@@ -144,7 +144,7 @@ async function main(argv: string[]) {
       process.stdout.write(`${dbPath()}\n`);
       return 0;
     default:
-      throw new VoltCliError(`Unknown command: ${command}. Try \`volt --help\`.`);
+      throw new VoltCliError(`Unknown command: ${command}. Try \`chita --help\`.`);
   }
 }
 
@@ -221,7 +221,7 @@ async function runSend(positional: string[], flags: Flags): Promise<number> {
     if (!req) throw new VoltCliError(`No request with id ${flags.id}`);
   } else {
     const pathArg = positional[0];
-    if (!pathArg) throw new VoltCliError('Missing request path. Try `volt send <workspace/.../name>`.');
+    if (!pathArg) throw new VoltCliError('Missing request path. Try `chita send <workspace/.../name>`.');
     const found = findRequestByPath(pathArg, flags);
     req = found;
   }
@@ -492,10 +492,10 @@ main(process.argv.slice(2))
   .catch((e) => {
     closeDb();
     if (e instanceof VoltCliError) {
-      process.stderr.write(`volt: ${e.message}\n`);
+      process.stderr.write(`chita: ${e.message}\n`);
       process.exit(e.exitCode);
     }
-    process.stderr.write(`volt: ${(e as Error).message}\n`);
+    process.stderr.write(`chita: ${(e as Error).message}\n`);
     if (process.env.VOLT_DEBUG) {
       process.stderr.write((e as Error).stack + '\n');
     }

@@ -2,7 +2,7 @@
   "name": "@volt/desktop",
   "version": "0.4.3",
   "private": true,
-  "description": "Volt — fast, local-first API client",
+  "description": "Chita — fast, local-first API client",
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "vite",
@@ -81,7 +81,7 @@
   },
   "build": {
     "appId": "dev.volt.app",
-    "productName": "Volt",
+    "productName": "Chita",
     "directories": {
       "output": "release/${version}",
       "buildResources": "build"
@@ -113,13 +113,14 @@
       "icon": "build/icon.icns",
       "protocols": [
         {
-          "name": "Volt",
+          "name": "Chita",
           "schemes": [
+            "chita",
             "volt"
           ]
         }
       ],
-      "artifactName": "Volt-mac-universal.${ext}",
+      "artifactName": "Chita-mac-universal.${ext}",
       "notarize": false
     },
     "afterSign": "scripts/after-sign.cjs",
@@ -142,17 +143,17 @@
       "category": "Development",
       "synopsis": "Fast, local-first API client",
       "icon": "build/icon.png",
-      "executableName": "volt-desktop",
-      "maintainer": "Volt"
+      "executableName": "chita",
+      "maintainer": "Chita"
     },
     "nsis": {
-      "artifactName": "Volt-Setup-x64.${ext}"
+      "artifactName": "Chita-Setup-x64.${ext}"
     },
     "appImage": {
-      "artifactName": "Volt-linux-x86_64.${ext}"
+      "artifactName": "Chita-linux-x86_64.${ext}"
     },
     "deb": {
-      "artifactName": "Volt-linux-amd64.${ext}"
+      "artifactName": "Chita-linux-amd64.${ext}"
     },
     "publish": null
   },

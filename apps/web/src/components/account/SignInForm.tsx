@@ -57,7 +57,7 @@ export function SignInForm() {
   const invalid = error === 'Incorrect email or password.';
   return (
     <>
-      <AuthTitle title="Sign in to Volt" subtitle="Manage your account, company and billing." />
+      <AuthTitle title="Sign in to Chita" subtitle="Manage your account, company and billing." />
       <form className="flex flex-col gap-4" onSubmit={submit} noValidate={false}>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="email" className="text-[14px] font-medium">
@@ -110,7 +110,7 @@ export function SignInBelow() {
   return (
     <>
       <div className="text-[15px] text-text-muted">
-        New to Volt?{' '}
+        New to Chita?{' '}
         <Link href="/signup/" className="text-text underline hover:text-accent">
           Create an account
         </Link>

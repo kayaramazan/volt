@@ -1,4 +1,4 @@
-// Heuristic detector for the import sources Volt accepts: postman, insomnia,
+// Heuristic detector for the import sources Chita accepts: postman, insomnia,
 // openapi, har, curl. Filename is a hint; the truth is the content.
 
 export type ImportSource = 'postman' | 'insomnia' | 'openapi' | 'har' | 'curl';

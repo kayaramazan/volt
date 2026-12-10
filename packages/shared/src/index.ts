@@ -1,4 +1,4 @@
-// Volt shared — types and Zod schemas used by both desktop and backend.
+// Chita shared — types and Zod schemas used by both desktop and backend.
 
 export * from './enums';
 export * from './plans';

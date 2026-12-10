@@ -513,7 +513,7 @@ const SANDBOX_BOOTSTRAP = String.raw`
       if (spec == null) { reqView.body = { type: 'none' }; return; }
       if (typeof spec === 'string') { reqView.body = { type: 'raw', content: spec }; return; }
       if (typeof spec !== 'object') throw new Error('pm.request.body.update expects a string or an object');
-      // Already in Volt's resolved shape?
+      // Already in Chita's resolved shape?
       if (typeof spec.type === 'string' && !('mode' in spec)) { reqView.body = spec; return; }
       const mode = spec.mode || 'raw';
       if (mode === 'raw') { reqView.body = { type: 'raw', content: toStr(spec.raw) }; return; }
@@ -960,8 +960,8 @@ const SANDBOX_BOOTSTRAP = String.raw`
     sendRequest,
     cookies: { get: () => undefined, has: () => false, toObject: () => ({}), jar() { throw new Error('pm.cookies.jar() is not supported yet'); } },
     execution: { setNextRequest() {}, skipRequest() { throw new Error('pm.execution.skipRequest is not supported yet'); } },
-    require() { throw new Error('require() is not available in Volt scripts'); },
-    visualizer: { set() { console.warn('pm.visualizer is not supported in Volt'); } },
+    require() { throw new Error('require() is not available in Chita scripts'); },
+    visualizer: { set() { console.warn('pm.visualizer is not supported in Chita'); } },
   };
   if (phase === 'post') {
     pm.response = response;
@@ -986,7 +986,7 @@ const SANDBOX_BOOTSTRAP = String.raw`
     setNextRequest() {},
   };
 
-  // Legacy Volt API — same objects, plus the raw request view / plain response.
+  // Native API (chita, and volt from before the rename) — same objects, plus the raw request view / plain response.
   const volt = {
     globals,
     environment,
@@ -1004,6 +1004,7 @@ const SANDBOX_BOOTSTRAP = String.raw`
   G.pm = pm;
   G.postman = postman;
   G.volt = volt;
+  G.chita = volt;
   G.console = console;
   G.tests = legacyTests;
   G.setTimeout = setTimeout;

@@ -91,9 +91,9 @@ export function AccountShell({ children }: { children: ReactNode }) {
     return (
       <div className="flex min-h-screen flex-col">
         <div className="px-6 py-5">
-          <Link href="/" className="inline-flex min-h-[44px] items-center gap-2 text-[19px] font-bold" aria-label="Volt home">
+          <Link href="/" className="inline-flex min-h-[44px] items-center gap-2 text-[19px] font-bold" aria-label="Chita home">
             <Bolt size={20} />
-            <span>Volt</span>
+            <span>Chita</span>
           </Link>
         </div>
         <main id="main" className="flex-1 px-6 py-10 md:px-10">
@@ -114,9 +114,9 @@ export function AccountShell({ children }: { children: ReactNode }) {
     <AccountContext.Provider value={{ account, reload, notify }}>
       <div className="flex min-h-screen flex-col md:flex-row">
         <aside className="flex flex-col gap-4 border-b border-border bg-bg-subtle px-3.5 py-4 md:sticky md:top-0 md:h-screen md:w-[240px] md:shrink-0 md:gap-5 md:border-b-0 md:border-r md:py-5">
-          <Link href="/" className="flex min-h-[44px] items-center gap-2 px-2.5 text-[19px] font-bold hover:text-accent" aria-label="Volt home">
+          <Link href="/" className="flex min-h-[44px] items-center gap-2 px-2.5 text-[19px] font-bold hover:text-accent" aria-label="Chita home">
             <Bolt size={20} />
-            <span>Volt</span>
+            <span>Chita</span>
           </Link>
           <div className="flex flex-col rounded-[10px] border border-border bg-bg-elevated px-3 py-2.5">
             <span className="font-semibold">{account.company?.name ?? 'Personal account'}</span>

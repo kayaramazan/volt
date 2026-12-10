@@ -46,7 +46,7 @@ export default function HomePage() {
             The API client that stays out of your way.
           </h1>
           <p className="max-w-[660px] text-[clamp(17px,1.6vw,20px)] text-text-muted">
-            Volt opens in under a second, works fully offline, and never asks you to sign in. Sync with your team when
+            Chita opens in under a second, works fully offline, and never asks you to sign in. Sync with your team when
             you&apos;re ready.
           </p>
           <div className="mt-2 flex flex-wrap justify-center gap-3">
@@ -229,7 +229,7 @@ export default function HomePage() {
               Send your first request in under a minute.
             </h2>
             <Link href="/download/" className="btn-primary px-7">
-              Download Volt
+              Download Chita
             </Link>
             <p className="text-sm text-text-muted">macOS, Windows and Linux.</p>
           </div>

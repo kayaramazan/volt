@@ -7,7 +7,7 @@ section: Help
 
 ## Do I need an account?
 
-No. Volt works fully without one. You only need an account to sync or to join a team. See [Sign in and sync](/guide/account-and-sync/).
+No. Chita works fully without one. You only need an account to sync or to join a team. See [Sign in and sync](/guide/account-and-sync/).
 
 ## Where is my data?
 
@@ -38,23 +38,23 @@ Only the invited email address can use a code. Sign in with that address, check 
 
 ## What does the Offline badge mean?
 
-Volt cannot reach the server. Everything local still works, and edits sync when you are back online. Comments, restoring versions, publishing and marking notifications as read need a connection. See [Sign in and sync](/guide/account-and-sync/).
+Chita cannot reach the server. Everything local still works, and edits sync when you are back online. Comments, restoring versions, publishing and marking notifications as read need a connection. See [Sign in and sync](/guide/account-and-sync/).
 
 ## A response body is missing from history
 
-Volt keeps a limited amount of response body per history entry and drops the oldest ones. You see "Couldn't load the response body." Send the request again to get a fresh response. See [Request history](/guide/history/).
+Chita keeps a limited amount of response body per history entry and drops the oldest ones. You see "Couldn't load the response body." Send the request again to get a fresh response. See [Request history](/guide/history/).
 
 ## A large response is not formatted
 
-Very large responses are shown as plain text at first so the app stays fast; Volt formats them on request and shows "Formatting…" while it works. See [Requests](/guide/requests/).
+Very large responses are shown as plain text at first so the app stays fast; Chita formats them on request and shows "Formatting…" while it works. See [Requests](/guide/requests/).
 
 ## The mock server returns nothing
 
 Check that the server is started in **Mock server** settings, and that the request belongs to the **active workspace**. Only the active workspace's routes are served. See [Mock server](/guide/mock-server/).
 
-## Volt will not open a second window or my dev build exits
+## Chita will not open a second window or my dev build exits
 
-Volt allows one running instance per data folder. Quit the installed app first, or start the dev build with a separate data folder.
+Chita allows one running instance per data folder. Quit the installed app first, or start the dev build with a separate data folder.
 
 ## Comments, notifications or fork are missing
 
@@ -66,9 +66,9 @@ The page goes offline when your plan drops below Pro. Upgrade, then open **Docum
 
 ## The CLI says it cannot find the database (exit code 2)
 
-The CLI reads the same local database as the app. Open Volt once so the database exists, and make sure the CLI points at the same data folder. See [CLI](/guide/cli/).
+The CLI reads the same local database as the app. Open Chita once so the database exists, and make sure the CLI points at the same data folder. See [CLI](/guide/cli/).
 
-## Does Volt send notifications by email?
+## Does Chita send notifications by email?
 
 No. Notifications appear in the app only.
 

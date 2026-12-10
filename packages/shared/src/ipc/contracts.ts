@@ -388,7 +388,7 @@ export const WorkspaceCreateContract = {
 } as const;
 
 // ─────────────────────────────────────────────────────────
-// Desktop widget (macOS "Volt Quick Run")
+// Desktop widget (macOS "Chita Quick Run")
 // ─────────────────────────────────────────────────────────
 
 export const WidgetFavoritesContract = {

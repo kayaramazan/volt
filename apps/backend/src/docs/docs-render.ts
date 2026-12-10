@@ -235,7 +235,7 @@ export function renderDocsPage(input: {
     `<a class="skip" href="#content">Skip to content</a>` +
     `<div class="layout"><nav aria-label="Contents"><details open><summary>Contents</summary><ul>${toc.join('')}</ul></details></nav>` +
     `<main id="content">${head}${sections.join('')}</main></div>` +
-    `<footer>Documentation created with Volt · Last updated ${date} (UTC)</footer></body></html>\n`;
+    `<footer>Documentation created with Chita · Last updated ${date} (UTC)</footer></body></html>\n`;
 
   return {
     html,

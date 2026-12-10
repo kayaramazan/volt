@@ -38,6 +38,7 @@ import { deleteWorkspaceConfirm } from '@/lib/dialog-copy';
 import { writableTeams } from '@/lib/team-permissions';
 import type { TeamSummary } from '@/lib/team-admin-types';
 import { useUpdateActions, useUpdateStatus } from '@/hooks/useUpdate';
+import { confirmDialog } from '@/stores/confirm';
 
 interface MeResponse {
   id: string;
@@ -248,7 +249,7 @@ export function SettingsModal() {
                 <PaneHeading>About</PaneHeading>
                 <div className="space-y-1 rounded-md border border-border bg-bg p-3 text-xs text-text-muted">
                   <p>
-                    Volt version <span className="text-text">{appInfo?.version ?? '—'}</span>
+                    Chita version <span className="text-text">{appInfo?.version ?? '—'}</span>
                   </p>
                   <p>
                     Platform <span className="text-text">{appInfo?.platform ?? '—'}</span>
@@ -312,7 +313,7 @@ function McpSection({ open }: { open: boolean }) {
       <div className="flex items-center justify-between gap-2">
         <p className="text-[10px]">
           AI agents can browse collections, create folders and requests, import, export and send
-          requests while Volt is open. The command includes your token: keep it private.
+          requests while Chita is open. The command includes your token: keep it private.
         </p>
         <Button size="sm" variant="ghost" onClick={() => openModal({ kind: 'mcp' })}>
           Docs &amp; activity
@@ -373,7 +374,14 @@ function WorkspaceSection({ open, onClose }: { open: boolean; onClose: () => voi
     if (!current) return;
     const localOnly = !!(current as { localOnly?: boolean }).localOnly;
     const synced = !localOnly && (!!current.ownerTeamId || !!authStatus?.loggedIn);
-    const ok = confirm(deleteWorkspaceConfirm(current.name, synced));
+    // The copy is "question\n\ndetails": the question becomes the title.
+    const [title, ...details] = deleteWorkspaceConfirm(current.name, synced).split('\n\n');
+    const ok = await confirmDialog({
+      title: title!,
+      message: details.join('\n\n'),
+      confirmLabel: 'Delete workspace',
+      tone: 'danger',
+    });
     if (!ok) return;
     try {
       await remove.mutateAsync(current.id);
@@ -466,13 +474,13 @@ function UpdatesSection() {
       case 'checking':
         return 'Checking for updates…';
       case 'up-to-date':
-        return `Volt ${s.currentVersion} is the latest version.`;
+        return `Chita ${s.currentVersion} is the latest version.`;
       case 'available':
-        return `Volt ${s.latestVersion} is available (you have ${s.currentVersion}).`;
+        return `Chita ${s.latestVersion} is available (you have ${s.currentVersion}).`;
       case 'downloading':
         return `Downloading ${s.latestVersion}… ${Math.round((s.progress ?? 0) * 100)}%`;
       case 'ready':
-        return `Volt ${s.latestVersion} is downloaded — restart to install.`;
+        return `Chita ${s.latestVersion} is downloaded — restart to install.`;
       case 'error':
         return s.error ?? 'Update check failed.';
       default:

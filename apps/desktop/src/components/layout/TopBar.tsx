@@ -28,6 +28,7 @@ import { GLOBALS_TARGET, NEW_ENV_TARGET } from '@/lib/tabs';
 import { useModals } from '@/stores/modals';
 import { voltApi } from '@/lib/volt-api';
 import { cn } from '@/lib/util';
+import { useMacTrafficLights } from '@/hooks/useMacTrafficLights';
 import { useMcpInfo } from '@/components/modals/McpModal';
 import { lazy, Suspense } from 'react';
 import { readOnlyCause } from '@/lib/readonly';
@@ -53,7 +54,7 @@ type ViewOnlyStatus = { viewOnlyPending?: { count: number; workspaceIds: string[
  * Top navigation bar.
  *
  * Sections, left → right:
- *   ⚡ Volt logo
+ *   ⚡ Chita logo
  *   Workspace dropdown
  *   Environment dropdown
  *   Sync status indicator (animated when syncing)
@@ -99,13 +100,20 @@ export function TopBar() {
     ...(environments ?? []).map((e) => ({ value: e.id, label: e.name })),
   ];
   const activeWorkspaceLabel = workspaceOptions.find((o) => o.value === workspaceId)?.label;
+  const trafficLights = useMacTrafficLights();
 
   return (
-    <header className="titlebar flex h-10 items-center justify-between gap-2 border-b border-border bg-bg-elevated px-3">
+    <header
+      className={cn(
+        'titlebar flex h-10 items-center justify-between gap-2 border-b border-border bg-bg-elevated px-3',
+        // Room for the macOS window buttons (they hide in full screen).
+        trafficLights && 'pl-[78px]',
+      )}
+    >
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-1.5">
           <Zap size={14} className="text-accent" />
-          <span className="text-13 font-semibold tracking-tight text-text">Volt</span>
+          <span className="text-13 font-semibold tracking-tight text-text">Chita</span>
         </div>
 
         <div className="h-4 w-px bg-border" />

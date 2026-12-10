@@ -413,7 +413,7 @@ export async function runChainOp(op: string, a: Args, qc: QueryClient): Promise<
   }
 }
 
-/** Show the chain on the board in the Volt window. */
+/** Show the chain on the board in the Chita window. */
 function openChain(c: SavedChain) {
   const sel = useSelection.getState();
   if (sel.workspaceId !== c.workspaceId) sel.setWorkspaceId(c.workspaceId);

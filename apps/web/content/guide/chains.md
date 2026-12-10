@@ -5,7 +5,7 @@ order: 80
 section: Tools
 ---
 
-A chain is a board where you connect requests in order. Volt runs them one after another and can copy a value from one response, such as a token, into the requests that follow. Chains work offline on every plan.
+A chain is a board where you connect requests in order. Chita runs them one after another and can copy a value from one response, such as a token, into the requests that follow. Chains work offline on every plan.
 
 ## Open a chain
 

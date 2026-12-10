@@ -14,7 +14,7 @@ The **History** tab in the sidebar records every request you send. It works offl
 1. Click the **History** tab at the top of the sidebar.
 2. The list shows your most recent sends with the method, URL and status of each. Hover an entry to see its full URL and exact time.
 3. Type in **Filter history…** to search.
-4. Click an entry to jump to its saved request. If that request has since been deleted, Volt recreates it from the recorded snapshot at the workspace root and tells you "Recreated request from history".
+4. Click an entry to jump to its saved request. If that request has since been deleted, Chita recreates it from the recorded snapshot at the workspace root and tells you "Recreated request from history".
 
 ## Send a request again
 
@@ -38,7 +38,7 @@ Click **Clear** (tooltip "Clear all history for this workspace") and confirm. Th
 
 ## Stored bodies and limits
 
-To keep the app small and fast, Volt does not keep every response body forever.
+To keep the app small and fast, Chita does not keep every response body forever.
 
 - A body larger than 1 MiB is not stored. Status, headers and timing are still kept, and the Body tab says "Body not stored (… exceeds the … limit)".
 - Each workspace keeps up to 64 MiB of older bodies. Past that, the oldest bodies are dropped first. The history rows stay, with a message that the body is no longer available.

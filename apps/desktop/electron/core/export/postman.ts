@@ -1,7 +1,7 @@
-// Export a Volt collection to Postman v2.1 JSON.
+// Export a Chita collection to Postman v2.1 JSON.
 //
 // Mirrors the shape that `import/postman.ts` ingests, so a round-trip
-// (Volt → Postman → Volt) preserves the same data.
+// (Chita → Postman → Chita) preserves the same data.
 //
 // What we map:
 //   - Collection name + description + variables → top-level info + variable[]
@@ -82,7 +82,7 @@ export function exportPostman(
   const rootRow = rootCollectionId
     ? filteredCollections.find((c) => c.id === rootCollectionId)
     : null;
-  const rootName = rootRow?.name ?? 'Volt Export';
+  const rootName = rootRow?.name ?? 'Chita Export';
   const rootDescription = rootRow?.description ?? '';
   const rootVariables = rootRow?.variables ?? [];
 
@@ -218,7 +218,7 @@ function buildUrl(
   query: Array<{ key: string; value: string; enabled?: boolean; description?: string }>,
   pathVariables: Array<{ key: string; value: string; enabled?: boolean; description?: string }> = [],
 ) {
-  // Volt sends `url` + enabled `queryParams`; a `?…` already typed into the
+  // Chita sends `url` + enabled `queryParams`; a `?…` already typed into the
   // URL is sent as-is. Postman wants both the full `raw` and a structured
   // `query[]` (which is what it shows in the Params table), so merge the two.
   const qIdx = rawUrl.indexOf('?');
@@ -302,7 +302,7 @@ function buildBody(r: RequestRow): unknown {
       };
     }
     case 'urlencoded': {
-      // Volt stores key-value rows (older rows may carry a pre-encoded
+      // Chita stores key-value rows (older rows may carry a pre-encoded
       // `content` string — re-split that so nothing is dropped).
       const fields: Array<{ key: string; value: string; enabled?: boolean }> =
         (b.fields as Array<{ key: string; value: string; enabled?: boolean }> | undefined) ??
@@ -410,9 +410,9 @@ function buildAuth(auth: Record<string, unknown> | undefined): unknown {
 }
 
 // Scripts are exported verbatim: the sandbox speaks Postman's pm.* API, so
-// what runs here runs in Postman. Older Volt builds stored Postman scripts
+// what runs here runs in Postman. Older Chita builds stored Postman scripts
 // commented-out behind this marker — unwrap those so they still round-trip.
-const PM_MARKER = '// Imported from Postman. Scripts use the pm.* API, which Volt does not provide —';
+const PM_MARKER = '// Imported from Postman. Scripts use the pm.* API, which Chita does not provide —';
 
 function scriptExec(script: string): string[] {
   const lines = script.split('\n');

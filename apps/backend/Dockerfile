@@ -1,4 +1,4 @@
-# Multi-stage build for the Volt backend.
+# Multi-stage build for the Chita backend.
 # Same pattern as Masa: monorepo-aware, only ships what's needed.
 
 FROM node:22-alpine AS base

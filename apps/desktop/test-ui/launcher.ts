@@ -14,7 +14,7 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 export const DESKTOP_DIR = path.resolve(__dirname, '..');
 export const REPO_DIR = path.resolve(DESKTOP_DIR, '..', '..');
 
-// Packaged builds that predate the keychain isolation share the 'Volt'
+// Packaged builds that predate the keychain isolation share the 'Chita'
 // keychain service with the user's real install, so they must never talk to a
 // backend with a restored real session. Point them at a dead port.
 const DEAD_API = 'http://127.0.0.1:9';
@@ -237,7 +237,7 @@ export function credentialsFromEnv(): Credentials | null {
   const email = process.env.VOLT_TEST_EMAIL;
   const password = process.env.VOLT_TEST_PASSWORD;
   if (!apiUrl || !email || !password) return null;
-  return { apiUrl, email, password, name: process.env.VOLT_TEST_NAME ?? 'Volt UI Test' };
+  return { apiUrl, email, password, name: process.env.VOLT_TEST_NAME ?? 'Chita UI Test' };
 }
 
 /** Register (ignoring "already exists") then log in through the app's IPC. Returns true on success. */

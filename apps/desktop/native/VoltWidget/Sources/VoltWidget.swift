@@ -17,7 +17,7 @@ struct QuickRunProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<QuickRunEntry>) -> Void) {
-        // Volt reloads the timeline whenever favourites or results change;
+        // Chita reloads the timeline whenever favourites or results change;
         // the periodic refresh only keeps the relative times fresh.
         let entry = QuickRunEntry(date: .now, snapshot: WidgetSnapshot.load())
         completion(Timeline(entries: [entry], policy: .after(.now.addingTimeInterval(15 * 60))))
@@ -32,7 +32,7 @@ struct VoltQuickRunWidget: Widget {
             QuickRunView(entry: entry)
                 .containerBackground(.background, for: .widget)
         }
-        .configurationDisplayName("Volt Quick Run")
+        .configurationDisplayName("Chita Quick Run")
         .description("Send your favourite requests with one click.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
@@ -97,7 +97,7 @@ struct QuickRunView: View {
             Image(systemName: "bolt.fill")
                 .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(voltYellow)
-            Text("Volt")
+            Text("Chita")
                 .font(.system(size: 12, weight: .semibold))
             Spacer(minLength: 4)
             if let env = entry.snapshot?.environment, family != .systemSmall {
@@ -118,8 +118,8 @@ struct QuickRunView: View {
             Text("No favourites yet")
                 .font(.system(size: 12, weight: .semibold))
             Text(entry.snapshot == nil
-                 ? "Open Volt once to connect the widget."
-                 : "In Volt, open a request's ••• menu → Add to Widget.")
+                 ? "Open Chita once to connect the widget."
+                 : "In Chita, open a request's ••• menu → Add to Widget.")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
             Spacer(minLength: 0)

@@ -83,7 +83,7 @@ export function WelcomePage({ onImport, onSignIn, onSkip, onSeedDone }: Props) {
           <div className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/15">
             <Zap size={24} className="text-accent" />
           </div>
-          <h1 className="text-xl font-semibold text-text">Welcome to Volt</h1>
+          <h1 className="text-xl font-semibold text-text">Welcome to Chita</h1>
           <p className="mt-1 text-sm text-text-muted">
             A fast, local-first API client. Pick how you'd like to start — it takes seconds either
             way.
@@ -112,7 +112,7 @@ export function WelcomePage({ onImport, onSignIn, onSkip, onSeedDone }: Props) {
           <Card
             icon={<LogIn size={18} />}
             title="Sign in"
-            description="Use your Volt account to sync workspaces across devices and your team."
+            description="Use your Chita account to sync workspaces across devices and your team."
             cta="Sign in / Create account"
             onClick={onSignIn}
             disabled={seeding}

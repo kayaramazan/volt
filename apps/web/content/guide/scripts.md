@@ -19,7 +19,7 @@ Click **Available API** at the top of the tab to see a short reference with an e
 
 ## The API
 
-Scripts use the Postman `pm` API, so snippets from Postman's docs usually work as they are. `volt` is an alias for `pm`.
+Scripts use the Postman `pm` API, so snippets from Postman's docs usually work as they are. `chita` (and the older `volt`) is an alias for `pm`.
 
 | What | Examples |
 |---|---|

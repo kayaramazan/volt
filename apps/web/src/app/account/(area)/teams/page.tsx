@@ -118,7 +118,7 @@ function Teams({ company }: { company: CompanyRef }) {
       )}
       <p className="text-[14px] text-text-muted">
         Company owners and admins can open every team. Members see only the teams they belong to. Workspaces are created and edited in
-        the Volt app.
+        the Chita app.
       </p>
 
       {managing && (
@@ -349,7 +349,7 @@ function TeamManager({
               Workspaces
             </h3>
             {d.workspaces.length === 0 ? (
-              <p className="text-text-muted">No workspaces yet. Create them in the Volt app.</p>
+              <p className="text-text-muted">No workspaces yet. Create them in the Chita app.</p>
             ) : (
               <ul className="text-text-soft">
                 {d.workspaces.map((w) => (

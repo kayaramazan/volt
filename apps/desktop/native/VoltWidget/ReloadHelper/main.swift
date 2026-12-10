@@ -1,7 +1,7 @@
-// Tiny helper bundled at Volt.app/Contents/MacOS/volt-widget-reload. Electron
+// Tiny helper bundled at Chita.app/Contents/MacOS/volt-widget-reload. Electron
 // can't call WidgetKit, so the main process runs this after it rewrites the
 // widget snapshot. Living inside the app bundle gives it the app's identity,
-// which WidgetCenter uses to find Volt's widgets.
+// which WidgetCenter uses to find Chita's widgets.
 import Foundation
 import WidgetKit
 

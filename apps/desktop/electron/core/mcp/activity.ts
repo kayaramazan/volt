@@ -1,6 +1,6 @@
 // In-memory record of who is using the local MCP server and what they did,
 // shown in the app's MCP panel. Nothing here is persisted: it resets when
-// Volt restarts.
+// Chita restarts.
 //
 // Clients are identified by the Mcp-Session-Id we hand out on `initialize`
 // (with the clientInfo they sent). A client that kept a session id from

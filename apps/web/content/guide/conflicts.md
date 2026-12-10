@@ -1,15 +1,15 @@
 ---
 title: When two edits collide
-description: How Volt merges edits from several people, and how to restore a value that was replaced.
+description: How Chita merges edits from several people, and how to restore a value that was replaced.
 order: 110
 section: Sync and account
 ---
 
-When two people edit the same synced item, Volt merges what it can and tells you when one edit replaced another. Nothing is lost silently.
+When two people edit the same synced item, Chita merges what it can and tells you when one edit replaced another. Nothing is lost silently.
 
 ## Different fields: both edits stay
 
-If you and a teammate change **different fields** of the same request, for example you edit the URL and they edit a header, Volt keeps both. You see a toast such as:
+If you and a teammate change **different fields** of the same request, for example you edit the URL and they edit a header, Chita keeps both. You see a toast such as:
 
 > Merged your changes with Lin's edit to "Get users".
 

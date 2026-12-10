@@ -21,6 +21,7 @@ interface Props {
   className?: string;
   /** Forwarded to HighlightedInput; KeyValueEditor uses `flat`. */
   flat?: boolean;
+  'aria-label'?: string;
 }
 
 /**
@@ -41,6 +42,7 @@ export function HeaderKeyInput({
   disabled,
   className,
   flat,
+  'aria-label': ariaLabel,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -117,6 +119,9 @@ export function HeaderKeyInput({
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
         disabled={disabled}
+        aria-label={ariaLabel}
+        // Inside a key/value field the field itself shows focus.
+        className={flat ? 'focus-within:bg-transparent' : undefined}
       />
       {open && suggestions.length > 0 && (
         <ul

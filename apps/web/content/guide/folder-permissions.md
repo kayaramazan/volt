@@ -17,7 +17,7 @@ By default every Editor in a team workspace can edit every folder. Folder access
 1. Right-click the folder (or open its **More actions** menu) and choose **Folder access**. This opens the **Access** tab of the folder's settings.
 2. Next to **Who can edit**, choose **Only these members can edit**.
 3. For each member pick **Can edit** or **Can view**. With many members, use **Search members**.
-4. Choose **Save**. Volt confirms with "Folder access saved."
+4. Choose **Save**. Chita confirms with "Folder access saved."
 
 To go back, choose **Reset to open access** and confirm **Remove**.
 
@@ -30,7 +30,7 @@ To go back, choose **Reset to open access** and confirm **Remove**.
 
 ## Who can change it
 
-Only workspace owners, and only while online. Others see "Only workspace owners can change folder access." If you are offline, Volt says "You're offline. Reconnect to change access."
+Only workspace owners, and only while online. Others see "Only workspace owners can change folder access." If you are offline, Chita says "You're offline. Reconnect to change access."
 
 A list can hold up to 100 members.
 

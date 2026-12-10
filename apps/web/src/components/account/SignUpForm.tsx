@@ -43,7 +43,7 @@ export function SignUpForm() {
 
   return (
     <>
-      <AuthTitle title="Create your Volt account" subtitle="For sync, teams and billing." />
+      <AuthTitle title="Create your Chita account" subtitle="For sync, teams and billing." />
       <form className="flex flex-col gap-4" onSubmit={submit}>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="name" className="text-[14px] font-medium">

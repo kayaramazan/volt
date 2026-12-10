@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Folder, Layers, Loader2, Workflow, X } from 'lucide-react';
 
@@ -53,22 +53,35 @@ export function TabStrip() {
     return () => cancelAnimationFrame(id);
   }, [activeKey, openTabs.length]);
 
-  // Fade the edges that have more tabs beyond them.
+  // Fade the edges that have more tabs beyond them. Measured on scroll, on
+  // resize and when the tabs change, always in the next frame: setting state
+  // from a layout effect on every render could feed React's update loop
+  // ("Maximum update depth exceeded", which blanked the whole window).
+  const edgeFrame = useRef(0);
   const updateEdges = () => {
-    const el = scroller.current;
-    if (!el) return;
-    const left = el.scrollLeft > 1;
-    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
-    setEdges((e) => (e.left === left && e.right === right ? e : { left, right }));
+    if (edgeFrame.current) return;
+    edgeFrame.current = requestAnimationFrame(() => {
+      edgeFrame.current = 0;
+      const el = scroller.current;
+      if (!el) return;
+      const left = el.scrollLeft > 1;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      setEdges((e) => (e.left === left && e.right === right ? e : { left, right }));
+    });
   };
-  useLayoutEffect(() => {
+  useEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    updateEdges();
     const ro = new ResizeObserver(updateEdges);
     ro.observe(el);
-    return () => ro.disconnect();
-  });
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(edgeFrame.current);
+      edgeFrame.current = 0;
+    };
+  }, []);
+  // Tabs added, closed, renamed or reordered change the scroll width.
+  useEffect(updateEdges, [openTabs]);
 
   // Each open request tab's meta, in parallel (deduped against the query cache).
   const requestTabs = openTabs.filter(isRequestTab);

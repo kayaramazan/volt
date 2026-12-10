@@ -13,7 +13,7 @@ export function DownloadButton({ className = 'btn-primary' }: { className?: stri
   }, []);
   return (
     <Link href="/download/" className={className}>
-      {os ? `Download for ${osLabel[os]}` : 'Download Volt'}
+      {os ? `Download for ${osLabel[os]}` : 'Download Chita'}
     </Link>
   );
 }

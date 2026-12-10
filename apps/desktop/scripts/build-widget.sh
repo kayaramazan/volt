@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the native macOS widget extension (VoltWidget.appex) and the
 # timeline-reload helper into native/VoltWidget/build/out. The afterSign hook
-# (scripts/embed-widget.cjs) embeds and signs them inside Volt.app.
+# (scripts/embed-widget.cjs) embeds and signs them inside Chita.app.
 # Requires Xcode. Skipped (exit 0) on non-macOS hosts.
 set -euo pipefail
 [[ "$(uname)" == "Darwin" ]] || { echo "build-widget: not macOS, skipping"; exit 0; }

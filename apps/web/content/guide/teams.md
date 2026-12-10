@@ -12,7 +12,7 @@ A team shares workspaces between people. Teams belong to a company and need the 
 
 ![Teams window with a member list and a pending invite](teams-1-dark.png)
 
-The Teams window has two panes. The left list shows each of your teams with your role, then **Join a team** and **Create a team**. The right pane shows the selected team in three tabs: **Members**, **Audit log** and **Settings**. Volt remembers the team you last picked until you quit.
+The Teams window has two panes. The left list shows each of your teams with your role, then **Join a team** and **Create a team**. The right pane shows the selected team in three tabs: **Members**, **Audit log** and **Settings**. Chita remembers the team you last picked until you quit.
 
 1. Sign in, then open **Teams**.
 2. In the left list choose **Create a team**, enter a name such as "Acme Backend" and choose **Create**.
@@ -23,7 +23,7 @@ If you do not have a company yet, creating a team also creates a company with th
 
 1. Select your team and stay on the **Members** tab. Enter an email in **Invite by email**.
 2. Pick **Editor** or **Viewer** and choose **Invite**.
-3. Volt emails the invite. If email is not set up on the server, or sending fails, choose **Copy invite link** and send it yourself. The invite also shows an **Invite code**.
+3. Chita emails the invite. If email is not set up on the server, or sending fails, choose **Copy invite link** and send it yourself. The invite also shows an **Invite code**.
 4. The invited person opens the link, or chooses **Join a team** in the left list, pastes the code under **Paste invite code** and chooses **Join**.
 
 Good to know:
@@ -48,7 +48,7 @@ Owners change a member's role from the role menu next to their name, or choose t
 
 ![A request in a view-only workspace with the viewer hint](teams-2-dark.png)
 
-Viewers can open and send requests, but changes are not saved. Volt shows "View-only workspace. Ask a team editor to make changes." and a **Viewer** badge.
+Viewers can open and send requests, but changes are not saved. Chita shows "View-only workspace. Ask a team editor to make changes." and a **Viewer** badge.
 
 ## Share a workspace with the team
 

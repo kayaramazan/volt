@@ -10,6 +10,7 @@ import { useSelection } from '@/stores/selection';
 import { toast } from '@/stores/toasts';
 import { voltApi } from '@/lib/volt-api';
 import { cn, formatRelativeTime, methodColorClass, statusColorClass } from '@/lib/util';
+import { confirmDialog } from '@/stores/confirm';
 
 interface Props {
   workspaceId: string;
@@ -29,7 +30,7 @@ type HistoryRow = {
  * Recent requests list. Searchable. Clicking jumps to the saved request if
  * it still exists; otherwise the recorded snapshot is re-created as a new
  * request at the workspace root (the closest thing to Postman's "open from
- * history" since Volt has no unsaved scratch tabs).
+ * history" since Chita has no unsaved scratch tabs).
  */
 export function HistoryPane({ workspaceId }: Props) {
   const [search, setSearch] = useState('');
@@ -80,8 +81,14 @@ export function HistoryPane({ workspaceId }: Props) {
     }
   }
 
-  function onClear() {
-    if (!confirm('Clear all history for this workspace? This cannot be undone.')) return;
+  async function onClear() {
+    const ok = await confirmDialog({
+      title: 'Clear history?',
+      message: 'Every history entry of this workspace is removed. This cannot be undone.',
+      confirmLabel: 'Clear history',
+      tone: 'danger',
+    });
+    if (!ok) return;
     setPicking([]);
     clearHistory.mutate(workspaceId);
   }

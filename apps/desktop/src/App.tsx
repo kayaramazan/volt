@@ -54,6 +54,7 @@ import { MockSettingsModal } from '@/components/modals/MockSettingsModal';
 import { PluginsModal } from '@/components/modals/PluginsModal';
 import { McpModal } from '@/components/modals/McpModal';
 import { ConflictsModal } from '@/components/modals/ConflictsModal';
+import { ConfirmHost } from '@/components/ui/ConfirmDialog';
 
 const OFFLINE_SKIP_KEY = 'volt:offline-skip';
 const ONBOARDED_KEY = 'volt:onboarded';
@@ -244,6 +245,7 @@ export function App() {
       </main>
 
       {/* Modal stack — only one renders at a time but kept declared for animation */}
+      <ConfirmHost />
       <NewWorkspaceModal />
       <MoveWorkspaceModal />
       <NewRequestModal />

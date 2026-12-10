@@ -1,16 +1,16 @@
-// macOS desktop widget bridge ("Volt Quick Run", native/VoltWidget).
+// macOS desktop widget bridge ("Chita Quick Run", native/VoltWidget).
 //
 // Electron can't host WidgetKit, so the widget is a small native extension
-// embedded in Volt.app. This module is Volt's half of the contract:
+// embedded in Chita.app. This module is Chita's half of the contract:
 //
 //   • widget.json in the shared App Group container — display data only
 //     (name, method, collection, last status/latency) plus the loopback
 //     port + token. Never URLs, headers, bodies or secrets.
 //   • a loopback HTTP server (127.0.0.1, random port, random token) the
-//     widget's button intent calls: POST /run {requestId}. Volt then sends
+//     widget's button intent calls: POST /run {requestId}. Chita then sends
 //     the saved request through the renderer exactly like the Send button,
-//     so env vars, auth and scripts apply and secrets stay inside Volt.
-//   • volt://run/<id> and volt://open[/<id>] deep links (used when Volt
+//     so env vars, auth and scripts apply and secrets stay inside Chita.
+//   • volt://run/<id> and volt://open[/<id>] deep links (used when Chita
 //     isn't running, and when the widget background is clicked).
 //
 // Favourites are per machine (userData/widget.json) — they are a personal
@@ -25,6 +25,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { getActiveEnvironment, getCollection, getEnvironment, getRequest, getWorkspace } from '../db/queries';
+import { isAppProtocol } from '../deeplink';
 
 const APP_GROUP = '7K8SDL5G3Q.dev.volt.shared';
 export const MAX_WIDGET_FAVORITES = 8;
@@ -352,7 +353,7 @@ export function handleVoltUrl(rawUrl: string) {
   } catch {
     return;
   }
-  if (url.protocol !== 'volt:') return;
+  if (!isAppProtocol(url.protocol)) return;
   const action = url.hostname; // volt://run/<id> → host "run", path "/<id>"
   let id: string;
   try {
@@ -367,7 +368,7 @@ export function handleVoltUrl(rawUrl: string) {
   win.show();
   win.focus();
   if (action === 'run' && id) {
-    // Show it too: when Volt was closed the user expects to see what ran.
+    // Show it too: when Chita was closed the user expects to see what ran.
     void whenRendererReady().then((wc) => wc.send('volt:event', { kind: 'widget:open', requestId: id }));
     if (state.favorites.includes(id)) void runFavorite(id);
   } else if (action === 'open' && id) {

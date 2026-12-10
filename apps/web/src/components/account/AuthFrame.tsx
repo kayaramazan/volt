@@ -8,7 +8,7 @@ export function AuthFrame({ children, below }: { children: ReactNode; below?: Re
   return (
     <div className="flex min-h-screen flex-col">
       <header className="px-6 py-5">
-        <Link href="/" className="inline-flex min-h-[44px] items-center text-xl hover:text-accent" aria-label="Volt home">
+        <Link href="/" className="inline-flex min-h-[44px] items-center text-xl hover:text-accent" aria-label="Chita home">
           <Logo />
         </Link>
       </header>

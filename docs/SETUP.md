@@ -158,7 +158,7 @@ Unsigned local builds work: set `CSC_IDENTITY_AUTO_DISCOVERY=false` to skip code
 
 ### macOS Quick Run widget
 
-`build:mac` runs `scripts/build-widget.sh` (needs Xcode) to compile the WidgetKit extension in `native/VoltWidget`, and the `afterSign` hook `scripts/embed-widget.cjs` embeds and signs it inside `Volt.app`.
+`build:mac` runs `scripts/build-widget.sh` (needs Xcode) to compile the WidgetKit extension in `native/VoltWidget`, and the `afterSign` hook `scripts/embed-widget.cjs` embeds and signs it inside `Chita.app`.
 
 The widget shares data with the app through an App Group that is bound to an Apple Developer Team ID. The ID is hard-coded in four places that must agree:
 

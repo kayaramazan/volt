@@ -3,7 +3,7 @@
 // Why not electron-updater? On macOS it goes through Squirrel.Mac, which only
 // accepts an update whose code signature satisfies the running app's
 // designated requirement — in practice a Developer ID-signed, notarized
-// pipeline. Volt is signed with personal development certificates and built
+// pipeline. Chita is signed with personal development certificates and built
 // on different machines, so we do the macOS flow ourselves:
 //
 //   1. GET /repos/<owner>/<repo>/releases → newest non-draft, non-prerelease
@@ -30,6 +30,7 @@ const execFileP = promisify(execFile);
 
 /** Public repository the installers are published to (.github/workflows/release.yml). The source repository is private. */
 export const UPDATE_REPO = 'kayaramazan/volt-releases';
+// Unchanged by the Volt → Chita rename: 0.4.x apps only accept an update with this id.
 const BUNDLE_ID = 'dev.volt.app';
 const FIRST_CHECK_DELAY_MS = 15_000;
 const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
@@ -57,7 +58,7 @@ export interface UpdateStatus {
   lastCheckedAt?: number;
   /** Download + install automatically (install happens on quit/restart). */
   autoUpdate: boolean;
-  /** False when Volt can't replace its own bundle (dev build, non-macOS, read-only location). */
+  /** False when Chita can't replace its own bundle (dev build, non-macOS, read-only location). */
   canInstall: boolean;
 }
 
@@ -162,7 +163,7 @@ export async function downloadUpdate(): Promise<UpdateStatus> {
   try {
     fs.rmSync(workDir, { recursive: true, force: true });
     fs.mkdirSync(workDir, { recursive: true });
-    const zipPath = path.join(workDir, `Volt-${rel.version}.zip`);
+    const zipPath = path.join(workDir, `Chita-${rel.version}.zip`);
     await downloadTo(rel.assetUrl!, zipPath, (p) => update({ progress: p }));
 
     const extractDir = path.join(workDir, 'extracted');
@@ -171,7 +172,7 @@ export async function downloadUpdate(): Promise<UpdateStatus> {
     fs.rmSync(zipPath, { force: true });
 
     const appPath = findAppBundle(extractDir);
-    if (!appPath) throw new Error('The release archive does not contain Volt.app.');
+    if (!appPath) throw new Error('The release archive does not contain Chita.app.');
     await verifyBundle(appPath, rel.version);
 
     readyAppPath = appPath;
@@ -215,7 +216,7 @@ function update(patch: Partial<UpdateStatus>) {
 /** The running .app bundle, or null outside a packaged macOS build. */
 function currentBundlePath(): string | null {
   if (process.platform !== 'darwin' || !app.isPackaged) return null;
-  // <Volt.app>/Contents/MacOS/Volt
+  // <Chita.app>/Contents/MacOS/Chita
   const bundle = path.resolve(app.getPath('exe'), '..', '..', '..');
   return bundle.endsWith('.app') ? bundle : null;
 }
@@ -223,7 +224,7 @@ function currentBundlePath(): string | null {
 function computeCanInstall(): boolean {
   const bundle = currentBundlePath();
   if (!bundle) return false;
-  // App Translocation / mounted DMG → read-only; the user must move Volt to
+  // App Translocation / mounted DMG → read-only; the user must move Chita to
   // /Applications first.
   if (bundle.includes('/AppTranslocation/') || bundle.startsWith('/Volumes/')) return false;
   try {
@@ -245,7 +246,7 @@ function spawnInstaller(relaunch: boolean): boolean {
   fs.writeFileSync(
     script,
     `#!/bin/bash
-# Volt self-update: wait for the old process, swap the bundle, relaunch.
+# Chita self-update: wait for the old process, swap the bundle, relaunch.
 PID="$1"; NEW="$2"; TARGET="$3"; RELAUNCH="$4"; WORK="$5"
 for _ in $(seq 1 300); do kill -0 "$PID" 2>/dev/null || break; sleep 0.2; done
 BACKUP="$TARGET.update-backup"
@@ -273,7 +274,7 @@ exit 0
 
 async function fetchLatestRelease(): Promise<ReleaseInfo | null> {
   const res = await fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases?per_page=20`, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Volt-Updater' },
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Chita-Updater' },
   });
   if (!res.ok) throw new Error(`GitHub responded ${res.status} ${res.statusText}`);
   const list = (await res.json()) as Array<{
@@ -295,7 +296,7 @@ async function fetchLatestRelease(): Promise<ReleaseInfo | null> {
     const asset = pickMacAsset(r.assets);
     best = {
       version,
-      name: r.name || `Volt ${version}`,
+      name: r.name || `Chita ${version}`,
       url: r.html_url,
       notes: (r.body ?? '').slice(0, 4000),
       assetUrl: asset?.browser_download_url ?? null,
@@ -317,7 +318,7 @@ function pickMacAsset(assets: Array<{ name: string; browser_download_url: string
 }
 
 async function downloadTo(url: string, dest: string, onProgress: (p: number) => void) {
-  const res = await fetch(url, { headers: { 'User-Agent': 'Volt-Updater' }, redirect: 'follow' });
+  const res = await fetch(url, { headers: { 'User-Agent': 'Chita-Updater' }, redirect: 'follow' });
   if (!res.ok || !res.body) throw new Error(`Download failed (${res.status})`);
   const total = Number(res.headers.get('content-length')) || 0;
   const out = fs.createWriteStream(dest);

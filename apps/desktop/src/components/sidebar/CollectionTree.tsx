@@ -35,6 +35,7 @@ import { toast } from '@/stores/toasts';
 import { showReadOnlyHint } from '@/stores/readonly';
 import { readOnlyMenu } from '@/lib/readonly';
 import { useWorkspaceReadOnly } from '@/hooks/useReadOnly';
+import { confirmDialog } from '@/stores/confirm';
 
 interface Props {
   workspaceId: string;
@@ -928,10 +929,14 @@ function CollectionItem({
               label: 'Delete',
               icon: <Trash2 size={13} />,
               destructive: true,
-              onClick: () => {
-                if (confirm(`Delete "${collection.name}" and all its contents?`)) {
-                  deleteCollection.mutate(collection.id);
-                }
+              onClick: async () => {
+                const ok = await confirmDialog({
+                  title: `Delete "${collection.name}"?`,
+                  message: 'The folders, requests and examples inside it are deleted with it.',
+                  confirmLabel: 'Delete',
+                  tone: 'danger',
+                });
+                if (ok) deleteCollection.mutate(collection.id);
               },
             },
           ]}
@@ -1179,10 +1184,14 @@ function RequestItem({
               label: 'Delete',
               icon: <Trash2 size={13} />,
               destructive: true,
-              onClick: () => {
-                if (confirm(`Delete "${request.name}"?`)) {
-                  deleteRequest.mutate(request.id);
-                }
+              onClick: async () => {
+                const ok = await confirmDialog({
+                  title: `Delete "${request.name}"?`,
+                  message: 'The request and its saved examples are deleted.',
+                  confirmLabel: 'Delete',
+                  tone: 'danger',
+                });
+                if (ok) deleteRequest.mutate(request.id);
               },
             },
           ]}
@@ -1254,8 +1263,14 @@ function ExampleItem({
             label: 'Delete',
             icon: <Trash2 size={13} />,
             destructive: true,
-            onClick: () => {
-              if (!confirm(`Delete example "${example.name}"?`)) return;
+            onClick: async () => {
+              const ok = await confirmDialog({
+                title: `Delete example "${example.name}"?`,
+                message: 'The saved example is removed from this request.',
+                confirmLabel: 'Delete',
+                tone: 'danger',
+              });
+              if (!ok) return;
               // Read from the React Query cache so we pick up any pending
               // edits to other examples (e.g. an auto-save in flight) instead
               // of stale data from the list query.

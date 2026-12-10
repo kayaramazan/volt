@@ -9,17 +9,17 @@ describe('mcpSnippets', () => {
   const s = mcpSnippets(URL, TOKEN);
 
   it('Claude Code command sends the bearer header', () => {
-    expect(s.claudeCode).toBe(`claude mcp add --transport http volt ${URL} --header "Authorization: Bearer ${TOKEN}"`);
+    expect(s.claudeCode).toBe(`claude mcp add --transport http chita ${URL} --header "Authorization: Bearer ${TOKEN}"`);
   });
 
   it('HTTP mcp.json carries the header', () => {
     expect(JSON.parse(s.httpJson)).toEqual({
-      mcpServers: { volt: { type: 'http', url: URL, headers: { Authorization: `Bearer ${TOKEN}` } } },
+      mcpServers: { chita: { type: 'http', url: URL, headers: { Authorization: `Bearer ${TOKEN}` } } },
     });
   });
 
   it('mcp-remote gets the header through an env var', () => {
-    const cfg = JSON.parse(s.stdioJson).mcpServers.volt;
+    const cfg = JSON.parse(s.stdioJson).mcpServers.chita;
     expect(cfg.args).toEqual(['-y', 'mcp-remote', URL, '--header', 'Authorization:${VOLT_MCP_AUTH}']);
     expect(cfg.env).toEqual({ VOLT_MCP_AUTH: `Bearer ${TOKEN}` });
   });

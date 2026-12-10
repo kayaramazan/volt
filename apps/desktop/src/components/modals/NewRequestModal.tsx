@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { Globe, Plug, Hexagon, Network } from 'lucide-react';
+import { useState, type FormEvent, type KeyboardEvent } from 'react';
+import { CornerDownLeft, FilePlus2, Globe, Hexagon, Network, Radio } from 'lucide-react';
 
 import { Dialog } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
@@ -19,48 +19,35 @@ const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'
 interface KindMeta {
   id: Kind;
   label: string;
+  /** One line shown under the picker while this type is selected. */
   sub: string;
   icon: React.ReactNode;
-  available: boolean;
-  /** Why the user can't pick this one (shown on hover). */
-  hint?: string;
 }
 
 const KINDS: KindMeta[] = [
-  {
-    id: 'http',
-    label: 'HTTP',
-    sub: 'REST / plain HTTP — GET, POST, etc.',
-    icon: <Globe size={16} />,
-    available: true,
-  },
-  {
-    id: 'graphql',
-    label: 'GraphQL',
-    sub: 'POST a query + variables JSON envelope.',
-    icon: <Hexagon size={16} />,
-    available: true,
-  },
-  {
-    id: 'websocket',
-    label: 'WebSocket',
-    sub: 'Live connection — opens the scratchpad.',
-    icon: <Plug size={16} />,
-    available: true,
-  },
-  {
-    id: 'grpc',
-    label: 'gRPC',
-    sub: 'Server reflection coming soon — load a .proto file.',
-    icon: <Network size={16} />,
-    available: true,
-  },
+  { id: 'http', label: 'HTTP', sub: 'A REST or plain HTTP call: GET, POST, PUT and the rest.', icon: <Globe size={15} /> },
+  { id: 'graphql', label: 'GraphQL', sub: 'A POST with a query and variables, with its own editor.', icon: <Hexagon size={15} /> },
+  { id: 'websocket', label: 'WebSocket', sub: 'A live two-way connection, opened in the scratchpad.', icon: <Radio size={15} /> },
+  { id: 'grpc', label: 'gRPC', sub: 'A call to a service method, described by a .proto file.', icon: <Network size={15} /> },
 ];
+
+const FORM_ID = 'new-request-form';
+const LABEL = 'mb-1.5 block text-xs font-medium text-text-muted';
+/** Fields sit on the dialog surface, so they use the darker page background. */
+const FIELD = 'bg-bg';
+
+/** A name for a request nobody named: the last plain path segment, else the host. */
+export function nameFromUrl(url: string): string {
+  const clean = url.trim().replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').split(/[?#]/)[0] ?? '';
+  const [host, ...path] = clean.split('/').filter(Boolean);
+  const segment = [...path].reverse().find((p) => !p.includes('{{') && !p.startsWith(':'));
+  return segment ?? host ?? '';
+}
 
 /**
  * New Request entry-point. The user picks a request kind first (HTTP /
  * GraphQL / WebSocket / gRPC); the form below shows just the inputs that
- * kind needs. WebSocket opens the live scratchpad immediately because Volt
+ * kind needs. WebSocket opens the live scratchpad immediately because Chita
  * doesn't yet have a "saved WS request" type.
  */
 export function NewRequestModal() {
@@ -80,6 +67,10 @@ export function NewRequestModal() {
   const [method, setMethod] = useState('GET');
   const [url, setUrl] = useState('');
 
+  // The name is optional when the URL can stand in for it.
+  const derivedName = nameFromUrl(url);
+  const finalName = name.trim() || derivedName;
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!workspaceId) return;
@@ -92,11 +83,11 @@ export function NewRequestModal() {
       return;
     }
 
-    if (!name.trim()) return;
+    if (!finalName) return;
     const base = {
       workspaceId,
       collectionId,
-      name: name.trim(),
+      name: finalName,
       url: url.trim(),
     } as Parameters<typeof createRequest.mutateAsync>[0];
 
@@ -154,7 +145,16 @@ export function NewRequestModal() {
     setKind('http');
   }
 
-  const httpLike = kind === 'http' || kind === 'graphql' || kind === 'grpc';
+  const selected = KINDS.find((k) => k.id === kind)!;
+  const pickWithArrows = (e: KeyboardEvent) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = KINDS[(KINDS.findIndex((k) => k.id === kind) + step + KINDS.length) % KINDS.length]!;
+    setKind(next.id);
+    (e.currentTarget.querySelector(`[data-kind="${next.id}"]`) as HTMLElement | null)?.focus();
+  };
+  const canSubmit = kind === 'websocket' || (!!finalName && !createRequest.isPending);
 
   return (
     <Dialog
@@ -166,129 +166,134 @@ export function NewRequestModal() {
         }
       }}
       title="New request"
-      className="max-w-2xl"
+      description="Choose a type and where it points. You can change everything later."
+      icon={<FilePlus2 size={17} />}
+      className="max-w-xl"
+      footer={
+        <>
+          <span className="flex min-w-0 items-center gap-1.5 truncate text-[11px] text-text-muted">
+            {nearRequests ?? (
+              <>
+                <kbd className="inline-flex h-4 items-center rounded border border-border bg-bg px-1">
+                  <CornerDownLeft size={10} aria-hidden />
+                </kbd>
+                to {kind === 'websocket' ? 'open' : 'create'}
+              </>
+            )}
+          </span>
+          <div className="flex flex-shrink-0 gap-2">
+            <Button variant="ghost" type="button" onClick={close}>
+              Cancel
+            </Button>
+            <Button variant="primary" type="submit" form={FORM_ID} disabled={!canSubmit}>
+              {kind === 'websocket' ? 'Open scratchpad' : 'Create request'}
+            </Button>
+          </div>
+        </>
+      }
     >
-      <form onSubmit={submit} className="space-y-4">
-        {/* Kind picker — two-column card grid */}
+      <form id={FORM_ID} onSubmit={submit} className="space-y-4">
         <div>
-          <label className="mb-1 block text-xs text-text-muted">Type</label>
-          <div className="grid grid-cols-2 gap-2">
-            {KINDS.map((k) => (
-              <button
-                key={k.id}
-                type="button"
-                onClick={() => k.available && setKind(k.id)}
-                disabled={!k.available}
-                title={k.hint}
-                className={cn(
-                  'flex items-start gap-2 rounded-md border px-3 py-2 text-left transition-colors',
-                  kind === k.id && k.available
-                    ? 'border-accent bg-accent/10'
-                    : 'border-border hover:bg-bg-elevated',
-                  !k.available && 'cursor-not-allowed opacity-50',
-                )}
-              >
-                <span
+          <span id="new-request-type" className={LABEL}>
+            Type
+          </span>
+          <div
+            role="radiogroup"
+            aria-labelledby="new-request-type"
+            onKeyDown={pickWithArrows}
+            className="grid grid-cols-4 gap-1 rounded-lg border border-border bg-bg p-1"
+          >
+            {KINDS.map((k) => {
+              const on = kind === k.id;
+              return (
+                <button
+                  key={k.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  tabIndex={on ? 0 : -1}
+                  data-kind={k.id}
+                  onClick={() => setKind(k.id)}
                   className={cn(
-                    'mt-0.5 flex-shrink-0',
-                    kind === k.id && k.available ? 'text-accent' : 'text-text-muted',
+                    'flex h-9 items-center justify-center gap-2 rounded-md border text-13 outline-none transition-colors focus-visible:ring-1 focus-visible:ring-accent',
+                    on
+                      ? 'border-border bg-bg-elevated font-medium text-text shadow-sm'
+                      : 'border-transparent text-text-muted hover:text-text',
                   )}
                 >
-                  {k.icon}
-                </span>
-                <span className="flex-1">
-                  <span className="block text-13 font-medium text-text">
-                    {k.label}
-                    {!k.available && (
-                      <span className="ml-1 text-[10px] uppercase tracking-wide text-text-muted">
-                        soon
-                      </span>
-                    )}
+                  <span className={on ? 'text-accent' : undefined} aria-hidden>
+                    {k.icon}
                   </span>
-                  <span className="text-[11px] text-text-muted">{k.sub}</span>
-                </span>
-              </button>
-            ))}
+                  {k.label}
+                </button>
+              );
+            })}
           </div>
+          <p className="mt-1.5 text-xs text-text-muted">{selected.sub}</p>
         </div>
 
-        {/* Kind-specific fields */}
         {kind === 'websocket' ? (
-          <div className="rounded-md border border-border bg-bg-elevated p-3 text-xs text-text-muted">
-            WebSocket connections aren't saved as requests yet — clicking{' '}
-            <span className="text-text">Open scratchpad</span> launches a live connection panel.
-            (Saving WS requests is on the v1.1 list.)
+          <div className="rounded-md border border-border bg-bg px-3 py-2.5 text-xs leading-relaxed text-text-muted">
+            WebSocket connections open in a scratchpad where you connect, send and watch messages live. They are not
+            saved to a collection.
           </div>
         ) : (
           <>
-            <div>
-              <label className="mb-1 block text-xs text-text-muted">Name</label>
-              <Input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={kind === 'graphql' ? 'List users' : 'Get users'}
-                autoFocus
-                required
-              />
-            </div>
-
-            {httpLike && (
-              <div className="flex gap-2">
-                {kind === 'http' && (
-                  <div className="w-28">
-                    <label className="mb-1 block text-xs text-text-muted">Method</label>
-                    <Select
-                      value={method}
-                      onChange={(e) => setMethod(e.target.value)}
-                      options={HTTP_METHODS.map((m) => ({
-                        value: m,
-                        label: m,
-                        className: cn('font-mono font-semibold', methodColorClass(m)),
-                      }))}
-                      className={cn('font-mono font-semibold', methodColorClass(method))}
-                    />
-                  </div>
-                )}
-                <div className="flex-1">
-                  <label className="mb-1 block text-xs text-text-muted">
-                    {kind === 'grpc'
-                      ? 'Server address'
-                      : kind === 'graphql'
-                        ? 'URL (POST endpoint)'
-                        : 'URL (optional)'}
-                  </label>
-                  <Input
-                    value={url}
-                    onChange={(e) => setUrl(e.target.value)}
-                    placeholder={
-                      kind === 'grpc'
-                        ? 'localhost:50051'
-                        : kind === 'graphql'
-                          ? 'https://api.example.com/graphql'
-                          : 'https://api.example.com/users'
-                    }
+            <div className="flex gap-2">
+              {kind === 'http' && (
+                <div className="w-28 flex-shrink-0">
+                  <label className={LABEL}>Method</label>
+                  <Select
+                    value={method}
+                    onChange={(e) => setMethod(e.target.value)}
+                    options={HTTP_METHODS.map((m) => ({
+                      value: m,
+                      label: m,
+                      className: cn('font-mono font-semibold', methodColorClass(m)),
+                    }))}
+                    className={cn(FIELD, 'font-mono font-semibold', methodColorClass(method))}
                   />
                 </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <label htmlFor="new-request-url" className={LABEL}>
+                  {kind === 'grpc' ? 'Server address' : kind === 'graphql' ? 'Endpoint URL' : 'URL'}
+                </label>
+                <Input
+                  id="new-request-url"
+                  data-autofocus
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  className={cn(FIELD, 'font-mono text-xs')}
+                  spellCheck={false}
+                  placeholder={
+                    kind === 'grpc'
+                      ? 'localhost:50051'
+                      : kind === 'graphql'
+                        ? 'https://api.example.com/graphql'
+                        : 'https://api.example.com/users'
+                  }
+                />
               </div>
-            )}
+            </div>
+
+            <div>
+              <label htmlFor="new-request-name" className={LABEL}>
+                Name
+              </label>
+              <Input
+                id="new-request-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className={FIELD}
+                placeholder={derivedName || (kind === 'graphql' ? 'List users' : 'Get users')}
+              />
+              <p className="mt-1.5 text-[11px] text-text-muted">
+                {name.trim() || !derivedName ? 'Shown in the sidebar and on the tab.' : `Left empty, it is named "${derivedName}" after the URL.`}
+              </p>
+            </div>
           </>
         )}
-
-        {nearRequests && <p className="text-[11px] text-text-muted">{nearRequests}</p>}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button variant="ghost" type="button" onClick={close}>
-            Cancel
-          </Button>
-          <Button
-            variant="primary"
-            type="submit"
-            disabled={
-              (kind !== 'websocket' && !name.trim()) || createRequest.isPending
-            }
-          >
-            {kind === 'websocket' ? 'Open scratchpad' : 'Create'}
-          </Button>
-        </div>
       </form>
     </Dialog>
   );

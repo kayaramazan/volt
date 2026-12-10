@@ -71,7 +71,7 @@ export function AuthScreen({ onSkip }: Props) {
   const Header = (
     <div className="mb-8 text-center">
       <Zap className="mx-auto mb-3 h-8 w-8 text-accent" />
-      <h1 className="text-xl font-semibold text-text">Volt</h1>
+      <h1 className="text-xl font-semibold text-text">Chita</h1>
       <p className="mt-1 text-13 text-text-muted">Fast, local-first API client</p>
     </div>
   );

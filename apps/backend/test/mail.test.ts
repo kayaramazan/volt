@@ -21,7 +21,7 @@ describe('mailConfigFromEnv', () => {
   it('SMTP_URL + MAIL_FROM -> configured; PUBLIC_URL trailing slash trimmed', () => {
     const c = mailConfigFromEnv({
       SMTP_URL: 'smtps://u:p@smtp.example.com:465',
-      MAIL_FROM: 'Volt <no-reply@example.com>',
+      MAIL_FROM: 'Chita <no-reply@example.com>',
       PUBLIC_URL: 'https://api.example.com/',
       NODE_ENV: 'production',
     });
@@ -81,7 +81,7 @@ describe('MailService', () => {
 describe('ConsoleTransport', () => {
   const msg: MailMessage = {
     to: 'person@x.test',
-    subject: 'Reset your Volt password',
+    subject: 'Reset your Chita password',
     text: `link https://x/l#reset/${TOKEN}`,
     html: '',
     link: `https://x/l#reset/${TOKEN}`,
@@ -160,7 +160,7 @@ describe('SmtpTransport (real nodemailer against a local fake server)', () => {
     const srv = fakeSmtp();
     const port = await srv.listen();
     try {
-      const t = new SmtpTransport(`smtp://127.0.0.1:${port}`, 'Volt <no-reply@volt.test>');
+      const t = new SmtpTransport(`smtp://127.0.0.1:${port}`, 'Chita <no-reply@volt.test>');
       await t.send({ to: 'a@b.test', subject: 'S1', text: 'hello', html: '<p>hello</p>' });
       await t.send({ to: 'a@b.test', subject: 'S2', text: 'again', html: '<p>again</p>' });
       expect(srv.messages.length).toBe(2);

@@ -1,4 +1,4 @@
-// Local MCP server. While Volt is open it serves the Model Context Protocol
+// Local MCP server. While Chita is open it serves the Model Context Protocol
 // (Streamable HTTP transport, stateless, JSON responses only) on
 //   http://127.0.0.1:<port>/mcp      (default port 7465)
 // so AI agents (Claude Code, Cursor, …) can manage the API client the same
@@ -33,13 +33,13 @@ const STATE_PORT_KEY = 'mcp.port';
 const MAX_BODY_BYTES = 20 * 1024 * 1024; // imports can be big
 const SUPPORTED_PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
-const INSTRUCTIONS = `Volt is a local-first API client (like Postman). Data model: workspace → collections (folders nest via parentId) → requests. \
+const INSTRUCTIONS = `Chita is a local-first API client (like Postman). Data model: workspace → collections (folders nest via parentId) → requests. \
 Start with list_workspaces, then get_collection_tree (an overview with counts; open folders by collectionId) or search_requests to find a request by name/URL. Requests may use {{variables}} resolved from the active environment, collection variables and globals. \
 send_request runs a saved request exactly like the app's Send button (active environment, auth, scripts) and records it in history. \
 Request chains run several saved requests in order (a DAG: a step runs only after the steps it is connected after succeed); \
 build one in a single call with create_chain (steps + optional extracts that copy response values into {{variables}} for later steps), \
 then run_chain to execute it and see per step which stage failed and why. list_chains / get_chain inspect existing chains. \
-Changes appear in the open Volt window immediately.`;
+Changes appear in the open Chita window immediately.`;
 
 interface RuntimeState {
   server: http.Server | null;
@@ -155,7 +155,7 @@ async function handleHttp(req: http.IncomingMessage, res: http.ServerResponse) {
       rpcError(
         null,
         -32001,
-        'Missing or wrong token. In Volt, open MCP server and copy the connection snippet for your agent again.',
+        'Missing or wrong token. In Chita, open MCP server and copy the connection snippet for your agent again.',
       ),
     );
   }
@@ -282,7 +282,7 @@ async function handleRpc(raw: unknown, ctx: RpcContext): Promise<unknown | null>
       return rpcResult(id, {
         protocolVersion: SUPPORTED_PROTOCOLS.includes(requested) ? requested : SUPPORTED_PROTOCOLS[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'volt', title: 'Volt API Client', version: app.getVersion() },
+        serverInfo: { name: 'chita', title: 'Chita API Client', version: app.getVersion() },
         instructions: INSTRUCTIONS,
       });
     }

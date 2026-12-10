@@ -11,7 +11,7 @@
     --color-border: 38 38 38;
     --color-text: 250 250 250;
     --color-text-muted: 163 163 163;
-    --color-accent: 250 204 21; /* yellow-400 — the "Volt" bolt */
+    --color-accent: 250 204 21; /* yellow-400 — the "Chita" bolt */
     --color-success: 34 197 94;
     --color-warning: 234 179 8;
     --color-error: 239 68 68;
@@ -168,7 +168,7 @@
   .volt-select-content[data-state="open"] { animation: none; }
 }
 
-/* Request chain board (components/chain) — React Flow themed to Volt tokens */
+/* Request chain board (components/chain) — React Flow themed to Chita tokens */
 .react-flow.volt-chain {
   --xy-background-color: rgb(var(--color-bg));
   --xy-background-pattern-dots-color-default: rgb(var(--color-border));

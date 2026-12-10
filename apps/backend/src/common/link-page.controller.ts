@@ -20,16 +20,16 @@ const HTML = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Volt</title>
+<title>Chita</title>
 <link rel="stylesheet" href="/l/app.css">
 <script src="/l/app.js" defer></script>
 </head>
 <body>
 <main>
-<h1 id="title">Volt</h1>
+<h1 id="title">Chita</h1>
 <p id="msg">This link isn't valid.</p>
 <div id="actions" hidden>
-<a id="open" class="btn primary" href="#">Open in Volt</a>
+<a id="open" class="btn primary" href="#">Open in Chita</a>
 <button id="copy" class="btn" type="button">Copy code</button>
 </div>
 <form id="reset" hidden>
@@ -70,8 +70,8 @@ else if(im){kind="item";value="item/"+im[1].toLowerCase()+"/"+im[2]+"/"+im[3].to
 else return;
 function $(id){return document.getElementById(id);}
 function status(t,err){var s=$("status");s.textContent=t;s.className=err?"err":"";}
-var titles={invite:"You've been invited to a Volt team",reset:"Choose a new password",verify:"Verify your email",item:"Open this item in Volt"};
-var msgs={invite:"Open the invite in Volt, or copy the code and paste it under Teams.",reset:"Open Volt to set a new password, or set it here.",verify:"Open Volt to verify, or verify here.",item:"Open it in Volt. You need access to the workspace to see it."};
+var titles={invite:"You've been invited to a Chita team",reset:"Choose a new password",verify:"Verify your email",item:"Open this item in Chita"};
+var msgs={invite:"Open the invite in Chita, or copy the code and paste it under Teams.",reset:"Open Chita to set a new password, or set it here.",verify:"Open Chita to verify, or verify here.",item:"Open it in Chita. You need access to the workspace to see it."};
 $("title").textContent=titles[kind];
 $("msg").textContent=msgs[kind];
 $("open").setAttribute("href",url);
@@ -94,7 +94,7 @@ if(kind==="reset"){
     if(a.length<8){status("At least 8 characters.",true);return;}
     if(a!==b){status("Passwords don't match.",true);return;}
     post("/api/auth/reset-password",{token:value,password:a}).then(function(r){
-      if(r.ok){f.hidden=true;status("Password updated. Sign in to Volt with your new password.");}
+      if(r.ok){f.hidden=true;status("Password updated. Sign in to Chita with your new password.");}
       else status(failText(r),true);
     },function(){status("Couldn't reach the server. Try again.",true);});
   });

@@ -1,4 +1,4 @@
-// Notarizes and staples Volt.app. Called from scripts/after-sign.cjs AFTER the
+// Notarizes and staples Chita.app. Called from scripts/after-sign.cjs AFTER the
 // widget is embedded: electron-builder's own notarization runs before the
 // afterSign hook, and re-sealing the bundle afterwards would leave the app with
 // a signature Apple never saw. That is why package.json sets mac.notarize=false.

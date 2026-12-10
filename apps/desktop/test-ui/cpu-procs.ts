@@ -40,7 +40,7 @@ async function main() {
       for (const p of b) {
         const d = p.cpuSec - (before.get(p.pid) ?? p.cpuSec);
         tot += d;
-        const kind = /--type=([\w-]+)/.exec(p.command)?.[1] ?? (/Volt|Electron/.test(p.command.split(' ')[0]) ? 'main' : 'shim');
+        const kind = /--type=([\w-]+)/.exec(p.command)?.[1] ?? (/Chita|Electron/.test(p.command.split(' ')[0]) ? 'main' : 'shim');
         console.log(`${String(p.pid).padEnd(7)} ${kind.padEnd(14)} ${(d / wall * 100).toFixed(2)}%  (${d.toFixed(2)}s over ${wall.toFixed(0)}s)`);
       }
       console.log(`TOTAL ${(tot / wall * 100).toFixed(2)}%  loadavg ${os.loadavg().map((n) => n.toFixed(1)).join(' ')}`);

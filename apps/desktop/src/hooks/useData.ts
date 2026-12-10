@@ -723,7 +723,7 @@ export function useTeamAdmin() {
   });
 }
 
-// ─── Desktop widget favourites (macOS "Volt Quick Run") ───
+// ─── Desktop widget favourites (macOS "Chita Quick Run") ───
 
 export function useWidgetFavorites() {
   return useQuery({

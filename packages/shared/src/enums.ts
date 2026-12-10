@@ -192,7 +192,7 @@ export const ERROR_MESSAGES_EN: Record<ErrorCode, string> = {
   NO_STRIPE_SUBSCRIPTION: 'This account has no paid subscription yet.',
   PLAN_FEATURE_UNAVAILABLE: 'This feature is not part of your plan.',
   BILLING_UNAVAILABLE: 'Billing is temporarily unavailable. Try again in a few minutes.',
-  ORIGIN_NOT_ALLOWED: 'Sign in from the Volt website.',
+  ORIGIN_NOT_ALLOWED: 'Sign in from the Chita website.',
   HISTORY_UNAVAILABLE: 'This version is no longer available.',
   HISTORY_STALE: 'Someone changed this just now. Reload the history and try again.',
   HISTORY_NOT_FOUND: 'This history entry was not found.',

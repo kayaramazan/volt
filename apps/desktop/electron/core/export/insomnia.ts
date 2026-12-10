@@ -1,12 +1,12 @@
-// Export a Volt collection to Insomnia v4 JSON.
+// Export a Chita collection to Insomnia v4 JSON.
 //
 // Insomnia's format is a single flat `resources[]` array with `_type`
 // discriminator and `parentId` links, plus a `__export_format: 4` envelope.
 // Maps:
 //   workspace      → wraps the export ("wrk_<rootId>")
-//   request_group  → folders (Volt collections)
+//   request_group  → folders (Chita collections)
 //   request        → requests
-//   environment    → Volt environments at the workspace scope
+//   environment    → Chita environments at the workspace scope
 
 import { bakeInheritance } from './inherit';
 import {
@@ -70,7 +70,7 @@ export function exportInsomnia(
   const rootCollection = rootCollectionId
     ? collections.find((c) => c.id === rootCollectionId)
     : null;
-  const workspaceName = rootCollection?.name ?? 'Volt Export';
+  const workspaceName = rootCollection?.name ?? 'Chita Export';
   const workspaceUid = `wrk_${rootCollectionId ?? workspaceId.replace(/-/g, '')}`;
 
   const resources: unknown[] = [
@@ -95,7 +95,7 @@ export function exportInsomnia(
     return `env_${id.replace(/-/g, '')}`;
   }
 
-  // Parent in Insomnia terms: collections that share the same Volt parent
+  // Parent in Insomnia terms: collections that share the same Chita parent
   // become siblings under that parent's fld_; if a collection's parent is the
   // root export collection (or null), parent becomes the workspaceUid.
   function parentForCollection(c: CollectionRow): string {
@@ -132,7 +132,7 @@ export function exportInsomnia(
       name: r.name,
       description: r.description ?? '',
       method: r.method.toUpperCase(),
-      // Insomnia appends `parameters[]` to `url` on send (like Volt does), and
+      // Insomnia appends `parameters[]` to `url` on send (like Chita does), and
       // that list is the only place a disabled param survives.
       url: tpl(r.url),
       parameters: (r.queryParams ?? [])
@@ -149,7 +149,7 @@ export function exportInsomnia(
       })),
       body: buildBody(r),
       authentication: buildAuth(r.auth),
-      // Insomnia 9+ script hooks (`insomnia.*` mirrors `pm.*`, which Volt scripts can use directly).
+      // Insomnia 9+ script hooks (`insomnia.*` mirrors `pm.*`, which Chita scripts can use directly).
       preRequestScript: exportScript(r.preRequestScript),
       afterResponseScript: exportScript(r.postResponseScript),
       metaSortKey: r.sortOrder ?? 0,
@@ -208,7 +208,7 @@ function exportScript(s?: string): string {
   return s.startsWith('const insomnia = pm;\n') ? s.slice('const insomnia = pm;\n'.length) : s;
 }
 
-/** Volt `{{name}}` → Insomnia template `{{ _.name }}` (the import does the reverse). */
+/** Chita `{{name}}` → Insomnia template `{{ _.name }}` (the import does the reverse). */
 function tpl(s: string): string {
   return (s ?? '').replace(/\{\{\s*([\w.-]+)\s*\}\}/g, '{{ _.$1 }}');
 }
@@ -229,7 +229,7 @@ function buildBody(r: RequestRow): unknown {
       return { mimeType: mime, text: tpl((b.content as string) ?? '') };
     }
     case 'urlencoded': {
-      // Volt stores key/value rows; older rows may carry an encoded `content` string.
+      // Chita stores key/value rows; older rows may carry an encoded `content` string.
       const fields: Array<{ key: string; value: string; enabled?: boolean }> =
         (b.fields as Array<{ key: string; value: string; enabled?: boolean }> | undefined) ??
         parseQueryPairs((b.content as string | undefined) ?? '');

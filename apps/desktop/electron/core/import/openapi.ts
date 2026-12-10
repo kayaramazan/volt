@@ -428,7 +428,7 @@ function toXml(value: unknown, tag: string, depth = 0): string {
   return `${pad}<${tag}>${text}</${tag}>`;
 }
 
-/** Pick a security scheme → Volt auth. `requirements` is an OR list; we use the first entry. */
+/** Pick a security scheme → Chita auth. `requirements` is an OR list; we use the first entry. */
 function mapSecurity(
   reqs: Array<Record<string, string[]>>,
   schemes: Record<string, SecurityScheme>,

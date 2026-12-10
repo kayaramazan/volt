@@ -1,6 +1,6 @@
-// Export a Volt collection to OpenAPI 3.0 JSON.
+// Export a Chita collection to OpenAPI 3.0 JSON.
 //
-// OpenAPI describes an API surface; Volt holds concrete request examples.
+// OpenAPI describes an API surface; Chita holds concrete request examples.
 // We reverse-engineer a minimal spec:
 //   - Group requests by host. First host becomes the `servers[0].url`.
 //   - Each unique path becomes a path item; each request hitting that path
@@ -118,8 +118,8 @@ export function exportOpenAPI(
   const out: Record<string, unknown> = {
     openapi: '3.0.3',
     info: {
-      title: rootCollection?.name ?? 'Volt Export',
-      description: rootCollection?.description ?? 'Generated from Volt.',
+      title: rootCollection?.name ?? 'Chita Export',
+      description: rootCollection?.description ?? 'Generated from Chita.',
       version: '1.0.0',
     },
     servers: topOrigin ? [{ url: topOrigin }] : undefined,
@@ -231,7 +231,7 @@ function buildRequestBody(r: RequestRow): unknown {
       };
     }
     case 'urlencoded': {
-      // Volt stores key/value rows; older rows may carry an encoded `content` string.
+      // Chita stores key/value rows; older rows may carry an encoded `content` string.
       const params =
         (b.fields as Array<{ key: string; value: string; enabled?: boolean }> | undefined)?.filter(
           (f) => f.enabled !== false && f.key,
