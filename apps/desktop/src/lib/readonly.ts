@@ -88,6 +88,8 @@ const READ_ONLY_MENU = new Set([
   'Copy as cURL',
   'Export…',
   'Export',
+  // Running sends requests; it changes nothing in the workspace.
+  'Run folder…',
   'Auth & headers…',
   'Mocks…',
   // F4-02: viewers read the change history (restore is hidden for them).

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
-import { BookText, GitFork, GitMerge, Link as LinkIcon, Lock, MessageSquare, ChevronRight, History, Copy, Download, FileCode2, FolderPlus, Folder, FileText, FilePlus2, KeyRound, Braces, MoreHorizontal, Pencil, Search, Server, Trash2, X, Zap, ZapOff } from 'lucide-react';
+import { BookText, GitFork, GitMerge, Link as LinkIcon, Lock, MessageSquare, ChevronRight, History, Copy, Download, FileCode2, FolderPlus, Folder, FileText, FilePlus2, KeyRound, Braces, MoreHorizontal, Pencil, Play, Search, Server, Trash2, X, Zap, ZapOff } from 'lucide-react';
 
 import { useChangeHistoryOpener, useMe } from '@/components/history/LastEdited';
 import { useCollabAvailability, useWorkspaceRole } from '@/hooks/useCollab';
@@ -130,6 +130,8 @@ interface TreeCtx {
   revealFolderId: string | null;
   /** F5: folder Comments (menu item only; no sidebar icon or badge). Null without collaboration. */
   openComments: ((rowId: string, name: string) => void) | null;
+  /** Open the collection runner for a folder. */
+  runFolder: (folderId: string, name: string) => void;
   /** F4-02: "Last edited by …" for a folder row tooltip, computed on hover. */
   lastEditedText: (meta: EditMeta) => string | undefined;
 }
@@ -286,6 +288,7 @@ export function CollectionTree({ workspaceId }: Props) {
       collab.on || collab.gated
         ? (rowId, name) => openModal({ kind: 'comments', workspaceId, table: 'collection', rowId, name })
         : null,
+    runFolder: (folderId, name) => openModal({ kind: 'runner', workspaceId, folderId, name }),
     lastEditedText: (meta) => lastEditedParts(meta, meId, signedIn)?.text,
     locked: folderLocks,
     linkStateOf,
@@ -855,6 +858,11 @@ function CollectionItem({
               label: 'Mocks…',
               icon: <Server size={13} />,
               onClick: () => useSelection.getState().openFolderTab(collection.id, { section: 'mocks' }),
+            },
+            {
+              label: 'Run folder…',
+              icon: <Play size={13} />,
+              onClick: () => tree.runFolder(collection.id, collection.name),
             },
             {
               label: 'Export…',

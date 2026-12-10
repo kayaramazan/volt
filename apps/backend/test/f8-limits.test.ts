@@ -139,10 +139,12 @@ describe.skipIf(!dbTestsEnabled())('F8 plan limits and read-only', () => {
       expect((await prisma.workspace.findUniqueOrThrow({ where: { id: mine.id } })).ownerUserId).toBe(user.id);
     });
 
-    it('sharedWorkspaces: a company restricted to Free limits cannot add a team workspace', async () => {
+    it('a company restricted to Free limits adds team workspaces up to the Free cap only', async () => {
       // Local trial ended 30 days ago, never paid: restricted, growth-only.
       const { team } = await mkCompany(user, { plan: PlanTier.BUSINESS, status: SubscriptionStatus.TRIALING, trialEndsAt: new Date(Date.now() - 30 * DAY) });
-      expect((await errOf(workspaces.create(user.id, 'x', team.id))).extra?.details).toMatchObject({ limit: 'sharedWorkspaces', max: 0 });
+      // Free includes a small team (FREE_TEAM): shared workspaces, Free's workspace cap.
+      for (let i = 0; i < PLANS.FREE.workspaces; i++) await workspaces.create(user.id, `w${i}`, team.id);
+      expect((await errOf(workspaces.create(user.id, 'x', team.id))).extra?.details).toMatchObject({ limit: 'workspaces', max: PLANS.FREE.workspaces });
       // UI D5: the list says growth-only (no read-only overflow) for a never-paid account.
       expect((await workspaces.list(user.id)).account.company).toMatchObject({ state: 'restricted', readOnlyOverflow: false });
     });

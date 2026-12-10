@@ -375,6 +375,7 @@ export class EntitlementService {
     }
     const acct = await this.forTeam(db, target.teamId);
     await this.lockWorkspaceCap(db, acct);
+    this.assertAccountWritable(acct);
     if (!PLANS[acct.eff.limits].sharedWorkspaces) {
       throw this.limitError(acct, 'sharedWorkspaces', 0, 0);
     }

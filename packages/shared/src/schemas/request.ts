@@ -254,6 +254,15 @@ export const SendRequestInput = z.object({
   // can mutate the active environment's variables and changes are persisted.
   workspaceId: uuid.optional(),
   environmentId: uuid.nullable().optional(),
+  // Set by the collection runner: zero-based iteration, total iterations and
+  // this iteration's data-file row (pm.info.iteration / pm.iterationData).
+  iteration: z
+    .object({
+      index: z.number().int().min(0),
+      count: z.number().int().min(1),
+      data: z.record(z.unknown()).optional(),
+    })
+    .optional(),
 });
 export type SendRequestInput = z.infer<typeof SendRequestInput>;
 

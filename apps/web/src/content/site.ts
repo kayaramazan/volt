@@ -5,9 +5,16 @@
 
 import { PLANS, PLAN_GRACE_DAYS, PLAN_TRIAL_DAYS } from '@volt/shared/plans';
 
+// The account area (sign in, company, billing) needs the site and the API on
+// the same registrable domain (the session cookie is SameSite=Lax). A build
+// for a host where that is not true (github.io) sets NEXT_PUBLIC_ACCOUNT=off:
+// the sign-in link goes away and the paid plans point at the download page.
+const accountEnabled = process.env.NEXT_PUBLIC_ACCOUNT !== 'off';
+
 export const site = {
   name: 'Chita',
-  url: 'https://getchita.com', // [TBD] register the domain (free on 2026-12-07)
+  // [TBD] register the domain (free on 2026-12-07). A deploy can override it.
+  url: process.env.NEXT_PUBLIC_SITE_URL || 'https://getchita.com',
   title: 'Chita — A fast, local-first API client',
   description:
     'Send requests in under a second. Works offline with no account. Share workspaces, history and reviews with your team when you want to.',
@@ -16,7 +23,7 @@ export const site = {
   companyAddress: '[ADDRESS]',
   contactEmail: null as string | null, // e.g. 'hello@getchita.com'
   /** Sign in to the web account area (company, members, billing, trial). */
-  signInUrl: '/signin/' as string | null,
+  signInUrl: (accountEnabled ? '/signin/' : null) as string | null,
   releaseNotesUrl: null as string | null,
   measuredOn: 'Measured on the installed app, Apple Silicon, December 2026.',
 } as const;
@@ -185,6 +192,13 @@ export const planLimits = {
 } as const;
 
 const F = planLimits.free;
+/** Free includes a small team while FREE_TEAM is on (packages/shared/src/plans.ts). */
+const freeTeam = F.teams > 0 && F.sharedWorkspaces;
+/** Short lines for the home and pricing pages. */
+export const freeTagline = freeTeam ? 'Free for individuals and small teams.' : 'Free for individuals.';
+export const pricingLead = freeTeam
+  ? `Free on your own, or with a team of up to ${F.seats}. Per-seat as your company grows.`
+  : 'Free on your own. Per-seat when you bring a team.';
 const P = planLimits.pro;
 const B = planLimits.business;
 /** 5000 → "5,000" without depending on the build machine's locale. */
@@ -202,7 +216,7 @@ export const pricing = {
     {
       id: 'free',
       name: 'Free',
-      audience: 'For individuals.',
+      audience: freeTeam ? 'For individuals and small teams.' : 'For individuals.',
       price: { monthly: '$0', yearly: '$0' },
       unit: { monthly: 'forever', yearly: 'forever' },
       cta: { label: 'Download', href: '/download/' },
@@ -212,6 +226,7 @@ export const pricing = {
         `${num(F.workspaces)} synced workspaces`,
         `${num(F.requestsPerWorkspace)} requests per workspace`,
         'Sync across your devices',
+        ...(freeTeam ? [`One team of up to ${F.seats} people, with shared workspaces`] : []),
         `${F.changeHistoryDays} days of change history`,
         'Share links',
       ],
@@ -222,7 +237,7 @@ export const pricing = {
       audience: 'For power users.',
       price: { monthly: '$[MONTHLY PRICE]', yearly: '$[YEARLY PRICE]' },
       unit: { monthly: 'per month', yearly: 'per month, billed yearly' },
-      cta: { label: `Start ${planLimits.trialDays}-day trial`, href: '/signup/?next=/account/billing/' },
+      cta: accountEnabled ? { label: `Start ${planLimits.trialDays}-day trial`, href: '/signup/?next=/account/billing/' } : { label: 'Download', href: '/download/' },
       highlighted: false,
       points: [
         'Everything in Free',
@@ -239,7 +254,7 @@ export const pricing = {
       audience: 'For companies.',
       price: { monthly: '$[MONTHLY PRICE]', yearly: '$[YEARLY PRICE]' },
       unit: { monthly: 'per seat / month', yearly: 'per seat / month, billed yearly' },
-      cta: { label: `Start ${planLimits.trialDays}-day trial`, href: '/signup/?plan=business' },
+      cta: accountEnabled ? { label: `Start ${planLimits.trialDays}-day trial`, href: '/signup/?plan=business' } : { label: 'Download', href: '/download/' },
       highlighted: true,
       points: [
         'Everything in Pro',
@@ -277,6 +292,14 @@ export const pricing = {
       q: 'Do I need an account?',
       a: 'No. Chita works fully without one. You only need an account to sync or to join a team.',
     },
+    ...(freeTeam
+      ? [
+          {
+            q: 'Can a team use Chita for free?',
+            a: `Yes. The Free plan includes one team of up to ${F.seats} people with shared workspaces, inside the Free limits (${num(F.workspaces)} synced workspaces, ${num(F.requestsPerWorkspace)} requests each). More people or teams, comments, folder permissions, and fork and merge need Business.`,
+          },
+        ]
+      : []),
     {
       q: 'How does the trial work?',
       a: `${planLimits.trialDays} days of the full plan, no card needed. Start it from your account on the web; a Business trial includes ${num(B.trialSeats)} seats. One trial per account. If you don't buy, nothing is locked or deleted; you just can't grow past the Free limits.`,

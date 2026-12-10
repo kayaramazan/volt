@@ -3,7 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { applyLocalValues, readWorkspaceGlobals, type LocalValuesDb } from './local-values';
-import { buildVarMap } from './resolve';
+import { buildVariableMap } from '../../desktop/src/lib/variables';
+
+// The CLI resolves variables with the desktop app's own map (name → value).
+function buildVarMap(ctx: { collectionChain: never; environment: never; globals: Record<string, unknown> }): Map<string, string> {
+  const vars = buildVariableMap(ctx.globals, ctx.environment, ctx.collectionChain);
+  return new Map(Array.from(vars, ([k, v]) => [k, v.value]));
+}
 
 type Builtin = <T>(id: string) => T;
 const builtin = (process as unknown as { getBuiltinModule: Builtin }).getBuiltinModule;
@@ -36,7 +42,7 @@ const env = () => ({
 
 test('local value overrides the shared value (secret with "" shared value included)', () => {
   const [e] = applyLocalValues(db(), 'environment', [env()]);
-  const vars = buildVarMap({ collectionChain: [], environment: e!, globals: {} });
+  const vars = buildVarMap({ collectionChain: [] as never, environment: e as never, globals: {} });
   assert.equal(vars.get('token'), 'mine');
   assert.equal(vars.get('host'), 'local.test');
   assert.equal(vars.get('plain'), 'p');
@@ -66,7 +72,7 @@ test('CLI: environment beats collection for the same key', () => {
 
 test('CLI: disabled variables are skipped', () => {
   const vars = buildVarMap({
-    collectionChain: [],
+    collectionChain: [] as never,
     environment: { id: 'e', variables: [{ key: 'k', value: 'off', enabled: false }] } as never,
     globals: {},
   });
@@ -80,7 +86,7 @@ test('CLI: deeper collection beats its parent, collection beats globals', () => 
       { id: 'child', variables: [{ key: 'k', value: 'child' }] },
       { id: 'root', variables: [{ key: 'k', value: 'root' }, { key: 'g', value: 'root-g' }] },
     ] as never,
-    environment: null,
+    environment: null as never,
     globals: { k: 'global', g: 'global-g', only: 'global-only' },
   });
   assert.equal(vars.get('k'), 'child');

@@ -8,7 +8,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.EnvCreateContract = exports.EnvListContract = exports.RequestDeleteContract = exports.RequestUpdateContract = exports.RequestCreateContract = exports.RequestGetContract = exports.RequestListContract = exports.CollectionExportContract = exports.CollectionDuplicateContract = exports.CollectionDeleteContract = exports.CollectionUpdateContract = exports.CollectionCreateContract = exports.CollectionListContract = exports.WorkspaceDeleteContract = exports.WorkspaceRenameContract = exports.McpChainResultContract = exports.WidgetRunResultContract = exports.WidgetReadyContract = exports.WidgetSetFavoriteContract = exports.WidgetFavoritesContract = exports.WorkspaceCreateContract = exports.WorkspaceListContract = exports.WsCloseContract = exports.WsSendContract = exports.WsOpenContract = exports.MockSetWorkspaceContract = exports.MockStopContract = exports.MockStartContract = exports.MockStatusContract = exports.McpClearActivityContract = exports.McpInfoContract = exports.McpRotateTokenContract = exports.McpStatusContract = exports.PluginsApplyTransformerContract = exports.PluginsOpenFolderContract = exports.PluginsReloadContract = exports.PluginsListContract = exports.GrpcStreamCloseContract = exports.GrpcStreamHalfCloseContract = exports.GrpcStreamSendContract = exports.GrpcOpenStreamContract = exports.GrpcInvokeContract = exports.GrpcLoadProtoContract = exports.ResponseCopyContract = exports.ResponseSaveContract = exports.ResponseReleaseContract = exports.ResponseGetBodyContract = exports.ResponseSaveBodyContract = exports.RequestCancelContract = exports.RequestSendContract = void 0;
 exports.OAuthGetAuthUrlContract = exports.OAuthEnsureTokenContract = exports.ChainImportLegacyContract = exports.ChainSetViewportContract = exports.ChainDeleteContract = exports.ChainSetFolderContract = exports.ChainCreateContract = exports.ChainSaveContract = exports.ChainGetContract = exports.ChainListContract = exports.GlobalsDeleteContract = exports.GlobalsSetContract = exports.GlobalsSaveContract = exports.GlobalsGetContract = exports.GlobalsListContract = exports.TeamAuditLogContract = exports.TeamBillingPortalContract = exports.TeamBillingCheckoutContract = exports.TeamBillingContract = exports.TeamAcceptInviteContract = exports.TeamInviteContract = exports.TeamCreateContract = exports.TeamListContract = exports.ReadFileTextContract = exports.ShowFilePickerContract = exports.OpenExternalContract = exports.AppInfoContract = exports.UpdateSetAutoContract = exports.UpdateInstallContract = exports.UpdateDownloadContract = exports.UpdateCheckContract = exports.UpdateGetStatusContract = exports.UpdateStatusSchema = exports.ImportSourceContract = exports.ConflictRestoreContract = exports.ConflictDismissContract = exports.ConflictListContract = exports.SyncForceContract = exports.SyncStatusContract = exports.AuthLogoutContract = exports.AuthRegisterContract = exports.AuthLoginContract = exports.AuthStatusContract = exports.HistoryClearContract = exports.HistoryGetContract = exports.HistoryListContract = exports.EnvGetActiveContract = exports.EnvSetActiveContract = exports.EnvDeleteContract = exports.EnvUpdateContract = void 0;
-exports.MainEvent = exports.DataChangedEvent = exports.ConflictDetectedEvent = exports.SyncStateChangedEvent = exports.IPC = exports.AutoHeadersSetContract = exports.AutoHeadersGetContract = exports.OAuthExchangeCodeContract = void 0;
+exports.MainEvent = exports.DataChangedEvent = exports.ConflictDetectedEvent = exports.SyncStateChangedEvent = exports.IPC = exports.CookiesClearContract = exports.CookiesDeleteContract = exports.CookiesListContract = exports.NetworkSetContract = exports.NetworkGetContract = exports.AutoHeadersSetContract = exports.AutoHeadersGetContract = exports.OAuthExchangeCodeContract = void 0;
 const zod_1 = require("zod");
 const index_1 = require("../index");
 const uuid = zod_1.z.string().uuid();
@@ -335,7 +335,7 @@ exports.WorkspaceCreateContract = {
     output: index_1.Workspace,
 };
 // ─────────────────────────────────────────────────────────
-// Desktop widget (macOS "Volt Quick Run")
+// Desktop widget (macOS "Chita Quick Run")
 // ─────────────────────────────────────────────────────────
 exports.WidgetFavoritesContract = {
     input: zod_1.z.object({}),
@@ -885,6 +885,58 @@ exports.AutoHeadersSetContract = {
     input: zod_1.z.object({ items: zod_1.z.array(AutoHeaderSchema) }),
     output: zod_1.z.object({ ok: zod_1.z.literal(true) }),
 };
+// Network settings (Settings → Network): proxy and cookie jar. Per device,
+// never synced. The proxy password is write-only: it goes to the keychain and
+// only `hasPassword` comes back.
+const ProxySettingsSchema = zod_1.z.object({
+    mode: zod_1.z.enum(['off', 'system', 'custom']),
+    url: zod_1.z.string().max(2_000),
+    username: zod_1.z.string().max(500),
+    bypass: zod_1.z.string().max(4_000),
+});
+const NetworkSettingsOutput = zod_1.z.object({
+    proxy: ProxySettingsSchema.extend({ hasPassword: zod_1.z.boolean() }),
+    cookiesEnabled: zod_1.z.boolean(),
+});
+exports.NetworkGetContract = {
+    input: zod_1.z.object({}),
+    output: NetworkSettingsOutput,
+};
+exports.NetworkSetContract = {
+    input: zod_1.z.object({
+        // password: a string replaces it, null removes it, absent keeps it.
+        proxy: ProxySettingsSchema.extend({ password: zod_1.z.string().max(2_000).nullable().optional() }),
+        cookiesEnabled: zod_1.z.boolean(),
+    }),
+    output: zod_1.z.discriminatedUnion('ok', [
+        zod_1.z.object({ ok: zod_1.z.literal(true), settings: NetworkSettingsOutput }),
+        zod_1.z.object({ ok: zod_1.z.literal(false), error: zod_1.z.string() }),
+    ]),
+};
+const StoredCookieSchema = zod_1.z.object({
+    name: zod_1.z.string(),
+    value: zod_1.z.string(),
+    domain: zod_1.z.string(),
+    hostOnly: zod_1.z.boolean(),
+    path: zod_1.z.string(),
+    secure: zod_1.z.boolean(),
+    httpOnly: zod_1.z.boolean(),
+    expiresAt: zod_1.z.number().nullable(),
+    createdAt: zod_1.z.number(),
+});
+exports.CookiesListContract = {
+    input: zod_1.z.object({}),
+    output: zod_1.z.array(StoredCookieSchema),
+};
+exports.CookiesDeleteContract = {
+    // Only `domain`: every cookie of that domain.
+    input: zod_1.z.object({ domain: zod_1.z.string(), name: zod_1.z.string().optional(), path: zod_1.z.string().optional() }),
+    output: zod_1.z.object({ removed: zod_1.z.number().int() }),
+};
+exports.CookiesClearContract = {
+    input: zod_1.z.object({}),
+    output: zod_1.z.object({ ok: zod_1.z.literal(true) }),
+};
 // ─────────────────────────────────────────────────────────
 // Channel registry — single source of truth for the bridge.
 // The preload script reads this to build the typed window.volt API.
@@ -977,6 +1029,11 @@ exports.IPC = {
     'oauth:exchangeCode': exports.OAuthExchangeCodeContract,
     'autoHeaders:get': exports.AutoHeadersGetContract,
     'autoHeaders:set': exports.AutoHeadersSetContract,
+    'network:get': exports.NetworkGetContract,
+    'network:set': exports.NetworkSetContract,
+    'cookies:list': exports.CookiesListContract,
+    'cookies:delete': exports.CookiesDeleteContract,
+    'cookies:clear': exports.CookiesClearContract,
     'sync:status': exports.SyncStatusContract,
     'sync:force': exports.SyncForceContract,
     'conflict:list': exports.ConflictListContract,

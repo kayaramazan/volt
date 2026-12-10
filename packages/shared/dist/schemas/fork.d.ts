@@ -327,12 +327,12 @@ export declare const ForkSubfolderCount: z.ZodObject<{
     count: z.ZodNumber;
 }, "strip", z.ZodTypeAny, {
     name: string;
-    rowId: string;
     count: number;
+    rowId: string;
 }, {
     name: string;
-    rowId: string;
     count: number;
+    rowId: string;
 }>;
 export type ForkSubfolderCount = z.infer<typeof ForkSubfolderCount>;
 export declare const ForkPreview: z.ZodObject<{
@@ -378,12 +378,12 @@ export declare const ForkPreview: z.ZodObject<{
         count: z.ZodNumber;
     }, "strip", z.ZodTypeAny, {
         name: string;
-        rowId: string;
         count: number;
+        rowId: string;
     }, {
         name: string;
-        rowId: string;
         count: number;
+        rowId: string;
     }>, "many">>;
 }, "strip", z.ZodTypeAny, {
     sourceRevision: string;
@@ -402,8 +402,8 @@ export declare const ForkPreview: z.ZodObject<{
     conflictCount: number;
     subfolders?: {
         name: string;
-        rowId: string;
         count: number;
+        rowId: string;
     }[] | undefined;
 }, {
     sourceRevision: string;
@@ -422,8 +422,8 @@ export declare const ForkPreview: z.ZodObject<{
     conflictCount: number;
     subfolders?: {
         name: string;
-        rowId: string;
         count: number;
+        rowId: string;
     }[] | undefined;
 }>;
 export type ForkPreview = z.infer<typeof ForkPreview>;

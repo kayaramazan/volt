@@ -2,11 +2,11 @@ import type { Metadata } from 'next';
 import { Footer } from '@/components/Footer';
 import { Header } from '@/components/Header';
 import { PricingPlans } from '@/components/PricingPlans';
-import { pricing } from '@/content/site';
+import { pricing, pricingLead } from '@/content/site';
 
 export const metadata: Metadata = {
   title: 'Pricing',
-  description: `Free on your own. Per-seat when you bring a team. Every paid plan starts with a ${pricing.trialDays}-day trial.`,
+  description: `${pricingLead} Every paid plan starts with a ${pricing.trialDays}-day trial.`,
 };
 
 const cell = 'px-5 py-[13px]';
@@ -21,7 +21,7 @@ export default function PricingPage() {
             Pricing that fits how you work.
           </h1>
           <p className="max-w-[620px] text-[19px] text-text-muted">
-            Free on your own. Per-seat when you bring a team. Every paid plan starts with a {pricing.trialDays}-day
+            {pricingLead} Every paid plan starts with a {pricing.trialDays}-day
             trial.
           </p>
         </section>

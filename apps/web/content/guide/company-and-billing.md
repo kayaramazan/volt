@@ -55,7 +55,7 @@ Choose **Create a company**. Your Business trial starts at once, with no card ne
 - A Business trial includes 10 seats.
 - You get one trial per account.
 - Start it on the web, or by creating a company.
-- If you do not buy, nothing is locked or deleted. You just cannot grow past the Free limits.
+- If you do not buy, nothing is locked or deleted. Your company moves to the Free plan, which includes one team of up to 5 people with shared workspaces. You just cannot grow past the Free limits.
 
 ## Seats
 
@@ -78,7 +78,7 @@ In a read-only workspace Chita says "This workspace is read-only because of your
 
 ### You never paid
 
-Nothing becomes read-only. You just cannot add more than the Free limits allow.
+Nothing becomes read-only. Your company is on the Free plan: one team of up to 5 people, with shared workspaces inside the Free limits. You just cannot add more than those limits allow.
 
 ### A member leaves or is removed
 

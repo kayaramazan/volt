@@ -1,0 +1,82 @@
+name: Deploy Website
+
+# Builds apps/web (a fully static Next export) and publishes it to GitHub
+# Pages. One-time setup: Settings → Pages → Source: "GitHub Actions".
+#
+# Without a custom domain the site is served from <user>.github.io/<repo>/;
+# the base path and site URL below come from the Pages settings, so adding a
+# custom domain later needs no change here.
+#
+# Repository variables (Settings → Secrets and variables → Actions → Variables):
+#   WEB_ACCOUNT   "on" to show sign-in and the account area. Only when the site
+#                 and the API share a registrable domain (the session cookie is
+#                 SameSite=Lax), i.e. with a custom domain. Default: off.
+#   WEB_API_URL   API base, e.g. https://api.example.com/api (needed when on;
+#                 the backend's WEB_ORIGINS must list the site's origin).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'packages/shared/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Read the Pages settings
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          NEXT_PUBLIC_SITE_URL: ${{ steps.pages.outputs.base_url }}
+          NEXT_PUBLIC_ACCOUNT: ${{ vars.WEB_ACCOUNT || 'off' }}
+          NEXT_PUBLIC_API_URL: ${{ vars.WEB_API_URL }}
+        run: |
+          pnpm --filter @volt/shared build
+          pnpm --filter @volt/web build
+          # Pages must not run Jekyll over the output (it would drop _next/).
+          touch apps/web/out/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/web/out
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

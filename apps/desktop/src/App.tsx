@@ -47,6 +47,7 @@ import { RequestDocsModal } from '@/components/modals/RequestDocsModal';
 import { AddExampleModal } from '@/components/modals/AddExampleModal';
 import { CodeGenModal } from '@/components/modals/CodeGenModal';
 import { ExportCollectionModal } from '@/components/modals/ExportCollectionModal';
+import { RunnerModal } from '@/components/modals/RunnerModal';
 import { GlobalSearchModal } from '@/components/modals/GlobalSearchModal';
 import { ResponseDiffModal } from '@/components/modals/ResponseDiffModal';
 import { WebSocketModal } from '@/components/modals/WebSocketModal';
@@ -258,6 +259,7 @@ export function App() {
       <AddExampleModal />
       <CodeGenModal />
       <ExportCollectionModal />
+      <RunnerModal />
       <GlobalSearchModal />
       <ResponseDiffModal />
       <WebSocketModal />

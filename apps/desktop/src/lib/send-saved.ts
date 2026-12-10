@@ -17,7 +17,7 @@ import {
 } from '@/components/request/RequestEditor';
 import { buildVariableMap, substituteVariables, type ScopeCollection } from '@/lib/variables';
 import { voltApi } from '@/lib/volt-api';
-import { resolveEffectiveAuth, type InheritScope } from '@volt/shared';
+import { dataRowVariables, resolveEffectiveAuth, type InheritScope } from '@volt/shared';
 import { rowId } from '@/lib/util';
 
 export type SavedRequestRow = Record<string, unknown> & {
@@ -47,6 +47,8 @@ export async function prepareSavedSend(
   requestId: string,
   inFlightPrefix = 'saved-send',
   overrides?: SendOverrides,
+  /** Collection runner: iteration number and this iteration's data-file row. */
+  iteration?: { index: number; count: number; data?: Record<string, unknown> },
 ): Promise<PrepareResult> {
   const saved = (await voltApi['apiRequest:get']({ id: requestId })) as SavedRequestRow | null;
   if (!saved) return { ok: false, saved: null, error: 'Request not found (was it deleted?)' };
@@ -115,6 +117,7 @@ export async function prepareSavedSend(
     env,
     collectionChain,
     globals ?? {},
+    { extraVars: dataRowVariables(iteration?.data) },
   );
   const preRequestScript = (saved.preRequestScript as string | undefined) ?? '';
   // A pre-request script may still set the variable, so only bail without one.
@@ -137,6 +140,7 @@ export async function prepareSavedSend(
       variables,
       workspaceId,
       environmentId,
+      ...(iteration ? { iteration } : {}),
     },
   };
 }

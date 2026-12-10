@@ -45,6 +45,24 @@ The **Settings** tab has three options:
 
 These apply to every request you send from this machine and are not synced.
 
+## Proxy and cookies
+
+Open **Settings** and choose **Network**. Both settings belong to this device and are never synced.
+
+**Proxy**
+
+- **Use the system proxy** (the default) follows the proxy settings of your computer, including its exceptions and automatic configuration.
+- **Custom proxy** sends requests through the server you enter, as `host:port` or an `http://` or `https://` URL. Add a username and password if the proxy asks for them; the password is stored in your OS keychain. Under **Connect directly to**, list the hosts that should skip the proxy. A domain also covers its sub-domains.
+- **No proxy** always connects directly.
+
+The proxy is used for HTTP and GraphQL requests. gRPC, WebSocket and sync connect directly, and SOCKS proxies are not supported.
+
+**Cookies**
+
+With **Keep cookies and send them with later requests** on (the default), Chita stores the cookies a server sets and sends them back to that server, like a browser. A login that answers with a redirect and a cookie works without copying the cookie by hand. A `Cookie` header you type on a request wins over a stored cookie of the same name.
+
+The list below the switch shows the stored cookies by domain. Remove one cookie, one domain, or use **Clear all**.
+
 ## Read the response
 
 The response viewer has these tabs:

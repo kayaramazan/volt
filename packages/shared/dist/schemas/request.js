@@ -229,6 +229,15 @@ exports.SendRequestInput = zod_1.z.object({
     // can mutate the active environment's variables and changes are persisted.
     workspaceId: uuid.optional(),
     environmentId: uuid.nullable().optional(),
+    // Set by the collection runner: zero-based iteration, total iterations and
+    // this iteration's data-file row (pm.info.iteration / pm.iterationData).
+    iteration: zod_1.z
+        .object({
+        index: zod_1.z.number().int().min(0),
+        count: zod_1.z.number().int().min(1),
+        data: zod_1.z.record(zod_1.z.unknown()).optional(),
+    })
+        .optional(),
 });
 exports.ResponseTiming = zod_1.z.object({
     dnsMs: zod_1.z.number().nullable(),
