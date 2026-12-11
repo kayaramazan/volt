@@ -193,7 +193,7 @@ Release signing uses the standard electron-builder variables: `CSC_LINK`, `CSC_K
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `VITE_API_URL` / `VOLT_API_URL` | `http://localhost:4000` in dev, `https://api.volt.dev` packaged | Sync API base URL |
+| `VITE_API_URL` / `VOLT_API_URL` | `http://localhost:4000` in dev, `https://chita.flinksoft.com` packaged | Sync API base URL |
 | `VOLT_USER_DATA_DIR` | Electron default | Override the `userData` directory |
 | `VOLT_MCP_PORT` | `7465` | Port of the local MCP server (`127.0.0.1` only) |
 
