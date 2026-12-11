@@ -37,3 +37,6 @@ agentdb.rvf*
 *.p12
 *.cer
 *.certSigningRequest
+
+# Production database dumps (docker-compose.prod.yml)
+backups/

@@ -1,53 +1,47 @@
 #!/usr/bin/env bash
 #
-# restore-backup.sh — restore Postgres from a backup file.
+# restore-backup.sh — replace the production database with a dump made by the
+# `backup` service of docker-compose.prod.yml. Run from the repository root
+# on the server:
 #
-# DESTRUCTIVE: this drops + recreates the public schema. Use with care.
+#   bash scripts/restore-backup.sh backups/chita-20270101-030000.sql.gz
 #
-# Usage:  sudo bash restore-backup.sh /srv/volt/backups/volt-20260520-030000.sql.gz
+# The API is stopped while the database is replaced. The current database is
+# dumped to backups/before-restore-<time>.sql.gz first, so a wrong restore
+# can be undone with the same script. Add --yes to skip the question.
 
 set -euo pipefail
 
-BACKUP_FILE="${1:?usage: restore-backup.sh <path-to-dump.sql.gz>}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+FILE="${1:?usage: restore-backup.sh <backups/chita-....sql.gz> [--yes]}"
+YES="${2:-}"
 
-if [ ! -f "$BACKUP_FILE" ]; then
-  echo "File not found: $BACKUP_FILE"
-  exit 1
+[ -f "$FILE" ] || { echo "No such file: $FILE" >&2; exit 1; }
+gunzip -t "$FILE" || { echo "$FILE is not a valid gzip file" >&2; exit 1; }
+gunzip -c "$FILE" | grep -q "PostgreSQL database dump" || { echo "$FILE does not look like a database dump" >&2; exit 1; }
+
+dc() { docker compose -f "$ROOT/docker-compose.prod.yml" "$@"; }
+
+if [ "$YES" != "--yes" ]; then
+  echo "This replaces the whole database with $FILE."
+  read -r -p 'Type "restore" to continue: ' answer
+  [ "$answer" = "restore" ] || { echo "Cancelled."; exit 1; }
 fi
 
-cat <<EOF
-⚠  About to restore from $BACKUP_FILE
-   This will REPLACE the entire public schema in the volt database.
-   Proceed? (yes/NO)
-EOF
-read -r confirm
-if [ "$confirm" != "yes" ]; then
-  echo "Aborted."
-  exit 0
-fi
+echo "─── Stopping the API ───"
+dc stop backend
 
-echo "─── Stopping backend ─────────────────────────"
-docker compose -f /srv/volt/docker-compose.yml stop backend
+echo "─── Saving the current database ───"
+safety="before-restore-$(date +%Y%m%d-%H%M%S).sql.gz"
+dc exec -T backup sh -c "pg_dump -h postgres -U chita chita | gzip > /backups/$safety.tmp && mv /backups/$safety.tmp /backups/$safety"
+echo "• backups/$safety"
 
-echo "─── Dropping schema ─────────────────────────"
-docker compose -f /srv/volt/docker-compose.yml exec -T postgres \
-  psql -U volt -d volt -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+echo "─── Restoring ───"
+dc exec -T -e PGOPTIONS=--client-min-messages=warning postgres psql -U chita -d chita -v ON_ERROR_STOP=1 -q \
+  -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+gunzip -c "$FILE" | dc exec -T postgres psql -U chita -d chita -v ON_ERROR_STOP=1 -q >/dev/null
 
-echo "─── Restoring from $BACKUP_FILE ─────────────────────────"
-gunzip -c "$BACKUP_FILE" | docker compose -f /srv/volt/docker-compose.yml exec -T postgres \
-  psql -U volt -d volt
-
-echo "─── Starting backend ─────────────────────────"
-docker compose -f /srv/volt/docker-compose.yml start backend
-
-# Wait for health
-for i in {1..15}; do
-  if docker compose -f /srv/volt/docker-compose.yml exec -T backend wget -q -O- http://localhost:3000/api/health > /dev/null 2>&1; then
-    echo "✓ Restore complete; backend healthy."
-    exit 0
-  fi
-  sleep 2
-done
-
-echo "::warning::Backend did not come back healthy. Check logs: docker compose logs backend"
-exit 1
+echo "─── Starting the API ───"
+# `up` also runs pending migrations, in case the dump is from an older version.
+dc up -d --wait backend
+echo "✓ Restored $FILE"
