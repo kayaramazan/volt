@@ -219,7 +219,7 @@ Three GitHub Actions workflows live in `.github/workflows/`:
 
 **Merging backend changes to `main` deploys to production.** The deploy needs these repository secrets: `DEPLOY_SSH_KEY`, `DEPLOY_HOST`, `DEPLOY_DOMAIN`, `GHCR_USER`, `GHCR_TOKEN`. The release workflow needs `MAC_CERTIFICATE_BASE64`, `MAC_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`, `WIN_CERTIFICATE_BASE64`, `WIN_CERTIFICATE_PASSWORD`.
 
-Server provisioning (`scripts/setup-server.sh`, `scripts/init-tls.sh`, backups) and the production `.env` are covered in [05-release-prep.md](05-release-prep.md). The production stack is `docker-compose.prod.yml`: nginx, certbot, backend, Postgres, nightly backups.
+Running the API on a server (AWS EC2 or any Docker host) is covered in [deploy-ec2.md](deploy-ec2.md). The production stack is `docker-compose.prod.yml`: Caddy (HTTPS), backend, migrations, Postgres and a daily backup. `deploy.yml` predates it and is not wired to that setup.
 
 ## 10. Troubleshooting
 

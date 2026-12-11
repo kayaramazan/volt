@@ -13,8 +13,8 @@ volt/
 ├── packages/
 │   ├── shared/         # Zod schemas, IPC contracts, sync types
 │   └── db/             # Prisma client for backend (Postgres)
-├── nginx/              # Production reverse proxy config
-├── scripts/            # Server setup, TLS, backups
+├── deploy/             # Production reverse proxy config (Caddy)
+├── scripts/            # Server setup, backup restore
 └── docs/               # Stage 1-5 planning documents
 ```
 

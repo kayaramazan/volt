@@ -16,6 +16,8 @@ You need one domain for the marketing site and an `api.` subdomain for the backe
 
 ## 2. VPS provisioning (Hetzner)
 
+> **Superseded.** The server setup below (nginx, certbot, `/srv/volt`, `scripts/setup-server.sh`, `scripts/init-tls.sh`) was replaced by the Caddy-based stack in [deploy-ec2.md](deploy-ec2.md). Kept for the reasoning only.
+
 Use Hetzner's CX22 (€4/month, 2 vCPU, 4 GB RAM) for early production. Move to CPX21 (€8/month, 3 vCPU, 4 GB RAM) once you cross ~50 active sync users.
 
 **One-time setup:**

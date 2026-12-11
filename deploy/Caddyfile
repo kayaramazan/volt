@@ -1,0 +1,28 @@
+# Chita API behind Caddy: HTTPS certificates are issued and renewed
+# automatically (Let's Encrypt) once API_DOMAIN points at this server and
+# ports 80 and 443 are open.
+{
+	email {$ACME_EMAIL}
+}
+
+{$API_DOMAIN} {
+	# Same cap as the old nginx setup; the backend applies its own JSON limits.
+	request_body {
+		max_size 50MB
+	}
+
+	# Compress everything except the sync event stream, which must reach the
+	# client event by event.
+	@compressible not path /api/sync/stream*
+	encode @compressible zstd gzip
+
+	reverse_proxy backend:4000 {
+		# Stream responses straight through (server-sent events).
+		flush_interval -1
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

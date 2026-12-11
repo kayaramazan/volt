@@ -1,0 +1,16 @@
+# Build context for apps/backend/Dockerfile: only what the backend image needs.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!apps/backend
+!packages/db
+!packages/shared
+
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+apps/backend/test
+**/*.test.ts
