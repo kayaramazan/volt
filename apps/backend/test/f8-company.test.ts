@@ -47,7 +47,7 @@ describe.skipIf(!dbTestsEnabled())('F8 companies', () => {
     const org = await svc.create(o.id, 'Acme');
     expect(await prisma.organizationMember.findUnique({ where: { userId: o.id } })).toMatchObject({ role: 'OWNER', organizationId: org.id });
     const sub = await prisma.subscription.findUniqueOrThrow({ where: { organizationId: org.id } });
-    expect(sub).toMatchObject({ plan: 'BUSINESS', status: 'TRIALING', stripeSubscriptionId: null });
+    expect(sub).toMatchObject({ plan: 'BUSINESS', status: 'TRIALING', billingSubscriptionId: null });
     expect(sub.trialEndsAt!.getTime() - Date.now()).toBeGreaterThan(6.9 * 86_400_000);
     expect(sub.trialUsedAt).not.toBeNull();
     const actions = (await prisma.auditLogEntry.findMany({ where: { organizationId: org.id } })).map((a) => a.action);
@@ -115,7 +115,7 @@ describe.skipIf(!dbTestsEnabled())('F8 companies', () => {
     const org = await svc.create(o.id, 'Acme');
     await prisma.subscription.update({
       where: { organizationId: org.id },
-      data: { status: SubscriptionStatus.ACTIVE, trialEndsAt: null, stripeSubscriptionId: 'sub_x', seats: 2 },
+      data: { status: SubscriptionStatus.ACTIVE, trialEndsAt: null, billingSubscriptionId: 'sub_x', seats: 2 },
     });
     await svc.invite(o.id, org.id, { email: 'a@volt.test' });
     expect(await errOf(svc.invite(o.id, org.id, { email: 'A@volt.test' }))).toMatchObject({ code: 'INVITE_EXISTS' });
@@ -130,8 +130,8 @@ describe.skipIf(!dbTestsEnabled())('F8 companies', () => {
       data: {
         status: SubscriptionStatus.CANCELED,
         trialEndsAt: null,
-        stripeSubscriptionId: 'sub_x',
-        stripeCustomerId: 'cus_x',
+        billingSubscriptionId: 'sub_x',
+        billingCustomerId: 'cus_x',
         graceUntil: new Date(Date.now() - 1000),
         everPaidAt: new Date(Date.now() - 50 * 86_400_000), // a charge went through (second review must-fix 1)
       },
@@ -296,7 +296,7 @@ describe.skipIf(!dbTestsEnabled())('F8 companies', () => {
     await join(o, org.id, m);
     const team = await svc.createTeam(o.id, org.id, 'Core');
     const ws = await prisma.workspace.create({ data: { name: 'W', ownerTeamId: team.id } });
-    await prisma.subscription.update({ where: { organizationId: org.id }, data: { stripeSubscriptionId: 'sub_live', status: SubscriptionStatus.ACTIVE } });
+    await prisma.subscription.update({ where: { organizationId: org.id }, data: { billingSubscriptionId: 'sub_live', status: SubscriptionStatus.ACTIVE } });
     expect(await errOf(svc.remove(o.id, org.id))).toMatchObject({ code: 'SUBSCRIPTION_ACTIVE', status: 409 });
     await prisma.subscription.update({ where: { organizationId: org.id }, data: { status: SubscriptionStatus.CANCELED } });
     await svc.remove(o.id, org.id);

@@ -486,8 +486,8 @@ model ConflictLog {
 }
 
 // ─────────────────────────────────────────────────────────
-// Billing — one Subscription per Team, kept in sync with Stripe via the
-// /webhooks/stripe handler. Teams default to FREE; PRO unlocks higher
+// Billing — one Subscription per account, kept in sync with Polar via the
+// /webhooks/polar handler. Teams default to FREE; PRO unlocks higher
 // member + workspace limits and the priority-support flag.
 // ─────────────────────────────────────────────────────────
 
@@ -506,7 +506,7 @@ enum BillingInterval {
   YEAR
 }
 
-// Mirrors the Stripe subscription.status enum so we can interpret the
+// Mirrors the billing provider's subscription statuses so we can interpret the
 // webhook events without translation.
 enum SubscriptionStatus {
   ACTIVE
@@ -530,21 +530,22 @@ model Subscription {
   organizationId       String?            @unique @map("organization_id") @db.Uuid
   plan                 PlanTier           @default(FREE)
   status               SubscriptionStatus @default(ACTIVE)
-  stripeCustomerId     String?            @map("stripe_customer_id")
-  stripeSubscriptionId String?            @unique @map("stripe_subscription_id")
-  stripePriceId        String?            @map("stripe_price_id")
+  // Polar ids: customer, subscription, and the product (one per plan and interval).
+  billingCustomerId     String?            @map("billing_customer_id")
+  billingSubscriptionId String?            @unique @map("billing_subscription_id")
+  billingProductId      String?            @map("billing_product_id")
   currentPeriodEnd     DateTime?          @map("current_period_end")
   cancelAtPeriodEnd    Boolean            @default(false) @map("cancel_at_period_end")
   interval             BillingInterval?
-  // Business: Stripe item quantity (or trialSeats during the local trial).
+  // Business: purchased seats (or trialSeats during the local trial).
   seats                Int                @default(1)
   trialEndsAt          DateTime?          @map("trial_ends_at")
   // Set once with the first trial; a second trial is refused.
   trialUsedAt          DateTime?          @map("trial_used_at")
   // Set once when the account leaves active|trialing; cleared on recovery.
   graceUntil           DateTime?          @map("grace_until")
-  // Time of the Stripe fetch that wrote this row; the newest fetch wins.
-  stripeSyncedAt       DateTime?          @map("stripe_synced_at")
+  // Time of the Polar fetch that wrote this row; the newest fetch wins.
+  billingSyncedAt      DateTime?          @map("billing_synced_at")
   // First time a sync saw the subscription ACTIVE (a charge went through).
   // Set once, never cleared; only accounts that paid become read-only over
   // the cap after grace (user decision 5).
@@ -605,10 +606,10 @@ model AuditLogEntry {
   // Null for company-level entries (F8-08).
   teamId         String?     @map("team_id") @db.Uuid
   organizationId String?     @map("organization_id") @db.Uuid
-  // The acting user. Null for system events (e.g., Stripe webhook updates).
+  // The acting user. Null for system events (e.g., billing webhook updates).
   actorId        String?     @map("actor_id") @db.Uuid
   action         AuditAction
-  // Free-form details: target user id, old/new role, Stripe price, etc.
+  // Free-form details: target user id, old/new role, billing product, etc.
   metadata       Json        @default("{}")
   createdAt      DateTime    @default(now()) @map("created_at")
 

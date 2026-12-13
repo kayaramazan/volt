@@ -1,6 +1,6 @@
 // F8a functional QA round 2: independent verification of the fixes (many-round
 // race loops) and the new behaviour (account deletion, incomplete subscriptions,
-// old-desktop push over the cap, slow/failed Stripe in setSeats, guest flag).
+// old-desktop push over the cap, slow/failed Polar in setSeats, guest flag).
 import { describe, it, expect, beforeEach, afterAll, beforeAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { prisma, PlanTier, SubscriptionStatus, TeamRole, OrgRole } from '@volt/db';
@@ -15,10 +15,11 @@ import { SyncService } from '../src/sync/sync.service';
 import { SyncStreamService } from '../src/sync/sync-stream.service';
 import { WorkspaceService } from '../src/workspace/workspace.service';
 import { MailService } from '../src/mail/mail.service';
-import { setStripeClientForTests } from '../src/billing/stripe.client';
+import { setPolarClientForTests } from '../src/billing/polar.client';
 import { AccountNotifier } from '../src/company/account-notifier';
 import { AppError } from '../src/common/app.error';
 import { dbTestsEnabled } from './db-guard';
+import { makeFakePolar, POLAR_TEST_ENV } from './fake-polar';
 
 const DAY = 86_400_000;
 const codeOf = (e: unknown) => (e instanceof AppError ? e.code : String((e as Error)?.message ?? e));
@@ -43,44 +44,38 @@ describe.skipIf(!dbTestsEnabled())('F8 QA round 2', () => {
     return svc.acceptInvite(u.id, inv.code, u.email);
   };
 
-  // fake Stripe with controllable slowness / failure
-  type RemoteSub = { id: string; status: string; customer: string; metadata: Record<string, string>; cancel_at_period_end: boolean; trial_end: number | null; items: { data: { id: string; quantity: number; price: { id: string }; current_period_end: number }[] } };
-  const remote: Record<string, RemoteSub> = {};
+  // fake Polar with controllable slowness / failure (hooks.beforeUpdate runs inside subscriptions.update)
+  const polar = makeFakePolar();
+  const { remote } = polar;
   let updateDelay = 0;
   let updateFails: Error | null = null;
   let updateCalls = 0;
-  const fake = {
-    subscriptions: {
-      retrieve: async (id: string) => structuredClone(remote[id]),
-      update: async (id: string, p: { items: { quantity: number }[] }) => {
-        updateCalls++;
-        if (updateDelay) await new Promise((r) => setTimeout(r, updateDelay));
-        if (updateFails) throw updateFails;
-        remote[id]!.items.data[0]!.quantity = p.items[0]!.quantity;
-        return {};
-      },
-    },
-    checkout: { sessions: { create: async () => ({ id: 'cs', url: 'u' }), retrieve: async () => ({}) } },
-    billingPortal: { sessions: { create: async () => ({ url: 'u' }) } },
+  const armHooks = () => {
+    polar.hooks.beforeUpdate = async () => {
+      updateCalls++;
+      if (updateDelay) await new Promise((r) => setTimeout(r, updateDelay));
+      if (updateFails) throw updateFails;
+    };
   };
   const billing = new AccountBillingService(svc, ent, audit, AccountNotifier.using({ notifyAccountChanged: async () => 0 }));
-  const setRemote = (id: string, orgId: string, status: string, quantity: number, price = 'price_bm') => {
-    remote[id] = { id, status, customer: 'cus_1', metadata: { accountKind: 'org', accountId: orgId }, cancel_at_period_end: false, trial_end: null, items: { data: [{ id: `si_${id}`, quantity, price: { id: price }, current_period_end: Math.floor((Date.now() + 30 * DAY) / 1000) }] } };
+  const setRemote = (id: string, orgId: string, status: string, seats: number, product = 'prod_bm') => {
+    polar.remoteSub(id, { status, seats, product, acct: ['org', orgId] });
   };
 
   beforeAll(() => {
-    Object.assign(process.env, { STRIPE_SECRET_KEY: 'sk_test_fake', STRIPE_PRICE_BUSINESS_MONTHLY: 'price_bm', STRIPE_PRICE_BUSINESS_YEARLY: 'price_by', STRIPE_PRICE_PRO_MONTHLY: 'price_pm', STRIPE_PRICE_PRO_YEARLY: 'price_py' });
-    setStripeClientForTests(fake);
+    Object.assign(process.env, POLAR_TEST_ENV);
+    setPolarClientForTests(polar.client);
   });
   beforeEach(async () => {
     await prisma.$executeRawUnsafe('TRUNCATE users, teams, workspaces, organizations RESTART IDENTITY CASCADE');
-    for (const k of Object.keys(remote)) delete remote[k];
+    polar.reset();
+    armHooks();
     updateDelay = 0;
     updateFails = null;
     updateCalls = 0;
   });
   afterAll(async () => {
-    setStripeClientForTests(null);
+    setPolarClientForTests(null);
     await prisma.$executeRawUnsafe('TRUNCATE users, teams, workspaces, organizations CASCADE');
     await prisma.$disconnect();
   });
@@ -166,15 +161,15 @@ describe.skipIf(!dbTestsEnabled())('F8 QA round 2', () => {
     expect(bad).toEqual([]);
   });
 
-  // ───────────── setSeats with a slow / failing Stripe (4) ─────────────
-  it('setSeats: Stripe fails mid-call -> error surfaced, local seats unchanged, lock released at once (invite works right after)', async () => {
+  // ───────────── setSeats with a slow / failing Polar (4) ─────────────
+  it('setSeats: Polar fails mid-call -> error surfaced, local seats unchanged, lock released at once (invite works right after)', async () => {
     const o = await mk();
     const org = await svc.create(o.id, 'A');
     setRemote('sub_1', org.id, 'active', 5);
     await billing.syncSubscription('sub_1', null);
-    updateFails = Object.assign(new Error('boom'), { type: 'StripeConnectionError' });
+    updateFails = Object.assign(new Error('boom'), { type: 'PolarConnectionError' });
     const err = await billing.setSeats(o.id, 'org', org.id, 3).catch((e) => e);
-    expect((err as { type?: string }).type).toBe('StripeConnectionError');
+    expect((err as { type?: string }).type).toBe('PolarConnectionError');
     expect((await prisma.subscription.findUniqueOrThrow({ where: { organizationId: org.id } })).seats).toBe(5);
     const t0 = Date.now();
     await svc.invite(o.id, org.id, { email: 'next@volt.test' });
@@ -182,7 +177,7 @@ describe.skipIf(!dbTestsEnabled())('F8 QA round 2', () => {
     expect(await prisma.auditLogEntry.count({ where: { organizationId: org.id, action: 'SEATS_CHANGED' } })).toBe(0);
   });
 
-  it('setSeats: slow Stripe (1.5 s) blocks invites only for that time, then both complete consistently; a second owner click is serialised', async () => {
+  it('setSeats: slow Polar (1.5 s) blocks invites only for that time, then both complete consistently; a second owner click is serialised', async () => {
     const o = await mk();
     const org = await svc.create(o.id, 'A');
     setRemote('sub_1', org.id, 'active', 5);
@@ -255,7 +250,7 @@ describe.skipIf(!dbTestsEnabled())('F8 QA round 2', () => {
     const org1 = await svc.create(o.id, 'Old');
     await svc.remove(o.id, org1.id);
     const org2 = await svc.create(o.id, 'New');
-    await prisma.subscription.create({ data: { userId: o.id, stripeSubscriptionId: 'sub_p', status: SubscriptionStatus.ACTIVE, plan: PlanTier.PRO } });
+    await prisma.subscription.create({ data: { userId: o.id, billingSubscriptionId: 'sub_p', status: SubscriptionStatus.ACTIVE, plan: PlanTier.PRO } });
     expect(codeOf(await users.deleteAccount(o.id).catch((e) => e))).toBe('SUBSCRIPTION_ACTIVE');
     expect(await prisma.organization.count()).toBe(2); // all-or-nothing
     await prisma.subscription.update({ where: { userId: o.id }, data: { status: SubscriptionStatus.CANCELED } });
@@ -295,11 +290,11 @@ describe.skipIf(!dbTestsEnabled())('F8 QA round 2', () => {
     expect((await billing.status(o.id, 'org', org.id)).state).toBe('trial');
     // user without a row
     const u = await mk();
-    remote.sub_u = { ...structuredClone(remote.sub_i!), id: 'sub_u', metadata: { accountKind: 'user', accountId: u.id }, items: { data: [{ id: 'si', quantity: 1, price: { id: 'price_pm' }, current_period_end: Math.floor((Date.now() + DAY) / 1000) }] } };
+    polar.remoteSub('sub_u', { status: 'incomplete', seats: 1, product: 'prod_pm', acct: ['user', u.id], periodEnd: Date.now() + DAY });
     await billing.syncSubscription('sub_u', null);
     // (a blank default row may exist; it must carry no plan, ids or grace)
     const blank = await prisma.subscription.findUnique({ where: { userId: u.id } });
-    if (blank) expect(blank).toMatchObject({ plan: 'FREE', stripeSubscriptionId: null, stripeCustomerId: null, graceUntil: null, trialUsedAt: null });
+    if (blank) expect(blank).toMatchObject({ plan: 'FREE', billingSubscriptionId: null, billingCustomerId: null, graceUntil: null, trialUsedAt: null });
     expect((await billing.status(u.id, 'user', 'me')).canStartTrial).toBe(true);
     // later active writes it
     remote.sub_u.status = 'active';
@@ -308,12 +303,12 @@ describe.skipIf(!dbTestsEnabled())('F8 QA round 2', () => {
     expect(await prisma.subscription.findUniqueOrThrow({ where: { userId: u.id } })).toMatchObject({ status: 'ACTIVE', plan: 'PRO' });
   });
 
-  it('a never-paid Stripe-id row (incomplete from an older build) never goes read-only and never holds paid limits', async () => {
+  it('a never-paid Polar-id row (incomplete from an older build) never goes read-only and never holds paid limits', async () => {
     const o = await mk();
     const org = await svc.create(o.id, 'A');
     const team = await svc.createTeam(o.id, org.id, 'T');
     const ws = await prisma.workspace.create({ data: { name: 'w', ownerTeamId: team.id } });
-    await prisma.subscription.update({ where: { organizationId: org.id }, data: { status: 'INCOMPLETE', stripeSubscriptionId: 'sub_x', stripeCustomerId: 'c', trialEndsAt: null, graceUntil: null } });
+    await prisma.subscription.update({ where: { organizationId: org.id }, data: { status: 'INCOMPLETE', billingSubscriptionId: 'sub_x', billingCustomerId: 'c', trialEndsAt: null, graceUntil: null } });
     const acct = await ent.forOrg(prisma, org.id);
     expect(acct.eff.readOnlyOverflow).toBe(false);
     const rev = (await prisma.workspace.findUniqueOrThrow({ where: { id: ws.id } })).currentRevision.toString();

@@ -41,7 +41,7 @@ describe.skipIf(!dbTestsEnabled())('F6-04 published docs', () => {
     const u = await prisma.user.create({ data: { email: `${name.toLowerCase()}@volt.test`, passwordHash: 'x', name } });
     return { id: u.id, email: u.email, name: u.name };
   };
-  const sub = (over: Record<string, unknown>) => ({ plan: PlanTier.PRO, status: SubscriptionStatus.ACTIVE, stripeCustomerId: 'c', stripeSubscriptionId: `sub_${randomUUID()}`, everPaidAt: new Date(), ...over });
+  const sub = (over: Record<string, unknown>) => ({ plan: PlanTier.PRO, status: SubscriptionStatus.ACTIVE, billingCustomerId: 'c', billingSubscriptionId: `sub_${randomUUID()}`, everPaidAt: new Date(), ...over });
   const mkCol = async (workspaceId: string, name: string, parentId: string | null = null, description = '') => {
     const id = randomUUID();
     await prisma.collection.create({ data: { id, workspaceId, parentId, name, description, revision: 1n } });

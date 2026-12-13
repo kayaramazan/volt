@@ -29,7 +29,7 @@ import { lucia } from './lucia';
 import { ZodValidationPipe } from '../common/pipes/zod.pipe';
 import { AppError } from '../common/app.error';
 import { isWebOrigin } from '../common/web-origins';
-import { webAppUrl } from '../billing/stripe.client';
+import { webAppUrl } from '../billing/polar.client';
 import {
   CurrentUser,
   type RequestUser,

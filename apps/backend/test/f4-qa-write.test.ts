@@ -354,7 +354,7 @@ describe.skipIf(!dbTestsEnabled())('F4 QA: write path', () => {
         const o = await mkUser(name);
         const org = await prisma.organization.create({ data: { name, ownerId: o.id } });
         await prisma.organizationMember.create({ data: { organizationId: org.id, userId: o.id, role: OrgRole.OWNER } });
-        if (tier) await prisma.subscription.create({ data: { organizationId: org.id, plan: tier, status: SubscriptionStatus.ACTIVE, seats: 3, stripeCustomerId: `c_${name}`, stripeSubscriptionId: `s_${name}` } });
+        if (tier) await prisma.subscription.create({ data: { organizationId: org.id, plan: tier, status: SubscriptionStatus.ACTIVE, seats: 3, billingCustomerId: `c_${name}`, billingSubscriptionId: `s_${name}` } });
         const team = await prisma.team.create({ data: { name, ownerId: o.id, organizationId: org.id, members: { create: [{ userId: o.id, role: TeamRole.OWNER }] } } });
         const ws = await prisma.workspace.create({ data: { name, ownerTeamId: team.id } });
         return { o, ws };
@@ -375,7 +375,7 @@ describe.skipIf(!dbTestsEnabled())('F4 QA: write path', () => {
       const owner = await mkUser('Own');
       const ws = await prisma.workspace.create({ data: { name: 'p', ownerUserId: owner.id } });
       const sub = await prisma.subscription.create({
-        data: { userId: owner.id, plan: PlanTier.PRO, status: SubscriptionStatus.PAST_DUE, graceUntil: new Date(Date.now() + DAY), stripeCustomerId: 'c', everPaidAt: new Date(Date.now() - 50 * DAY) } as never,
+        data: { userId: owner.id, plan: PlanTier.PRO, status: SubscriptionStatus.PAST_DUE, graceUntil: new Date(Date.now() + DAY), billingCustomerId: 'c', everPaidAt: new Date(Date.now() - 50 * DAY) } as never,
       });
       const row = randomUUID();
       await seed(ws.id, row, [1, 6, 8, 20, 29, 31, 60]);

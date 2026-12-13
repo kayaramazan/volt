@@ -52,15 +52,16 @@ export class BillingController {
     return this.billing.createPortalSession(user.id, teamId);
   }
 
-  // ── Stripe webhook (no auth — signature-verified) ────────────────────
+  // ── Polar webhook (no auth — signature-verified) ─────────────────────
   // This route deliberately uses the raw request body (configured in
-  // main.ts) so Stripe's signature check works. JSON parsing is done by
-  // the SDK inside `verifyWebhook`.
-  @Post('webhooks/stripe')
+  // main.ts): the Standard Webhooks signature covers the exact bytes sent.
+  @Post('webhooks/polar')
   @HttpCode(200)
   async webhook(
     @Req() req: Request & { rawBody?: Buffer },
-    @Headers('stripe-signature') signature: string,
+    @Headers('webhook-id') id: string | undefined,
+    @Headers('webhook-timestamp') timestamp: string | undefined,
+    @Headers('webhook-signature') signature: string | undefined,
     @Body() _body: unknown,
   ) {
     const raw = req.rawBody;
@@ -68,8 +69,8 @@ export class BillingController {
       // Raw-body middleware not active.
       return { received: false, error: 'raw body unavailable' };
     }
-    const event = this.billing.verifyWebhook(raw, signature);
-    // F8-02: re-fetch from Stripe, newest fetch wins (payload not used).
+    const event = this.billing.verifyWebhook(raw, { id, timestamp, signature });
+    // F8-02: re-fetch from Polar, newest fetch wins (the payload only names the subscription).
     await this.accounts.handleEvent(event);
     return { received: true };
   }

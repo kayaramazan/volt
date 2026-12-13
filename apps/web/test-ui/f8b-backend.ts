@@ -1,5 +1,5 @@
 // F8b UI test backend on a throwaway postgres, fixed port 4000, SMTP sink,
-// fake Stripe preload. F8B_SCRATCH=<dir> tsx test-ui/f8b-backend.ts
+// fake Polar preload. F8B_SCRATCH=<dir> tsx test-ui/f8b-backend.ts
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -28,28 +28,28 @@ function sink(port: number) {
 }
 (async () => {
   fs.mkdirSync(SCRATCH, { recursive: true });
-  const stateFile = path.join(SCRATCH, 'fake-stripe.json');
+  const stateFile = path.join(SCRATCH, 'fake-polar.json');
   fs.writeFileSync(stateFile, JSON.stringify({ subs: {}, sessions: {}, calls: [] }));
   const pg = await startPg(); await migrate(pg, 'ignore');
   const rc = await run('pnpm', ['exec', 'tsc', '-p', 'tsconfig.json', '--outDir', BUILD, '--incremental', 'false'], backendDir, process.env, 'ignore');
   if (rc !== 0) throw new Error('build failed');
   const smtpPort = 4025; sink(smtpPort);
-  const mk = (stripe: boolean, port: number) => spawn('node', ['-r', path.resolve(__dirname, 'f8b-fake-stripe.js'), path.join(BUILD, 'main.js')], {
+  const mk = (billing: boolean, port: number) => spawn('node', ['-r', path.resolve(__dirname, 'f8b-fake-polar.js'), path.join(BUILD, 'main.js')], {
     cwd: backendDir, stdio: 'ignore',
     env: { ...process.env, DATABASE_URL: pg.url, SESSION_SECRET: 'volt-ui-test-secret-not-for-production', PORT: String(port), NODE_ENV: 'development',
       CORS_ORIGINS: 'http://localhost:5173', WEB_ORIGINS: 'http://localhost:3101,http://localhost:3200', WEB_APP_URL: 'http://localhost:3200',
       SMTP_URL: `smtp://127.0.0.1:${smtpPort}`, MAIL_FROM: 'Chita <noreply@volt.test>', PUBLIC_URL: 'http://localhost:3200',
-      BACKEND_BUILD: BUILD, FAKE_STRIPE_STATE: stateFile,
-      ...(stripe ? { STRIPE_SECRET_KEY: 'sk_test_fake', STRIPE_PRICE_PRO_MONTHLY: 'price_pm', STRIPE_PRICE_PRO_YEARLY: 'price_py', STRIPE_PRICE_BUSINESS_MONTHLY: 'price_bm', STRIPE_PRICE_BUSINESS_YEARLY: 'price_by' } : {}) },
+      BACKEND_BUILD: BUILD, FAKE_POLAR_STATE: stateFile,
+      ...(billing ? { POLAR_ACCESS_TOKEN: 'polar_oat_fake', POLAR_PRODUCT_PRO_MONTHLY: 'prod_pm', POLAR_PRODUCT_PRO_YEARLY: 'prod_py', POLAR_PRODUCT_BUSINESS_MONTHLY: 'prod_bm', POLAR_PRODUCT_BUSINESS_YEARLY: 'prod_by' } : {}) },
   });
   const a = mk(true, 4000);
-  const b = mk(false, 4001); // no Stripe: 503 STRIPE_NOT_CONFIGURED
+  const b = mk(false, 4001); // billing off: 503 STRIPE_NOT_CONFIGURED
   for (const port of [4000, 4001]) {
     let ok = false;
     for (let i = 0; i < 150 && !ok; i++) { try { ok = (await fetch(`http://127.0.0.1:${port}/health`)).ok; } catch {} if (!ok) await new Promise((r) => setTimeout(r, 200)); }
     if (!ok) throw new Error('backend timeout ' + port);
   }
-  fs.writeFileSync(path.join(SCRATCH, 'f8b-env.json'), JSON.stringify({ api: 'http://127.0.0.1:4000/api', apiNoStripe: 'http://127.0.0.1:4001/api', pg: pg.url, stateFile }));
+  fs.writeFileSync(path.join(SCRATCH, 'f8b-env.json'), JSON.stringify({ api: 'http://127.0.0.1:4000/api', apiNoBilling: 'http://127.0.0.1:4001/api', pg: pg.url, stateFile }));
   console.log('ready');
   const stop = () => { a.kill('SIGKILL'); b.kill('SIGKILL'); pg.stop(); fs.rmSync(BUILD, { recursive: true, force: true }); process.exit(0); };
   process.on('SIGINT', stop); process.on('SIGTERM', stop);

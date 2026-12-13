@@ -980,7 +980,7 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
     case 'team:billingCheckout': {
       const { teamId } = input as { teamId: string };
       const result = await teamApi('POST', `/api/teams/${teamId}/billing/checkout`);
-      // Convenience: open the Stripe checkout page directly so the user
+      // Convenience: open the checkout page directly so the user
       // doesn't have to manually copy-paste a URL out of the modal.
       const url = (result as { url?: string })?.url;
       if (url) void shell.openExternal(url);

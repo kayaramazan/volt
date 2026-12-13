@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { prisma } from '@volt/db';
 import { AppError } from '../common/app.error';
-import { hasLiveStripeSubscription } from '../billing/account';
+import { hasLiveSubscription } from '../billing/account';
 
 @Injectable()
 export class UserService {
@@ -16,8 +16,8 @@ export class UserService {
   /**
    * Deletes the account. Refused (409) while the user owns a team with other
    * members, owns a live company with other members (transfer first), or any
-   * of their billing accounts still has a live Stripe subscription (a cascade
-   * would leave Stripe charging). Otherwise, in one transaction: the
+   * of their billing accounts still has a live paid subscription (a cascade
+   * would leave Polar charging). Otherwise, in one transaction: the
    * companies they own (live or soft-deleted; members, subscription, invites
    * and log cascade, teams.organization_id goes NULL), their solo teams and
    * the invites they sent go, then the user (RESTRICT keys stay as the net).
@@ -58,7 +58,7 @@ export class UserService {
       );
     }
     const personal = await prisma.subscription.findUnique({ where: { userId } });
-    if (hasLiveStripeSubscription(personal) || companies.some((c) => hasLiveStripeSubscription(c.subscription))) {
+    if (hasLiveSubscription(personal) || companies.some((c) => hasLiveSubscription(c.subscription))) {
       throw new AppError('SUBSCRIPTION_ACTIVE', 409, 'Cancel your subscription first.');
     }
 

@@ -7,8 +7,9 @@ import { AccountNotifier, type AccountTarget } from '../src/company/account-noti
 import { AccountBillingService } from '../src/billing/account-billing.service';
 import { AuditService } from '../src/audit/audit.service';
 import { EntitlementService } from '../src/entitlements/entitlement.service';
-import { setStripeClientForTests } from '../src/billing/stripe.client';
+import { setPolarClientForTests } from '../src/billing/polar.client';
 import { dbTestsEnabled } from './db-guard';
+import { makeFakePolar, polarEvent, POLAR_TEST_ENV } from './fake-polar';
 
 describe.skipIf(!dbTestsEnabled())('F8 account notifications', () => {
   const sent: AccountTarget[] = [];
@@ -26,7 +27,7 @@ describe.skipIf(!dbTestsEnabled())('F8 account notifications', () => {
   const ent = new EntitlementService();
   const svc = new CompanyService(undefined, audit, ent, notifier);
   const billing = new AccountBillingService(svc, ent, audit, notifier);
-  const remote: Record<string, unknown> = {};
+  const polar = makeFakePolar();
   let n = 0;
   const mk = async () => {
     const name = `n${++n}`;
@@ -41,23 +42,14 @@ describe.skipIf(!dbTestsEnabled())('F8 account notifications', () => {
   };
 
   beforeAll(() => {
-    process.env.STRIPE_SECRET_KEY = 'sk_test_fake';
-    process.env.STRIPE_PRICE_BUSINESS_MONTHLY = 'price_bm';
-    setStripeClientForTests({
-      subscriptions: {
-        retrieve: async (id: string) => structuredClone(remote[id]),
-        update: async (id: string, p: { items: { quantity: number }[] }) => {
-          (remote[id] as { items: { data: { quantity: number }[] } }).items.data[0]!.quantity = p.items[0]!.quantity;
-          return remote[id];
-        },
-      },
-    });
+    Object.assign(process.env, POLAR_TEST_ENV);
+    setPolarClientForTests(polar.client);
   });
   beforeEach(async () => {
     await prisma.$executeRawUnsafe('TRUNCATE users, teams, workspaces, organizations CASCADE');
   });
   afterAll(async () => {
-    setStripeClientForTests(null);
+    setPolarClientForTests(null);
     await prisma.$executeRawUnsafe('TRUNCATE users, teams, workspaces, organizations CASCADE');
     await prisma.$disconnect();
   });
@@ -99,18 +91,9 @@ describe.skipIf(!dbTestsEnabled())('F8 account notifications', () => {
 
     const o = await mk();
     const org = await svc.create(o.id, 'Acme');
-    remote.sub_1 = {
-      id: 'sub_1',
-      status: 'active',
-      customer: 'cus_1',
-      metadata: { accountKind: 'org', accountId: org.id },
-      cancel_at_period_end: false,
-      trial_end: null,
-      items: { data: [{ id: 'si_1', quantity: 2, price: { id: 'price_bm' }, current_period_end: Math.floor(Date.now() / 1000) + 86_400 }] },
-    };
-    expect(
-      await during(() => billing.handleEvent({ type: 'customer.subscription.updated', data: { object: { id: 'sub_1', metadata: {} } } } as never)),
-    ).toEqual([{ organizationId: org.id }]);
+    polar.remoteSub('sub_1', { customer: 'cus_1', product: 'prod_bm', seats: 2, acct: ['org', org.id] });
+    expect(await during(() => billing.handleEvent(polarEvent('subscription.updated', { id: 'sub_1', metadata: {} }))))
+      .toEqual([{ organizationId: org.id }]);
     // Unchanged state on refresh: no event.
     expect(await during(() => billing.refresh(o.id, 'org', org.id))).toEqual([]);
     expect(await during(() => billing.setSeats(o.id, 'org', org.id, 3))).toEqual([{ organizationId: org.id }]);

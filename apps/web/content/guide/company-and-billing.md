@@ -63,7 +63,7 @@ Choose **Create a company**. Your Business trial starts at once, with no card ne
 - Added seats are charged straight away, prorated for the rest of the period.
 - Removed seats free up at once, and the bill drops at your next renewal. There is no refund for the current period.
 - Switching from monthly to yearly applies at once. Yearly to monthly starts at your next renewal. Make the switch on the web.
-- Payments are handled by Stripe. Chita never stores card numbers.
+- Payments are handled by Polar, our merchant of record, which also adds any sales tax or VAT at checkout. Chita never stores card numbers.
 
 ## What happens if
 

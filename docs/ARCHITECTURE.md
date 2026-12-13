@@ -89,4 +89,4 @@ Listed in `docs/03-roadmap.md`. The big ones:
 - API documentation generator from collections
 - Multiple backend instances (Redis pub/sub for SSE)
 - Beta channel for desktop updates
-- Stripe billing for teams plan
+- Polar billing for the paid plans

@@ -60,7 +60,7 @@ describe.skipIf(!dbTestsEnabled())('F6-03 fork and merge', () => {
     const u = await prisma.user.create({ data: { email: `${name.toLowerCase()}@volt.test`, passwordHash: 'x', name } });
     return { id: u.id, email: u.email, name: u.name };
   };
-  const business = () => ({ seats: 10, plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, stripeCustomerId: 'c', stripeSubscriptionId: `sub_${randomUUID()}`, everPaidAt: new Date() });
+  const business = () => ({ seats: 10, plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, billingCustomerId: 'c', billingSubscriptionId: `sub_${randomUUID()}`, everPaidAt: new Date() });
   const cur = async (ws: string) => (await prisma.workspace.findUniqueOrThrow({ where: { id: ws } })).currentRevision;
   const push = async (u: RequestUser, ws: string, changes: SyncChange[]) =>
     ctl.push(u, { workspaceId: ws, baseRevision: (await cur(ws)).toString(), changes, refusals: true } as SyncPushInput);
@@ -664,7 +664,7 @@ describe.skipIf(!dbTestsEnabled())('F6b-00 docs offline notice', () => {
   let orgId: string;
   let colId: string;
 
-  const business = () => ({ seats: 10, plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, stripeCustomerId: 'c', stripeSubscriptionId: `sub_${randomUUID()}`, everPaidAt: new Date() });
+  const business = () => ({ seats: 10, plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, billingCustomerId: 'c', billingSubscriptionId: `sub_${randomUUID()}`, everPaidAt: new Date() });
   const unread = () => prisma.notification.findMany({ where: { userId: owner.id } });
 
   beforeEach(async () => {

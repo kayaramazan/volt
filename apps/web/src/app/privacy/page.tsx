@@ -47,7 +47,7 @@ export default function PrivacyPage() {
         <h3>If you belong to a company account</h3>
         <p>Company admins can see members, roles and the audit log.</p>
         <h3>If you pay</h3>
-        <p>Stripe processes your card. We store your plan, its status and a Stripe customer ID, never card numbers.</p>
+        <p>Polar, our merchant of record, processes your payment. We store your plan, its status and a Polar customer ID, never card numbers.</p>
       </LegalSection>
 
       <LegalSection title="What we never collect">
@@ -69,7 +69,7 @@ export default function PrivacyPage() {
 
       <LegalSection title="Who we share data with">
         <p>
-          Only the services we need to run Chita: our hosting provider ([PROVIDER], [REGION]), Stripe for payments, and
+          Only the services we need to run Chita: our hosting provider ([PROVIDER], [REGION]), Polar for payments, and
           [EMAIL PROVIDER] for invites, verification and password resets. We do not sell data.
         </p>
       </LegalSection>

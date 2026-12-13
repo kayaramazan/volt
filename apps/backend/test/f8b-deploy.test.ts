@@ -2,7 +2,7 @@
 // startup warnings, preflight caching, IPv6 /64 limiter keys, public-suffix
 // aware same-site check. No DB (per-IP limits: f8b-ip-limits.test.ts).
 import { describe, it, expect } from 'vitest';
-import { sameSiteWarnings, sessionCookieSecure, siteOf, trustProxyHops } from '../src/common/deploy-checks';
+import { billingWarnings, sameSiteWarnings, sessionCookieSecure, siteOf, trustProxyHops } from '../src/common/deploy-checks';
 import { corsOptionsFor, parseWebOrigins } from '../src/common/web-origins';
 
 describe('8b: session cookie Secure', () => {
@@ -73,5 +73,39 @@ describe('8b second pass: public-suffix aware same-site check', () => {
     for (const sfx of ['onrender.com', 'pages.dev', 'vercel.app', 'netlify.app', 'fly.dev', 'herokuapp.com', 'github.io', 'workers.dev', 'azurewebsites.net', 'web.app', 'firebaseapp.com']) {
       expect(sameSiteWarnings({ WEB_ORIGINS: `https://foo.${sfx}`, PUBLIC_URL: `https://bar.${sfx}` }), sfx).toHaveLength(1);
     }
+  });
+});
+
+describe('billing settings check', () => {
+  const full = {
+    NODE_ENV: 'production',
+    POLAR_ACCESS_TOKEN: 'polar_oat_x',
+    POLAR_WEBHOOK_SECRET: 'whsec_x',
+    POLAR_PRODUCT_PRO_MONTHLY: 'a',
+    POLAR_PRODUCT_PRO_YEARLY: 'b',
+    POLAR_PRODUCT_BUSINESS_MONTHLY: 'c',
+    POLAR_PRODUCT_BUSINESS_YEARLY: 'd',
+    WEB_APP_URL: 'https://example.com',
+  };
+
+  it('nothing to say when billing is off or complete', () => {
+    expect(billingWarnings({})).toEqual([]);
+    expect(billingWarnings({ POLAR_WEBHOOK_SECRET: 'whsec_x' })).toEqual([]);
+    expect(billingWarnings(full)).toEqual([]);
+    expect(billingWarnings({ ...full, WEB_APP_URL: undefined, WEB_ORIGINS: 'https://example.com' })).toEqual([]);
+  });
+
+  it('names each missing setting', () => {
+    expect(billingWarnings({ ...full, POLAR_WEBHOOK_SECRET: '' })[0]).toMatch(/POLAR_WEBHOOK_SECRET/);
+    const products = billingWarnings({ ...full, POLAR_PRODUCT_PRO_YEARLY: ' ', POLAR_PRODUCT_BUSINESS_MONTHLY: undefined });
+    expect(products).toHaveLength(1);
+    expect(products[0]).toMatch(/^POLAR_PRODUCT_PRO_YEARLY, POLAR_PRODUCT_BUSINESS_MONTHLY not set/);
+    expect(billingWarnings({ ...full, WEB_APP_URL: undefined })[0]).toMatch(/WEB_APP_URL/);
+    expect(billingWarnings({ POLAR_ACCESS_TOKEN: 'x' })).toHaveLength(3);
+  });
+
+  it('sandbox in production is called out, in development it is not', () => {
+    expect(billingWarnings({ ...full, POLAR_SERVER: 'sandbox' })[0]).toMatch(/sandbox/);
+    expect(billingWarnings({ ...full, NODE_ENV: 'development', POLAR_SERVER: 'sandbox' })).toEqual([]);
   });
 });

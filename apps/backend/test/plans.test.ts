@@ -51,7 +51,7 @@ describe('PLANS table', () => {
 
 describe('effectivePlan', () => {
   // Ever paid = `everPaidAt` set by billing on the first ACTIVE sync (2nd pass must-fix 1).
-  const paid = { stripeSubscriptionId: 'sub_1', stripeCustomerId: 'cus_1', currentPeriodEnd: at(-20), everPaidAt: at(-50) };
+  const paid = { billingSubscriptionId: 'sub_1', billingCustomerId: 'cus_1', currentPeriodEnd: at(-20), everPaidAt: at(-50) };
   type Row = [string, PlanSubscriptionInput | null, Partial<ReturnType<typeof effectivePlan>>];
   const rows: Row[] = [
     ['no subscription → FREE active', null, { plan: 'FREE', state: 'active', limits: 'FREE', readOnlyOverflow: false }],
@@ -65,17 +65,17 @@ describe('effectivePlan', () => {
     ['past_due inside grace keeps paid limits', { plan: 'PRO', status: 'PAST_DUE', graceUntil: at(1), ...paid }, { state: 'grace', limits: 'PRO', graceUntil: at(1) }],
     ['past_due exactly at graceUntil → restricted', { plan: 'PRO', status: 'PAST_DUE', graceUntil: NOW, ...paid }, { state: 'restricted', limits: 'FREE', readOnlyOverflow: true }],
     ['unpaid past grace → restricted read-only overflow', { plan: 'PRO', status: 'UNPAID', graceUntil: at(-1), ...paid }, { state: 'restricted', limits: 'FREE', readOnlyOverflow: true }],
-    ['canceled, Stripe sub id cleared but customer kept → still counts as paid', { plan: 'BUSINESS', status: 'CANCELED', graceUntil: at(-1), stripeCustomerId: 'cus_1', everPaidAt: at(-50) }, { state: 'restricted', readOnlyOverflow: true }],
+    ['canceled, Stripe sub id cleared but customer kept → still counts as paid', { plan: 'BUSINESS', status: 'CANCELED', graceUntil: at(-1), billingCustomerId: 'cus_1', everPaidAt: at(-50) }, { state: 'restricted', readOnlyOverflow: true }],
     ['canceled without graceUntil derives it from the period end', { ...paid, plan: 'PRO', status: 'CANCELED', currentPeriodEnd: at(-3) }, { state: 'grace', graceUntil: at(11) }],
-    ['lapsed with no dates at all → restricted', { plan: 'PRO', status: 'UNPAID', stripeSubscriptionId: 'sub_1' }, { state: 'restricted', graceUntil: null, readOnlyOverflow: false }],
-    ['incomplete (first payment never went through) → never billed, no grace', { plan: 'PRO', status: 'INCOMPLETE', stripeSubscriptionId: 'sub_1', stripeCustomerId: 'cus_1' }, { plan: 'FREE', state: 'active', limits: 'FREE', graceUntil: null, readOnlyOverflow: false }],
-    ['incomplete_expired after a local trial ended → never billed', { plan: 'BUSINESS', status: 'INCOMPLETE_EXPIRED', trialEndsAt: at(-3), stripeCustomerId: 'cus_1' }, { plan: 'FREE', state: 'active', readOnlyOverflow: false }],
+    ['lapsed with no dates at all → restricted', { plan: 'PRO', status: 'UNPAID', billingSubscriptionId: 'sub_1' }, { state: 'restricted', graceUntil: null, readOnlyOverflow: false }],
+    ['incomplete (first payment never went through) → never billed, no grace', { plan: 'PRO', status: 'INCOMPLETE', billingSubscriptionId: 'sub_1', billingCustomerId: 'cus_1' }, { plan: 'FREE', state: 'active', limits: 'FREE', graceUntil: null, readOnlyOverflow: false }],
+    ['incomplete_expired after a local trial ended → never billed', { plan: 'BUSINESS', status: 'INCOMPLETE_EXPIRED', trialEndsAt: at(-3), billingCustomerId: 'cus_1' }, { plan: 'FREE', state: 'active', readOnlyOverflow: false }],
     ['incomplete checkout during a running local trial keeps the trial', { plan: 'BUSINESS', status: 'INCOMPLETE', trialEndsAt: at(2) }, { state: 'trial', limits: 'BUSINESS' }],
-    ['Stripe ids but never ACTIVE → growth-only', { plan: 'PRO', status: 'PAST_DUE', graceUntil: at(-1), stripeSubscriptionId: 'sub_1', stripeCustomerId: 'cus_1', currentPeriodEnd: at(-20) }, { state: 'restricted', readOnlyOverflow: false }],
+    ['Stripe ids but never ACTIVE → growth-only', { plan: 'PRO', status: 'PAST_DUE', graceUntil: at(-1), billingSubscriptionId: 'sub_1', billingCustomerId: 'cus_1', currentPeriodEnd: at(-20) }, { state: 'restricted', readOnlyOverflow: false }],
     // Trial → checkout → first charge declined: Stripe moves the period forward (past_due), but
     // nothing was ever paid. Past grace the account stays writable; only growth is blocked.
-    ['trial, buy, first charge declined (period advanced), past grace → growth-only, not read-only', { plan: 'BUSINESS', status: 'PAST_DUE', stripeSubscriptionId: 'sub_1', stripeCustomerId: 'cus_1', trialEndsAt: at(-45), currentPeriodEnd: at(-15), graceUntil: at(-1), everPaidAt: null }, { state: 'restricted', limits: 'FREE', readOnlyOverflow: false }],
-    ['the same account after one paid charge → read-only overflow past grace', { plan: 'BUSINESS', status: 'PAST_DUE', stripeSubscriptionId: 'sub_1', trialEndsAt: at(-45), currentPeriodEnd: at(-15), graceUntil: at(-1), everPaidAt: at(-44).toISOString() }, { state: 'restricted', readOnlyOverflow: true }],
+    ['trial, buy, first charge declined (period advanced), past grace → growth-only, not read-only', { plan: 'BUSINESS', status: 'PAST_DUE', billingSubscriptionId: 'sub_1', billingCustomerId: 'cus_1', trialEndsAt: at(-45), currentPeriodEnd: at(-15), graceUntil: at(-1), everPaidAt: null }, { state: 'restricted', limits: 'FREE', readOnlyOverflow: false }],
+    ['the same account after one paid charge → read-only overflow past grace', { plan: 'BUSINESS', status: 'PAST_DUE', billingSubscriptionId: 'sub_1', trialEndsAt: at(-45), currentPeriodEnd: at(-15), graceUntil: at(-1), everPaidAt: at(-44).toISOString() }, { state: 'restricted', readOnlyOverflow: true }],
     ['paused is lapsed', { plan: 'PRO', status: 'PAUSED', graceUntil: at(4), ...paid }, { state: 'grace' }],
     ['legacy Pro team lapsed → legacy Free limits, never read-only', { plan: 'TEAM_LEGACY_PRO', status: 'CANCELED', graceUntil: at(-1), ...paid }, { state: 'restricted', limits: 'TEAM_LEGACY_FREE', readOnlyOverflow: false }],
     ['legacy Free team', { plan: 'TEAM_LEGACY_FREE', status: 'ACTIVE' }, { state: 'active', limits: 'TEAM_LEGACY_FREE' }],

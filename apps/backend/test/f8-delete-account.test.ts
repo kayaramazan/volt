@@ -67,11 +67,11 @@ describe.skipIf(!dbTestsEnabled())('F8 delete account with companies', () => {
   it('live Stripe subscription (company or personal): 409 SUBSCRIPTION_ACTIVE', async () => {
     const o = await mk();
     const org = await companies.create(o.id, 'Paid');
-    await prisma.subscription.update({ where: { organizationId: org.id }, data: { stripeSubscriptionId: 'sub_c', status: SubscriptionStatus.ACTIVE } });
+    await prisma.subscription.update({ where: { organizationId: org.id }, data: { billingSubscriptionId: 'sub_c', status: SubscriptionStatus.ACTIVE } });
     expect(await errOf(users.deleteAccount(o.id))).toMatchObject({ code: 'SUBSCRIPTION_ACTIVE', status: 409 });
     await prisma.subscription.update({ where: { organizationId: org.id }, data: { status: SubscriptionStatus.CANCELED } });
 
-    await prisma.subscription.create({ data: { userId: o.id, stripeSubscriptionId: 'sub_p', status: SubscriptionStatus.PAST_DUE } });
+    await prisma.subscription.create({ data: { userId: o.id, billingSubscriptionId: 'sub_p', status: SubscriptionStatus.PAST_DUE } });
     expect(await errOf(users.deleteAccount(o.id))).toMatchObject({ code: 'SUBSCRIPTION_ACTIVE', status: 409 });
     await prisma.subscription.update({ where: { userId: o.id }, data: { status: SubscriptionStatus.CANCELED } });
 

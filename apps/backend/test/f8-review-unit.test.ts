@@ -1,7 +1,7 @@
 // F8 review round 1 (Dev A), no DB: Stripe outage -> 503, old-desktop plan
 // mapping, seat-change terms.
 import { describe, it, expect } from 'vitest';
-import { GlobalExceptionFilter, isStripeUnavailable } from '../src/common/filters/global-exception.filter';
+import { GlobalExceptionFilter, isBillingUnavailable } from '../src/common/filters/global-exception.filter';
 import { legacyPanelPlan } from '../src/billing/billing.service';
 import { seatChangeTerms } from '../src/billing/account-billing.service';
 
@@ -17,9 +17,9 @@ const run = (e: unknown) => {
 
 describe('F8 review #10: Stripe outage', () => {
   it('connection, API and rate-limit errors are 503 BILLING_UNAVAILABLE; others unchanged', () => {
-    for (const type of ['StripeConnectionError', 'StripeAPIError', 'StripeRateLimitError']) {
+    for (const type of ['PolarConnectionError', 'PolarAPIError', 'PolarRateLimitError']) {
       const e = Object.assign(new Error('boom'), { type });
-      expect(isStripeUnavailable(e)).toBe(true);
+      expect(isBillingUnavailable(e)).toBe(true);
       expect(run(e)).toMatchObject({ status: 503, body: { error: { code: 'BILLING_UNAVAILABLE' } } });
     }
     expect(run(Object.assign(new Error('bad'), { type: 'StripeInvalidRequestError' })).status).toBe(500);

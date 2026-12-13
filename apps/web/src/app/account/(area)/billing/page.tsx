@@ -66,7 +66,7 @@ function Billing({ kind, id, isCompany }: { kind: 'user' | 'org'; id: string; is
     if (i.checkout === 'cancel') setRet('canceled');
   }, []);
 
-  // One read when the page opens. Back from Stripe (checkout or portal): one refresh instead, so a late webhook never shows stale state.
+  // One read when the page opens. Back from Polar (checkout or portal): one refresh instead, so a late webhook never shows stale state.
   const status = useLoad<BillingStatus>(
     intent
       ? () => {
@@ -78,13 +78,38 @@ function Billing({ kind, id, isCompany }: { kind: 'user' | 'org'; id: string; is
     `${kind}:${id}:${intent ? 'go' : 'wait'}`,
   );
 
+  // Polar makes the subscription a few seconds after sending the buyer back:
+  // while it is not there, ask again a few times before showing "processing".
+  // Three retries keep the page within the server's 5 refreshes a minute.
+  const [retries, setRetries] = useState(0);
   useEffect(() => {
-    if (ret === 'confirming' && status.data) {
-      setRet(checkoutState(status.data));
-      void reloadAccount();
+    if (ret !== 'confirming') return;
+    if (status.error) {
+      setRet('processing');
+      return;
     }
-    if (ret === 'confirming' && status.error) setRet('processing');
-  }, [ret, status.data, status.error, reloadAccount]);
+    if (!status.data) return;
+    if (checkoutState(status.data) === 'paid') {
+      setRet('paid');
+      void reloadAccount();
+      return;
+    }
+    if (retries >= 3) {
+      setRet('processing');
+      return;
+    }
+    const t = setTimeout(() => {
+      api.refresh(kind, id).then(
+        (next) => {
+          setRetries((n) => n + 1);
+          status.setData(() => next);
+        },
+        () => setRet('processing'),
+      );
+    }, 3000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- status.setData is stable
+  }, [ret, status.data, status.error, retries, kind, id, reloadAccount]);
 
   const s = status.data;
   const [checkAgainError, setCheckAgainError] = useState<string | null>(null);
@@ -236,7 +261,7 @@ function BillingBody({
               <button type="button" className="btn-ghost self-start border-accent-strong-border" disabled={portalBusy} onClick={() => void portal()}>
                 {s.interval === 'YEAR' ? 'Switch to monthly' : 'Switch to yearly'}
               </button>
-              <span className="text-[13px] text-text-muted">Opens the Stripe billing portal, where the switch is made.</span>
+              <span className="text-[13px] text-text-muted">Opens the billing portal, where the switch is made.</span>
             </div>
           )}
         </section>
@@ -262,7 +287,7 @@ function BillingBody({
               Update billing details
             </button>
           </div>
-          <p className="text-[13px] text-text-muted">Payments are handled by Stripe. Chita never stores card numbers.</p>
+          <p className="text-[13px] text-text-muted">Payments are handled by Polar, our merchant of record. Chita never stores card numbers.</p>
         </section>
       )}
       <ErrorText>{portalError}</ErrorText>
@@ -294,7 +319,7 @@ function BillingBody({
       {cancelOpen && (
         <ConfirmDialog
           title={`Cancel ${planName(s.plan)}?`}
-          body={`You keep ${planName(s.plan)} until ${formatDate(s.currentPeriodEnd)}. After that, workspaces over the Free limits become read-only. Nothing is deleted. You finish in the Stripe billing portal.`}
+          body={`You keep ${planName(s.plan)} until ${formatDate(s.currentPeriodEnd)}. After that, workspaces over the Free limits become read-only. Nothing is deleted. You finish in the billing portal.`}
           cancelLabel="Keep subscription"
           confirmLabel="Cancel subscription"
           destructive

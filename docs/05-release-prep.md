@@ -221,7 +221,8 @@ Two weeks before launch:
 - [ ] Account deletion in the product: a "Delete account" action (web account settings) that calls the existing backend endpoint, with the confirmation and data-removal copy from the privacy page (KVKK/GDPR). Until then the guide tells users to write to the privacy contact address.
 - [ ] Devices list in desktop Settings: the `me` query hard-codes `devices: []` and **Revoke** has no handler — wire both up or remove the section
 - [ ] Replace site placeholders used by the user guide: CLI install command, download URLs, versions, sizes, prices (`apps/web/src/content/site.ts`)
-- [ ] Decide monthly → yearly switch behaviour in the Stripe portal (the guide says it applies at once, prorated)
+- [ ] Polar (sandbox first, then production): four products (Pro $6/mo, $60/yr; Business $9/seat/mo, $84/seat/yr, seat-based), webhook `<api>/api/webhooks/polar` (subscription.*, checkout.updated, order.paid), token scopes as in `.env.example`, `POLAR_*` in the production `.env`
+- [ ] Polar customer portal: turn off seat changes (seats are set in the app, which checks the seats in use); check what monthly ↔ yearly switching does against the guide (it says monthly → yearly applies at once, yearly → monthly at renewal)
 
 One week before launch:
 - [ ] Buy Windows EV cert (allow extra time for issuance — can be 1-2 weeks)

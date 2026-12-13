@@ -66,7 +66,7 @@ describe.skipIf(!dbTestsEnabled())('F6-02 folder permissions', () => {
   const setRule = (id: string, editors: string[] | null) =>
     ctl.folderAccess(owner, { workspaceId: wsId, collectionId: id, editors } as never);
   const refusedIds = (o: SyncPushOutput) => (o.refused ?? []).map((r) => r.rowId).sort();
-  const business = () => ({ seats: 10, plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, stripeCustomerId: 'c', stripeSubscriptionId: `sub_${randomUUID()}`, everPaidAt: new Date() });
+  const business = () => ({ seats: 10, plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, billingCustomerId: 'c', billingSubscriptionId: `sub_${randomUUID()}`, everPaidAt: new Date() });
 
   beforeEach(async () => {
     await prisma.$executeRawUnsafe('TRUNCATE users, teams, workspaces, organizations, subscriptions CASCADE');
@@ -309,7 +309,7 @@ describe.skipIf(!dbTestsEnabled())('F6-02 folder permissions', () => {
     });
 
     it('enforcement continues after a downgrade; the owner can still clear rules', async () => {
-      await prisma.subscription.updateMany({ where: { teamId }, data: { plan: PlanTier.FREE, stripeSubscriptionId: null, status: SubscriptionStatus.CANCELED, graceUntil: new Date(Date.now() - 1000), currentPeriodEnd: new Date(Date.now() - 86_400_000 * 30) } });
+      await prisma.subscription.updateMany({ where: { teamId }, data: { plan: PlanTier.FREE, billingSubscriptionId: null, status: SubscriptionStatus.CANCELED, graceUntil: new Date(Date.now() - 1000), currentPeriodEnd: new Date(Date.now() - 86_400_000 * 30) } });
       expect(refusedIds(await push(bob, [req(RF, F, { name: 'x' })]))).toEqual([RF]);
       expect(await errOf(setRule(H, [ann.id]))).toMatchObject({ status: 402 });
       // lapsed past grace: the account is read-only (403) for everyone, rules stay in force

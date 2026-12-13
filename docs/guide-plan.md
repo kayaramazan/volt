@@ -402,7 +402,7 @@ Sources: all of the above, plus `components/layout/EmptyState.tsx` and `UpdateBa
 | Prices, yearly saving | Placeholders | `site.ts` `pricing` |
 | Download links, versions, sizes, CLI install command, Linux targets | Placeholders or undecided (`site.ts` `release`, 07 §7) | — |
 | Signed or notarized installers | Not done (07 §8) | Don't write "no security warning on install" |
-| Live Stripe billing | Not tested live (07 §8) | Describe the flows without guaranteeing payment-provider screens |
+| Live Polar billing | Not tested live (07 §8) | Describe the flows without guaranteeing payment-provider screens |
 | Comment count in the sidebar | Not built, by decision | — |
 
 Audit log **is** shipped. There are two views: the company audit log on the web, under `/account/settings` (owners and admins), and the team audit panel in the desktop **Teams** dialog (team owners). Document both. The site's "Audit log" row is accurate.

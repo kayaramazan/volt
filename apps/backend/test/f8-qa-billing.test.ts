@@ -1,5 +1,5 @@
 // F8a functional QA: billing state machine and plan limits, looking for holes
-// the developers' tests do not cover. Fake Stripe (no network). DB-backed.
+// the developers' tests do not cover. Fake Polar (no network). DB-backed.
 import { describe, it, expect, beforeEach, afterAll, beforeAll } from 'vitest';
 import { prisma, PlanTier, SubscriptionStatus, OrgRole, TeamRole } from '@volt/db';
 import { randomUUID } from 'node:crypto';
@@ -13,10 +13,11 @@ import { SyncStreamService } from '../src/sync/sync-stream.service';
 import { WorkspaceService } from '../src/workspace/workspace.service';
 import { TeamService } from '../src/team/team.service';
 import { MailService } from '../src/mail/mail.service';
-import { setStripeClientForTests } from '../src/billing/stripe.client';
+import { setPolarClientForTests } from '../src/billing/polar.client';
 import { AccountNotifier } from '../src/company/account-notifier';
 import { AppError } from '../src/common/app.error';
 import { dbTestsEnabled } from './db-guard';
+import { makeFakePolar, polarEvent, POLAR_TEST_ENV } from './fake-polar';
 
 const DAY = 86_400_000;
 const errOf = (p: Promise<unknown>) =>
@@ -25,47 +26,25 @@ const errOf = (p: Promise<unknown>) =>
     (e) => (e instanceof AppError ? { code: e.code, status: e.status, extra: e.extra } : { code: String((e as Error).message), status: 500 }),
   );
 
-type RemoteSub = {
-  id: string;
-  status: string;
-  customer: string;
-  metadata: Record<string, string>;
-  cancel_at_period_end: boolean;
-  trial_end: number | null;
-  items: { data: { id: string; quantity: number; price: { id: string }; current_period_end: number }[] };
-};
-
 describe.skipIf(!dbTestsEnabled())('F8 QA: billing state machine, seats, plan limits', () => {
-  const remote: Record<string, RemoteSub> = {};
-  const calls: { op: string; args: unknown }[] = [];
-  /** Per-retrieve artificial delay, to reorder responses. */
+  let clock = Date.now();
+  const polar = makeFakePolar(() => clock);
+  const { remote, calls } = polar;
+  /** Per-get artificial delay, to reorder responses: the snapshot is taken
+   *  when the call starts, the response arrives after the delay. */
   let retrieveDelay: (id: string, n: number) => number = () => 0;
   let retrieveCount = 0;
   const fake = {
+    ...polar.client,
     subscriptions: {
-      retrieve: async (id: string) => {
-        const snapshot = structuredClone(remote[id]);
+      ...polar.client.subscriptions,
+      get: async (id: string) => {
+        const snapshot = await polar.client.subscriptions.get(id);
         const d = retrieveDelay(id, ++retrieveCount);
         if (d) await new Promise((r) => setTimeout(r, d));
-        if (!snapshot) throw new Error(`no such subscription ${id}`);
         return snapshot;
       },
-      update: async (id: string, p: { items: { id: string; quantity: number }[]; proration_behavior: string }) => {
-        calls.push({ op: 'subscriptions.update', args: p });
-        remote[id]!.items.data[0]!.quantity = p.items[0]!.quantity;
-        return structuredClone(remote[id]);
-      },
     },
-    checkout: {
-      sessions: {
-        create: async (p: unknown) => {
-          calls.push({ op: 'checkout.create', args: p });
-          return { id: 'cs_new', url: 'https://checkout.test/cs_new' };
-        },
-        retrieve: async () => ({}),
-      },
-    },
-    billingPortal: { sessions: { create: async () => ({ url: 'https://portal.test/x' }) } },
   };
 
   const audit = new AuditService();
@@ -75,7 +54,6 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: billing state machine, seats, plan li
   const sync = new SyncService(streams, ent);
   const workspaces = new WorkspaceService(new TeamService(MailService.disabled(), ent, companies), ent);
   let billing: AccountBillingService;
-  let clock = Date.now();
 
   type U = { id: string; email: string; name: string };
   let n = 0;
@@ -84,16 +62,12 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: billing state machine, seats, plan li
     const u = await prisma.user.create({ data: { email: `${name}@volt.test`, passwordHash: 'x', name } });
     return { id: u.id, email: u.email, name: u.name };
   };
-  const remoteSub = (id: string, o: Partial<{ status: string; price: string; quantity: number; acct: [string, string]; cancelAtPeriodEnd: boolean; trialEnd: number | null; periodEnd: number }>) => {
-    remote[id] = {
-      id,
-      status: o.status ?? 'active',
-      customer: 'cus_1',
-      metadata: o.acct ? { accountKind: o.acct[0], accountId: o.acct[1] } : {},
-      cancel_at_period_end: o.cancelAtPeriodEnd ?? false,
-      trial_end: o.trialEnd ?? null,
-      items: { data: [{ id: `si_${id}`, quantity: o.quantity ?? 1, price: { id: o.price ?? 'price_by' }, current_period_end: Math.floor((o.periodEnd ?? clock + 30 * DAY) / 1000) }] },
-    };
+  const remoteSub = (
+    id: string,
+    o: Partial<{ status: string; product: string; seats: number; acct: [string, string]; cancelAtPeriodEnd: boolean; trialEnd: number | null; periodEnd: number }>,
+  ) => {
+    const r = polar.remoteSub(id, { status: o.status, product: o.product, seats: o.seats, acct: o.acct, trialEnd: o.trialEnd, periodEnd: o.periodEnd });
+    r.cancel_at_period_end = o.cancelAtPeriodEnd ?? false;
   };
   const orgSub = (orgId: string) => prisma.subscription.findUniqueOrThrow({ where: { organizationId: orgId } });
   const status = (u: U, orgId: string) => billing.status(u.id, 'org', orgId);
@@ -110,20 +84,12 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: billing state machine, seats, plan li
   };
 
   beforeAll(() => {
-    Object.assign(process.env, {
-      STRIPE_SECRET_KEY: 'sk_test_fake',
-      STRIPE_PRICE_PRO_MONTHLY: 'price_pm',
-      STRIPE_PRICE_PRO_YEARLY: 'price_py',
-      STRIPE_PRICE_BUSINESS_MONTHLY: 'price_bm',
-      STRIPE_PRICE_BUSINESS_YEARLY: 'price_by',
-      WEB_APP_URL: 'https://volt.test',
-    });
-    setStripeClientForTests(fake);
+    Object.assign(process.env, { ...POLAR_TEST_ENV, WEB_APP_URL: 'https://volt.test' });
+    setPolarClientForTests(fake);
   });
   beforeEach(async () => {
     await prisma.$executeRawUnsafe('TRUNCATE users, teams, workspaces, organizations RESTART IDENTITY CASCADE');
-    for (const k of Object.keys(remote)) delete remote[k];
-    calls.length = 0;
+    polar.reset();
     retrieveDelay = () => 0;
     retrieveCount = 0;
     clock = Date.now();
@@ -131,7 +97,7 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: billing state machine, seats, plan li
     billing.now = () => new Date(clock);
   });
   afterAll(async () => {
-    setStripeClientForTests(null);
+    setPolarClientForTests(null);
     await prisma.$executeRawUnsafe('TRUNCATE users, teams, workspaces, organizations CASCADE');
     await prisma.$disconnect();
   });
@@ -142,7 +108,7 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: billing state machine, seats, plan li
     const org = await companies.create(o.id, 'Acme');
     const s = await orgSub(org.id);
     expect(s.trialEndsAt!.getTime() - s.trialUsedAt!.getTime()).toBe(PLAN_TRIAL_DAYS * DAY);
-    expect(s).toMatchObject({ plan: 'BUSINESS', status: 'TRIALING', stripeCustomerId: null, stripeSubscriptionId: null });
+    expect(s).toMatchObject({ plan: 'BUSINESS', status: 'TRIALING', billingCustomerId: null, billingSubscriptionId: null });
     expect(ent.limit(await ent.forOrg(prisma, org.id), 'seats')).toBe(10);
     expect(ent.limit(await ent.forOrg(prisma, org.id), 'seats')).toBe(PLANS.BUSINESS.trialSeats);
     // No endpoint can restart a company trial.
@@ -158,7 +124,7 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: billing state machine, seats, plan li
     const sub = await prisma.subscription.findUniqueOrThrow({ where: { userId: u.id } });
     expect(sub.trialEndsAt!.getTime() - sub.trialUsedAt!.getTime()).toBe(7 * DAY);
     // Paid, cancelled: the trial flag survives, still no second trial.
-    await prisma.subscription.update({ where: { id: sub.id }, data: { stripeSubscriptionId: 'sub_p', stripeCustomerId: 'c', status: SubscriptionStatus.CANCELED } });
+    await prisma.subscription.update({ where: { id: sub.id }, data: { billingSubscriptionId: 'sub_p', billingCustomerId: 'c', status: SubscriptionStatus.CANCELED } });
     expect((await errOf(billing.startUserTrial(u.id)))?.code).toBe('TRIAL_ALREADY_USED');
   });
 
@@ -180,7 +146,7 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: billing state machine, seats, plan li
   it('company: past_due keeps writing for 14 days, then every team workspace is 403 PLAN_READ_ONLY, reads and billing keep working, paying lifts it at once', async () => {
     const o = await mk();
     const { org, ws } = await companyWithTeamWs(o);
-    remoteSub('sub_1', { status: 'active', quantity: 5, acct: ['org', org.id] });
+    remoteSub('sub_1', { status: 'active', seats: 5, acct: ['org', org.id] });
     clock = Date.now() - 40 * DAY; // paid a month ago (everPaidAt is recorded)
     await billing.syncSubscription('sub_1', null);
     remote.sub_1!.status = 'past_due';
@@ -217,11 +183,11 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: billing state machine, seats, plan li
     const o = await mk();
     const { org, ws } = await companyWithTeamWs(o);
     const periodEnd = clock + 5 * DAY;
-    remoteSub('sub_1', { status: 'active', quantity: 5, acct: ['org', org.id], cancelAtPeriodEnd: true, periodEnd });
+    remoteSub('sub_1', { status: 'active', seats: 5, acct: ['org', org.id], cancelAtPeriodEnd: true, periodEnd });
     await billing.syncSubscription('sub_1', null);
     const s = await status(o, org.id);
     expect(s).toMatchObject({ state: 'active', cancelAtPeriodEnd: true });
-    expect(new Date(s.endsAt!).getTime()).toBe(Math.floor(periodEnd / 1000) * 1000);
+    expect(new Date(s.endsAt!).getTime()).toBe(periodEnd);
     expect((await pushTo(o.id, ws.id, [envUp()])).applied).toHaveLength(1);
 
     clock += 5 * DAY + 1000;
@@ -233,10 +199,10 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: billing state machine, seats, plan li
     expect((await status(o, org.id)).state).toBe('grace');
     expect((await pushTo(o.id, ws.id, [envUp()])).applied).toHaveLength(1);
     // resubscribe: a new subscription replaces the dead one
-    remoteSub('sub_2', { status: 'active', quantity: 5, acct: ['org', org.id] });
+    remoteSub('sub_2', { status: 'active', seats: 5, acct: ['org', org.id] });
     clock += 1000;
     await billing.syncSubscription('sub_2', null);
-    expect(await orgSub(org.id)).toMatchObject({ stripeSubscriptionId: 'sub_2', status: 'ACTIVE', graceUntil: null });
+    expect(await orgSub(org.id)).toMatchObject({ billingSubscriptionId: 'sub_2', status: 'ACTIVE', graceUntil: null });
   });
 
   it('paused and incomplete subscriptions are treated as lapsed (grace), resume clears it', async () => {
@@ -262,7 +228,7 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: billing state machine, seats, plan li
     const org = await companies.create(o.id, 'Acme');
     remoteSub('sub_1', { status: 'active', acct: ['org', org.id] });
     await billing.syncSubscription('sub_1', null); // baseline
-    // Call A starts first and sees 'active' (slow response); then Stripe flips to past_due;
+    // Call A starts first and sees 'active' (slow response); then Polar flips to past_due;
     // call B starts later, sees 'past_due' and returns at once.
     billing.now = () => new Date(); // real clock: the response arrival time is what orders writes
     retrieveDelay = (_id, i) => (i === 1 ? 150 : 0);
@@ -276,40 +242,46 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: billing state machine, seats, plan li
     expect((await orgSub(org.id)).status).toBe('PAST_DUE');
   });
 
-  it('webhook order variants: deleted before updated, created after deleted for the same subscription id: last fetch decides, never a stale payload', async () => {
+  it('webhook order variants: revoked before updated, created after revoked for the same subscription id: last fetch decides, never a stale payload', async () => {
     const o = await mk();
     const org = await companies.create(o.id, 'Acme');
     remoteSub('sub_1', { status: 'active', acct: ['org', org.id] });
-    // 'subscription.deleted' event arrives first, but Stripe's current state is active (resumed meanwhile).
-    await billing.handleEvent({ id: 'e1', type: 'customer.subscription.deleted', data: { object: { id: 'sub_1', status: 'canceled', metadata: remote.sub_1!.metadata } } } as never);
+    // 'subscription.revoked' arrives first, but Polar's current state is active (resumed meanwhile).
+    await billing.handleEvent(polarEvent('subscription.revoked', { id: 'sub_1', status: 'canceled', metadata: remote.sub_1!.metadata }));
     expect((await orgSub(org.id)).status).toBe('ACTIVE');
     clock += 1000;
     remote.sub_1!.status = 'canceled';
-    await billing.handleEvent({ id: 'e2', type: 'customer.subscription.created', data: { object: { id: 'sub_1', status: 'active', metadata: remote.sub_1!.metadata } } } as never);
+    await billing.handleEvent(polarEvent('subscription.created', { id: 'sub_1', status: 'active', metadata: remote.sub_1!.metadata }));
     expect((await orgSub(org.id)).status).toBe('CANCELED');
   });
 
-  it('checkout.session.completed / invoice.* events with the new Stripe payload shape (parent.subscription_details) re-fetch', async () => {
+  it('checkout.updated / order.paid events carrying only ids (no status, no metadata) re-fetch the subscription', async () => {
     const o = await mk();
     const org = await companies.create(o.id, 'Acme');
     remoteSub('sub_1', { status: 'past_due', acct: ['org', org.id] });
-    await billing.handleEvent({ id: 'e1', type: 'invoice.payment_failed', data: { object: { parent: { subscription_details: { subscription: 'sub_1' } } } } } as never);
+    await billing.handleEvent(polarEvent('checkout.updated', { subscription_id: 'sub_1', customer_id: 'cus_1', metadata: { accountKind: 'org', accountId: org.id } }));
     expect((await orgSub(org.id)).status).toBe('PAST_DUE');
     remote.sub_1!.status = 'active';
     clock += 1000;
-    await billing.handleEvent({ id: 'e2', type: 'invoice.paid', data: { object: { subscription: 'sub_1' } } } as never);
+    await billing.handleEvent(polarEvent('order.paid', { subscription_id: 'sub_1' }));
     expect((await orgSub(org.id)).status).toBe('ACTIVE');
+    // an order of a one-time product has no subscription: acknowledged, nothing fetched
+    calls.length = 0;
+    await billing.handleEvent(polarEvent('order.paid', { subscription_id: null }));
+    expect(calls).toHaveLength(0);
   });
 
-  it('checkout in grace after the trial lapsed: charged at once (no trial_end), then restrictions lift immediately', async () => {
+  it('checkout in grace after the trial lapsed: charged at once (allow_trial false), then restrictions lift immediately', async () => {
     const o = await mk();
     const { org, ws } = await companyWithTeamWs(o);
     await prisma.subscription.update({ where: { organizationId: org.id }, data: { trialEndsAt: new Date(Date.now() - 3 * DAY) } });
     expect((await status(o, org.id)).state).toBe('grace');
     await billing.checkout(o, 'org', org.id, { plan: 'BUSINESS', interval: 'MONTH', seats: 3 });
-    const args = calls.find((c) => c.op === 'checkout.create')!.args as { subscription_data: { trial_end?: number } };
-    expect(args.subscription_data.trial_end).toBeUndefined();
-    remoteSub('sub_1', { status: 'active', quantity: 3, acct: ['org', org.id], price: 'price_bm' });
+    const args = calls.find((c) => c.op === 'checkout.create')!.args as Record<string, unknown>;
+    expect(args).toMatchObject({ allow_trial: false });
+    expect(args).not.toHaveProperty('trial_interval');
+    expect(args).not.toHaveProperty('trial_interval_count');
+    remoteSub('sub_1', { status: 'active', seats: 3, acct: ['org', org.id], product: 'prod_bm' });
     await billing.syncSubscription('sub_1', null);
     expect((await status(o, org.id)).state).toBe('active');
     expect((await pushTo(o.id, ws.id, [envUp()])).applied).toHaveLength(1);
@@ -330,23 +302,40 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: billing state machine, seats, plan li
   });
 
   // ───────────── (7) seat decrease ─────────────
-  it('CHARACTERISATION seats: a decrease changes Stripe at once (no proration) and drops the local cap at once; cannot go below seats in use', async () => {
+  it('CHARACTERISATION seats: a decrease is scheduled for renewal in Polar (next_period, no refund) and drops the local cap at once; cannot go below seats in use', async () => {
     const o = await mk();
     const org = await companies.create(o.id, 'Acme');
-    remoteSub('sub_1', { status: 'active', quantity: 5, acct: ['org', org.id] });
+    remoteSub('sub_1', { status: 'active', seats: 5, acct: ['org', org.id] });
     await billing.syncSubscription('sub_1', null);
     await companies.invite(o.id, org.id, { email: 'a@volt.test' }); // used 2 (owner + pending)
     clock += 1000;
     const st = await billing.setSeats(o.id, 'org', org.id, 3);
-    expect(calls.find((c) => c.op === 'subscriptions.update')!.args).toMatchObject({ items: [{ quantity: 3 }], proration_behavior: 'none' });
+    const updates = calls.filter((c) => c.op === 'subscriptions.update');
+    expect(updates).toHaveLength(1);
+    expect(updates[0]!.args).toEqual({ seats: 3, proration_behavior: 'next_period' });
+    // Polar keeps billing 5 until renewal and holds 3 in pending_update.
+    expect(remote.sub_1).toMatchObject({ seats: 5, pending_update: { seats: 3 } });
     expect(st.seats).toBe(3);
-    expect(ent.limit(await ent.forOrg(prisma, org.id), 'seats')).toBe(3); // decided: stays 5 until renewal
+    expect(st.seatChange).toMatchObject({ from: 5, to: 3, seatsReleased: 'now', refund: false });
+    expect((await orgSub(org.id)).seats).toBe(3); // synced as pending_update.seats ?? seats
+    expect(ent.limit(await ent.forOrg(prisma, org.id), 'seats')).toBe(3); // the cap drops at once
     await companies.invite(o.id, org.id, { email: 'b@volt.test' }); // used 3 = cap
     expect((await errOf(companies.invite(o.id, org.id, { email: 'c@volt.test' })))?.code).toBe('PLAN_LIMIT_EXCEEDED');
-    // below in-use refused before Stripe is touched
+    // below in-use refused before Polar is touched
     calls.length = 0;
     expect(await errOf(billing.setSeats(o.id, 'org', org.id, 2))).toMatchObject({ code: 'SEATS_BELOW_USED', extra: { used: 3 } });
     expect(calls).toHaveLength(0);
+    // back up to the billed count while the decrease is pending: the schedule is dropped, no invoice
+    clock += 1000;
+    await billing.setSeats(o.id, 'org', org.id, 5);
+    expect(calls.filter((c) => c.op === 'subscriptions.update').map((c) => c.args)).toEqual([{ pending_update: null }]);
+    expect(remote.sub_1).toMatchObject({ seats: 5, pending_update: null });
+    expect((await orgSub(org.id)).seats).toBe(5);
+    // an increase above the billed count is invoiced at once
+    calls.length = 0;
+    clock += 1000;
+    await billing.setSeats(o.id, 'org', org.id, 7);
+    expect(calls.filter((c) => c.op === 'subscriptions.update').map((c) => c.args)).toEqual([{ seats: 7, proration_behavior: 'invoice' }]);
   });
 
   it('seats forced below in-use from outside (portal / support): nobody is removed, accepts of held invites work, only growth is refused, status shows used > max', async () => {
@@ -354,13 +343,13 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: billing state machine, seats, plan li
     const m1 = await mk();
     const m2 = await mk();
     const org = await companies.create(o.id, 'Acme');
-    remoteSub('sub_1', { status: 'active', quantity: 5, acct: ['org', org.id] });
+    remoteSub('sub_1', { status: 'active', seats: 5, acct: ['org', org.id] });
     await billing.syncSubscription('sub_1', null);
     const i1 = await companies.invite(o.id, org.id, { email: m1.email });
     await companies.acceptInvite(m1.id, i1.code, m1.email);
     const i2 = await companies.invite(o.id, org.id, { email: m2.email });
-    // Stripe says 1 seat now.
-    remote.sub_1!.items.data[0]!.quantity = 1;
+    // Polar says 1 seat now.
+    remote.sub_1!.seats = 1;
     clock += 1000;
     await billing.syncSubscription('sub_1', null);
     const st = await status(o, org.id);
@@ -373,13 +362,13 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: billing state machine, seats, plan li
     expect(await prisma.organizationMember.count({ where: { organizationId: org.id } })).toBe(3);
   });
 
-  // DEFECT F8QA-05 (fixed, regression test): setSeats reads `used` outside the seat lock, then calls Stripe.
+  // DEFECT F8QA-05 (fixed, regression test): setSeats reads `used` outside the seat lock, then calls Polar.
   it('seat check races an invite: decreasing seats to exactly the in-use count while an invite lands never leaves used > quantity (10 rounds)', async () => {
     const bad: string[] = [];
     for (let r = 0; r < 10; r++) {
       const o = await mk();
       const org = await companies.create(o.id, `R${r}`);
-      remoteSub(`sub_${r}`, { status: 'active', quantity: 5, acct: ['org', org.id] });
+      remoteSub(`sub_${r}`, { status: 'active', seats: 5, acct: ['org', org.id] });
       await billing.syncSubscription(`sub_${r}`, null);
       for (let i = 0; i < 2; i++) await companies.invite(o.id, org.id, { email: `r${r}-${i}@volt.test` }); // used 3
       clock += 1000;
@@ -395,7 +384,7 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: billing state machine, seats, plan li
   it('bought 30 seats while the local trial is still running: the 11th invite is allowed (purchased quantity applies at once)', async () => {
     const o = await mk();
     const org = await companies.create(o.id, 'Acme');
-    remoteSub('sub_1', { status: 'trialing', quantity: 30, acct: ['org', org.id], trialEnd: Math.floor((Date.now() + 5 * DAY) / 1000) });
+    remoteSub('sub_1', { status: 'trialing', seats: 30, acct: ['org', org.id], trialEnd: Date.now() + 5 * DAY });
     await billing.syncSubscription('sub_1', null);
     expect(ent.limit(await ent.forOrg(prisma, org.id), 'seats')).toBeGreaterThanOrEqual(30);
   });
@@ -407,8 +396,8 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: billing state machine, seats, plan li
     const acct = ent.account(tier.startsWith('TEAM_LEGACY') ? 'team' : 'user', 'x', {
       plan: tier as PlanTier,
       status: 'ACTIVE',
-      stripeSubscriptionId: 'sub',
-      stripeCustomerId: 'c',
+      billingSubscriptionId: 'sub',
+      billingCustomerId: 'c',
       currentPeriodEnd: null,
       cancelAtPeriodEnd: false,
       seats: 1,
@@ -506,7 +495,7 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: billing state machine, seats, plan li
   it('legacy team plans are never read-only, even lapsed for years; their limits stay the pre-phase-8 values', async () => {
     const o = await mk();
     const team = await prisma.team.create({ data: { name: 'L', ownerId: o.id, members: { create: [{ userId: o.id, role: TeamRole.OWNER }] } } });
-    await prisma.subscription.create({ data: { teamId: team.id, plan: PlanTier.PRO, status: SubscriptionStatus.CANCELED, graceUntil: new Date(Date.now() - 400 * DAY), stripeCustomerId: 'c', stripeSubscriptionId: 'sub_old' } as never });
+    await prisma.subscription.create({ data: { teamId: team.id, plan: PlanTier.PRO, status: SubscriptionStatus.CANCELED, graceUntil: new Date(Date.now() - 400 * DAY), billingCustomerId: 'c', billingSubscriptionId: 'sub_old' } as never });
     const ws = await prisma.workspace.create({ data: { name: 'w', ownerTeamId: team.id } });
     expect((await pushTo(o.id, ws.id, [envUp()])).applied).toHaveLength(1);
     expect((await workspaces.list(o.id)).team[0]).not.toHaveProperty('readOnly');

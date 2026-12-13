@@ -11,7 +11,7 @@ import { GlobalExceptionFilter } from './common/filters/global-exception.filter'
 import { configureBodyParsers } from './common/body-limit';
 import { publicUrlFromEnv } from './mail/mail.service';
 import { corsOptionsFor, webOrigins } from './common/web-origins';
-import { sameSiteWarnings, sessionCookieSecure, trustProxyHops } from './common/deploy-checks';
+import { billingWarnings, sameSiteWarnings, sessionCookieSecure, trustProxyHops } from './common/deploy-checks';
 
 // Prisma BigInt columns (currentRevision, revision, etc.) can't be JSON.stringify'd
 // by default — Express's res.json() throws "Do not know how to serialize a BigInt".
@@ -27,8 +27,8 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: ['error', 'warn', 'log'],
     bodyParser: true,
-    // Raw body required for Stripe webhook signature verification —
-    // BillingController reads `req.rawBody` for /api/webhooks/stripe.
+    // Raw body required for Polar webhook signature verification —
+    // BillingController reads `req.rawBody` for /api/webhooks/polar.
     rawBody: true,
   });
   // JSON body limit for chunked sync pushes (express default is 100 kB).
@@ -41,6 +41,13 @@ async function bootstrap() {
   logger.log(`   trust proxy hops: ${hops}; session cookie Secure: ${sessionCookieSecure(process.env)}`);
   // 8b review: the web session cookie needs web and API on one site; warn once.
   for (const w of sameSiteWarnings(process.env)) logger.warn(w);
+  // Billing: say once whether it is on and what is still missing.
+  if (process.env.POLAR_ACCESS_TOKEN) {
+    logger.log(`   billing: Polar (${process.env.POLAR_SERVER === 'sandbox' ? 'sandbox' : 'production'})`);
+  } else {
+    logger.log('   billing: off (POLAR_ACCESS_TOKEN is not set)');
+  }
+  for (const w of billingWarnings(process.env)) logger.warn(w);
 
   app.use(
     helmet({

@@ -14,7 +14,7 @@ export const PLAN_TIER_NAMES = [
 ] as const;
 export type PlanTierName = (typeof PLAN_TIER_NAMES)[number];
 
-/** Mirrors the Prisma `SubscriptionStatus` enum (Stripe's statuses). */
+/** Mirrors the Prisma `SubscriptionStatus` enum (the billing provider's statuses). */
 export type PlanSubscriptionStatus =
   | 'ACTIVE'
   | 'TRIALING'
@@ -60,7 +60,8 @@ export interface PlanDef {
   lapseReadOnly: boolean;
   /** Limits a restricted (lapsed past grace) account falls back to. */
   restrictedTo: PlanTierName;
-  /** Env var names of the Stripe price ids; null = no paid price. */
+  /** Env var names of the Polar product ids (one product per plan and
+   *  interval); null = no paid price. */
   priceEnv: { month: string | null; year: string | null };
 }
 
@@ -135,7 +136,7 @@ export const PLANS: Record<PlanTierName, PlanDef> = {
     auditRetentionDays: 365,
     lapseReadOnly: true,
     restrictedTo: 'FREE',
-    priceEnv: { month: 'STRIPE_PRICE_PRO_MONTHLY', year: 'STRIPE_PRICE_PRO_YEARLY' },
+    priceEnv: { month: 'POLAR_PRODUCT_PRO_MONTHLY', year: 'POLAR_PRODUCT_PRO_YEARLY' },
   },
   BUSINESS: {
     scope: 'account',
@@ -156,7 +157,7 @@ export const PLANS: Record<PlanTierName, PlanDef> = {
     auditRetentionDays: 365,
     lapseReadOnly: true,
     restrictedTo: 'FREE',
-    priceEnv: { month: 'STRIPE_PRICE_BUSINESS_MONTHLY', year: 'STRIPE_PRICE_BUSINESS_YEARLY' },
+    priceEnv: { month: 'POLAR_PRODUCT_BUSINESS_MONTHLY', year: 'POLAR_PRODUCT_BUSINESS_YEARLY' },
   },
   // Pre-phase-8 limits: 5 members / 3 workspaces per team, no request cap,
   // the F3 technical caps for boards and mocks, audit log for team owners.
@@ -200,7 +201,10 @@ export const PLANS: Record<PlanTierName, PlanDef> = {
     auditRetentionDays: 365,
     lapseReadOnly: false,
     restrictedTo: 'TEAM_LEGACY_FREE',
-    priceEnv: { month: 'STRIPE_PRICE_PRO_MONTHLY', year: null },
+    // Not sold. Only rows migrated from before companies hold this plan; no
+    // Polar product maps to it (a company moving its subscription to the Pro
+    // product must not land on these limits).
+    priceEnv: { month: null, year: null },
   },
 };
 
@@ -223,12 +227,12 @@ export type PlanState = 'active' | 'trial' | 'grace' | 'restricted';
 export interface PlanSubscriptionInput {
   plan: PlanTierName | string;
   status: PlanSubscriptionStatus | string;
-  /** Local trial (F8-02) or Stripe trial end. */
+  /** Local trial (F8-02) or the paid subscription's trial end. */
   trialEndsAt?: Date | string | null;
   /** Set by billing when the account leaves active|trialing. */
   graceUntil?: Date | string | null;
-  stripeSubscriptionId?: string | null;
-  stripeCustomerId?: string | null;
+  billingSubscriptionId?: string | null;
+  billingCustomerId?: string | null;
   currentPeriodEnd?: Date | string | null;
   cancelAtPeriodEnd?: boolean | null;
   /** Set once by billing when a sync first sees ACTIVE (a charge went
@@ -271,8 +275,8 @@ function tierOf(plan: string): PlanTierName {
 /**
  * `sub` null = never billed: `fallback` plan, active. Rules (F8.md F8-04):
  * - ACTIVE → active (a cancel at period end keeps it active, with `endsAt`).
- * - TRIALING with a Stripe subscription → trial (Stripe charges at its end).
- * - TRIALING or ACTIVE without a Stripe subscription but with `trialEndsAt`
+ * - TRIALING with a paid subscription → trial (Polar charges at its end).
+ * - TRIALING or ACTIVE without a paid subscription but with `trialEndsAt`
  *   is the local trial: trial until `trialEndsAt`, then lapsed.
  * - INCOMPLETE / INCOMPLETE_EXPIRED (first payment never went through):
  *   a running local trial stays a trial; otherwise the account is treated
@@ -304,13 +308,13 @@ export function effectivePlan(
   const plan = tierOf(sub.plan);
   const def = PLANS[plan];
   const trialEndsAt = toDate(sub.trialEndsAt);
-  const hasStripe = !!sub.stripeSubscriptionId;
-  const localTrial = !hasStripe && trialEndsAt !== null && (sub.status === 'TRIALING' || sub.status === 'ACTIVE');
+  const hasPaidSub = !!sub.billingSubscriptionId;
+  const localTrial = !hasPaidSub && trialEndsAt !== null && (sub.status === 'TRIALING' || sub.status === 'ACTIVE');
   const everPaid = toDate(sub.everPaidAt) !== null;
   const t = now.getTime();
 
   if (INCOMPLETE.has(sub.status)) {
-    if (trialEndsAt && !hasStripe && t < trialEndsAt.getTime()) {
+    if (trialEndsAt && !hasPaidSub && t < trialEndsAt.getTime()) {
       return { plan, trialEndsAt, endsAt: null, readOnlyOverflow: false, state: 'trial', graceUntil: null, limits: plan };
     }
     return effectivePlan(null, now, fallback);

@@ -818,7 +818,7 @@ export const TeamAcceptInviteContract = {
 export const TeamBillingContract = {
   input: z.object({ teamId: uuid }),
   // The backend returns plan, status, currentPeriodEnd, cancelAtPeriodEnd,
-  // and a `configured` flag indicating whether Stripe env vars are set.
+  // and a `configured` flag indicating whether the billing env vars are set.
   output: z.any(),
 } as const;
 

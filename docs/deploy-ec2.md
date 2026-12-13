@@ -62,12 +62,42 @@ All settings live in `.env` (see `.env.production.example`). After a change run 
 | `DB_PASSWORD` | yes | Database password; letters and digits only. Do not change it after the first start: the database keeps the first one |
 | `SMTP_URL`, `MAIL_FROM` | no | Outgoing mail. Without them no mail is sent and invites are shared by link. EC2 blocks port 25: use 465 or 587 |
 | `WEB_ORIGINS`, `WEB_APP_URL` | no | Website origin that may sign in with a cookie (same domain as the API, https) |
-| `STRIPE_*`, `APP_URL` | no | Billing; off without `STRIPE_SECRET_KEY` |
+| `POLAR_*` | no | Billing through Polar; off without `POLAR_ACCESS_TOKEN`. See [Billing (Polar)](#billing-polar) |
 | `TRUST_PROXY_HOPS` | no | `1` by default. `2` if a load balancer or CDN sits in front of Caddy |
 
 ## 5. Point the desktop app at it
 
 Packaged builds use the API host compiled into the app (`getApiBase` in `apps/desktop/electron/core/auth/manager.ts`). Change it to `https://<API_DOMAIN>` before a release. To try an installed build against the new server without a release, start it with `VOLT_API_URL=https://<API_DOMAIN>` in its environment.
+
+## Billing (Polar)
+
+Paid plans are sold through [Polar](https://polar.sh). Billing is off until `POLAR_ACCESS_TOKEN` is set; everything else works without it. The website's account area must be reachable first (`WEB_ORIGINS` and `WEB_APP_URL`), because checkout and the billing portal return there.
+
+In the Polar dashboard, in the **production** organization (the sandbox is a separate account with its own token, products and webhook):
+
+1. **Products** — four subscription products, one per plan and interval:
+
+   | Product | Price | Pricing |
+   |---|---|---|
+   | Pro, monthly | $6 / month | fixed |
+   | Pro, yearly | $60 / year | fixed |
+   | Business, monthly | $9 / seat / month | seat-based |
+   | Business, yearly | $84 / seat / year | seat-based |
+
+   Copy each product id into `POLAR_PRODUCT_PRO_MONTHLY`, `POLAR_PRODUCT_PRO_YEARLY`, `POLAR_PRODUCT_BUSINESS_MONTHLY` and `POLAR_PRODUCT_BUSINESS_YEARLY`.
+2. **Access token** — an organization access token with the scopes `checkouts:read`, `checkouts:write`, `subscriptions:read`, `subscriptions:write` and `customer_sessions:write` → `POLAR_ACCESS_TOKEN`.
+3. **Webhook** — endpoint `https://<API_DOMAIN>/api/webhooks/polar`, format *Raw*, events `subscription.*`, `checkout.updated` and `order.paid` → its secret goes into `POLAR_WEBHOOK_SECRET`.
+4. **Customer portal** — turn off seat changes. Seats are changed in the app, which checks how many are in use.
+
+Then on the server:
+
+```bash
+nano .env                                              # the six POLAR_* values; no POLAR_SERVER line
+docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml logs backend | grep -i -E "billing|POLAR"
+```
+
+The backend logs `billing: Polar (production)` and one warning for each setting that is still missing. To rehearse with the sandbox first, use the sandbox token, product ids and webhook secret and add `POLAR_SERVER=sandbox`; no real payment is taken.
 
 ## Update
 

@@ -39,7 +39,7 @@ describe.skipIf(!dbTestsEnabled())('F6b QA adversarial', () => {
     const u = await prisma.user.create({ data: { email: `${n}@volt.test`, passwordHash: 'x', name: n } });
     return { id: u.id, email: u.email, name: u.name };
   };
-  const business = () => ({ seats: 10, plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, stripeCustomerId: 'c', stripeSubscriptionId: `sub_${randomUUID()}`, everPaidAt: new Date() });
+  const business = () => ({ seats: 10, plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, billingCustomerId: 'c', billingSubscriptionId: `sub_${randomUUID()}`, everPaidAt: new Date() });
   const cur = async (ws: string) => (await prisma.workspace.findUniqueOrThrow({ where: { id: ws } })).currentRevision;
   const push = async (u: RequestUser, ws: string, changes: SyncChange[]) =>
     ctl.push(u, { workspaceId: ws, baseRevision: (await cur(ws)).toString(), changes, refusals: true } as SyncPushInput);

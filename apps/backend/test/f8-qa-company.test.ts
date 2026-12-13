@@ -311,7 +311,7 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: company rules under concurrency and a
     const ws = await prisma.workspace.create({ data: { name: 'tw', ownerTeamId: t.id } });
     const pw = await prisma.workspace.create({ data: { name: 'pw', ownerUserId: a.id } });
     await svc.invite(o.id, org.id, { email: 'pend@volt.test' });
-    await prisma.subscription.update({ where: { organizationId: org.id }, data: { stripeSubscriptionId: 'sub_live', status: SubscriptionStatus.ACTIVE, stripeCustomerId: 'c' } });
+    await prisma.subscription.update({ where: { organizationId: org.id }, data: { billingSubscriptionId: 'sub_live', status: SubscriptionStatus.ACTIVE, billingCustomerId: 'c' } });
     expect(codeOf(await svc.remove(o.id, org.id).catch((e) => e))).toBe('SUBSCRIPTION_ACTIVE');
     expect(codeOf(await svc.remove(a.id, org.id).catch((e) => e))).toBe('COMPANY_ROLE');
     await prisma.subscription.update({ where: { organizationId: org.id }, data: { status: SubscriptionStatus.CANCELED } });
