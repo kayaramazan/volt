@@ -34,7 +34,7 @@ export function getApiBase(): string {
   // development and the production URL in packaged builds.
   const override = process.env.VITE_API_URL ?? process.env.VOLT_API_URL;
   if (override) return override;
-  return app.isPackaged ? 'https://api.volt.dev' : 'http://localhost:4000';
+  return app.isPackaged ? 'https://chita.flinksoft.com' : 'http://localhost:4000';
 }
 
 /**
