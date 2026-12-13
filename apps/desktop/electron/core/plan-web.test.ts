@@ -53,7 +53,7 @@ describe('openAccountWeb (F8-07 handoff)', () => {
   });
 
   it('web origin per build, overridable', () => {
-    expect(webOrigin(true)).toBe('https://kayaramazan.github.io/volt');
+    expect(webOrigin(true)).toBe('https://getchita.flinksoft.com');
     expect(webOrigin(false)).toBe('http://localhost:3000');
   });
 

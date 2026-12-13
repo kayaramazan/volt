@@ -44,7 +44,7 @@ export async function openAccountWeb(to: AccountPath, deps: OpenAccountDeps): Pr
 export function webOrigin(isPackaged: boolean): string {
   const env = process.env.VOLT_WEB_URL;
   if (env && /^https?:\/\//.test(env)) return new URL(env).origin;
-  return isPackaged ? 'https://kayaramazan.github.io/volt' : 'http://localhost:3000';
+  return isPackaged ? 'https://getchita.flinksoft.com' : 'http://localhost:3000';
 }
 
 /**
