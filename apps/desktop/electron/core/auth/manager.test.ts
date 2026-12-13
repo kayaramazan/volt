@@ -10,10 +10,13 @@ const h = vi.hoisted(() => ({
 
 vi.mock('electron', () => ({
   app: { isPackaged: false, getVersion: () => '0.0.0' },
+  shell: { openExternal: async () => undefined },
   BrowserWindow: { getAllWindows: () => [{ webContents: { send: (_c: string, e: unknown) => h.sent.push(e) } }] },
 }));
 vi.mock('node:os', () => ({ default: { hostname: () => 'h' } }));
 vi.mock('../../../node_modules/.vite-electron-renderer/os.mjs', () => ({ default: { hostname: () => 'h' } }));
+// Google sign-in is tested in google-signin.test.ts; here it only must not load node:http.
+vi.mock('./google-signin', () => ({ receiveGoogleCode: async () => ({ code: 'c'.repeat(43), verifier: 'v'.repeat(43) }) }));
 vi.mock('./keychain', () => ({
   setSecret: async (k: string, v: string) => void h.secrets.set(k, v),
   getSecret: async (k: string) => h.secrets.get(k) ?? null,
@@ -122,5 +125,27 @@ describe('F1-06 tester: concurrency and races', () => {
     for (let i = 0; i < 4; i++) await m.authedFetch('/api/x');
     expect(m.currentSessionToken()).toBe('s1');
     expect(h.sent).toHaveLength(0);
+  });
+
+  it('Google sign-in trades the one-time code and its verifier for a stored session', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ sessionId: 'g1', user: { id: 'u', email: 'a@b.c', name: 'A' }, device: { id: 'd1' } }), { status: 200 }),
+    );
+    await m.loginWithGoogle();
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('http://localhost:4000/api/auth/google/exchange');
+    expect(JSON.parse(init.body as string)).toMatchObject({ code: 'c'.repeat(43), verifier: 'v'.repeat(43), device: { appVersion: '0.0.0' } });
+    expect(m.currentSessionToken()).toBe('g1');
+    expect(m.currentUser()?.email).toBe('a@b.c');
+    expect(h.secrets.get('session.current')).toBe('g1');
+  });
+
+  it('a refused Google exchange stores nothing and reports the server message', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: { code: 'TOKEN_INVALID', message: 'This link is invalid or has expired.' } }), { status: 400 }),
+    );
+    await expect(m.loginWithGoogle()).rejects.toThrow('This link is invalid or has expired.');
+    expect(m.currentSessionToken()).toBeNull();
+    expect(h.secrets.size).toBe(0);
   });
 });

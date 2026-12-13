@@ -8,6 +8,8 @@ import { ZodValidationPipe } from '../common/pipes/zod.pipe';
 
 const UpdateProfileInput = z.object({
   name: z.string().min(1).max(120).optional(),
+  /** Mail for mentions and replies. */
+  emailNotifications: z.boolean().optional(),
 });
 
 @Controller('users/me')

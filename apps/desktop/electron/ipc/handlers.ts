@@ -73,7 +73,8 @@ import { deepLinks, publicFetch } from '../core/deeplink-main';
 import { TeamAdminInput, buildTeamAdminRequest } from '../core/team-admin';
 import { getDbPath } from '../core/db/connection';
 import { ACCOUNT_PATHS, openAccountWeb, voltIpcError, webOrigin } from '../core/plan-web';
-import { authedFetch, currentUser, expireSession, login as authLogin, logout as authLogout, register as authRegister } from '../core/auth/manager';
+import { authedFetch, currentUser, expireSession, login as authLogin, loginWithGoogle, logout as authLogout, register as authRegister } from '../core/auth/manager';
+import { cancelGoogleSignIn } from '../core/auth/google-signin';
 import { executeRequest, cancelRequest, isTempResponsePath } from '../core/http/engine';
 import { bodyCache } from '../core/http/body-cache';
 import { getNetworkSettings, hasProxyPassword, setNetworkSettings, storedJar } from '../core/http/network';
@@ -937,6 +938,26 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
       } catch (e) {
         return { success: false, errorMessage: (e as Error).message };
       }
+    }
+    case 'auth:google': {
+      try {
+        await loginWithGoogle();
+        startSync();
+        // The person is in the browser now: bring the app back in front.
+        const win = BrowserWindow.getAllWindows()[0];
+        if (win) {
+          if (win.isMinimized()) win.restore();
+          win.show();
+          win.focus();
+        }
+        return { success: true };
+      } catch (e) {
+        return { success: false, errorMessage: (e as Error).message };
+      }
+    }
+    case 'auth:googleCancel': {
+      cancelGoogleSignIn();
+      return { ok: true as const };
     }
     case 'auth:logout': {
       bodyCache.clear();

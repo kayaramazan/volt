@@ -73,7 +73,7 @@ describe('forgot password and verification', () => {
   });
   it('account info and resend verification', async () => {
     const t = setup((p) => (p.endsWith('/me') ? Response.json({ emailVerified: false, mailConfigured: true }) : new Response(null, { status: 204 })));
-    expect(await t.run({ op: 'accountInfo' })).toEqual({ emailVerified: false, mailConfigured: true });
+    expect(await t.run({ op: 'accountInfo' })).toEqual({ emailVerified: false, mailConfigured: true, emailNotifications: null });
     expect(await t.run({ op: 'resendVerification' })).toEqual({ ok: true });
   });
   it('network failures become a result, not a throw', async () => {
@@ -179,7 +179,7 @@ describe('adversarial auth-ext (tester)', () => {
   });
   it('old server: /me without new fields, 404 on new endpoints', async () => {
     const t = setup((p) => (p.endsWith('/me') ? Response.json({ id: '1', email: 'a@x.io' }) : err(404, 'NOT_FOUND')));
-    expect(await t.run({ op: 'accountInfo' })).toEqual({ emailVerified: null, mailConfigured: false });
+    expect(await t.run({ op: 'accountInfo' })).toEqual({ emailVerified: null, mailConfigured: false, emailNotifications: null });
     expect(await t.run({ op: 'forgotPassword', email: 'a@x.io' })).toMatchObject({ ok: false, code: 'NOT_FOUND' });
     expect(await t.run({ op: 'resendVerification' })).toMatchObject({ ok: false });
     t.router.handle(`volt://invite/${INVITE}`);

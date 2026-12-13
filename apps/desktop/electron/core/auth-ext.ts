@@ -13,6 +13,10 @@ export const AuthExtInput = z.discriminatedUnion('op', [
   z.object({ op: z.literal('forgotPassword'), email: z.string().email().max(320) }),
   z.object({ op: z.literal('resetPassword'), password: z.string().min(8).max(256) }),
   z.object({ op: z.literal('resendVerification') }),
+  // Which sign-in methods the server offers (the Google button).
+  z.object({ op: z.literal('providers') }),
+  // Mail for mentions and replies.
+  z.object({ op: z.literal('setEmailNotifications'), on: z.boolean() }),
   z.object({ op: z.literal('invitePreview') }),
   z.object({ op: z.literal('inviteAccept'), gen: z.number().int() }),
   z.object({ op: z.literal('inviteDismiss') }),
@@ -68,9 +72,27 @@ export async function runAuthExt(input: AuthExtInput, deps: AuthExtDeps): Promis
         return { invite: router.hasInvite(), reset: router.hasReset(), item: router.hasItem() };
       case 'accountInfo': {
         const res = await deps.authedFetch('/api/auth/me');
-        if (!res.ok) return { emailVerified: null, mailConfigured: false };
-        const me = (await res.json()) as { emailVerified?: boolean; mailConfigured?: boolean };
-        return { emailVerified: me.emailVerified ?? null, mailConfigured: me.mailConfigured === true };
+        if (!res.ok) return { emailVerified: null, mailConfigured: false, emailNotifications: null };
+        const me = (await res.json()) as { emailVerified?: boolean; mailConfigured?: boolean; emailNotifications?: boolean };
+        return {
+          emailVerified: me.emailVerified ?? null,
+          mailConfigured: me.mailConfigured === true,
+          // null: a server that does not have the switch yet.
+          emailNotifications: me.emailNotifications ?? null,
+        };
+      }
+      case 'providers': {
+        const res = await deps.publicFetch('/api/auth/providers', { method: 'GET' });
+        if (!res.ok) return { google: false };
+        const body = (await res.json().catch(() => ({}))) as { google?: boolean };
+        return { google: body.google === true };
+      }
+      case 'setEmailNotifications': {
+        const res = await deps.authedFetch('/api/users/me', {
+          method: 'PATCH',
+          body: JSON.stringify({ emailNotifications: input.on }),
+        });
+        return res.ok ? { ok: true } : fail(res);
       }
       case 'forgotPassword': {
         const res = await deps.publicFetch('/api/auth/forgot-password', {

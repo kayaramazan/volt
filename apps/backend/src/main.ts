@@ -1,3 +1,4 @@
+import { googleConfigFromEnv, googleWarnings } from './auth/google';
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -48,6 +49,8 @@ async function bootstrap() {
     logger.log('   billing: off (POLAR_ACCESS_TOKEN is not set)');
   }
   for (const w of billingWarnings(process.env)) logger.warn(w);
+  logger.log(`   Google sign-in: ${googleConfigFromEnv(process.env) ? 'on' : 'off'}`);
+  for (const w of googleWarnings(process.env)) logger.warn(w);
 
   app.use(
     helmet({

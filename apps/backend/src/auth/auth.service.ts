@@ -117,7 +117,8 @@ export class AuthService {
       throw new AppError('INVALID_CREDENTIALS', 401);
     }
 
-    const valid = await argon2.verify(user.passwordHash, input.password);
+    // A Google-only account has no password: same answer as a wrong one.
+    const valid = user.passwordHash != null && (await argon2.verify(user.passwordHash, input.password));
     if (!valid) {
       this.recordFailure(key, ip);
       throw new AppError('INVALID_CREDENTIALS', 401);
@@ -126,11 +127,19 @@ export class AuthService {
     this.loginFailures.reset(key);
 
     // F8-09: a web sign-in is a "web" device, so it shows up in "log out this device".
-    const deviceInput = input.client === 'web' ? WEB_DEVICE : input.device;
-    const deviceId = deviceInput ? await this.upsertDevice(user.id, deviceInput) : null;
+    const { sessionId, deviceId } = await this.openSession(user.id, input.client === 'web' ? 'web' : input.device ?? null);
+    return { sessionId, user, deviceId };
+  }
 
-    const session = await lucia.createSession(user.id, { deviceId });
-    return { sessionId: session.id, user, deviceId };
+  /** A new session for an already authenticated user, bound to a device row when one is given. */
+  async openSession(
+    userId: string,
+    device: 'web' | { label: string; platform: string; appVersion: string } | null,
+  ): Promise<{ sessionId: string; deviceId: string | null }> {
+    const deviceInput = device === 'web' ? WEB_DEVICE : device;
+    const deviceId = deviceInput ? await this.upsertDevice(userId, deviceInput) : null;
+    const session = await lucia.createSession(userId, { deviceId });
+    return { sessionId: session.id, deviceId };
   }
 
   /**
@@ -199,6 +208,9 @@ export class AuthService {
       name: user.name,
       emailVerified: user.emailVerifiedAt != null,
       mailConfigured: this.mail.configured,
+      emailNotifications: user.emailNotifications,
+      hasPassword: user.passwordHash != null,
+      googleLinked: user.googleSub != null,
       teams: user.memberships.map((m) => ({
         id: m.team.id,
         name: m.team.name,
@@ -217,6 +229,7 @@ export class AuthService {
 
   async changePassword(userId: string, input: ChangePasswordInput) {
     const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    if (user.passwordHash == null) throw new AppError('NO_PASSWORD', 400);
     const valid = await argon2.verify(user.passwordHash, input.currentPassword);
     if (!valid) throw new AppError('INVALID_CREDENTIALS', 401, 'Current password is wrong.');
 
@@ -232,6 +245,13 @@ export class AuthService {
       }),
     ]);
     await lucia.invalidateUserSessions(userId);
+    this.noticePasswordChanged(user.email, 'changed');
+  }
+
+  /** Tells the owner by mail; never delays or fails the request. */
+  private noticePasswordChanged(to: string, how: 'changed' | 'reset'): void {
+    if (!this.mail.configured) return;
+    this.mail.background(this.mail.sendPasswordChanged({ to, how }), 'password changed');
   }
 
   // ─────────────────────────────────────────────────────────
@@ -318,6 +338,7 @@ export class AuthService {
 
     await lucia.invalidateUserSessions(user.id);
     this.loginFailures.reset(user.email.toLowerCase());
+    this.noticePasswordChanged(user.email, 'reset');
     return { email: user.email };
   }
 

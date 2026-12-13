@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api, isApiError, signedInSignUpTarget, signInHrefFrom, signUpTarget } from '@/lib/account/api';
 import { errorMessage } from '@/lib/account/view';
 import { AuthTitle } from './AuthFrame';
+import { GoogleButton } from './GoogleButton';
 import { ErrorText } from './ui';
 
 /** /signup/ (F8-ui B2): creates the account, then signs in with the web cookie. */
@@ -14,6 +15,9 @@ export function SignUpForm() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; field: 'email' | 'password' | null } | null>(null);
+  // Where a new account goes, for the Google button (read on the client only).
+  const [target, setTarget] = useState<string | null>(null);
+  useEffect(() => setTarget(signUpTarget(window.location.search)), []);
 
   // Already signed in (e.g. a pricing trial button): go where this sign-up would lead.
   useEffect(() => {
@@ -44,6 +48,7 @@ export function SignUpForm() {
   return (
     <>
       <AuthTitle title="Create your Chita account" subtitle="For sync, teams and billing." />
+      <GoogleButton next={target} />
       <form className="flex flex-col gap-4" onSubmit={submit}>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="name" className="text-[14px] font-medium">

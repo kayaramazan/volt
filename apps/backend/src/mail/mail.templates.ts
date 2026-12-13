@@ -87,3 +87,51 @@ export function verificationMail(p: { link: string }): RenderedMail {
   );
   return { subject, text, html };
 }
+
+export function passwordChangedMail(p: { how: 'changed' | 'reset' }): RenderedMail {
+  const subject = 'Your Chita password was changed';
+  const what =
+    p.how === 'reset'
+      ? 'The password of your Chita account was just reset with a link sent to this address.'
+      : 'The password of your Chita account was just changed.';
+  const next =
+    'If this was you, nothing else is needed. If it was not, reset your password now with "Forgot password" on the sign-in screen: that signs out every device.';
+  const text = [what, '', next].join('\n');
+  const html = layout(`<p>${what}</p><p>${escapeHtml(next)}</p>`);
+  return { subject, text, html };
+}
+
+export function notificationMail(p: {
+  kind: 'mention' | 'comment';
+  actorName: string;
+  workspaceName: string;
+  /** Plain-text excerpt of the comment (already shortened). */
+  excerpt: string;
+  /** Opens the commented item; null when there is none to link. */
+  link: string | null;
+}): RenderedMail {
+  const did = p.kind === 'mention' ? 'mentioned you' : 'replied to a thread you commented on';
+  const subject = oneLine(`${p.actorName} ${did} in ${p.workspaceName}`).slice(0, 200);
+  const off = 'You get this because mail for mentions and replies is on. Turn it off in Chita under Notifications.';
+  const text = [
+    `${p.actorName} ${did} in the workspace "${p.workspaceName}" on Chita:`,
+    '',
+    `  ${p.excerpt}`,
+    '',
+    ...(p.link ? [`Open it: ${p.link}`, ''] : []),
+    off,
+  ].join('\n');
+  const html = layout(
+    `<p><strong>${escapeHtml(p.actorName)}</strong> ${did} in the workspace <strong>${escapeHtml(p.workspaceName)}</strong>:</p>` +
+      `<blockquote style="margin:0 0 12px;padding:8px 12px;border-left:3px solid #ddd;color:#333">${escapeHtml(p.excerpt)}</blockquote>` +
+      (p.link ? button(p.link, 'Open in Chita') : '') +
+      `<p style="color:#666;font-size:12px">${escapeHtml(off)}</p>`,
+  );
+  return { subject, text, html };
+}
+
+export function testMail(p: { sentAt: string }): RenderedMail {
+  const subject = 'Chita mail test';
+  const line = `This is a test message from your Chita server, sent at ${p.sentAt}. If you can read it, outgoing mail works.`;
+  return { subject, text: line, html: layout(`<p>${escapeHtml(line)}</p>`) };
+}

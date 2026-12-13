@@ -178,3 +178,23 @@ describe('frame guard and handoff params', () => {
     );
   });
 });
+
+describe('Google sign-in links', () => {
+  it('starts on the API and keeps an account path', async () => {
+    const { googleStartUrl } = await import('./api');
+    expect(googleStartUrl('https://api.x/api')).toBe('https://api.x/api/auth/google/start?client=web');
+    expect(googleStartUrl('https://api.x/api', '/account/')).toBe('https://api.x/api/auth/google/start?client=web');
+    expect(googleStartUrl('https://api.x/api', '/account/billing/')).toBe(
+      'https://api.x/api/auth/google/start?client=web&next=%2Faccount%2Fbilling%2F',
+    );
+    expect(googleStartUrl('https://api.x/api', 'https://evil.example/')).toBe('https://api.x/api/auth/google/start?client=web');
+  });
+
+  it('turns a refusal reason into a sentence and ignores anything else', async () => {
+    const { googleErrorText } = await import('./api');
+    expect(googleErrorText('denied')).toBe('Google sign-in was cancelled.');
+    expect(googleErrorText('unverified')).toContain('not verified');
+    expect(googleErrorText('<script>')).toBeNull();
+    expect(googleErrorText(null)).toBeNull();
+  });
+});

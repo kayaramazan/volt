@@ -24,12 +24,17 @@ datasource db {
 model User {
   id              String    @id @default(uuid()) @db.Uuid
   email           String    @unique
-  passwordHash    String    @map("password_hash")
+  // Null for an account that only signs in with Google.
+  passwordHash    String?   @map("password_hash")
+  // Google account id (the `sub` claim); null when Google is not linked.
+  googleSub       String?   @unique @map("google_sub")
   name            String
   active          Boolean   @default(true)
   // Set when the user proved control of `email` (verify link or password
   // reset). Null for accounts created before F2-05 until they verify.
   emailVerifiedAt DateTime? @map("email_verified_at")
+  // Mail for mentions and replies (in-app notifications are always kept).
+  emailNotifications Boolean @default(true) @map("email_notifications")
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 
@@ -56,6 +61,8 @@ enum AuthTokenPurpose {
   EMAIL_VERIFY
   // F8-09: desktop -> web sign-in, 60 s, single use.
   WEB_HANDOFF
+  // Google sign-in for the desktop: the browser hands this to the app, 60 s, single use.
+  DESKTOP_SIGNIN
 }
 
 // Single-use password-reset / email-verification tokens. Only the SHA-256

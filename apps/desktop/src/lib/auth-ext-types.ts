@@ -7,6 +7,8 @@ export type AuthExtCall =
   | { op: 'forgotPassword'; email: string }
   | { op: 'resetPassword'; password: string }
   | { op: 'resendVerification' }
+  | { op: 'providers' }
+  | { op: 'setEmailNotifications'; on: boolean }
   | { op: 'invitePreview' }
   | { op: 'inviteAccept'; gen: number }
   | { op: 'inviteDismiss' }

@@ -202,7 +202,8 @@ function NotificationsPanel({ onClose }: { onClose: () => void }) {
           </p>
         )}
 
-        <div className="flex justify-end">
+        <div className="flex items-center justify-between gap-3">
+          <EmailSwitch offline={offline} />
           <Button
             size="sm"
             variant="ghost"
@@ -305,5 +306,53 @@ function NotificationsPanel({ onClose }: { onClose: () => void }) {
         )}
       </div>
     </Dialog>
+  );
+}
+
+/**
+ * "Email me" switch for mentions and replies. Hidden when the server sends no
+ * mail or does not have the switch. Saved at once; put back if saving fails.
+ */
+function EmailSwitch({ offline }: { offline: boolean }) {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void voltApi
+      .authExt({ op: 'accountInfo' })
+      .then((r) => {
+        if (alive && r.mailConfigured === true && typeof r.emailNotifications === 'boolean') setOn(r.emailNotifications);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+  if (on === null) return <span />;
+  return (
+    <label className="flex min-w-0 items-center gap-1.5 text-xs text-text-muted">
+      <input
+        type="checkbox"
+        className="accent-accent"
+        checked={on}
+        disabled={offline || saving}
+        onChange={(e) => {
+          const next = e.target.checked;
+          setOn(next);
+          setSaving(true);
+          void voltApi
+            .authExt({ op: 'setEmailNotifications', on: next })
+            .then((r) => {
+              if (r.ok !== true) {
+                setOn(!next);
+                toast.error("Couldn't save the email setting. Try again.");
+              }
+            })
+            .catch(() => setOn(!next))
+            .finally(() => setSaving(false));
+        }}
+      />
+      <span className="truncate">Email me about mentions and replies</span>
+    </label>
   );
 }
