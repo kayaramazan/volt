@@ -1,0 +1,34 @@
+# syntax=docker/dockerfile:1.7
+#
+# Caddy with the website baked in. Build context: repository root.
+#   docker build -f deploy/Dockerfile.caddy --build-arg API_URL=https://api.example.com/api .
+#
+# The site is a static export; its API address is fixed at build time, so a
+# change of API_DOMAIN or SITE_DOMAIN needs `up -d --build`.
+
+FROM node:22-alpine AS site
+RUN corepack enable
+WORKDIR /app
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/web/package.json apps/web/
+COPY packages/shared/package.json packages/shared/
+RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile --filter "@volt/web..."
+COPY tsconfig.base.json ./
+COPY packages/shared packages/shared
+COPY apps/web apps/web
+# Full API base including /api, and the public address of the site.
+ARG API_URL
+ARG SITE_URL
+# "on" shows sign-in and the account area; anything else hides them.
+ARG ACCOUNT
+ENV NEXT_PUBLIC_API_URL=$API_URL \
+    NEXT_PUBLIC_SITE_URL=$SITE_URL \
+    NEXT_PUBLIC_ACCOUNT=${ACCOUNT:-off} \
+    NEXT_TELEMETRY_DISABLED=1
+RUN pnpm --filter @volt/shared build && pnpm --filter @volt/web build \
+ && test -f apps/web/out/index.html
+
+FROM caddy:2-alpine
+COPY --from=site /app/apps/web/out /srv/site
+COPY deploy/Caddyfile /etc/caddy/Caddyfile

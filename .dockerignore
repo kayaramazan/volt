@@ -1,15 +1,20 @@
-# Build context for apps/backend/Dockerfile: only what the backend image needs.
+# Build context for apps/backend/Dockerfile and deploy/Dockerfile.caddy: only
+# what those images need.
 *
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
 !tsconfig.base.json
 !apps/backend
+!apps/web
+!deploy/Caddyfile
 !packages/db
 !packages/shared
 
 **/node_modules
 **/dist
+**/.next
+apps/web/out
 **/.env
 **/.env.*
 apps/backend/test
