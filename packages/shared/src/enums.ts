@@ -66,7 +66,8 @@ export const ERROR_CODES = {
   REQUEST_FAILED: 'REQUEST_FAILED',
   REQUEST_TIMEOUT: 'REQUEST_TIMEOUT',
   REQUEST_CANCELLED: 'REQUEST_CANCELLED',
-  // Billing / Stripe
+  // Billing. The STRIPE names are wire codes that released apps know; the
+  // provider is Polar.
   STRIPE_NOT_CONFIGURED: 'STRIPE_NOT_CONFIGURED',
   STRIPE_PRICE_NOT_CONFIGURED: 'STRIPE_PRICE_NOT_CONFIGURED',
   WEBHOOK_SECRET_NOT_SET: 'WEBHOOK_SECRET_NOT_SET',
@@ -97,10 +98,12 @@ export const ERROR_CODES = {
   // F8-02 billing
   TRIAL_ALREADY_USED: 'TRIAL_ALREADY_USED',
   SEATS_BELOW_USED: 'SEATS_BELOW_USED',
+  // Polar refused a seat change: payment failed (402), subscription not active (403), or a change in progress (409).
+  SEATS_CHANGE_REFUSED: 'SEATS_CHANGE_REFUSED',
   NO_STRIPE_SUBSCRIPTION: 'NO_STRIPE_SUBSCRIPTION',
   // F8-08: the plan has no audit log.
   PLAN_FEATURE_UNAVAILABLE: 'PLAN_FEATURE_UNAVAILABLE',
-  // F8 review: Stripe unreachable (503); web login from a non-web Origin (403).
+  // F8 review: billing provider unreachable (503); web login from a non-web Origin (403).
   BILLING_UNAVAILABLE: 'BILLING_UNAVAILABLE',
   ORIGIN_NOT_ALLOWED: 'ORIGIN_NOT_ALLOWED',
   // F4 change history: the version cannot be rebuilt (outside retention,
@@ -173,10 +176,10 @@ export const ERROR_MESSAGES_EN: Record<ErrorCode, string> = {
   REQUEST_CANCELLED: 'The request was cancelled.',
   STRIPE_NOT_CONFIGURED: 'Billing is not enabled on this server.',
   STRIPE_PRICE_NOT_CONFIGURED: 'No paid plan is configured on this server.',
-  WEBHOOK_SECRET_NOT_SET: 'Stripe webhook secret is not configured.',
-  MISSING_SIGNATURE: 'Missing Stripe signature header.',
-  INVALID_SIGNATURE: 'Invalid Stripe webhook signature.',
-  NO_STRIPE_CUSTOMER: 'This team has no Stripe customer yet.',
+  WEBHOOK_SECRET_NOT_SET: 'Billing webhook secret is not configured.',
+  MISSING_SIGNATURE: 'Missing webhook signature headers.',
+  INVALID_SIGNATURE: 'Invalid webhook signature.',
+  NO_STRIPE_CUSTOMER: 'This account has no billing customer yet.',
   TEAM_VIEWER_READ_ONLY: 'Viewers cannot modify team data.',
   PLAN_LIMIT_EXCEEDED: 'Your plan limit has been reached — upgrade to add more.',
   PLAN_READ_ONLY: 'This workspace is read-only because of your plan.',
@@ -189,6 +192,7 @@ export const ERROR_MESSAGES_EN: Record<ErrorCode, string> = {
   SUBSCRIPTION_ACTIVE: 'Cancel the subscription first.',
   TRIAL_ALREADY_USED: 'The trial has already been used for this account.',
   SEATS_BELOW_USED: 'Seats cannot be lower than the number in use.',
+  SEATS_CHANGE_REFUSED: 'The seat change was refused by the payment provider.',
   NO_STRIPE_SUBSCRIPTION: 'This account has no paid subscription yet.',
   PLAN_FEATURE_UNAVAILABLE: 'This feature is not part of your plan.',
   BILLING_UNAVAILABLE: 'Billing is temporarily unavailable. Try again in a few minutes.',

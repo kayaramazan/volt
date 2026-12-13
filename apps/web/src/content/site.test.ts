@@ -54,11 +54,11 @@ describe('pricing copy (F8-10)', () => {
     for (const id of ['pro', 'business']) expect(plan(id).cta.label).toBe(`Start ${PLAN_TRIAL_DAYS}-day trial`);
   });
 
-  it('paid prices stay unpublished placeholders', () => {
-    for (const id of ['pro', 'business']) {
-      expect(plan(id).price.monthly).toMatch(/\[.+\]/);
-      expect(plan(id).price.yearly).toMatch(/\[.+\]/);
-    }
-    expect(pricing.yearlySaving).toMatch(/\[.+\]/);
+  it('paid prices: Pro $6 monthly or $60 yearly, Business $9 per seat monthly or $84 yearly, shown per month', () => {
+    expect(plan('pro').price).toEqual({ monthly: '$6', yearly: '$5' }); // 60 / 12
+    expect(plan('business').price).toEqual({ monthly: '$9', yearly: '$7' }); // 84 / 12
+    for (const id of ['pro', 'business']) expect(plan(id).unit.yearly).toContain('billed yearly');
+    // 1 - 84 / (9 * 12) = 22%, the larger of the two savings.
+    expect(pricing.yearlySaving).toBe('up to 22%');
   });
 });

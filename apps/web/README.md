@@ -19,7 +19,7 @@ pnpm --filter @volt/web build   # writes apps/web/out
 
 1. Build with the API URL: `NEXT_PUBLIC_API_URL=https://api.volt.dev/api pnpm --filter @volt/web build`, then serve `out/`.
 2. **Site and API must be same-site:** one registrable domain, both `https` (e.g. `https://volt.dev` + `https://api.volt.dev`; in dev `http://localhost:3100` + `http://localhost:4000`). The session cookie is `SameSite=Lax`, host-only on the API, `Path=/api`; with the API on another registrable domain (e.g. `*.fly.dev`) the browser never sends it and every call after sign-in answers 401.
-3. The backend's `WEB_ORIGINS` must list the site's origin exactly (and `WEB_APP_URL` should be the site URL, for Stripe returns and desktop sign-in links).
+3. The backend's `WEB_ORIGINS` must list the site's origin exactly (and `WEB_APP_URL` should be the site URL, for checkout returns and desktop sign-in links).
 4. **Response headers:** `public/_headers` (copied to `out/_headers`) sets them for Cloudflare Pages and Netlify. Any other host (nginx, S3/CloudFront, …) must send the same:
    - every path: `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY` (the account pages must never be framed; a `<meta>` CSP cannot do this);
    - `/account/*`, `/signin/*`, `/signup/*`, `/forgot-password/*`: `Referrer-Policy: no-referrer`.

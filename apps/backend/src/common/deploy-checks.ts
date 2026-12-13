@@ -86,3 +86,34 @@ export function sameSiteWarnings(env: NodeJS.ProcessEnv): string[] {
   }
   return out;
 }
+
+const POLAR_PRODUCT_VARS = [
+  'POLAR_PRODUCT_PRO_MONTHLY',
+  'POLAR_PRODUCT_PRO_YEARLY',
+  'POLAR_PRODUCT_BUSINESS_MONTHLY',
+  'POLAR_PRODUCT_BUSINESS_YEARLY',
+] as const;
+
+/**
+ * What is missing for billing to work end to end, once POLAR_ACCESS_TOKEN
+ * turns it on. Empty when billing is off or fully configured. Each entry
+ * names the setting and what breaks without it.
+ */
+export function billingWarnings(env: NodeJS.ProcessEnv): string[] {
+  if (!env.POLAR_ACCESS_TOKEN) return [];
+  const out: string[] = [];
+  if (!env.POLAR_WEBHOOK_SECRET) {
+    out.push('POLAR_WEBHOOK_SECRET is not set: Polar webhooks are refused (503), so renewals, cancellations and failed payments are not picked up.');
+  }
+  const missing = POLAR_PRODUCT_VARS.filter((k) => !env[k]?.trim());
+  if (missing.length > 0) {
+    out.push(`${missing.join(', ')} not set: checkout for those plans fails.`);
+  }
+  if (!env.WEB_APP_URL && parseWebOrigins(env.WEB_ORIGINS).size === 0) {
+    out.push('Neither WEB_APP_URL nor WEB_ORIGINS is set: checkout and the billing portal cannot return to the web account area.');
+  }
+  if (env.NODE_ENV === 'production' && env.POLAR_SERVER === 'sandbox') {
+    out.push('POLAR_SERVER=sandbox in production: checkouts use the Polar sandbox and no real payment is taken.');
+  }
+  return out;
+}

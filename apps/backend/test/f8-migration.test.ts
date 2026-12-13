@@ -7,6 +7,9 @@ import path from 'node:path';
 import { prisma, TeamRole, PlanTier, SubscriptionStatus, AuditAction } from '@volt/db';
 import { dbTestsEnabled } from './db-guard';
 
+// These migrations predate the rename of the provider columns (20270125100000):
+// the test database has the new names, so the SQL is run with them.
+const renamed = (sql: string) => sql.replace(/\bstripe_subscription_id\b/g, 'billing_subscription_id');
 const BACKFILL = readFileSync(
   path.resolve(
     __dirname,
@@ -14,13 +17,13 @@ const BACKFILL = readFileSync(
   ),
   'utf8',
 );
-const runBackfill = () => prisma.$executeRawUnsafe(BACKFILL);
+const runBackfill = () => prisma.$executeRawUnsafe(renamed(BACKFILL));
 // ever_paid_at backfill: the UPDATE after the ADD COLUMN (the column exists in the test DB).
 const EVER_PAID = readFileSync(
   path.resolve(__dirname, '../../../packages/db/prisma/migrations/20261215100300_f8_ever_paid/migration.sql'),
   'utf8',
 );
-const runEverPaid = () => prisma.$executeRawUnsafe(EVER_PAID.slice(EVER_PAID.indexOf('UPDATE "subscriptions"')));
+const runEverPaid = () => prisma.$executeRawUnsafe(renamed(EVER_PAID.slice(EVER_PAID.indexOf('UPDATE "subscriptions"'))));
 
 describe.skipIf(!dbTestsEnabled())('F8 migration B backfill', () => {
   const ids: Record<string, string> = {};
@@ -57,10 +60,10 @@ describe.skipIf(!dbTestsEnabled())('F8 migration B backfill', () => {
     await prisma.workspace.create({ data: { name: 'Personal', ownerUserId: ids.u } });
     await prisma.subscription.createMany({
       data: [
-        { teamId: t1.id, plan: PlanTier.PRO, status: SubscriptionStatus.ACTIVE, stripeSubscriptionId: 'sub_1', stripeCustomerId: 'cus_1', currentPeriodEnd: day(30) },
-        { teamId: t2.id, plan: PlanTier.PRO, status: SubscriptionStatus.ACTIVE, stripeSubscriptionId: 'sub_2', stripeCustomerId: 'cus_2', currentPeriodEnd: day(40) },
+        { teamId: t1.id, plan: PlanTier.PRO, status: SubscriptionStatus.ACTIVE, billingSubscriptionId: 'sub_1', billingCustomerId: 'cus_1', currentPeriodEnd: day(30) },
+        { teamId: t2.id, plan: PlanTier.PRO, status: SubscriptionStatus.ACTIVE, billingSubscriptionId: 'sub_2', billingCustomerId: 'cus_2', currentPeriodEnd: day(40) },
         // Old code writes plan FREE on past_due; still a paying customer in grace.
-        { teamId: t4.id, plan: PlanTier.FREE, status: SubscriptionStatus.PAST_DUE, stripeSubscriptionId: 'sub_4', stripeCustomerId: 'cus_4' },
+        { teamId: t4.id, plan: PlanTier.FREE, status: SubscriptionStatus.PAST_DUE, billingSubscriptionId: 'sub_4', billingCustomerId: 'cus_4' },
       ],
     });
     await prisma.auditLogEntry.create({ data: { teamId: t1.id, actorId: ids.a, action: AuditAction.TEAM_CREATED } });
@@ -119,9 +122,9 @@ describe.skipIf(!dbTestsEnabled())('F8 migration B backfill', () => {
 
     const aSub = await prisma.subscription.findUniqueOrThrow({ where: { organizationId: aOrg.id } });
     // Both active; the later period end wins.
-    expect(aSub).toMatchObject({ teamId: ids.t2, plan: 'TEAM_LEGACY_PRO', status: 'ACTIVE', stripeSubscriptionId: 'sub_2' });
+    expect(aSub).toMatchObject({ teamId: ids.t2, plan: 'TEAM_LEGACY_PRO', status: 'ACTIVE', billingSubscriptionId: 'sub_2' });
     const other = await prisma.subscription.findUniqueOrThrow({ where: { teamId: ids.t1 } });
-    expect(other).toMatchObject({ organizationId: null, plan: 'PRO', stripeSubscriptionId: 'sub_1' });
+    expect(other).toMatchObject({ organizationId: null, plan: 'PRO', billingSubscriptionId: 'sub_1' });
 
     expect(await prisma.subscription.findUniqueOrThrow({ where: { organizationId: bOrg.id } })).toMatchObject({
       teamId: null,
@@ -157,7 +160,7 @@ describe.skipIf(!dbTestsEnabled())('F8 migration B backfill', () => {
       teamId: ids.t3,
       plan: 'TEAM_LEGACY_PRO',
       status: 'ACTIVE',
-      stripeSubscriptionId: null,
+      billingSubscriptionId: null,
       graceUntil: null,
     });
     const pOrg = await prisma.organization.findFirstOrThrow({ where: { ownerId: ids.p } });
@@ -182,10 +185,10 @@ describe.skipIf(!dbTestsEnabled())('F8 migration B backfill', () => {
 
   it('ever_paid_at backfill: active and pre-F8 lapsed Stripe rows are paid; trial-then-declined, incomplete and hand-granted are not; idempotent', async () => {
     const mkSub = async (data: Record<string, unknown>) => (await prisma.subscription.create({ data: { userId: (await prisma.user.create({ data: { email: `e${Math.random()}@volt.test`, passwordHash: 'x', name: 'e' } })).id, ...data } })).id;
-    const active = await mkSub({ plan: PlanTier.PRO, status: SubscriptionStatus.ACTIVE, stripeSubscriptionId: 'sa' });
-    const oldLapsed = await mkSub({ plan: PlanTier.PRO, status: SubscriptionStatus.CANCELED, stripeSubscriptionId: 'sc' });
-    const trialDeclined = await mkSub({ plan: PlanTier.PRO, status: SubscriptionStatus.PAST_DUE, stripeSubscriptionId: 'st', trialEndsAt: day(1), currentPeriodEnd: day(31) });
-    const incomplete = await mkSub({ plan: PlanTier.PRO, status: SubscriptionStatus.INCOMPLETE, stripeSubscriptionId: 'si' });
+    const active = await mkSub({ plan: PlanTier.PRO, status: SubscriptionStatus.ACTIVE, billingSubscriptionId: 'sa' });
+    const oldLapsed = await mkSub({ plan: PlanTier.PRO, status: SubscriptionStatus.CANCELED, billingSubscriptionId: 'sc' });
+    const trialDeclined = await mkSub({ plan: PlanTier.PRO, status: SubscriptionStatus.PAST_DUE, billingSubscriptionId: 'st', trialEndsAt: day(1), currentPeriodEnd: day(31) });
+    const incomplete = await mkSub({ plan: PlanTier.PRO, status: SubscriptionStatus.INCOMPLETE, billingSubscriptionId: 'si' });
     const comped = await mkSub({ plan: PlanTier.PRO, status: SubscriptionStatus.ACTIVE });
     await runEverPaid();
     const paid = async (id: string) => (await prisma.subscription.findUniqueOrThrow({ where: { id } })).everPaidAt !== null;

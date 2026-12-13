@@ -288,7 +288,7 @@ describe.skipIf(!dbTestsEnabled())('F4 change history', () => {
       ['BUSINESS', PlanTier.BUSINESS, 90, 6],
     ] as const)('%s keeps %s… days (from the plan, via EntitlementService)', async (_name, tier, days, visible) => {
       const ws = await personalWs(alice.id);
-      if (tier) await prisma.subscription.create({ data: { userId: alice.id, plan: tier, status: SubscriptionStatus.ACTIVE, stripeCustomerId: 'c', stripeSubscriptionId: `s_${randomUUID()}` } });
+      if (tier) await prisma.subscription.create({ data: { userId: alice.id, plan: tier, status: SubscriptionStatus.ACTIVE, billingCustomerId: 'c', billingSubscriptionId: `s_${randomUUID()}` } });
       const rowId = randomUUID();
       await seed(ws.id, rowId, ages);
       const page = await ctl.historyList(alice, ws.id, 'request', rowId);
@@ -302,7 +302,7 @@ describe.skipIf(!dbTestsEnabled())('F4 change history', () => {
     it('grace keeps the paid window; after grace the Free window applies and older entries are pruned', async () => {
       const ws = await personalWs(alice.id);
       const sub = await prisma.subscription.create({
-        data: { userId: alice.id, plan: PlanTier.PRO, status: SubscriptionStatus.PAST_DUE, graceUntil: new Date(Date.now() + DAY), stripeCustomerId: 'c', everPaidAt: new Date(Date.now() - 50 * DAY) } as never,
+        data: { userId: alice.id, plan: PlanTier.PRO, status: SubscriptionStatus.PAST_DUE, graceUntil: new Date(Date.now() + DAY), billingCustomerId: 'c', everPaidAt: new Date(Date.now() - 50 * DAY) } as never,
       });
       const rowId = randomUUID();
       await seed(ws.id, rowId, ages);
@@ -477,7 +477,7 @@ describe.skipIf(!dbTestsEnabled())('F4 change history', () => {
       expect(await cur()).toBe('2');
 
       // lapsed paid personal account: workspaces past the Free cap are read-only
-      const lapsed = { plan: PlanTier.PRO, status: SubscriptionStatus.CANCELED, graceUntil: new Date(Date.now() - DAY), stripeCustomerId: 'c', everPaidAt: new Date(Date.now() - 50 * DAY) };
+      const lapsed = { plan: PlanTier.PRO, status: SubscriptionStatus.CANCELED, graceUntil: new Date(Date.now() - DAY), billingCustomerId: 'c', everPaidAt: new Date(Date.now() - 50 * DAY) };
       const wss = [];
       for (let i = 0; i <= PLANS.FREE.workspaces; i++) wss.push(await personalWs(outsider.id, new Date(Date.now() - (10 - i) * DAY)));
       const ro = wss.at(-1)!;

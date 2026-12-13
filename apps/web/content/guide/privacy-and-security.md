@@ -48,7 +48,7 @@ We also keep [change history](/guide/change-history/) for synced workspaces, and
 
 ## Devices and your account
 
-Your account stores your email, name, a hashed password and a list of your devices (label, operating system, app version and last seen). Payments are handled by Stripe; Chita does not store card numbers.
+Your account stores your email, name, a hashed password and a list of your devices (label, operating system, app version and last seen). Payments are handled by Polar, our merchant of record; Chita does not store card numbers.
 
 A copy of your synced data is stored on our servers. Chita does not describe it as end-to-end encrypted: our servers can read synced definitions (never secret values or history). See the privacy page for how the data is held.
 

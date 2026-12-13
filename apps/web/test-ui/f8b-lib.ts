@@ -30,7 +30,7 @@ export function setSub(target: { user?: string; org?: string }, v: { plan: strin
   const cpe = v.paid ? (v.cancelDays != null ? iso(v.cancelDays) : iso(20)) : 'NULL';
   const interval = v.interval ? `'${v.interval}'` : 'NULL';
   const sub = v.paid ? `'sub_fake_${id!.slice(0, 8)}'` : 'NULL';
-  sql(`INSERT INTO subscriptions (id, ${col}, plan, status, trial_ends_at, trial_used_at, grace_until, current_period_end, cancel_at_period_end, seats, interval, stripe_customer_id, stripe_subscription_id, ever_paid_at, updated_at) VALUES (gen_random_uuid(), '${id}', '${v.plan}', '${v.status}', ${trial}, ${v.trialDays != null || v.graceDays != null ? 'now()' : 'NULL'}, ${grace}, ${cpe}, ${v.cancelDays != null}, ${v.seats ?? 1}, ${interval}, ${v.paid ? "'cus_fake'" : 'NULL'}, ${sub}, ${v.paid ? "now() - interval '30 days'" : 'NULL'}, now()) ON CONFLICT (${col}) DO UPDATE SET plan=EXCLUDED.plan, status=EXCLUDED.status, trial_ends_at=EXCLUDED.trial_ends_at, trial_used_at=EXCLUDED.trial_used_at, grace_until=EXCLUDED.grace_until, current_period_end=EXCLUDED.current_period_end, cancel_at_period_end=EXCLUDED.cancel_at_period_end, seats=EXCLUDED.seats, interval=EXCLUDED.interval, stripe_customer_id=EXCLUDED.stripe_customer_id, stripe_subscription_id=EXCLUDED.stripe_subscription_id, ever_paid_at=EXCLUDED.ever_paid_at, updated_at=now()`);
+  sql(`INSERT INTO subscriptions (id, ${col}, plan, status, trial_ends_at, trial_used_at, grace_until, current_period_end, cancel_at_period_end, seats, interval, billing_customer_id, billing_subscription_id, ever_paid_at, updated_at) VALUES (gen_random_uuid(), '${id}', '${v.plan}', '${v.status}', ${trial}, ${v.trialDays != null || v.graceDays != null ? 'now()' : 'NULL'}, ${grace}, ${cpe}, ${v.cancelDays != null}, ${v.seats ?? 1}, ${interval}, ${v.paid ? "'cus_fake'" : 'NULL'}, ${sub}, ${v.paid ? "now() - interval '30 days'" : 'NULL'}, now()) ON CONFLICT (${col}) DO UPDATE SET plan=EXCLUDED.plan, status=EXCLUDED.status, trial_ends_at=EXCLUDED.trial_ends_at, trial_used_at=EXCLUDED.trial_used_at, grace_until=EXCLUDED.grace_until, current_period_end=EXCLUDED.current_period_end, cancel_at_period_end=EXCLUDED.cancel_at_period_end, seats=EXCLUDED.seats, interval=EXCLUDED.interval, billing_customer_id=EXCLUDED.billing_customer_id, billing_subscription_id=EXCLUDED.billing_subscription_id, ever_paid_at=EXCLUDED.ever_paid_at, updated_at=now()`);
 }
 export type Mode = 'dev' | 'exp';
 export type Vp = 'desk' | 'phone';
@@ -80,11 +80,12 @@ export async function dialogCheck(page: Page, id: string, open: () => Promise<vo
   const after = await page.evaluate((s) => ({ open: !!document.querySelector('dialog[open]'), onOpener: s.startsWith('text:') ? (document.activeElement as HTMLElement | null)?.textContent?.trim() === s.slice(5) : ((document.activeElement as HTMLElement | null)?.matches(s) ?? false), active: (document.activeElement as HTMLElement | null)?.outerHTML.slice(0, 80) }), openerSel);
   rec(`${id}:dialog-a11y`, info.has && info.modal && info.inside && info.active === expectCancel && trapped.every(Boolean) && !after.open && after.onOpener, JSON.stringify({ info, trapped: trapped.join(), after }));
 }
-/** Register a remote subscription in the fake Stripe state (id must match subscriptions.stripe_subscription_id). */
-export function fakeRemoteSub(id: string, o: { acct: ['user' | 'org', string]; quantity?: number; status?: string; price?: string; customer?: string }) {
+/** Register a remote subscription in the fake Polar state (id must match subscriptions.billing_subscription_id). */
+export function fakeRemoteSub(id: string, o: { acct: ['user' | 'org', string]; seats?: number; status?: string; product?: string; customer?: string }) {
   const f = env().stateFile; const s = JSON.parse(fs.readFileSync(f, 'utf8'));
-  s.subs[id] = { id, status: o.status ?? 'active', customer: o.customer ?? 'cus_fake', metadata: { accountKind: o.acct[0], accountId: o.acct[1] }, cancel_at_period_end: false, trial_end: null,
-    items: { data: [{ id: 'si_' + id, quantity: o.quantity ?? 5, price: { id: o.price ?? 'price_bm' }, current_period_end: Math.floor((Date.now() + 20 * DAY) / 1000) }] } };
+  s.subs[id] = { id, status: o.status ?? 'active', customer_id: o.customer ?? 'cus_fake', product_id: o.product ?? 'prod_bm', seats: o.acct[0] === 'org' ? o.seats ?? 5 : null,
+    metadata: { accountKind: o.acct[0], accountId: o.acct[1] }, cancel_at_period_end: false, trial_end: null, pending_update: null,
+    current_period_end: new Date(Date.now() + 20 * DAY).toISOString() };
   fs.writeFileSync(f, JSON.stringify(s, null, 1));
 }
 export const fakeState = () => JSON.parse(fs.readFileSync(env().stateFile, 'utf8'));

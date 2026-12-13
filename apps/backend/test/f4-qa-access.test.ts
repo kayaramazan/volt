@@ -106,7 +106,7 @@ describe.skipIf(!dbTestsEnabled())('F4 QA: access and restore', () => {
     const org = await prisma.organization.create({ data: { name: 'CoB', ownerId: dave.id } });
     await prisma.organizationMember.create({ data: { organizationId: org.id, userId: dave.id, role: OrgRole.OWNER } });
     await prisma.organizationMember.create({ data: { organizationId: org.id, userId: erin.id, role: OrgRole.MEMBER } });
-    await prisma.subscription.create({ data: { organizationId: org.id, plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, seats: 5, stripeCustomerId: 'c', stripeSubscriptionId: 's' } });
+    await prisma.subscription.create({ data: { organizationId: org.id, plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, seats: 5, billingCustomerId: 'c', billingSubscriptionId: 's' } });
     const teamB = await prisma.team.create({ data: { name: 'B', ownerId: dave.id, organizationId: org.id, members: { create: [{ userId: dave.id, role: TeamRole.OWNER }] } } });
     wsA = (await prisma.workspace.create({ data: { name: 'WS-A', ownerTeamId: teamA.id } })).id;
     wsB = (await prisma.workspace.create({ data: { name: 'WS-B', ownerTeamId: teamB.id } })).id;

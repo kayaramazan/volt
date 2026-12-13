@@ -145,7 +145,7 @@ export function growthOnly(s: Partial<StateFields>): boolean {
 
 /**
  * Grace after a trial that ended unpaid, not a failed payment (F8-ui M2).
- * A failed payment needs a Stripe customer; without `hasCustomer` (older
+ * A failed payment needs a billing customer; without `hasCustomer` (older
  * servers) a grace that starts at the end of the trial (graceUntil -
  * trialEndsAt = 14 d) counts as a trial end, the same rule as the desktop.
  */
@@ -414,6 +414,10 @@ export function errorMessage(e: unknown, ctx: ErrorContext = 'other'): string {
       return typeof x.used === 'number'
         ? `Seats can't be lower than the ${x.used} in use.`
         : "Seats can't be lower than the number in use.";
+    case 'SEATS_CHANGE_REFUSED':
+      if (x.reason === 'payment') return 'The payment for the added seats failed. Update your payment method in the billing portal.';
+      if (x.reason === 'inactive') return "Seats can't be changed while the subscription is cancelled or not active.";
+      return 'A change to this subscription is still in progress. Try again in a minute.';
     case 'TRIAL_ALREADY_USED':
       return 'The trial has already been used on this account.';
     case 'NO_STRIPE_CUSTOMER':

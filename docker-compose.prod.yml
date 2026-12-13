@@ -55,12 +55,16 @@ services:
       # on the same registrable domain as the API.
       WEB_ORIGINS: ${WEB_ORIGINS:-${SITE_DOMAIN:+https://${SITE_DOMAIN}}}
       WEB_APP_URL: ${WEB_APP_URL:-${SITE_DOMAIN:+https://${SITE_DOMAIN}}}
-      APP_URL: ${APP_URL:-}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}
-      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
-      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
-      STRIPE_PRICE_PRO_MONTHLY: ${STRIPE_PRICE_PRO_MONTHLY:-}
+      # Billing through Polar (optional; without a token billing reports "not configured").
+      POLAR_ACCESS_TOKEN: ${POLAR_ACCESS_TOKEN:-}
+      POLAR_WEBHOOK_SECRET: ${POLAR_WEBHOOK_SECRET:-}
+      POLAR_SERVER: ${POLAR_SERVER:-}
+      POLAR_PRODUCT_PRO_MONTHLY: ${POLAR_PRODUCT_PRO_MONTHLY:-}
+      POLAR_PRODUCT_PRO_YEARLY: ${POLAR_PRODUCT_PRO_YEARLY:-}
+      POLAR_PRODUCT_BUSINESS_MONTHLY: ${POLAR_PRODUCT_BUSINESS_MONTHLY:-}
+      POLAR_PRODUCT_BUSINESS_YEARLY: ${POLAR_PRODUCT_BUSINESS_YEARLY:-}
     depends_on:
       postgres:
         condition: service_healthy

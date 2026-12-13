@@ -184,10 +184,12 @@ Release signing uses the standard electron-builder variables: `CSC_LINK`, `CSC_K
 | `PORT` | `4000` | API port |
 | `NODE_ENV` | — | `development` / `production` |
 | `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated allowed origins |
-| `STRIPE_SECRET_KEY` | unset | Enables billing when set |
-| `STRIPE_WEBHOOK_SECRET` | unset | Verifies `/api/webhooks/stripe` |
-| `STRIPE_PRICE_PRO_MONTHLY` | unset | Stripe price ID for the Pro plan |
-| `APP_URL` | `http://localhost:5173` | Base URL for billing redirects |
+| `POLAR_ACCESS_TOKEN` | unset | Polar organization access token; enables billing when set |
+| `POLAR_WEBHOOK_SECRET` | unset | Verifies `/api/webhooks/polar` |
+| `POLAR_SERVER` | `production` | `sandbox` uses `sandbox-api.polar.sh` |
+| `POLAR_PRODUCT_PRO_MONTHLY`, `POLAR_PRODUCT_PRO_YEARLY` | unset | Polar product IDs of the Pro plan |
+| `POLAR_PRODUCT_BUSINESS_MONTHLY`, `POLAR_PRODUCT_BUSINESS_YEARLY` | unset | Polar product IDs of the Business plan (seat-based pricing) |
+| `WEB_APP_URL` | first of `WEB_ORIGINS` | Site URL for checkout and portal returns |
 
 **Desktop**
 

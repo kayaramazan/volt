@@ -12,11 +12,14 @@ import { EntitlementService } from '../src/entitlements/entitlement.service';
 import { AppError } from '../src/common/app.error';
 import { dbTestsEnabled } from './db-guard';
 
+// These migrations predate the rename of the provider columns (20270125100000):
+// the test database has the new names, so the SQL is run with them.
+const renamed = (sql: string) => sql.replace(/\bstripe_subscription_id\b/g, 'billing_subscription_id');
 const BACKFILL = readFileSync(
   path.resolve(__dirname, '../../../packages/db/prisma/migrations/20261215100200_f8_company_backfill/migration.sql'),
   'utf8',
 );
-const runBackfill = () => prisma.$executeRawUnsafe(BACKFILL);
+const runBackfill = () => prisma.$executeRawUnsafe(renamed(BACKFILL));
 const DAY = 86_400_000;
 const codeOf = (e: unknown) => (e instanceof AppError ? e.code : String((e as Error)?.message ?? e));
 
@@ -62,7 +65,7 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: migration B', () => {
     await prisma.conflictLog.create({ data: { workspaceId: ws1.id, table: 'request', rowId: randomUUID(), previousState: { a: 1 }, overwrittenBy: a.id } });
     await prisma.teamInvite.create({ data: { teamId: t1.id, email: 'pend@volt.test', code: randomUUID().replace(/-/g, ''), createdBy: a.id, role: TeamRole.EDITOR, expiresAt: new Date(Date.now() + DAY) } });
     await prisma.auditLogEntry.create({ data: { teamId: t2.id, actorId: b.id, action: 'TEAM_CREATED' } });
-    await prisma.subscription.create({ data: { teamId: t1.id, plan: PlanTier.PRO, status: SubscriptionStatus.ACTIVE, stripeSubscriptionId: 'sub_a', stripeCustomerId: 'cus_a' } });
+    await prisma.subscription.create({ data: { teamId: t1.id, plan: PlanTier.PRO, status: SubscriptionStatus.ACTIVE, billingSubscriptionId: 'sub_a', billingCustomerId: 'cus_a' } });
     await prisma.session.create({ data: { id: `s-${randomUUID()}`, userId: u.id, expiresAt: new Date(Date.now() + DAY) } as never }).catch(() => undefined);
 
     const counts = async () => ({
@@ -127,7 +130,7 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: migration B', () => {
   it('migrated Pro (paid, active): TEAM_LEGACY_PRO with the old limits; no write is blocked', async () => {
     const a = await mk();
     const t = await legacyTeam(a.id, 'Pro');
-    await prisma.subscription.create({ data: { teamId: t.id, plan: PlanTier.PRO, status: SubscriptionStatus.ACTIVE, stripeSubscriptionId: 'sub_p', stripeCustomerId: 'cus_p', currentPeriodEnd: new Date(Date.now() + 10 * DAY) } });
+    await prisma.subscription.create({ data: { teamId: t.id, plan: PlanTier.PRO, status: SubscriptionStatus.ACTIVE, billingSubscriptionId: 'sub_p', billingCustomerId: 'cus_p', currentPeriodEnd: new Date(Date.now() + 10 * DAY) } });
     await runBackfill();
     const org = await prisma.organization.findFirstOrThrow({ where: { ownerId: a.id } });
     const acct = await ent.forOrg(prisma, org.id);

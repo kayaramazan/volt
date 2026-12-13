@@ -21,7 +21,7 @@ import { FixedWindowLimiter } from '../common/rate-limit';
 import { MailService } from '../mail/mail.service';
 import { AuditService } from '../audit/audit.service';
 import { EntitlementService, type Account } from '../entitlements/entitlement.service';
-import { summarize, trialFields, hasLiveStripeSubscription } from '../billing/account';
+import { summarize, trialFields, hasLiveSubscription } from '../billing/account';
 import { AccountNotifier } from './account-notifier';
 
 type Tx = Prisma.TransactionClient;
@@ -527,7 +527,7 @@ export class CompanyService {
   }
 
   /**
-   * Owner only, and only without a live Stripe subscription. Team workspaces
+   * Owner only, and only without a live paid subscription. Team workspaces
    * are soft-deleted like a team delete (30-day recovery, moved to the
    * deleting owner), teams and invites go, member rows go (so people can
    * join another company), the company row is soft-deleted and keeps its log.
@@ -535,7 +535,7 @@ export class CompanyService {
   async remove(userId: string, orgId: string) {
     await this.assertRole(userId, orgId, [OrgRole.OWNER]);
     const sub = await prisma.subscription.findUnique({ where: { organizationId: orgId } });
-    if (hasLiveStripeSubscription(sub)) throw new AppError('SUBSCRIPTION_ACTIVE', 409);
+    if (hasLiveSubscription(sub)) throw new AppError('SUBSCRIPTION_ACTIVE', 409);
     const now = new Date();
     const live = await prisma.workspace.findMany({
       where: { deletedAt: null, ownerTeam: { organizationId: orgId } },

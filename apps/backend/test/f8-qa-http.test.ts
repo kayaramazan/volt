@@ -1,14 +1,13 @@
 // F8a functional QA, HTTP level: real controllers + SessionGuard + exception
 // filter. Covers (6) MEMBER/ADMIN/OWNER/outsider on every /orgs and /billing
 // route including id-swap (IDOR) attempts, (5) cookie/Origin/CSRF and the
-// web handoff token, (4) the Stripe webhook signature and replay.
+// web handoff token, (4) the Polar webhook signature and replay.
 // DB-backed: pnpm test:db.
 import 'reflect-metadata';
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
-import Stripe = require('stripe');
 import { prisma, AuthTokenPurpose, SubscriptionStatus } from '@volt/db';
 import { randomUUID } from 'node:crypto';
 
@@ -22,7 +21,7 @@ import { AccountBillingController } from '../src/billing/account-billing.control
 import { AccountBillingService } from '../src/billing/account-billing.service';
 import { BillingController } from '../src/billing/billing.controller';
 import { BillingService } from '../src/billing/billing.service';
-import { setStripeClientForTests } from '../src/billing/stripe.client';
+import { setPolarClientForTests } from '../src/billing/polar.client';
 import { TeamService } from '../src/team/team.service';
 import { AuditService } from '../src/audit/audit.service';
 import { EntitlementService } from '../src/entitlements/entitlement.service';
@@ -32,60 +31,33 @@ import { configureBodyParsers } from '../src/common/body-limit';
 import { MailService } from '../src/mail/mail.service';
 import { hashAuthToken } from '../src/auth/auth-token';
 import { dbTestsEnabled } from './db-guard';
+import { makeFakePolar, polarEvent, signPolarWebhook, POLAR_TEST_ENV } from './fake-polar';
 
 const WEB = 'https://volt.dev';
-const WH_SECRET = 'whsec_qa_secret';
+const WH_SECRET = 'whsec_' + Buffer.from('qa-secret-qa-secret').toString('base64');
 const DAY = 86_400_000;
-
-type RemoteSub = {
-  id: string;
-  status: string;
-  customer: string;
-  metadata: Record<string, string>;
-  cancel_at_period_end: boolean;
-  trial_end: number | null;
-  items: { data: { id: string; quantity: number; price: { id: string }; current_period_end: number }[] };
-};
 
 describe.skipIf(!dbTestsEnabled())('F8 QA HTTP: authorisation, CSRF, handoff, webhook', () => {
   let app: NestExpressApplication;
   const http = () => request(app.getHttpServer());
-  const realStripe = new (Stripe as unknown as new (k: string) => import('stripe/cjs/stripe.core.js').Stripe)('sk_test_qa');
-  const remote: Record<string, RemoteSub> = {};
-  let retrieves = 0;
+  const polar = makeFakePolar();
+  const { remote, calls } = polar;
   let outage: string | null = null;
-  const down = () => { if (outage) throw Object.assign(new Error('stripe down'), { type: outage }); };
-  const fake = {
-    webhooks: realStripe.webhooks,
-    subscriptions: {
-      retrieve: async (id: string) => {
-        retrieves++;
-        down();
-        if (!remote[id]) throw new Error(`no such subscription ${id}`);
-        return structuredClone(remote[id]);
-      },
-      update: async () => { down(); return {}; },
-    },
-    checkout: { sessions: { create: async () => { down(); return { id: 'cs_qa', url: 'https://checkout.test/x' }; }, retrieve: async () => { down(); return {}; } } },
-    billingPortal: { sessions: { create: async () => { down(); return { url: 'https://portal.test/x' }; } } },
-  };
+  polar.hooks.beforeCall = () => { if (outage) throw Object.assign(new Error('polar down'), { type: outage }); };
+  const retrieves = () => calls.filter((c) => c.op === 'subscriptions.get').length;
   const saved: Record<string, string | undefined> = {};
   let auth: AuthService;
   let billingAcc: AccountBillingService;
 
   beforeAll(async () => {
-    for (const k of ['WEB_ORIGINS', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PRICE_BUSINESS_MONTHLY', 'STRIPE_PRICE_BUSINESS_YEARLY', 'STRIPE_PRICE_PRO_MONTHLY', 'STRIPE_PRICE_PRO_YEARLY', 'WEB_APP_URL']) saved[k] = process.env[k];
+    for (const k of ['WEB_ORIGINS', 'POLAR_ACCESS_TOKEN', 'POLAR_WEBHOOK_SECRET', 'POLAR_PRODUCT_BUSINESS_MONTHLY', 'POLAR_PRODUCT_BUSINESS_YEARLY', 'POLAR_PRODUCT_PRO_MONTHLY', 'POLAR_PRODUCT_PRO_YEARLY', 'WEB_APP_URL']) saved[k] = process.env[k];
     Object.assign(process.env, {
       WEB_ORIGINS: WEB,
-      STRIPE_SECRET_KEY: 'sk_test_qa',
-      STRIPE_WEBHOOK_SECRET: WH_SECRET,
-      STRIPE_PRICE_BUSINESS_MONTHLY: 'price_bm',
-      STRIPE_PRICE_BUSINESS_YEARLY: 'price_by',
-      STRIPE_PRICE_PRO_MONTHLY: 'price_pm',
-      STRIPE_PRICE_PRO_YEARLY: 'price_py',
+      ...POLAR_TEST_ENV,
+      POLAR_WEBHOOK_SECRET: WH_SECRET,
       WEB_APP_URL: 'https://volt.test',
     });
-    setStripeClientForTests(fake);
+    setPolarClientForTests(polar.client);
 
     const mail = MailService.disabled();
     const audit = new AuditService();
@@ -122,7 +94,7 @@ describe.skipIf(!dbTestsEnabled())('F8 QA HTTP: authorisation, CSRF, handoff, we
   });
   afterAll(async () => {
     await app.close();
-    setStripeClientForTests(null);
+    setPolarClientForTests(null);
     for (const [k, v] of Object.entries(saved)) {
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
@@ -146,7 +118,7 @@ describe.skipIf(!dbTestsEnabled())('F8 QA HTTP: authorisation, CSRF, handoff, we
   beforeEach(async () => {
     await prisma.$executeRawUnsafe('TRUNCATE users, teams, workspaces, organizations CASCADE');
     for (const k of Object.keys(remote)) delete remote[k];
-    retrieves = 0;
+    calls.length = 0;
     outage = null;
     [O, A, M, Z, ZM, loner] = await Promise.all(['o', 'a', 'm', 'z', 'zm', 'loner'].map(mkUser)) as [U, U, U, U, U, U];
     const mkCompany = async (owner: U, name: string, members: [U, 'ADMIN' | 'MEMBER'][]) => {
@@ -346,7 +318,7 @@ describe.skipIf(!dbTestsEnabled())('F8 QA HTTP: authorisation, CSRF, handoff, we
   it('restricted (lapsed paid) company: REST write is 403 PLAN_READ_ONLY on the wire', async () => {
     await prisma.subscription.update({
       where: { organizationId: orgX },
-      data: { plan: 'BUSINESS', status: SubscriptionStatus.UNPAID, stripeCustomerId: 'cus_x', stripeSubscriptionId: 'sub_x', graceUntil: new Date(Date.now() - DAY), trialEndsAt: null, currentPeriodEnd: new Date(Date.now() - 20 * DAY), everPaidAt: new Date(Date.now() - 50 * DAY) },
+      data: { plan: 'BUSINESS', status: SubscriptionStatus.UNPAID, billingCustomerId: 'cus_x', billingSubscriptionId: 'sub_x', graceUntil: new Date(Date.now() - DAY), trialEndsAt: null, currentPeriodEnd: new Date(Date.now() - 20 * DAY), everPaidAt: new Date(Date.now() - 50 * DAY) },
     });
     const res = await http().post(`/api/orgs/${orgX}/invites`).set(as(O)).send({ email: 'late@volt.test' });
     expect([res.status, res.body.error.code]).toEqual([403, 'PLAN_READ_ONLY']);
@@ -534,65 +506,57 @@ describe.skipIf(!dbTestsEnabled())('F8 QA HTTP: authorisation, CSRF, handoff, we
   });
 
   // ───────────────── (4) webhook signature and replay ─────────────────
-  describe('Stripe webhook', () => {
-    const body = (type: string, obj: unknown) => JSON.stringify({ id: `evt_${randomUUID()}`, object: 'event', type, data: { object: obj } });
+  describe('Polar webhook', () => {
+    const body = (type: string, data: Record<string, unknown>) => JSON.stringify(polarEvent(type, data));
     const sign = (payload: string, secret = WH_SECRET, timestamp?: number) =>
-      realStripe.webhooks.generateTestHeaderString({ payload, secret, ...(timestamp ? { timestamp } : {}) });
-    const send = (payload: string, sig?: string) =>
-      http().post('/api/webhooks/stripe').set('Content-Type', 'application/json').set(sig === undefined ? {} : { 'Stripe-Signature': sig }).send(payload);
-    const setRemote = (id: string, status: string, org: string, quantity = 4) => {
-      remote[id] = {
-        id,
-        status,
-        customer: 'cus_qa',
-        metadata: { accountKind: 'org', accountId: org },
-        cancel_at_period_end: false,
-        trial_end: null,
-        items: { data: [{ id: `si_${id}`, quantity, price: { id: 'price_bm' }, current_period_end: Math.floor((Date.now() + 30 * DAY) / 1000) }] },
-      };
+      signPolarWebhook(payload, secret, timestamp ? { timestamp } : {});
+    const send = (payload: string, headers: Record<string, string> = {}) =>
+      http().post('/api/webhooks/polar').set('Content-Type', 'application/json').set(headers).send(payload);
+    const setRemote = (id: string, status: string, org: string, seats = 4) => {
+      polar.remoteSub(id, { status, product: 'prod_bm', seats, acct: ['org', org], customer: 'cus_qa' });
     };
 
     it('valid signature: 200 and the subscription is fetched and stored', async () => {
       setRemote('sub_ok', 'active', orgX);
-      const p = body('customer.subscription.updated', { id: 'sub_ok', metadata: {} });
+      const p = body('subscription.updated', { id: 'sub_ok', metadata: {} });
       const res = await send(p, sign(p));
       expect([res.status, res.body]).toEqual([200, { received: true }]);
-      expect(await prisma.subscription.findUniqueOrThrow({ where: { organizationId: orgX } })).toMatchObject({ stripeSubscriptionId: 'sub_ok', status: 'ACTIVE', plan: 'BUSINESS', seats: 4 });
+      expect(await prisma.subscription.findUniqueOrThrow({ where: { organizationId: orgX } })).toMatchObject({ billingSubscriptionId: 'sub_ok', status: 'ACTIVE', plan: 'BUSINESS', seats: 4 });
     });
 
     it('missing, wrong-secret, tampered-body and stale-timestamp signatures: 400, nothing fetched, nothing stored', async () => {
       setRemote('sub_bad', 'active', orgX);
-      const p = body('customer.subscription.updated', { id: 'sub_bad', metadata: {} });
-      const cases: [string, string | undefined][] = [
-        ['missing header', undefined],
-        ['garbage header', 'nonsense'],
-        ['wrong secret', sign(p, 'whsec_other')],
-        ['body tampered after signing', sign(p.replace('sub_bad', 'sub_bad ') )],
-        ['timestamp 10 minutes old', sign(p, WH_SECRET, Math.floor(Date.now() / 1000) - 600)],
+      const p = body('subscription.updated', { id: 'sub_bad', metadata: {} });
+      const cases: [string, Record<string, string>, string][] = [
+        ['missing headers', {}, 'MISSING_SIGNATURE'],
+        ['garbage signature', { ...sign(p), 'webhook-signature': 'nonsense' }, 'INVALID_SIGNATURE'],
+        ['wrong secret', sign(p, 'whsec_' + Buffer.from('some-other-secret!').toString('base64')), 'INVALID_SIGNATURE'],
+        ['body tampered after signing', sign(p.replace('sub_bad', 'sub_bad ')), 'INVALID_SIGNATURE'],
+        ['timestamp 10 minutes old', sign(p, WH_SECRET, Math.floor(Date.now() / 1000) - 600), 'INVALID_SIGNATURE'],
       ];
-      for (const [name, sig] of cases) {
-        const res = await send(p, sig);
-        expect(res.status, name).toBe(400);
+      for (const [name, headers, code] of cases) {
+        const res = await send(p, headers);
+        expect([name, res.status, res.body.error?.code]).toEqual([name, 400, code]);
       }
-      expect(retrieves).toBe(0);
-      expect((await prisma.subscription.findUniqueOrThrow({ where: { organizationId: orgX } })).stripeSubscriptionId).toBeNull();
+      expect(retrieves()).toBe(0);
+      expect((await prisma.subscription.findUniqueOrThrow({ where: { organizationId: orgX } })).billingSubscriptionId).toBeNull();
     });
 
     it('webhook secret not configured: 503, never processed unsigned', async () => {
-      const prev = process.env.STRIPE_WEBHOOK_SECRET;
-      delete process.env.STRIPE_WEBHOOK_SECRET;
+      const prev = process.env.POLAR_WEBHOOK_SECRET;
+      delete process.env.POLAR_WEBHOOK_SECRET;
       try {
-        const p = body('customer.subscription.updated', { id: 'sub_x', metadata: {} });
+        const p = body('subscription.updated', { id: 'sub_x', metadata: {} });
         const res = await send(p, sign(p));
-        expect(res.status).toBe(503);
+        expect([res.status, res.body.error?.code]).toEqual([503, 'WEBHOOK_SECRET_NOT_SET']);
       } finally {
-        process.env.STRIPE_WEBHOOK_SECRET = prev;
+        process.env.POLAR_WEBHOOK_SECRET = prev;
       }
     });
 
     it('replay of one signed payload (within tolerance) is harmless: same state, one plan-change audit row', async () => {
       setRemote('sub_replay', 'past_due', orgX);
-      const p = body('invoice.payment_failed', { subscription: 'sub_replay' });
+      const p = body('subscription.past_due', { id: 'sub_replay' });
       const sig = sign(p);
       const a = await send(p, sig);
       await new Promise((r) => setTimeout(r, 5));
@@ -609,39 +573,35 @@ describe.skipIf(!dbTestsEnabled())('F8 QA HTTP: authorisation, CSRF, handoff, we
     });
 
     it('an event for an unknown / foreign subscription and unknown event types never 500', async () => {
-      const p1 = body('customer.subscription.updated', { id: 'sub_nobody', metadata: {} });
-      remote.sub_nobody = { id: 'sub_nobody', status: 'active', customer: 'cus_none', metadata: {}, cancel_at_period_end: false, trial_end: null, items: { data: [] } };
+      const p1 = body('subscription.updated', { id: 'sub_nobody', metadata: {} });
+      polar.remoteSub('sub_nobody', { customer: 'cus_none', product: 'prod_bm' });
       expect((await send(p1, sign(p1))).status).toBe(200);
       const p2 = body('customer.updated', { id: 'cus_1' });
       expect((await send(p2, sign(p2))).status).toBe(200);
-      expect(await prisma.subscription.count({ where: { stripeSubscriptionId: 'sub_nobody' } })).toBe(0);
+      expect(await prisma.subscription.count({ where: { billingSubscriptionId: 'sub_nobody' } })).toBe(0);
     });
 
     // DEFECT F8QA-02 (fixed, regression test).
-    it('subscription metadata naming a company that does not exist does not 500 (Stripe would retry forever)', async () => {
-      remote.sub_ghost = {
-        id: 'sub_ghost', status: 'active', customer: 'cus_ghost',
-        metadata: { accountKind: 'org', accountId: randomUUID() }, cancel_at_period_end: false, trial_end: null,
-        items: { data: [{ id: 'si', quantity: 3, price: { id: 'price_bm' }, current_period_end: Math.floor((Date.now() + DAY) / 1000) }] },
-      };
-      const p = body('customer.subscription.created', { id: 'sub_ghost', metadata: remote.sub_ghost.metadata });
+    it('subscription metadata naming a company that does not exist does not 500 (Polar would retry forever)', async () => {
+      const ghost = polar.remoteSub('sub_ghost', { customer: 'cus_ghost', product: 'prod_bm', seats: 3, acct: ['org', randomUUID()] });
+      const p = body('subscription.created', { id: 'sub_ghost', metadata: ghost.metadata });
       const res = await send(p, sign(p));
       expect(res.status, JSON.stringify(res.body)).toBe(200);
     });
 
     it('metadata cannot move a subscription already stored on another account', async () => {
       setRemote('sub_mine', 'active', orgX);
-      const p = body('customer.subscription.updated', { id: 'sub_mine', metadata: {} });
+      const p = body('subscription.updated', { id: 'sub_mine', metadata: {} });
       await send(p, sign(p));
       // Attacker-controlled-looking metadata that names company Y for the same subscription id.
       remote.sub_mine!.metadata = { accountKind: 'org', accountId: orgY };
       await new Promise((r) => setTimeout(r, 5));
       await send(p, sign(p));
-      expect((await prisma.subscription.findUniqueOrThrow({ where: { organizationId: orgX } })).stripeSubscriptionId).toBe('sub_mine');
-      expect((await prisma.subscription.findUniqueOrThrow({ where: { organizationId: orgY } })).stripeSubscriptionId).toBeNull();
+      expect((await prisma.subscription.findUniqueOrThrow({ where: { organizationId: orgX } })).billingSubscriptionId).toBe('sub_mine');
+      expect((await prisma.subscription.findUniqueOrThrow({ where: { organizationId: orgY } })).billingSubscriptionId).toBeNull();
     });
   });
-  // ───────────── round 2: login CSRF, Stripe outage ─────────────
+  // ───────────── round 2: login CSRF, Polar outage ─────────────
   describe('round 2', () => {
     it('web login CSRF: client:web without / with a foreign Origin is 403 ORIGIN_NOT_ALLOWED before any session or Set-Cookie exists; wrong passwords from a foreign origin do not count toward lockout', async () => {
       const argon2 = (await import('argon2')).default;
@@ -679,10 +639,10 @@ describe.skipIf(!dbTestsEnabled())('F8 QA HTTP: authorisation, CSRF, handoff, we
       }
     });
 
-    it('Stripe outage: checkout, portal, seats and refresh answer 503 BILLING_UNAVAILABLE (all three transient error types); everything that does not call Stripe keeps working', async () => {
-      await prisma.subscription.update({ where: { organizationId: orgX }, data: { stripeCustomerId: 'cus_x', stripeSubscriptionId: 'sub_o', status: 'ACTIVE', plan: 'BUSINESS', trialEndsAt: null } });
-      remote.sub_o = { id: 'sub_o', status: 'active', customer: 'cus_x', metadata: {}, cancel_at_period_end: false, trial_end: null, items: { data: [{ id: 'si', quantity: 9, price: { id: 'price_bm' }, current_period_end: Math.floor((Date.now() + DAY) / 1000) }] } };
-      for (const t of ['StripeConnectionError', 'StripeAPIError', 'StripeRateLimitError']) {
+    it('Polar outage: checkout, portal, seats and refresh answer 503 BILLING_UNAVAILABLE (all three transient error types); everything that does not call Polar keeps working', async () => {
+      await prisma.subscription.update({ where: { organizationId: orgX }, data: { billingCustomerId: 'cus_x', billingSubscriptionId: 'sub_o', status: 'ACTIVE', plan: 'BUSINESS', trialEndsAt: null } });
+      polar.remoteSub('sub_o', { customer: 'cus_x', product: 'prod_bm', seats: 9 });
+      for (const t of ['PolarConnectionError', 'PolarAPIError', 'PolarRateLimitError']) {
         outage = t;
         const calls = [
           http().post(`/api/billing/org/${orgX}/portal`).set(as(O)).send({}),
@@ -693,35 +653,37 @@ describe.skipIf(!dbTestsEnabled())('F8 QA HTTP: authorisation, CSRF, handoff, we
           const res = await c;
           expect([t, res.status, res.body.error.code]).toEqual([t, 503, 'BILLING_UNAVAILABLE']);
         }
-        // reads and company management do not need Stripe
+        // reads and company management do not need Polar
         expect((await http().get(`/api/billing/org/${orgX}`).set(as(O))).status).toBe(200);
         expect((await http().get(`/api/orgs/${orgX}/members`).set(as(O))).status).toBe(200);
         expect((await http().get('/api/me/account').set(as(O))).status).toBe(200);
-        await prisma.subscription.update({ where: { organizationId: orgX }, data: { stripeSyncedAt: null } });
+        await prisma.subscription.update({ where: { organizationId: orgX }, data: { billingSyncedAt: null } });
         // refresh limiter: reset between iterations
         (billingAcc as unknown as { refreshLimiter: { entries: Map<string, unknown> } }).refreshLimiter.entries.clear();
       }
       // local seats untouched by the failed seat change
       expect((await prisma.subscription.findUniqueOrThrow({ where: { organizationId: orgX } })).seats).not.toBe(10);
       // an unrelated error stays a 500 (not masked as billing)
-      outage = 'StripeAuthenticationError';
+      outage = 'PolarAuthenticationError';
       expect((await http().post(`/api/billing/org/${orgX}/portal`).set(as(O)).send({})).status).toBe(500);
     });
 
-    it('Stripe outage on a webhook: valid signature -> 503 (Stripe retries), nothing written; bad signature still 400; after recovery the retry applies', async () => {
-      const payload = JSON.stringify({ id: 'evt_1', object: 'event', type: 'customer.subscription.updated', data: { object: { id: 'sub_w', metadata: {} } } });
-      const sig = () => realStripe.webhooks.generateTestHeaderString({ payload, secret: WH_SECRET });
-      remote.sub_w = { id: 'sub_w', status: 'active', customer: 'cus_w', metadata: { accountKind: 'org', accountId: orgX }, cancel_at_period_end: false, trial_end: null, items: { data: [{ id: 'si', quantity: 4, price: { id: 'price_bm' }, current_period_end: Math.floor((Date.now() + DAY) / 1000) }] } };
-      outage = 'StripeConnectionError';
-      const down503 = await http().post('/api/webhooks/stripe').set('Content-Type', 'application/json').set('Stripe-Signature', sig()).send(payload);
+    it('Polar outage on a webhook: valid signature -> 503 (Polar retries), nothing written; bad signature still 400; after recovery the retry applies', async () => {
+      const payload = JSON.stringify(polarEvent('subscription.updated', { id: 'sub_w', metadata: {} }));
+      const hdr = () => signPolarWebhook(payload, WH_SECRET);
+      const send = (headers: Record<string, string>) =>
+        http().post('/api/webhooks/polar').set('Content-Type', 'application/json').set(headers).send(payload);
+      polar.remoteSub('sub_w', { customer: 'cus_w', product: 'prod_bm', seats: 4, acct: ['org', orgX] });
+      outage = 'PolarConnectionError';
+      const down503 = await send(hdr());
       expect([down503.status, down503.body.error?.code]).toEqual([503, 'BILLING_UNAVAILABLE']);
-      expect((await prisma.subscription.findUniqueOrThrow({ where: { organizationId: orgX } })).stripeSubscriptionId).toBeNull();
-      const bad = await http().post('/api/webhooks/stripe').set('Content-Type', 'application/json').set('Stripe-Signature', 'garbage').send(payload);
+      expect((await prisma.subscription.findUniqueOrThrow({ where: { organizationId: orgX } })).billingSubscriptionId).toBeNull();
+      const bad = await send({ ...hdr(), 'webhook-signature': 'garbage' });
       expect(bad.status).toBe(400);
       outage = null;
-      const again = await http().post('/api/webhooks/stripe').set('Content-Type', 'application/json').set('Stripe-Signature', sig()).send(payload);
+      const again = await send(hdr());
       expect(again.status).toBe(200);
-      expect(await prisma.subscription.findUniqueOrThrow({ where: { organizationId: orgX } })).toMatchObject({ stripeSubscriptionId: 'sub_w', seats: 4 });
+      expect(await prisma.subscription.findUniqueOrThrow({ where: { organizationId: orgX } })).toMatchObject({ billingSubscriptionId: 'sub_w', seats: 4 });
     });
   });
 });

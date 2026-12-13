@@ -557,7 +557,7 @@ function AuditList({ entries }: { entries: AuditEntry[] }) {
             {e.actor ? (
               <span className="text-text-muted">by {e.actor.name}</span>
             ) : (
-              <span className="text-text-muted">by Stripe</span>
+              <span className="text-text-muted">by Polar</span>
             )}
             {renderMetadata(e.metadata)}
           </span>

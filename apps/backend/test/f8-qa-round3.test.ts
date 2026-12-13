@@ -12,10 +12,11 @@ import { EntitlementService } from '../src/entitlements/entitlement.service';
 import { AccountBillingService } from '../src/billing/account-billing.service';
 import { SyncService } from '../src/sync/sync.service';
 import { SyncStreamService } from '../src/sync/sync-stream.service';
-import { setStripeClientForTests } from '../src/billing/stripe.client';
+import { setPolarClientForTests } from '../src/billing/polar.client';
 import { AccountNotifier } from '../src/company/account-notifier';
 import { AppError } from '../src/common/app.error';
 import { dbTestsEnabled } from './db-guard';
+import { makeFakePolar, POLAR_TEST_ENV } from './fake-polar';
 
 const DAY = 86_400_000;
 const codeOf = (e: unknown) => (e instanceof AppError ? e.code : String((e as Error)?.message ?? e));
@@ -26,29 +27,23 @@ describe.skipIf(!dbTestsEnabled())('F8 QA round 2b', () => {
   const ent = new EntitlementService();
   const svc = new CompanyService(undefined, audit, ent);
   const sync = new SyncService(new SyncStreamService(), ent);
-  type R = { id: string; status: string; customer: string; metadata: Record<string, string>; cancel_at_period_end: boolean; trial_end: number | null; items: { data: { id: string; quantity: number; price: { id: string }; current_period_end: number }[] } };
-  const remote: Record<string, R> = {};
-  const updates: { id: string; params: unknown; opts: Record<string, unknown> }[] = [];
+  const polar = makeFakePolar(() => clock);
+  const { remote, calls } = polar;
   let updateDelay = 0;
   let updateFails: Error | null = null;
-  const fake = {
-    subscriptions: {
-      retrieve: async (id: string) => structuredClone(remote[id]),
-      update: async (id: string, params: { items: { quantity: number }[] }, opts: Record<string, unknown> = {}) => {
-        updates.push({ id, params, opts });
-        if (updateDelay) await new Promise((r) => setTimeout(r, updateDelay));
-        if (updateFails) throw updateFails;
-        remote[id]!.items.data[0]!.quantity = params.items[0]!.quantity;
-        return {};
-      },
-    },
-    checkout: { sessions: { create: async () => ({ id: 'cs', url: 'u' }), retrieve: async () => ({}) } },
-    billingPortal: { sessions: { create: async () => ({ url: 'u' }) } },
+  const armHooks = () => {
+    polar.hooks.beforeUpdate = async () => {
+      if (updateDelay) await new Promise((r) => setTimeout(r, updateDelay));
+      if (updateFails) throw updateFails;
+    };
   };
+  /** Bodies of the subscriptions.update calls so far, in order. */
+  const updates = () => calls.filter((c) => c.op === 'subscriptions.update').map((c) => c.args as Record<string, unknown>);
+  const gets = () => calls.filter((c) => c.op === 'subscriptions.get').length;
   let clock = Date.now();
   const billing = new AccountBillingService(svc, ent, audit, AccountNotifier.using({ notifyAccountChanged: async () => 0 }));
-  const setRemote = (id: string, orgId: string, status: string, quantity: number, o: { trialEnd?: number; periodEnd?: number } = {}) => {
-    remote[id] = { id, status, customer: 'cus_1', metadata: { accountKind: 'org', accountId: orgId }, cancel_at_period_end: false, trial_end: o.trialEnd ?? null, items: { data: [{ id: `si_${id}`, quantity, price: { id: 'price_bm' }, current_period_end: Math.floor((o.periodEnd ?? clock + 30 * DAY) / 1000) }] } };
+  const setRemote = (id: string, orgId: string, status: string, seats: number, o: { trialEnd?: number; periodEnd?: number } = {}) => {
+    polar.remoteSub(id, { status, seats, product: 'prod_bm', acct: ['org', orgId], trialEnd: o.trialEnd, periodEnd: o.periodEnd ?? clock + 30 * DAY });
   };
   let n = 0;
   const mk = async (name = `t${++n}`) => {
@@ -66,20 +61,20 @@ describe.skipIf(!dbTestsEnabled())('F8 QA round 2b', () => {
   };
 
   beforeAll(() => {
-    Object.assign(process.env, { STRIPE_SECRET_KEY: 'sk_test_fake', STRIPE_PRICE_BUSINESS_MONTHLY: 'price_bm', STRIPE_PRICE_BUSINESS_YEARLY: 'price_by', STRIPE_PRICE_PRO_MONTHLY: 'price_pm', STRIPE_PRICE_PRO_YEARLY: 'price_py' });
-    setStripeClientForTests(fake);
+    Object.assign(process.env, POLAR_TEST_ENV);
+    setPolarClientForTests(polar.client);
   });
   beforeEach(async () => {
     await prisma.$executeRawUnsafe('TRUNCATE users, teams, workspaces, organizations RESTART IDENTITY CASCADE');
-    for (const k of Object.keys(remote)) delete remote[k];
-    updates.length = 0;
+    polar.reset();
+    armHooks();
     updateDelay = 0;
     updateFails = null;
     clock = Date.now();
     billing.now = () => new Date(clock);
   });
   afterAll(async () => {
-    setStripeClientForTests(null);
+    setPolarClientForTests(null);
     await prisma.$executeRawUnsafe('TRUNCATE users, teams, workspaces, organizations CASCADE');
     await prisma.$disconnect();
   });
@@ -91,8 +86,8 @@ describe.skipIf(!dbTestsEnabled())('F8 QA round 2b', () => {
     const team = await svc.createTeam(o.id, org.id, 'T');
     const ws = await prisma.workspace.create({ data: { name: 'w', ownerTeamId: team.id } });
     const trialEnd = (await prisma.subscription.findUniqueOrThrow({ where: { organizationId: org.id } })).trialEndsAt!;
-    // bought during the trial: Stripe trialing until the local trial end
-    setRemote('sub_1', org.id, 'trialing', 5, { trialEnd: Math.floor(trialEnd.getTime() / 1000), periodEnd: trialEnd.getTime() });
+    // bought during the trial: Polar trialing until the local trial end
+    setRemote('sub_1', org.id, 'trialing', 5, { trialEnd: trialEnd.getTime(), periodEnd: trialEnd.getTime() });
     await billing.syncSubscription('sub_1', null);
     expect((await prisma.subscription.findUniqueOrThrow({ where: { organizationId: org.id } })).everPaidAt).toBeNull();
     // trial ends, the first charge is declined: past_due, period moved forward
@@ -126,25 +121,26 @@ describe.skipIf(!dbTestsEnabled())('F8 QA round 2b', () => {
 
   it('everPaidAt backfill rule on pre-F8 shaped rows (the migration UPDATE, run twice): ACTIVE and lapsed-without-trial set; trial-then-declined, TRIALING, INCOMPLETE*, hand-granted NULL; idempotent', async () => {
     const sql = readFileSync(path.resolve(__dirname, '../../../packages/db/prisma/migrations/20261215100300_f8_ever_paid/migration.sql'), 'utf8');
-    const update = /UPDATE "subscriptions"[\s\S]*?;/.exec(sql)![0];
+    // The migration predates the Stripe -> Polar column rename (20270125100000): same rule, neutral column name.
+    const update = /UPDATE "subscriptions"[\s\S]*?;/.exec(sql)![0].replaceAll('stripe_subscription_id', 'billing_subscription_id');
     const mkSub = async (label: string, data: Record<string, unknown>) => {
       const u = await mk(`bf-${label}`);
       return (await prisma.subscription.create({ data: { userId: u.id, plan: PlanTier.PRO, ...data } as never })).id;
     };
-    const stripe = (i: string) => ({ stripeSubscriptionId: `sub_${i}`, stripeCustomerId: `cus_${i}` });
+    const polarIds = (i: string) => ({ billingSubscriptionId: `sub_${i}`, billingCustomerId: `cus_${i}` });
     const ids = {
-      active: await mkSub('active', { ...stripe('a'), status: 'ACTIVE' }),
-      pastDue: await mkSub('pd', { ...stripe('b'), status: 'PAST_DUE' }),
-      unpaid: await mkSub('up', { ...stripe('c'), status: 'UNPAID' }),
-      canceled: await mkSub('ca', { ...stripe('d'), status: 'CANCELED' }),
-      paused: await mkSub('pa', { ...stripe('e'), status: 'PAUSED' }),
-      trialDeclined: await mkSub('td', { ...stripe('f'), status: 'PAST_DUE', trialEndsAt: new Date(Date.now() - DAY) }),
-      trialing: await mkSub('tr', { ...stripe('g'), status: 'TRIALING', trialEndsAt: new Date(Date.now() + DAY) }),
-      incomplete: await mkSub('in', { ...stripe('h'), status: 'INCOMPLETE' }),
-      incompleteExp: await mkSub('ie', { ...stripe('i'), status: 'INCOMPLETE_EXPIRED' }),
+      active: await mkSub('active', { ...polarIds('a'), status: 'ACTIVE' }),
+      pastDue: await mkSub('pd', { ...polarIds('b'), status: 'PAST_DUE' }),
+      unpaid: await mkSub('up', { ...polarIds('c'), status: 'UNPAID' }),
+      canceled: await mkSub('ca', { ...polarIds('d'), status: 'CANCELED' }),
+      paused: await mkSub('pa', { ...polarIds('e'), status: 'PAUSED' }),
+      trialDeclined: await mkSub('td', { ...polarIds('f'), status: 'PAST_DUE', trialEndsAt: new Date(Date.now() - DAY) }),
+      trialing: await mkSub('tr', { ...polarIds('g'), status: 'TRIALING', trialEndsAt: new Date(Date.now() + DAY) }),
+      incomplete: await mkSub('in', { ...polarIds('h'), status: 'INCOMPLETE' }),
+      incompleteExp: await mkSub('ie', { ...polarIds('i'), status: 'INCOMPLETE_EXPIRED' }),
       handGranted: await mkSub('hg', { status: 'ACTIVE' }),
       localTrial: await mkSub('lt', { status: 'TRIALING', trialEndsAt: new Date(Date.now() + DAY) }),
-      alreadySet: await mkSub('as', { ...stripe('j'), status: 'ACTIVE', everPaidAt: new Date('2026-01-01T00:00:00Z') }),
+      alreadySet: await mkSub('as', { ...polarIds('j'), status: 'ACTIVE', everPaidAt: new Date('2026-01-01T00:00:00Z') }),
     };
     const state = async () => Object.fromEntries(await Promise.all(Object.entries(ids).map(async ([k, id]) => [k, (await prisma.subscription.findUniqueOrThrow({ where: { id } })).everPaidAt?.getTime() ?? null])));
     await prisma.$executeRawUnsafe(update);
@@ -166,25 +162,34 @@ describe.skipIf(!dbTestsEnabled())('F8 QA round 2b', () => {
     return { o, org };
   };
 
-  it('setSeats: Stripe call has a 10 s timeout, no network retries and an idempotency key `seats:<org>:<from>-><to>:<last sync ms>`; seats are not the lock holder for other orgs', async () => {
+  it('setSeats: the Polar call has a 10 s timeout and no idempotency key; a retry after a failed update starts from a fresh read, so a change that did land is not sent twice', async () => {
     const { o, org } = await seatSetup(5);
     clock += 1000;
     await billing.setSeats(o.id, 'org', org.id, 3);
-    const u = updates.at(-1)!;
-    const lastSync = (await prisma.subscription.findUniqueOrThrow({ where: { organizationId: org.id } })).stripeSyncedAt;
-    expect(u.opts).toMatchObject({ timeout: 10_000, maxNetworkRetries: 0 });
-    expect(String(u.opts.idempotencyKey)).toMatch(new RegExp(`^seats:${org.id}:5->3:\\d+$`));
-    expect(lastSync).not.toBeNull();
-    // the same change again later (after a refresh synced) gets a different key
+    const opts = calls.filter((c) => c.op === 'subscriptions.update.opts').map((c) => c.args);
+    expect(opts).toEqual([{ timeoutMs: 10_000 }]);
+    expect(updates()).toEqual([{ seats: 3, proration_behavior: 'next_period' }]);
+    expect((await prisma.subscription.findUniqueOrThrow({ where: { organizationId: org.id } })).billingSyncedAt).not.toBeNull();
+    // An increase is invoiced at once, with the same timeout.
     clock += 1000;
-    await billing.setSeats(o.id, 'org', org.id, 5);
+    await billing.setSeats(o.id, 'org', org.id, 6);
+    expect(opts.length).toBe(1);
+    expect(calls.filter((c) => c.op === 'subscriptions.update.opts').map((c) => c.args)).toEqual([{ timeoutMs: 10_000 }, { timeoutMs: 10_000 }, { timeoutMs: 10_000 }]); // drop schedule + invoice
+    // Timeout: the call fails on our side but the change landed at Polar.
     clock += 1000;
-    await billing.setSeats(o.id, 'org', org.id, 3);
-    const keys = updates.map((x) => String(x.opts.idempotencyKey));
-    expect(new Set(keys).size).toBe(keys.length);
+    calls.length = 0;
+    updateFails = Object.assign(new Error('timed out'), { type: 'PolarConnectionError' });
+    expect(((await billing.setSeats(o.id, 'org', org.id, 8).catch((e) => e)) as { type: string }).type).toBe('PolarConnectionError');
+    updateFails = null;
+    remote.sub_1!.seats = 8; // it did land
+    const getsBefore = gets();
+    const updatesBefore = updates().length;
+    await billing.setSeats(o.id, 'org', org.id, 8);
+    expect(gets()).toBeGreaterThan(getsBefore); // fresh read of the subscription
+    expect(updates()).toHaveLength(updatesBefore); // no second update, so no second invoice
   });
 
-  it('setSeats in-flight guard: a second change while one runs is refused at once (409) with no lock wait and no second Stripe call; the guard clears after success and after failure', async () => {
+  it('setSeats in-flight guard: a second change while one runs is refused at once (409) with no lock wait and no second Polar call; the guard clears after success and after failure', async () => {
     const { o, org } = await seatSetup(5);
     updateDelay = 1200;
     const first = billing.setSeats(o.id, 'org', org.id, 3);
@@ -195,27 +200,27 @@ describe.skipIf(!dbTestsEnabled())('F8 QA round 2b', () => {
     expect(second).toBeInstanceOf(AppError);
     expect((second as AppError).status).toBe(409);
     await first;
-    expect(updates).toHaveLength(1);
+    expect(updates()).toHaveLength(1);
     // cleared after success
     updateDelay = 0;
     clock += 1000;
     await billing.setSeats(o.id, 'org', org.id, 4);
-    expect(updates).toHaveLength(2);
+    expect(updates()).toHaveLength(2);
     // cleared after failure
-    updateFails = Object.assign(new Error('x'), { type: 'StripeConnectionError' });
+    updateFails = Object.assign(new Error('x'), { type: 'PolarConnectionError' });
     await billing.setSeats(o.id, 'org', org.id, 2).catch(() => undefined);
     updateFails = null;
     await billing.setSeats(o.id, 'org', org.id, 2);
-    expect(updates).toHaveLength(4);
+    expect(updates()).toHaveLength(4);
     // a no-op (same quantity) never trips the guard
     await billing.setSeats(o.id, 'org', org.id, 2);
-    expect(updates).toHaveLength(4);
+    expect(updates()).toHaveLength(4);
   });
 
-  it('setSeats: a Stripe timeout surfaces as an error, local seats stay, the in-flight guard and the seat lock are free for the next try', async () => {
+  it('setSeats: a Polar timeout surfaces as an error, local seats stay, the in-flight guard and the seat lock are free for the next try', async () => {
     const { o, org } = await seatSetup(5);
-    updateFails = Object.assign(new Error('timed out'), { type: 'StripeConnectionError' });
-    expect(((await billing.setSeats(o.id, 'org', org.id, 3).catch((e) => e)) as { type: string }).type).toBe('StripeConnectionError');
+    updateFails = Object.assign(new Error('timed out'), { type: 'PolarConnectionError' });
+    expect(((await billing.setSeats(o.id, 'org', org.id, 3).catch((e) => e)) as { type: string }).type).toBe('PolarConnectionError');
     expect((await prisma.subscription.findUniqueOrThrow({ where: { organizationId: org.id } })).seats).toBe(5);
     updateFails = null;
     const t0 = Date.now();

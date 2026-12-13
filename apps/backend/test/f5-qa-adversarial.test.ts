@@ -48,7 +48,7 @@ describe.skipIf(!dbTestsEnabled())('F5 QA adversarial', () => {
     const u = await prisma.user.create({ data: { email: `${name.toLowerCase()}@volt.test`, passwordHash: 'x', name, emailVerifiedAt: verified ? new Date() : null } });
     return { id: u.id, email: u.email, name: u.name, emailVerified: verified };
   };
-  const business = () => ({ seats: 10, plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, stripeCustomerId: 'c', stripeSubscriptionId: `sub_${randomUUID()}`, everPaidAt: new Date() });
+  const business = () => ({ seats: 10, plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, billingCustomerId: 'c', billingSubscriptionId: `sub_${randomUUID()}`, everPaidAt: new Date() });
   const mkTeam = async (name: string, ownerId: string, members: Array<[RequestUser, TeamRole]>, plan?: Record<string, unknown>) => {
     const t = await prisma.team.create({ data: { name, ownerId, members: { create: [{ userId: ownerId, role: TeamRole.OWNER }, ...members.map(([u, role]) => ({ userId: u.id, role }))] } } });
     if (plan) await prisma.subscription.create({ data: { teamId: t.id, ...plan } as never });
@@ -167,7 +167,7 @@ describe.skipIf(!dbTestsEnabled())('F5 QA adversarial', () => {
     });
 
     it('expired Business trial past its grace is read-only', async () => {
-      await setSub({ stripeSubscriptionId: null, status: SubscriptionStatus.TRIALING, trialEndsAt: new Date(Date.now() - 400 * DAY) });
+      await setSub({ billingSubscriptionId: null, status: SubscriptionStatus.TRIALING, trialEndsAt: new Date(Date.now() - 400 * DAY) });
       expect(await httpOf(post(editor, 'x'))).toMatchObject({ status: 403 });
       expect((await list(editor)).comments).toHaveLength(0);
     });

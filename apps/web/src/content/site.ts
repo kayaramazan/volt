@@ -181,7 +181,9 @@ export const companyPoints = [
 // Every limit on the pricing page comes from PLANS (packages/shared/src/plans.ts,
 // the table the server enforces), through the `@volt/shared/plans` subpath so
 // the bundle gets the plan table only, not zod or the schemas. Prices are
-// unpublished placeholders: keep the [BRACKETS] until they are approved.
+// the ones approved on 2026-12-10 and must match the Polar products the
+// backend sells (POLAR_PRODUCT_*): Pro $6 a month or $60 a year, Business $9
+// per seat a month or $84 per seat a year. Yearly shows the monthly equivalent.
 
 export const planLimits = {
   trialDays: PLAN_TRIAL_DAYS,
@@ -210,7 +212,8 @@ const yes = (v: boolean): string | null => (v ? 'Yes' : null);
 export type BillingPeriod = 'monthly' | 'yearly';
 
 export const pricing = {
-  yearlySaving: '[X]%',
+  // Pro saves 17% yearly, Business 22%.
+  yearlySaving: 'up to 22%',
   trialDays: planLimits.trialDays,
   plans: [
     {
@@ -235,7 +238,7 @@ export const pricing = {
       id: 'pro',
       name: 'Pro',
       audience: 'For power users.',
-      price: { monthly: '$[MONTHLY PRICE]', yearly: '$[YEARLY PRICE]' },
+      price: { monthly: '$6', yearly: '$5' },
       unit: { monthly: 'per month', yearly: 'per month, billed yearly' },
       cta: accountEnabled ? { label: `Start ${planLimits.trialDays}-day trial`, href: '/signup/?next=/account/billing/' } : { label: 'Download', href: '/download/' },
       highlighted: false,
@@ -252,7 +255,7 @@ export const pricing = {
       id: 'business',
       name: 'Business',
       audience: 'For companies.',
-      price: { monthly: '$[MONTHLY PRICE]', yearly: '$[YEARLY PRICE]' },
+      price: { monthly: '$9', yearly: '$7' },
       unit: { monthly: 'per seat / month', yearly: 'per seat / month, billed yearly' },
       cta: accountEnabled ? { label: `Start ${planLimits.trialDays}-day trial`, href: '/signup/?plan=business' } : { label: 'Download', href: '/download/' },
       highlighted: true,

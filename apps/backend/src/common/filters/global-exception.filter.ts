@@ -20,13 +20,13 @@ interface ErrorBody {
   };
 }
 
-const STRIPE_UNAVAILABLE = new Set(['StripeConnectionError', 'StripeAPIError', 'StripeRateLimitError']);
+const BILLING_UNAVAILABLE_TYPES = new Set(['PolarConnectionError', 'PolarAPIError', 'PolarRateLimitError']);
 
-/** Stripe SDK errors carry their class name in `type` (no instanceof: the
- *  client is faked in tests and loaded through `require`). */
-export function isStripeUnavailable(e: unknown): boolean {
+/** Polar client errors (billing/polar.client) carry their kind in `type` (no instanceof: the
+ *  client is faked in tests). */
+export function isBillingUnavailable(e: unknown): boolean {
   const t = (e as { type?: unknown } | null)?.type;
-  return typeof t === 'string' && STRIPE_UNAVAILABLE.has(t);
+  return typeof t === 'string' && BILLING_UNAVAILABLE_TYPES.has(t);
 }
 
 /** instanceof fails when two zod copies are loaded (e.g. shared's zod vs the
@@ -122,9 +122,9 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       };
     }
 
-    // F8 review #10: Stripe unreachable or failing is a 503 the web and the
-    // desktop can retry, not a 500. A failed webhook is retried by Stripe.
-    if (isStripeUnavailable(exception)) {
+    // F8 review #10: Polar unreachable or failing is a 503 the web and the
+    // desktop can retry, not a 500. A failed webhook is retried by Polar.
+    if (isBillingUnavailable(exception)) {
       return {
         status: 503,
         body: { error: { code: 'BILLING_UNAVAILABLE', message: ERROR_MESSAGES_EN.BILLING_UNAVAILABLE } },

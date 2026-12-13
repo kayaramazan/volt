@@ -29,7 +29,7 @@ export function paidPlanFor(kind: AccountKind): PlanTier {
   return kind === 'user' ? PlanTier.PRO : PlanTier.BUSINESS;
 }
 
-/** Row fields of a local trial (no card, no Stripe call). */
+/** Row fields of a local trial (no card, no Polar call). */
 export function trialFields(kind: AccountKind, now: Date) {
   return {
     plan: paidPlanFor(kind),
@@ -53,7 +53,7 @@ export interface AccountSummary {
   currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
   trialUsed: boolean;
-  /** Has a Stripe customer (portal available). */
+  /** Has a billing customer (portal available). */
   hasCustomer: boolean;
   /** Restricted after a paid plan lapsed: workspaces over the cap are read-only
    *  (false when never paid: growth is blocked only). */
@@ -75,14 +75,14 @@ export function summarize(sub: Subscription | null, now = new Date()): AccountSu
     currentPeriodEnd: sub?.currentPeriodEnd ?? null,
     cancelAtPeriodEnd: sub?.cancelAtPeriodEnd ?? false,
     trialUsed: !!sub?.trialUsedAt,
-    hasCustomer: !!sub?.stripeCustomerId,
+    hasCustomer: !!sub?.billingCustomerId,
     readOnlyOverflow: eff.readOnlyOverflow,
     everPaid: !!sub?.everPaidAt,
   };
 }
 
-/** A Stripe subscription that still bills (company delete must wait for it). */
-export function hasLiveStripeSubscription(sub: Subscription | null): boolean {
-  if (!sub?.stripeSubscriptionId) return false;
+/** A paid subscription that still bills (company delete must wait for it). */
+export function hasLiveSubscription(sub: Subscription | null): boolean {
+  if (!sub?.billingSubscriptionId) return false;
   return sub.status !== SubscriptionStatus.CANCELED && sub.status !== SubscriptionStatus.INCOMPLETE_EXPIRED;
 }

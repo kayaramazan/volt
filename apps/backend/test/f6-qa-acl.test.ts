@@ -62,7 +62,7 @@ describe.skipIf(!dbTestsEnabled())('F6 QA: folder ACL adversarial', () => {
   const setRule = (id: string, editors: string[] | null, u = owner) =>
     ctl.folderAccess(u, { workspaceId: wsId, collectionId: id, editors } as never);
   const refused = (o: SyncPushOutput) => (o.refused ?? []).map((r) => r.rowId).sort();
-  const business = () => ({ seats: 10, plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, stripeCustomerId: 'c', stripeSubscriptionId: `sub_${randomUUID()}`, everPaidAt: new Date() });
+  const business = () => ({ seats: 10, plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, billingCustomerId: 'c', billingSubscriptionId: `sub_${randomUUID()}`, everPaidAt: new Date() });
 
   beforeEach(async () => {
     await prisma.$executeRawUnsafe('TRUNCATE users, teams, workspaces, organizations, subscriptions CASCADE');
@@ -165,7 +165,7 @@ describe.skipIf(!dbTestsEnabled())('F6 QA: folder ACL adversarial', () => {
     expect(e).not.toBeNull();
     expect([400, 402, 403, 404, 422]).toContain(e!.status);
     expect(await editorsOf(pc)).toBeNull();
-    await prisma.subscription.create({ data: { userId: owner.id, plan: PlanTier.PRO, status: SubscriptionStatus.ACTIVE, stripeCustomerId: 'c2', stripeSubscriptionId: 's2', everPaidAt: new Date() } as never });
+    await prisma.subscription.create({ data: { userId: owner.id, plan: PlanTier.PRO, status: SubscriptionStatus.ACTIVE, billingCustomerId: 'c2', billingSubscriptionId: 's2', everPaidAt: new Date() } as never });
     const e2 = await errOf(ctl.folderAccess(owner, { workspaceId: personal.id, collectionId: pc, editors: [owner.id] } as never));
     expect(e2).not.toBeNull();
     expect(await editorsOf(pc)).toBeNull();

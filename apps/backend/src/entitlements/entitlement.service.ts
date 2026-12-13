@@ -19,8 +19,8 @@ export type Db = Prisma.TransactionClient | typeof prisma;
 type SubRow = {
   plan: PlanTier;
   status: string;
-  stripeSubscriptionId: string | null;
-  stripeCustomerId: string | null;
+  billingSubscriptionId: string | null;
+  billingCustomerId: string | null;
   currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
   seats: number;
@@ -33,8 +33,8 @@ type SubRow = {
 const SUB_SELECT = {
   plan: true,
   status: true,
-  stripeSubscriptionId: true,
-  stripeCustomerId: true,
+  billingSubscriptionId: true,
+  billingCustomerId: true,
   currentPeriodEnd: true,
   cancelAtPeriodEnd: true,
   seats: true,
@@ -245,7 +245,7 @@ export class EntitlementService {
     return PLANS[acct.eff.limits].changeHistoryDays;
   }
 
-  /** Stripe price id of a plan and interval, from the env key in PLANS. */
+  /** Polar product id of a plan and interval, from the env key in PLANS. */
   priceIdFor(plan: PlanTierName | PlanTier, interval: 'MONTH' | 'YEAR'): string | null {
     const def = PLANS[plan as PlanTierName];
     const key = def ? (interval === 'YEAR' ? def.priceEnv.year : def.priceEnv.month) : null;
@@ -253,19 +253,23 @@ export class EntitlementService {
   }
 
   /**
-   * Plan and interval of a Stripe price id, for an account kind (F8-02:
-   * never from metadata). The Pro price on a company is a migrated paying
-   * team that kept its price (user decision 3): TEAM_LEGACY_PRO.
+   * The plan and interval a Polar product pays for on an account of `kind`
+   * (F8-02: never from metadata). A person holds Pro, a company Business.
+   * A customer can move a subscription to any public product in Polar's
+   * customer portal, so the other family is decided here too: a person on a
+   * Business product keeps Pro (it costs more than Pro), and a company on a
+   * Pro product has not paid for Business and holds no paid plan (FREE).
+   * Null for a product that is none of ours: the caller keeps the plan.
    */
   planFromPriceId(
     priceId: string,
-    kind: Account['kind'],
+    kind: 'user' | 'org',
   ): { plan: PlanTier; interval: 'MONTH' | 'YEAR' } | null {
-    const candidates: PlanTierName[] =
-      kind === 'user' ? ['PRO'] : kind === 'org' ? ['BUSINESS', 'TEAM_LEGACY_PRO'] : ['TEAM_LEGACY_PRO', 'BUSINESS'];
-    for (const plan of candidates) {
+    for (const sold of ['PRO', 'BUSINESS'] as const) {
       for (const interval of ['MONTH', 'YEAR'] as const) {
-        if (this.priceIdFor(plan, interval) === priceId) return { plan: plan as PlanTier, interval };
+        if (this.priceIdFor(sold, interval) !== priceId) continue;
+        if (kind === 'user') return { plan: PlanTier.PRO, interval };
+        return { plan: sold === 'BUSINESS' ? PlanTier.BUSINESS : PlanTier.FREE, interval };
       }
     }
     return null;

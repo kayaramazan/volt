@@ -4,8 +4,7 @@
 // webhook is handled there (re-fetch, newest fetch wins).
 
 import { Injectable, Optional } from '@nestjs/common';
-import type { Stripe } from 'stripe/cjs/stripe.core.js';
-import { prisma, AuditAction, SubscriptionStatus } from '@volt/db';
+import { prisma, SubscriptionStatus } from '@volt/db';
 import type { EffectivePlan } from '@volt/shared';
 
 import { AppError } from '../common/app.error';
@@ -14,7 +13,7 @@ import { TeamService } from '../team/team.service';
 import { EntitlementService } from '../entitlements/entitlement.service';
 import { CompanyService } from '../company/company.service';
 import { AccountBillingService } from './account-billing.service';
-import { getStripe, getStripeConfig, isBillingConfigured } from './stripe.client';
+import { getPolarConfig, isBillingConfigured, verifyPolarWebhook, type PolarEvent, type WebhookHeaders } from './polar.client';
 
 @Injectable()
 export class BillingService {
@@ -87,100 +86,37 @@ export class BillingService {
     return { members, guests: 0, pendingInvites: used - members };
   }
 
-  /** Creates a Stripe Checkout Session for the team to upgrade to PRO.
+  /** Old desktops' "Upgrade": a checkout for the team's company.
    *  Returns the redirect URL the client should open in a browser. */
   async createCheckoutSession(userId: string, teamId: string, email: string) {
     await this.teamService.assertOwner(userId, teamId);
-    // F8-02: old desktops' "Upgrade" buys Business for the team's company
-    // (company owner only, 403 COMPANY_ROLE otherwise), monthly, seats in use.
+    // F8-02: buys Business for the team's company (company owner only,
+    // 403 COMPANY_ROLE otherwise), monthly, seats in use.
     const orgId = await this.companyOf(teamId);
-    if (orgId) {
-      return this.accounts.checkout({ id: userId, email }, 'org', orgId, { plan: 'BUSINESS', interval: 'MONTH' });
-    }
-    const cfg = getStripeConfig();
-    if (!cfg.proPriceId) {
-      throw new AppError(
-        'STRIPE_PRICE_NOT_CONFIGURED',
-        503,
-        'STRIPE_PRICE_PRO_MONTHLY is not configured on this backend.',
-      );
-    }
-
-    const team = await prisma.team.findUniqueOrThrow({ where: { id: teamId } });
-    const existing = await prisma.subscription.findUnique({ where: { teamId } });
-    const customerId = existing?.stripeCustomerId ?? undefined;
-
-    const stripe = getStripe();
-    const session = await stripe.checkout.sessions.create({
-      mode: 'subscription',
-      // Re-use the customer if we already have one so payment-method/billing
-      // history stays tied to the team.
-      customer: customerId,
-      customer_email: customerId ? undefined : email,
-      line_items: [{ price: cfg.proPriceId, quantity: 1 }],
-      // Forward the team id so the webhook can link the subscription to
-      // a team without needing additional state.
-      client_reference_id: teamId,
-      metadata: { teamId, actorUserId: userId },
-      subscription_data: { metadata: { teamId } },
-      success_url: `${cfg.appUrl}/billing/success?team=${encodeURIComponent(team.name)}`,
-      cancel_url: `${cfg.appUrl}/billing/cancel`,
-      allow_promotion_codes: true,
-    });
-
-    await this.auditService.record(teamId, userId, AuditAction.BILLING_CHECKOUT_STARTED, {
-      sessionId: session.id,
-    });
-
-    return { url: session.url, sessionId: session.id };
+    // Every team has a company since the F8-01 backfill; one without has no
+    // billing account to sell to.
+    if (!orgId) throw new AppError('STRIPE_PRICE_NOT_CONFIGURED', 503);
+    return this.accounts.checkout({ id: userId, email }, 'org', orgId, { plan: 'BUSINESS', interval: 'MONTH' });
   }
 
-  /** Creates a Stripe billing portal session so the customer can manage
-   *  their payment method / cancel / view invoices. */
+  /** Opens the customer portal (payment method, invoices, cancel) of the team's company. */
   async createPortalSession(userId: string, teamId: string) {
     await this.teamService.assertOwner(userId, teamId);
     const orgId = await this.companyOf(teamId);
-    if (orgId) return this.accounts.portal(userId, 'org', orgId);
-    const cfg = getStripeConfig();
-    const sub = await prisma.subscription.findUnique({ where: { teamId } });
-    if (!sub?.stripeCustomerId) {
-      throw new AppError(
-        'NO_STRIPE_CUSTOMER',
-        404,
-        'This team has no Stripe customer yet — start a checkout first.',
-      );
-    }
-    const stripe = getStripe();
-    const session = await stripe.billingPortal.sessions.create({
-      customer: sub.stripeCustomerId,
-      return_url: `${cfg.appUrl}/billing/return`,
-    });
-    await this.auditService.record(teamId, userId, AuditAction.BILLING_PORTAL_OPENED, {});
-    return { url: session.url };
+    if (!orgId) throw new AppError('NO_STRIPE_CUSTOMER', 404);
+    return this.accounts.portal(userId, 'org', orgId);
   }
 
   // ─────────────────────────────────────────────────────────
   // Webhook handling — invoked from the controller with a verified event.
   // ─────────────────────────────────────────────────────────
 
-  verifyWebhook(rawBody: Buffer, signature: string | undefined): Stripe.Event {
-    const cfg = getStripeConfig();
+  verifyWebhook(rawBody: Buffer, headers: WebhookHeaders): PolarEvent {
+    const cfg = getPolarConfig();
     if (!cfg.webhookSecret) {
-      throw new AppError(
-        'WEBHOOK_SECRET_NOT_SET',
-        503,
-        'STRIPE_WEBHOOK_SECRET is not configured.',
-      );
+      throw new AppError('WEBHOOK_SECRET_NOT_SET', 503, 'POLAR_WEBHOOK_SECRET is not configured.');
     }
-    if (!signature) {
-      throw new AppError('MISSING_SIGNATURE', 400);
-    }
-    const stripe = getStripe();
-    try {
-      return stripe.webhooks.constructEvent(rawBody, signature, cfg.webhookSecret);
-    } catch (e) {
-      throw new AppError('INVALID_SIGNATURE', 400, (e as Error).message);
-    }
+    return verifyPolarWebhook(rawBody, headers, cfg.webhookSecret);
   }
 }
 

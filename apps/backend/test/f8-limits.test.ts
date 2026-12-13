@@ -47,7 +47,7 @@ describe.skipIf(!dbTestsEnabled())('F8 plan limits and read-only', () => {
     prisma.workspace.create({ data: { name: 'ws', ownerUserId, createdAt } });
   const subFor = (owner: { userId: string } | { organizationId: string }, data: Record<string, unknown>) =>
     prisma.subscription.create({ data: { ...owner, ...data } as never });
-  const paidPro = { plan: PlanTier.PRO, status: SubscriptionStatus.ACTIVE, stripeCustomerId: 'cus_1', stripeSubscriptionId: `sub_${randomUUID()}` };
+  const paidPro = { plan: PlanTier.PRO, status: SubscriptionStatus.ACTIVE, billingCustomerId: 'cus_1', billingSubscriptionId: `sub_${randomUUID()}` };
 
   const push = (u: RequestUser, wsId: string, changes: SyncChange[], refusals?: boolean, base?: string) =>
     (async () => {
@@ -121,7 +121,7 @@ describe.skipIf(!dbTestsEnabled())('F8 plan limits and read-only', () => {
     });
 
     it('company BUSINESS: counts every team workspace of the company', async () => {
-      const { team } = await mkCompany(user, { plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, seats: 5, stripeCustomerId: 'c' });
+      const { team } = await mkCompany(user, { plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, seats: 5, billingCustomerId: 'c' });
       const team2 = await prisma.team.create({ data: { name: 'T2', ownerId: user.id, organizationId: team.organizationId, members: { create: [{ userId: user.id, role: TeamRole.OWNER }] } } });
       const max = PLANS.BUSINESS.workspaces;
       await prisma.workspace.createMany({ data: Array.from({ length: max - 1 }, (_, i) => ({ name: `w${i}`, ownerTeamId: i % 2 ? team.id : team2.id })) });
@@ -159,7 +159,7 @@ describe.skipIf(!dbTestsEnabled())('F8 plan limits and read-only', () => {
     const def = PLANS[tier];
     let wsId: string;
     beforeEach(async () => {
-      if (sub) await subFor({ userId: user.id }, { ...sub, stripeSubscriptionId: `sub_${randomUUID()}` });
+      if (sub) await subFor({ userId: user.id }, { ...sub, billingSubscriptionId: `sub_${randomUUID()}` });
       wsId = (await personalWs(user.id)).id;
     });
 
@@ -205,7 +205,7 @@ describe.skipIf(!dbTestsEnabled())('F8 plan limits and read-only', () => {
 
   describe('sync push caps, BUSINESS company and legacy team', () => {
     it('BUSINESS: requests and boards at the limit allowed, limit+1 refused', async () => {
-      const { team } = await mkCompany(user, { plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, seats: 3, stripeCustomerId: 'c' });
+      const { team } = await mkCompany(user, { plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, seats: 3, billingCustomerId: 'c' });
       const ws = await prisma.workspace.create({ data: { name: 'w', ownerTeamId: team.id } });
       await fillRequests(ws.id, PLANS.BUSINESS.requestsPerWorkspace - 1);
       await fillBoards(ws.id, PLANS.BUSINESS.chainBoardsPerWorkspace - 1);
@@ -315,7 +315,7 @@ describe.skipIf(!dbTestsEnabled())('F8 plan limits and read-only', () => {
   // ───────────────── F8-04 read-only ─────────────────
 
   describe('lapsed accounts', () => {
-    const lapsedPro = () => ({ plan: PlanTier.PRO, status: SubscriptionStatus.CANCELED, graceUntil: new Date(Date.now() - DAY), stripeCustomerId: 'cus_1', everPaidAt: new Date(Date.now() - 50 * DAY) });
+    const lapsedPro = () => ({ plan: PlanTier.PRO, status: SubscriptionStatus.CANCELED, graceUntil: new Date(Date.now() - DAY), billingCustomerId: 'cus_1', everPaidAt: new Date(Date.now() - 50 * DAY) });
 
     it('restricted personal account: oldest N writable, the rest PLAN_READ_ONLY; writable again after payment', async () => {
       const t0 = Date.now() - 10 * DAY;
@@ -362,7 +362,7 @@ describe.skipIf(!dbTestsEnabled())('F8 plan limits and read-only', () => {
     });
 
     it('restricted company (lapsed paid Business): every team workspace read-only, push and restore 403', async () => {
-      const { team, org } = await mkCompany(user, { plan: PlanTier.BUSINESS, status: SubscriptionStatus.UNPAID, graceUntil: new Date(Date.now() - DAY), stripeCustomerId: 'c', everPaidAt: new Date(Date.now() - 50 * DAY), seats: 5 });
+      const { team, org } = await mkCompany(user, { plan: PlanTier.BUSINESS, status: SubscriptionStatus.UNPAID, graceUntil: new Date(Date.now() - DAY), billingCustomerId: 'c', everPaidAt: new Date(Date.now() - 50 * DAY), seats: 5 });
       const ws = await prisma.workspace.create({ data: { name: 'w', ownerTeamId: team.id } });
       const conflict = await prisma.conflictLog.create({ data: { workspaceId: ws.id, table: 'environment', rowId: randomUUID(), previousState: { name: 'old' }, overwrittenBy: user.id } });
 
@@ -375,7 +375,7 @@ describe.skipIf(!dbTestsEnabled())('F8 plan limits and read-only', () => {
 
     it('legacy team whose Pro lapsed only stops growing (pre-phase-8 behaviour)', async () => {
       const team = await prisma.team.create({ data: { name: 'L', ownerId: user.id, members: { create: [{ userId: user.id, role: TeamRole.OWNER }] } } });
-      await prisma.subscription.create({ data: { teamId: team.id, plan: PlanTier.PRO, status: SubscriptionStatus.CANCELED, graceUntil: new Date(Date.now() - DAY), stripeCustomerId: 'c' } as never });
+      await prisma.subscription.create({ data: { teamId: team.id, plan: PlanTier.PRO, status: SubscriptionStatus.CANCELED, graceUntil: new Date(Date.now() - DAY), billingCustomerId: 'c' } as never });
       const ws = await prisma.workspace.create({ data: { name: 'w', ownerTeamId: team.id } });
       expect((await workspaces.list(user.id)).team[0]).not.toHaveProperty('readOnly');
       expect((await push(user, ws.id, [envUp()], true)).applied).toHaveLength(1);
@@ -428,14 +428,14 @@ describe.skipIf(!dbTestsEnabled())('F8 plan limits and read-only', () => {
       let acct = await ent.forOrg(prisma, org.id);
       expect(() => ent.assert(acct, 'seats', PLANS.BUSINESS.trialSeats - 1)).not.toThrow();
       expect(() => ent.assert(acct, 'seats', PLANS.BUSINESS.trialSeats)).toThrow(AppError);
-      await prisma.subscription.update({ where: { organizationId: org.id }, data: { status: SubscriptionStatus.ACTIVE, seats: 25, stripeSubscriptionId: 's', trialEndsAt: null } });
+      await prisma.subscription.update({ where: { organizationId: org.id }, data: { status: SubscriptionStatus.ACTIVE, seats: 25, billingSubscriptionId: 's', trialEndsAt: null } });
       acct = await ent.forOrg(prisma, org.id);
       expect(() => ent.assert(acct, 'seats', 24)).not.toThrow();
       expect(() => ent.assert(acct, 'seats', 25)).toThrow(AppError);
     });
 
     it('teams: at the limit allowed, limit+1 refused', async () => {
-      const { org } = await mkCompany(user, { plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, seats: 2, stripeCustomerId: 'c' });
+      const { org } = await mkCompany(user, { plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, seats: 2, billingCustomerId: 'c' });
       const acct = await ent.forOrg(prisma, org.id);
       expect(() => ent.assert(acct, 'teams', PLANS.BUSINESS.teams - 1)).not.toThrow();
       const e = (() => { try { ent.assert(acct, 'teams', PLANS.BUSINESS.teams); } catch (x) { return x as AppError & { extra?: { details?: unknown } }; } return null; })();

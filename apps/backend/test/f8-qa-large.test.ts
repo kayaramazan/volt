@@ -69,7 +69,7 @@ describe.skipIf(!dbTestsEnabled())('F8 QA: 5,000-request workspace through plan-
     const o = await prisma.user.create({ data: { email: 'big@volt.test', passwordHash: 'x', name: 'big' } });
     const org = await prisma.organization.create({ data: { name: 'Big', ownerId: o.id } });
     await prisma.organizationMember.create({ data: { organizationId: org.id, userId: o.id, role: OrgRole.OWNER } });
-    await prisma.subscription.create({ data: { organizationId: org.id, plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, seats: 5, stripeCustomerId: 'c', stripeSubscriptionId: 's' } });
+    await prisma.subscription.create({ data: { organizationId: org.id, plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, seats: 5, billingCustomerId: 'c', billingSubscriptionId: 's' } });
     const team = await prisma.team.create({ data: { name: 'T', ownerId: o.id, organizationId: org.id, members: { create: [{ userId: o.id, role: TeamRole.OWNER }] } } });
     const ws = await prisma.workspace.create({ data: { name: 'w', ownerTeamId: team.id } });
     const r = await drive(o.id, ws.id, N);

@@ -70,7 +70,7 @@ describe.skipIf(!dbTestsEnabled())('F5 collaboration', () => {
     const c = await prisma.collection.create({ data: { id: randomUUID(), workspaceId, name: 'C', revision: 1n } });
     return { reqId: r.id, colId: c.id };
   };
-  const business = () => ({ seats: 10, plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, stripeCustomerId: 'c', stripeSubscriptionId: `sub_${randomUUID()}`, everPaidAt: new Date() });
+  const business = () => ({ seats: 10, plan: PlanTier.BUSINESS, status: SubscriptionStatus.ACTIVE, billingCustomerId: 'c', billingSubscriptionId: `sub_${randomUUID()}`, everPaidAt: new Date() });
   const post = (u: RequestUser, body: string, over: Record<string, unknown> = {}) =>
     comments.create(u, { workspaceId: wsId, table: 'request', rowId: reqId, body, ...over } as never) as Promise<Comment>;
   const list = (u: RequestUser, over: Record<string, unknown> = {}) =>
@@ -97,7 +97,7 @@ describe.skipIf(!dbTestsEnabled())('F5 collaboration', () => {
   describe('plan gating', () => {
     it.each([
       ['FREE team', undefined],
-      ['PRO team', { plan: PlanTier.PRO, status: SubscriptionStatus.ACTIVE, stripeCustomerId: 'c', stripeSubscriptionId: `sub_${randomUUID()}` }],
+      ['PRO team', { plan: PlanTier.PRO, status: SubscriptionStatus.ACTIVE, billingCustomerId: 'c', billingSubscriptionId: `sub_${randomUUID()}` }],
     ])('%s: writes answer 402, reads stay 200', async (_n, plan) => {
       const t = await mkTeam(`T-${_n}`, owner.id, [[editor, TeamRole.EDITOR]], plan);
       const rows = await mkRows(t.ws.id);
@@ -109,13 +109,13 @@ describe.skipIf(!dbTestsEnabled())('F5 collaboration', () => {
     });
 
     it('legacy team plans answer 402', async () => {
-      const t = await mkTeam('legacy', owner.id, [[editor, TeamRole.EDITOR]], { plan: PlanTier.PRO, status: SubscriptionStatus.ACTIVE, stripeCustomerId: 'c' });
+      const t = await mkTeam('legacy', owner.id, [[editor, TeamRole.EDITOR]], { plan: PlanTier.PRO, status: SubscriptionStatus.ACTIVE, billingCustomerId: 'c' });
       const rows = await mkRows(t.ws.id);
       expect(await httpOf(comments.create(owner, { workspaceId: t.ws.id, table: 'request', rowId: rows.reqId, body: 'x' } as never))).toMatchObject({ status: 402 });
     });
 
     it('Business trial and grace allow writes', async () => {
-      await prisma.subscription.updateMany({ where: { teamId }, data: { stripeSubscriptionId: null, status: SubscriptionStatus.TRIALING, trialEndsAt: new Date(Date.now() + DAY) } });
+      await prisma.subscription.updateMany({ where: { teamId }, data: { billingSubscriptionId: null, status: SubscriptionStatus.TRIALING, trialEndsAt: new Date(Date.now() + DAY) } });
       expect((await post(editor, 'trial')).body).toBe('trial');
       await prisma.subscription.updateMany({ where: { teamId }, data: { status: SubscriptionStatus.CANCELED, trialEndsAt: null, graceUntil: new Date(Date.now() + DAY) } });
       expect((await post(editor, 'grace')).body).toBe('grace');

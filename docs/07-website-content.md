@@ -169,7 +169,7 @@ Limits match `PLANS` in `packages/shared/src/plans.ts` (as built in phase 8a). O
 - **Can I switch between monthly and yearly?** Yes, in your account on the web. Monthly to yearly applies at once, prorated; yearly to monthly starts at your next renewal.
 - **Where is my data stored?** On your computer. If you sync, a copy is stored on our servers, encrypted at rest. Secrets and history are never uploaded.
 - **Do you offer discounts for students or open source?** **[TBD]**
-- **How do I pay?** Card payments through Stripe. Payment details and invoices are in your account on the web. *(Not on the site yet.)*
+- **How do I pay?** Card payments through Polar, our merchant of record. Payment details and invoices are in your account on the web. *(Not on the site yet.)*
 
 ## 4. Download
 
@@ -202,7 +202,7 @@ Base: existing `docs/PRIVACY.md`. Changes needed:
 - Add team data: change history (who edited what, kept up to 90 days), comments and mentions, presence (which request a member has open, not stored), notifications.
 - Add published documentation pages: content a user chooses to publish is public.
 - Add company accounts: admins can see members, roles and the audit log. (SSO/SCIM wording removed until phase 7 ships.)
-- Add payments: Stripe processes card data; we store the plan, status and Stripe customer ID, never card numbers.
+- Add payments: Polar processes card data; we store the plan, status and Polar customer ID, never card numbers.
 - Add email: transactional email provider for invites, verification and password reset **[TBD: provider]**.
 - Add data location and retention: server region **[TBD]**, deleted workspaces purged after 30 days.
 - Contact address **[TBD]**.
@@ -255,7 +255,7 @@ Updated 2026-12-03 (after phase 8a; 8b in progress). The copy is written for the
 | Synced globals, chains, mock definitions | Phase 3 | ✓ |
 | Plan limits: seats, teams, synced workspaces, requests per workspace, chains, mocks per collection | Phase 8a (`PLANS`, enforced on the server and in sync) | ✓ |
 | Company accounts, one company per account, central member management | Phase 8a (backend) + 8b (web pages) | backend ✓, web 8b |
-| Per-seat billing, monthly/yearly, seat proration, Pro for individuals | Phase 8a (Stripe billing) + 8b (web billing page) | backend ✓ (no live Stripe test yet), web 8b |
+| Per-seat billing, monthly/yearly, seat proration, Pro for individuals | Phase 8a (billing, now through Polar) + 8b (web billing page) | backend ✓ (no live Polar test yet), web 8b |
 | 7-day trial without a card, 10 Business trial seats, one per account | Phase 8a (local trial) + 8b (start button on the web) | backend ✓, web 8b |
 | 14-day grace, read-only over Free limits, nothing deleted | Phase 8a | ✓ |
 | Audit log of membership, role, plan and billing changes | Phase 8a (backend) + 8b (web view) | backend ✓, web 8b |
