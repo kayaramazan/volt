@@ -46,8 +46,14 @@ describe('openAccountWeb (F8-07 handoff)', () => {
     expect(opened).toEqual([]);
   });
 
+  it('the plain account page keeps the site base path', async () => {
+    const { opened, d } = deps(new Response('{}', { status: 404 }));
+    await openAccountWeb('/account/', { ...d, webOrigin: 'https://example.github.io/app/' });
+    expect(opened).toEqual(['https://example.github.io/app/account/']);
+  });
+
   it('web origin per build, overridable', () => {
-    expect(webOrigin(true)).toBe('https://volt.dev');
+    expect(webOrigin(true)).toBe('https://kayaramazan.github.io/volt');
     expect(webOrigin(false)).toBe('http://localhost:3000');
   });
 

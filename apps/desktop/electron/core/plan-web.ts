@@ -11,7 +11,7 @@ export type AccountPath = (typeof ACCOUNT_PATHS)[number];
 export interface OpenAccountDeps {
   authedFetch(path: string, init?: RequestInit): Promise<Response>;
   openExternal(url: string): Promise<void> | void;
-  /** Web app origin, e.g. https://volt.dev */
+  /** Web app address, without a trailing slash; may include a base path. */
   webOrigin: string;
 }
 
@@ -36,15 +36,15 @@ export async function openAccountWeb(to: AccountPath, deps: OpenAccountDeps): Pr
       return { handoff: true };
     }
   }
-  await deps.openExternal(new URL(to, deps.webOrigin).toString());
+  await deps.openExternal(deps.webOrigin.replace(/\/+$/, '') + to);
   return { handoff: false };
 }
 
-/** Web app origin for this build (override with VOLT_WEB_URL). */
+/** Web app address for this build, base path included (override with VOLT_WEB_URL). */
 export function webOrigin(isPackaged: boolean): string {
   const env = process.env.VOLT_WEB_URL;
   if (env && /^https?:\/\//.test(env)) return new URL(env).origin;
-  return isPackaged ? 'https://volt.dev' : 'http://localhost:3000';
+  return isPackaged ? 'https://kayaramazan.github.io/volt' : 'http://localhost:3000';
 }
 
 /**
