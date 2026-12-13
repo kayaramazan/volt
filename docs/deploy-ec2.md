@@ -1,16 +1,16 @@
-# Deploy the API on AWS EC2
+# Deploy the API and the website on AWS EC2
 
 One instance runs everything with `docker-compose.prod.yml`:
 
 | Service | What it does |
 |---|---|
-| `caddy` | HTTPS on 80/443. Gets and renews the certificate by itself, proxies to the backend |
+| `caddy` | HTTPS on 80/443. Gets and renews certificates by itself, proxies to the backend and serves the website |
 | `backend` | The NestJS API (sync, accounts, teams) |
 | `migrate` | Applies database migrations on every start, then exits |
 | `postgres` | PostgreSQL 16, data in the `postgres-data` volume |
 | `backup` | Daily database dump to `./backups`, kept for 7 days |
 
-The website is not part of this stack; it is a static site (GitHub Pages). The image is built on the instance, so no container registry is needed.
+The website is optional: set `SITE_DOMAIN` and the same instance serves it, with sign-in and the account area (see [The website](#the-website)). The images are built on the instance, so no container registry is needed.
 
 ## 1. Create the instance
 
@@ -24,7 +24,6 @@ The website is not part of this stack; it is a static site (GitHub Pages). The i
 
 Create a DNS `A` record for the API host name (for example `api.example.com`) with the Elastic IP. Caddy needs this before the first start, and ports 80 and 443 must be reachable, or it cannot get a certificate.
 
-For the website's account area to work later, the site and the API must share a domain (`example.com` and `api.example.com`).
 
 ## 3. Install and start
 
@@ -60,14 +59,31 @@ All settings live in `.env` (see `.env.production.example`). After a change run 
 | `API_DOMAIN` | yes | Public host name of the API |
 | `ACME_EMAIL` | yes | Contact address for the certificate authority |
 | `DB_PASSWORD` | yes | Database password; letters and digits only. Do not change it after the first start: the database keeps the first one |
+| `SITE_DOMAIN` | no | Host name of the website; see [The website](#the-website) |
 | `SMTP_URL`, `MAIL_FROM` | no | Outgoing mail. Without them no mail is sent and invites are shared by link. EC2 blocks port 25: use 465 or 587 |
-| `WEB_ORIGINS`, `WEB_APP_URL` | no | Website origin that may sign in with a cookie (same domain as the API, https) |
+| `WEB_ORIGINS`, `WEB_APP_URL` | no | Only when the website is hosted elsewhere: its origin (same domain as the API, https) |
 | `STRIPE_*`, `APP_URL` | no | Billing; off without `STRIPE_SECRET_KEY` |
 | `TRUST_PROXY_HOPS` | no | `1` by default. `2` if a load balancer or CDN sits in front of Caddy |
 
 ## 5. Point the desktop app at it
 
 Packaged builds use the API host compiled into the app (`getApiBase` in `apps/desktop/electron/core/auth/manager.ts`). Change it to `https://<API_DOMAIN>` before a release. To try an installed build against the new server without a release, start it with `VOLT_API_URL=https://<API_DOMAIN>` in its environment.
+
+## The website
+
+Set `SITE_DOMAIN` in `.env` and the `caddy` service serves the website (home, pricing, download, guide, sign-in, account) on that name.
+
+- **Use a second host name on the same domain as the API**, for example `example.com` for the site and `api.example.com` for the API. The sign-in cookie is only sent between hosts of one registrable domain, and the API only accepts it from another origin, so the site cannot share the API's host name or live on an unrelated domain.
+- Add a DNS `A` record for it with the same Elastic IP, then:
+
+```bash
+nano .env                                              # SITE_DOMAIN=example.com
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+The site is built into the `caddy` image with the API address fixed inside it, so a change of `API_DOMAIN` or `SITE_DOMAIN` always needs `--build`. The backend is told to accept the site automatically (`WEB_ORIGINS`, `WEB_APP_URL`).
+
+Without `SITE_DOMAIN` nothing is served besides the API. The GitHub Pages copy of the site (`.github/workflows/pages.yml`) is separate and has no sign-in.
 
 ## Update
 
