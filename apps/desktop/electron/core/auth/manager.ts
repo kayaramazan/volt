@@ -3,10 +3,11 @@
 // Single source of truth for "am I logged in" in the main process.
 // Used by IPC handlers and by sync engine.
 
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, shell } from 'electron';
 import os from 'node:os';
 import { setSecret, getSecret, deleteSecret } from './keychain';
 import { setState, getState, deleteState } from '../db/queries';
+import { receiveGoogleCode } from './google-signin';
 
 const SESSION_ACCOUNT = 'session.current';
 const STATE_USER_KEY = 'auth.current_user';
@@ -93,12 +94,17 @@ export async function login(email: string, password: string) {
     const body = await res.json().catch(() => ({}));
     throw new Error(body?.error?.message ?? `Login failed (${res.status})`);
   }
-  const data = (await res.json()) as {
-    sessionId: string;
-    user: CurrentUser;
-    device?: { id: string };
-  };
+  return adoptSession((await res.json()) as SessionResponse);
+}
 
+interface SessionResponse {
+  sessionId: string;
+  user: CurrentUser;
+  device?: { id: string };
+}
+
+/** Makes a session the server just issued the current one (memory + keychain). */
+async function adoptSession(data: SessionResponse): Promise<SessionResponse> {
   state.user = data.user;
   state.sessionToken = data.sessionId;
   state.deviceId = data.device?.id ?? null;
@@ -106,6 +112,27 @@ export async function login(email: string, password: string) {
   await setSecret(SESSION_ACCOUNT, data.sessionId);
   setState(STATE_USER_KEY, JSON.stringify(data.user));
   return data;
+}
+
+/**
+ * Sign in with Google through the system browser (see google-signin.ts).
+ * Resolves once the session is stored; rejects with a sentence for the person.
+ */
+export async function loginWithGoogle() {
+  const { code, verifier } = await receiveGoogleCode({
+    apiBase: getApiBase(),
+    openExternal: (url) => shell.openExternal(url),
+  });
+  const res = await fetch(`${getApiBase()}/api/auth/google/exchange`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, verifier, device: deviceInfo() }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body?.error?.message ?? `Google sign-in failed (${res.status})`);
+  }
+  return adoptSession((await res.json()) as SessionResponse);
 }
 
 export async function register(input: { email: string; name: string; password: string }) {

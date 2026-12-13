@@ -5,11 +5,11 @@ import { hasLiveSubscription } from '../billing/account';
 
 @Injectable()
 export class UserService {
-  async updateProfile(userId: string, data: { name?: string }) {
+  async updateProfile(userId: string, data: { name?: string; emailNotifications?: boolean }) {
     return prisma.user.update({
       where: { id: userId },
-      data: { name: data.name },
-      select: { id: true, email: true, name: true },
+      data: { name: data.name, emailNotifications: data.emailNotifications },
+      select: { id: true, email: true, name: true, emailNotifications: true },
     });
   }
 

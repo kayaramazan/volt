@@ -1,6 +1,6 @@
 import { Global, Logger, Module } from '@nestjs/common';
 
-import { MailService, mailConfigFromEnv } from './mail.service';
+import { MailService, mailConfigFromEnv, smtpHostOf } from './mail.service';
 
 @Global()
 @Module({
@@ -13,6 +13,10 @@ import { MailService, mailConfigFromEnv } from './mail.service';
           new Logger('Mail').warn(
             'SMTP_URL is not set: no email will be sent. Email verification is off; share invite links by hand.',
           );
+        }
+        if (config.configured) {
+          // Host only: the URL carries the password.
+          new Logger('Mail').log(`mail: SMTP (${smtpHostOf(config.smtpUrl) ?? 'unknown host'}), from ${config.from}`);
         }
         return new MailService(config);
       },

@@ -57,6 +57,8 @@ services:
       WEB_APP_URL: ${WEB_APP_URL:-${SITE_DOMAIN:+https://${SITE_DOMAIN}}}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       # Billing through Polar (optional; without a token billing reports "not configured").
       POLAR_ACCESS_TOKEN: ${POLAR_ACCESS_TOKEN:-}
       POLAR_WEBHOOK_SECRET: ${POLAR_WEBHOOK_SECRET:-}

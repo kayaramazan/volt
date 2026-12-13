@@ -632,6 +632,21 @@ export const AuthRegisterContract = {
   }),
 } as const;
 
+/** Google sign-in through the system browser; resolves when it ends either way. */
+export const AuthGoogleContract = {
+  input: z.object({}),
+  output: z.object({
+    success: z.boolean(),
+    errorMessage: z.string().optional(),
+  }),
+} as const;
+
+/** Stops a Google sign-in that is waiting for the browser. */
+export const AuthGoogleCancelContract = {
+  input: z.object({}),
+  output: z.object({ ok: z.literal(true) }),
+} as const;
+
 export const AuthLogoutContract = {
   input: z.object({}),
   output: z.object({ ok: z.literal(true) }),
@@ -1147,6 +1162,8 @@ export const IPC = {
   'auth:login': AuthLoginContract,
   'auth:register': AuthRegisterContract,
   'auth:logout': AuthLogoutContract,
+  'auth:google': AuthGoogleContract,
+  'auth:googleCancel': AuthGoogleCancelContract,
 
   'team:list': TeamListContract,
   'team:create': TeamCreateContract,

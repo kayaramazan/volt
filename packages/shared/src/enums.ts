@@ -41,6 +41,8 @@ export const ERROR_CODES = {
   RATE_LIMITED: 'RATE_LIMITED',
   // Reset or verification token unknown, used or expired (F2-05).
   TOKEN_INVALID: 'TOKEN_INVALID',
+  GOOGLE_NOT_CONFIGURED: 'GOOGLE_NOT_CONFIGURED',
+  NO_PASSWORD: 'NO_PASSWORD',
   // Sending or accepting an invite needs a verified email when mail is set up.
   EMAIL_NOT_VERIFIED: 'EMAIL_NOT_VERIFIED',
   // Teams
@@ -158,6 +160,8 @@ export const ERROR_MESSAGES_EN: Record<ErrorCode, string> = {
   SESSION_EXPIRED: 'Your session has expired. Please sign in again.',
   RATE_LIMITED: 'Please wait a moment before trying again.',
   TOKEN_INVALID: 'This link is invalid or has expired.',
+  GOOGLE_NOT_CONFIGURED: 'Google sign-in is not available on this server.',
+  NO_PASSWORD: 'This account has no password yet. Use "Forgot password" to add one.',
   EMAIL_NOT_VERIFIED: 'Verify your email address first.',
   NOT_TEAM_MEMBER: 'You are not a member of this team.',
   NOT_TEAM_OWNER: 'Only the team owner can perform this action.',

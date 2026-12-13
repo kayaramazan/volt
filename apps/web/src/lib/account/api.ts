@@ -61,6 +61,28 @@ export function safeAccountPath(raw: string | null | undefined, fallback = '/acc
   return query ? `${path}?${query}` : path;
 }
 
+/** Address that starts Google sign-in on the API and comes back to `next`. */
+export function googleStartUrl(base: string, next?: string | null): string {
+  const safe = safeAccountPath(next, '');
+  return `${base}/auth/google/start?client=web${safe && safe !== '/account/' ? `&next=${encodeURIComponent(safe)}` : ''}`;
+}
+
+/** Sentence for `?google=<reason>` on the sign-in page; null for no or an unknown reason. */
+export function googleErrorText(reason: string | null): string | null {
+  switch (reason) {
+    case 'denied':
+      return 'Google sign-in was cancelled.';
+    case 'unverified':
+      return 'Google has not verified this email address. Verify it with Google, or sign in with a password.';
+    case 'disabled':
+      return 'This account is disabled.';
+    case 'failed':
+      return "Google sign-in didn't work. Try again.";
+    default:
+      return null;
+  }
+}
+
 export function signInUrl(next?: string): string {
   const safe = next ? safeAccountPath(next, '') : '';
   return safe ? `/signin/?next=${encodeURIComponent(safe)}` : '/signin/';
@@ -205,6 +227,7 @@ export const api = {
   exchangeHandoff: (token: string) =>
     request<{ user: User }>('/auth/web-handoff/exchange', { body: { token }, redirectOn401: false }),
   logout: () => request<void>('/auth/logout', { method: 'POST', redirectOn401: false }),
+  providers: () => request<{ google: boolean }>('/auth/providers', { redirectOn401: false }),
   account: (opts?: { redirectOn401?: boolean }) => request<MeAccount>('/me/account', opts),
 
   // Company

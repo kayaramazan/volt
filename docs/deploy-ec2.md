@@ -69,6 +69,51 @@ All settings live in `.env` (see `.env.production.example`). After a change run 
 
 Packaged builds use the API host compiled into the app (`getApiBase` in `apps/desktop/electron/core/auth/manager.ts`). Change it to `https://<API_DOMAIN>` before a release. To try an installed build against the new server without a release, start it with `VOLT_API_URL=https://<API_DOMAIN>` in its environment.
 
+## Email
+
+Without `SMTP_URL` the server sends no mail: no verification, no password reset, invites are shared by link. Any SMTP sender works.
+
+1. Create a sender (a mailbox such as `no-reply@your-domain` at your host, or SMTP credentials at Resend or Amazon SES). EC2 blocks port 25: use 465 or 587.
+2. Add to `.env`. URL-encode special characters in the user name and password (`@` is `%40`).
+
+   ```
+   SMTP_URL=smtps://<user>:<password>@<host>:465
+   MAIL_FROM="Chita <no-reply@your-domain>"
+   ```
+
+3. Restart, then send yourself a test message:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml up -d
+   docker compose -f docker-compose.prod.yml exec backend node dist/mail/mail-test.js you@example.com
+   ```
+
+   It prints the mail server's answer. The backend log says `mail: SMTP (<host>)` at startup.
+
+The sending domain needs SPF and DKIM records for the sender you chose, or mail lands in spam. The server mails: address verification, password reset, a notice after a password change, team and company invites, and mentions and comment replies (each person can turn those off in the app's Notifications dialog).
+
+## Google sign-in
+
+Off until both values are set. In the [Google Cloud console](https://console.cloud.google.com/):
+
+1. **OAuth consent screen**: external, app name, support email; scopes `openid`, `email`, `profile`; publish it (a screen left in "Testing" only lets listed test users in).
+2. **Credentials → Create credentials → OAuth client ID**, type **Web application**, with this authorized redirect URI (exact, no trailing slash):
+
+   ```
+   https://<API_DOMAIN>/api/auth/google/callback
+   ```
+
+3. Add to `.env` and restart:
+
+   ```
+   GOOGLE_CLIENT_ID=<...>.apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=<...>
+   ```
+
+The backend log says `Google sign-in: on`, and "Continue with Google" appears on the website and in the desktop app (the desktop needs a build that has the button). One client serves both: the desktop app signs in through the system browser and never holds the secret.
+
+Signing in with Google uses the account that has the same email address, or creates one. An account that never verified its address loses its password at that moment (sessions too); "Forgot password" sets a new one.
+
 ## Billing (Polar)
 
 Paid plans are sold through [Polar](https://polar.sh). Billing is off until `POLAR_ACCESS_TOKEN` is set; everything else works without it. The website's account area must be reachable first (`WEB_ORIGINS` and `WEB_APP_URL`), because checkout and the billing portal return there.

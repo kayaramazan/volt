@@ -6,7 +6,14 @@ import {
   type MailMessage,
   type MailTransport,
 } from './mail.transport';
-import { inviteMail, passwordResetMail, verificationMail } from './mail.templates';
+import {
+  inviteMail,
+  notificationMail,
+  passwordChangedMail,
+  passwordResetMail,
+  testMail,
+  verificationMail,
+} from './mail.templates';
 
 export interface MailConfig {
   /** True only when SMTP_URL is set (real email goes out). */
@@ -46,6 +53,17 @@ export function mailConfigFromEnv(env: NodeJS.ProcessEnv): MailConfig {
 }
 
 export type LinkKind = 'invite' | 'reset' | 'verify';
+
+/** `host:port` of an SMTP URL for the startup log; never the credentials. */
+export function smtpHostOf(smtpUrl: string | undefined): string | null {
+  if (!smtpUrl) return null;
+  try {
+    const u = new URL(smtpUrl);
+    return u.port ? `${u.hostname}:${u.port}` : u.hostname;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * One transport, chosen at boot. Typed helpers render plain template
@@ -104,6 +122,30 @@ export class MailService {
   sendVerification(p: { to: string; token: string }): Promise<void> {
     const link = this.link('verify', p.token);
     return this.send({ to: p.to, link, ...verificationMail({ link }) });
+  }
+
+  /** Security notice after a password change or reset. */
+  sendPasswordChanged(p: { to: string; how: 'changed' | 'reset' }): Promise<void> {
+    return this.send({ to: p.to, ...passwordChangedMail({ how: p.how }) });
+  }
+
+  /** A mention or a reply. `item` links the commented request or folder. */
+  sendNotification(p: {
+    to: string;
+    kind: 'mention' | 'comment';
+    actorName: string;
+    workspaceName: string;
+    excerpt: string;
+    item: { workspaceId: string; type: 'r' | 'f'; id: string } | null;
+  }): Promise<void> {
+    // Ids only, in the fragment: the link grants nothing by itself.
+    const link = p.item ? `${this.publicUrl}/l#item/${p.item.workspaceId}/${p.item.type}/${p.item.id}` : null;
+    return this.send({ to: p.to, ...notificationMail({ ...p, link }) });
+  }
+
+  /** One message through the configured transport; rejects with the provider's error. */
+  sendTest(to: string): Promise<void> {
+    return this.send({ to, ...testMail({ sentAt: new Date().toISOString() }) });
   }
 
   /** Fire-and-forget wrapper: never throws. */

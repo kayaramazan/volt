@@ -17,6 +17,7 @@ import { EntitlementService } from '../entitlements/entitlement.service';
 import { SyncStreamService } from '../sync/sync-stream.service';
 import { WorkspaceService } from '../workspace/workspace.service';
 import { NotificationService } from '../notifications/notification.service';
+import { NotificationMailer } from '../notifications/notification-mailer';
 import { CollabGate } from './collab-gate';
 import { extractMentionIds } from './mentions';
 
@@ -53,6 +54,8 @@ export class CollabService {
     private readonly streams: SyncStreamService,
     private readonly notifications: NotificationService,
     @Optional() entitlements?: EntitlementService,
+    /** Mail for mentions and replies; absent in tests that don't need it. */
+    @Optional() private readonly mailer?: NotificationMailer,
   ) {
     this.gate = new CollabGate(workspaces, entitlements ?? new EntitlementService());
   }
@@ -195,6 +198,7 @@ export class CollabService {
 
     this.streams.broadcastComments(input.workspaceId, input.table, input.rowId);
     this.streams.notifyUsers(recipients);
+    this.mailer?.commentNotified(row.id, recipients);
     const users = await this.users([row.authorId, ...row.mentions]);
     return this.toComment(row, users);
   }
@@ -241,6 +245,7 @@ export class CollabService {
 
     this.streams.broadcastComments(c.workspaceId, c.table as CommentTable, c.rowId);
     this.streams.notifyUsers(added);
+    this.mailer?.commentNotified(c.id, added);
     const users = await this.users([row.authorId, ...row.mentions]);
     return this.toComment(row, users);
   }

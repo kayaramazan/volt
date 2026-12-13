@@ -81,8 +81,61 @@ export const MeOutput = z.object({
   // True only when the server sends real email (SMTP). False: no verification
   // gate, no banner, invites are shared by link.
   mailConfigured: z.boolean().optional(),
+  // Mail for mentions and replies. Optional: older servers do not send it.
+  emailNotifications: z.boolean().optional(),
+  // Google sign-in. Optional: older servers do not send them.
+  hasPassword: z.boolean().optional(),
+  googleLinked: z.boolean().optional(),
 });
 export type MeOutput = z.infer<typeof MeOutput>;
+
+// ─────────────────────────────────────────────────────────
+// Google sign-in
+// ─────────────────────────────────────────────────────────
+
+/** Which sign-in methods besides email + password the server offers. */
+export const AuthProvidersOutput = z.object({ google: z.boolean() });
+export type AuthProvidersOutput = z.infer<typeof AuthProvidersOutput>;
+
+/** PKCE value (verifier or S256 challenge): base64url, 43 to 128 chars. */
+export const PKCE_PATTERN = /^[A-Za-z0-9_-]{43,128}$/;
+
+/** Where the website goes after sign-in: a path in the account area, with an optional plain query. */
+export function isAccountNext(v: unknown): v is string {
+  return (
+    typeof v === 'string' &&
+    v.length <= 200 &&
+    /^\/account\/[A-Za-z0-9/_-]*(\?[A-Za-z0-9=&_%.-]*)?$/.test(v) &&
+    !v.split('?')[0]!.includes('//')
+  );
+}
+
+/** `GET /auth/google/start` query. Web: `next`. Desktop: `port` + `challenge`. */
+export const GoogleStartQuery = z.discriminatedUnion('client', [
+  z.object({
+    client: z.literal('web'),
+    next: z.string().refine(isAccountNext).optional(),
+  }),
+  z.object({
+    client: z.literal('desktop'),
+    // The app listens on 127.0.0.1:<port> for the one-time code.
+    port: z.coerce.number().int().min(1024).max(65535),
+    challenge: z.string().regex(PKCE_PATTERN),
+  }),
+]);
+export type GoogleStartQuery = z.infer<typeof GoogleStartQuery>;
+
+/** Desktop: trades the one-time code (plus its own verifier) for a session. */
+export const GoogleExchangeInput = z.object({
+  code: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  verifier: z.string().regex(PKCE_PATTERN),
+  device: z.object({
+    label: z.string().min(1).max(120),
+    platform: z.enum(['macos', 'windows', 'linux']),
+    appVersion: z.string().min(1).max(40),
+  }).optional(),
+});
+export type GoogleExchangeInput = z.infer<typeof GoogleExchangeInput>;
 
 // ─────────────────────────────────────────────────────────
 // Password reset and email verification (F2-05)
