@@ -39,7 +39,7 @@ export const site = {
 // Installers are attached to GitHub Releases by .github/workflows/release.yml
 // with fixed file names, so these links always point at the latest published
 // release. Bump `version` when a release is published.
-const latestDownload = 'https://github.com/kayaramazan/volt-releases/releases/latest/download';
+const latestDownload = 'https://github.com/kayaramazan/chita-releases/releases/latest/download';
 
 export const release = {
   version: '0.5.1',
