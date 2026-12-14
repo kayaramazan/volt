@@ -19,9 +19,17 @@ export const site = {
   description:
     'Send requests in under a second. Works offline with no account. Share workspaces, history and reviews with your team when you want to.',
   tagline: 'No telemetry. Your requests never touch our servers.',
-  company: '[YOUR COMPANY]',
-  companyAddress: '[ADDRESS]',
+  company: 'FLINK',
+  companyUrl: 'https://flinksoft.com',
+  /** Postal address; `null` leaves it out of the legal pages. */
+  companyAddress: null as string | null,
   contactEmail: null as string | null, // e.g. 'hello@getchita.com'
+  /** Where the legal pages send people while there is no contact address. */
+  contactUrl: 'https://flinksoft.com',
+  /** Shown as "Last updated" on the privacy policy and the terms. */
+  legalUpdated: '14 December 2026',
+  /** Country whose law governs the terms; `null` leaves the sentence out. */
+  governingLaw: null as string | null,
   /** Sign in to the web account area (company, members, billing, trial). */
   signInUrl: (accountEnabled ? '/signin/' : null) as string | null,
   releaseNotesUrl: null as string | null,
@@ -45,7 +53,8 @@ export const release = {
     linuxAppImage: `${latestDownload}/Chita-linux-x86_64.AppImage` as string | null,
     linuxDeb: `${latestDownload}/Chita-linux-amd64.deb` as string | null,
   },
-  cliInstall: '[CLI INSTALL COMMAND]',
+  /** The CLI is not published yet; `null` hides its section on the download page. */
+  cliInstall: null as string | null,
 } as const;
 
 export const proof = [
