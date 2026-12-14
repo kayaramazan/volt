@@ -139,7 +139,7 @@ export function WelcomePage({ onImport, onSignIn, onSkip, onSeedDone }: Props) {
 
         {/* Tiny privacy note — sets expectations for offline-first */}
         <p className="text-center text-[10px] text-text-muted">
-          Everything you do here stays on this device until you sign in.
+          Everything you do here stays on this device. After you sign in, sync a workspace to see it on your other devices.
         </p>
       </div>
     </div>
