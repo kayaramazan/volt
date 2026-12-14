@@ -29,7 +29,7 @@ import { getState, setState } from '../db/queries';
 const execFileP = promisify(execFile);
 
 /** Public repository the installers are published to (.github/workflows/release.yml). The source repository is private. */
-export const UPDATE_REPO = 'kayaramazan/volt-releases';
+export const UPDATE_REPO = 'kayaramazan/chita-releases';
 // Unchanged by the Volt → Chita rename: 0.4.x apps only accept an update with this id.
 const BUNDLE_ID = 'dev.volt.app';
 const FIRST_CHECK_DELAY_MS = 15_000;
