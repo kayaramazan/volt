@@ -42,7 +42,7 @@ export const site = {
 const latestDownload = 'https://github.com/kayaramazan/volt-releases/releases/latest/download';
 
 export const release = {
-  version: '0.5.0',
+  version: '0.5.1',
   /** Download size in MB; `null` hides it. */
   sizeMb: null as string | null,
   minMacos: '10.15',
