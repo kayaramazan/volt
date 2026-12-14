@@ -12,7 +12,7 @@ export default function PrivacyPage() {
     <LegalLayout
       current="privacy"
       title="Privacy policy"
-      updated="[DATE]"
+      updated={site.legalUpdated}
       lead="A plain-English policy. We've kept it short and direct."
     >
       <section className="flex flex-col gap-3.5 rounded-[14px] border border-accent-border bg-accent-bg p-7">
@@ -33,6 +33,11 @@ export default function PrivacyPage() {
         <p>
           Your email and name, a hashed password, and a list of your devices (label, operating system, app version,
           last seen) so you can review and revoke sessions.
+        </p>
+        <h3>If you sign in with Google</h3>
+        <p>
+          Google tells us your name, your email address and an identifier for your Google account. We do not get
+          access to anything else in your Google account.
         </p>
         <h3>If you sync</h3>
         <p>
@@ -69,8 +74,9 @@ export default function PrivacyPage() {
 
       <LegalSection title="Who we share data with">
         <p>
-          Only the services we need to run Chita: our hosting provider ([PROVIDER], [REGION]), Polar for payments, and
-          [EMAIL PROVIDER] for invites, verification and password resets. We do not sell data.
+          Only the services we need to run Chita: our hosting provider (Amazon Web Services, Stockholm, Sweden),
+          Polar for payments, and our email provider (Güzel Hosting) for invites, verification, password resets and
+          the notification emails you can turn off. We do not sell data.
         </p>
       </LegalSection>
 
@@ -87,7 +93,8 @@ export default function PrivacyPage() {
 
       <LegalSection title="Contact">
         <p>
-          {site.company}, {site.companyAddress}.{' '}
+          {site.company}
+          {site.companyAddress ? `, ${site.companyAddress}` : ''}.{' '}
           {site.contactEmail ? (
             <>
               Write to{' '}
@@ -97,7 +104,13 @@ export default function PrivacyPage() {
               .
             </>
           ) : (
-            'Write to [CONTACT EMAIL].'
+            <>
+              Write to us through{' '}
+              <a href={site.contactUrl} className="text-text underline hover:text-accent">
+                {site.contactUrl.replace('https://', '')}
+              </a>
+              .
+            </>
           )}
         </p>
       </LegalSection>

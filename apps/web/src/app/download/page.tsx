@@ -46,29 +46,31 @@ export default function DownloadPage() {
           </div>
         </section>
 
-        <section className="border-t border-border">
-          <div className="container-site flex flex-wrap items-center gap-x-[72px] gap-y-10 py-[88px]">
-            <div className="flex min-w-[300px] flex-1 flex-col gap-3">
-              <p className="eyebrow">CLI</p>
-              <h2 className="text-[32px] font-bold leading-[1.15] tracking-tight">
-                The same requests, from your terminal.
-              </h2>
-              <p className="text-text-muted">
-                Run saved requests in scripts and CI with the collections and environments you already have.
-              </p>
+        {release.cliInstall && (
+          <section className="border-t border-border">
+            <div className="container-site flex flex-wrap items-center gap-x-[72px] gap-y-10 py-[88px]">
+              <div className="flex min-w-[300px] flex-1 flex-col gap-3">
+                <p className="eyebrow">CLI</p>
+                <h2 className="text-[32px] font-bold leading-[1.15] tracking-tight">
+                  The same requests, from your terminal.
+                </h2>
+                <p className="text-text-muted">
+                  Run saved requests in scripts and CI with the collections and environments you already have.
+                </p>
+              </div>
+              <div className="min-w-0 flex-[1.3] basis-[440px] overflow-x-auto rounded-xl border border-border bg-bg-elevated">
+                <div className="border-b border-border px-4 py-2.5 text-[13px] text-text-muted">Terminal</div>
+                <pre className="m-0 p-5 font-mono text-sm leading-[1.8]">
+                  <span className="text-text-muted">$</span> {release.cliInstall}
+                  {'\n'}
+                  <span className="text-text-muted">$</span> chita send &quot;Billing API/List invoices&quot; --env Staging
+                  {'\n'}
+                  <span className="text-success">200 OK</span> <span className="text-text-muted">· 42 ms · 1.8 KB</span>
+                </pre>
+              </div>
             </div>
-            <div className="min-w-0 flex-[1.3] basis-[440px] overflow-x-auto rounded-xl border border-border bg-bg-elevated">
-              <div className="border-b border-border px-4 py-2.5 text-[13px] text-text-muted">Terminal</div>
-              <pre className="m-0 p-5 font-mono text-sm leading-[1.8]">
-                <span className="text-text-muted">$</span> {release.cliInstall}
-                {'\n'}
-                <span className="text-text-muted">$</span> chita send &quot;Billing API/List invoices&quot; --env Staging
-                {'\n'}
-                <span className="text-success">200 OK</span> <span className="text-text-muted">· 42 ms · 1.8 KB</span>
-              </pre>
-            </div>
-          </div>
-        </section>
+          </section>
+        )}
 
         <section className="border-t border-border bg-bg-subtle">
           <div className="container-site grid grid-cols-1 gap-10 py-16 text-[15px] md:grid-cols-3">

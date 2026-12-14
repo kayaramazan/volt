@@ -2,9 +2,10 @@ import type { Metadata } from 'next';
 import { LegalLayout, LegalSection } from '@/components/LegalLayout';
 import { planLimits, pricing, site } from '@/content/site';
 
-// DRAFT. The structure and the product facts are in place; the legal wording
-// (entity, jurisdiction, refunds, liability) needs a lawyer before launch.
-// The page is kept out of search engines until then.
+// The product facts are in place. The legal wording (refunds, liability) is
+// standard wording that has not had a legal review, and the postal address and
+// the governing law are still unset in content/site.ts. The page is kept out
+// of search engines until then.
 export const metadata: Metadata = {
   title: 'Terms of service',
   description: 'The terms for using Chita and its paid plans.',
@@ -16,12 +17,17 @@ export default function TermsPage() {
     <LegalLayout
       current="terms"
       title="Terms of service"
-      updated="[DATE]"
-      lead="Draft. These terms are not final and have not had a legal review."
+      updated={site.legalUpdated}
+      lead="The terms for using Chita and its paid plans, in plain English."
     >
       <LegalSection title="Who we are">
         <p>
-          Chita is provided by {site.company}, {site.companyAddress}.
+          Chita is provided by {site.company}
+          {site.companyAddress ? `, ${site.companyAddress}` : ''} (
+          <a href={site.companyUrl} className="text-text underline hover:text-accent">
+            {site.companyUrl.replace('https://', '')}
+          </a>
+          ).
         </p>
       </LegalSection>
 
@@ -74,7 +80,12 @@ export default function TermsPage() {
       </LegalSection>
 
       <LegalSection title="Refunds">
-        <p>[REFUND POLICY]</p>
+        <p>
+          Every paid plan starts with a free trial, so you can try it before you pay. Once a billing period has
+          started we do not refund it, in full or in part, unless the law where you live gives you that right. If
+          you cancel, your plan stays active until the end of the period you paid for.
+        </p>
+        <p>If you think you were charged by mistake, write to us and we will put it right.</p>
       </LegalSection>
 
       <LegalSection title="Availability and changes">
@@ -92,8 +103,18 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="Liability and governing law">
-        <p>[LIABILITY TERMS] These terms are governed by the laws of [JURISDICTION].</p>
+      <LegalSection title={site.governingLaw ? 'Liability and governing law' : 'Liability'}>
+        <p>
+          Chita is provided as it is, without warranties of any kind, as far as the law allows. You are responsible
+          for the requests you send with it and for keeping your own copies of data that matters to you.
+        </p>
+        <p>
+          As far as the law allows, we are not liable for indirect or consequential loss, or for lost profits, data
+          or business. Our total liability to you is limited to the amount you paid us for Chita in the 12 months
+          before the claim. Nothing in these terms limits rights or liability that the law does not allow to be
+          limited.
+        </p>
+        {site.governingLaw && <p>These terms are governed by the laws of {site.governingLaw}.</p>}
       </LegalSection>
     </LegalLayout>
   );
