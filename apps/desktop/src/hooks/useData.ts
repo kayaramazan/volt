@@ -62,6 +62,23 @@ export function useCreateWorkspace() {
   });
 }
 
+/** "Sync this workspace": upload a workspace made while signed out to the account. */
+export function useSyncWorkspace() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => voltApi['workspace:sync']({ id }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['workspaces'] });
+      void qc.invalidateQueries({ queryKey: ['sync-status'] });
+    },
+    // A plan limit is shown by the caller with the plan's own wording.
+    onError: (err) => {
+      if (String(err instanceof Error ? err.message : err).includes('VOLT_ERR:PLAN_LIMIT_EXCEEDED')) return;
+      reportError('Could not sync workspace')(err);
+    },
+  });
+}
+
 export function useRenameWorkspace() {
   const qc = useQueryClient();
   return useMutation({

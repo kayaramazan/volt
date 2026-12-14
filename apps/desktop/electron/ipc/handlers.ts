@@ -67,6 +67,8 @@ import {
   listActiveConflicts,
   dismissConflict,
   getConflictById,
+  isNeverSyncedWorkspace,
+  promoteWorkspaceToCloud,
 } from '../core/db/queries';
 import { AuthExtInput, runAuthExt } from '../core/auth-ext';
 import { deepLinks, publicFetch } from '../core/deeplink-main';
@@ -695,6 +697,36 @@ async function dispatch<C extends IpcChannel>(channel: C, input: unknown): Promi
       // Open its live stream and record it as known for this account.
       void refreshRemoteWorkspaces().catch(() => undefined);
       return ws;
+    }
+    case 'workspace:sync': {
+      // "Sync this workspace": a workspace made while signed out joins the
+      // account. Server first, under the same id (so rows keep their ids),
+      // then the local flip; the regular push uploads its contents.
+      const { id } = input as { id: string };
+      const user = currentUser();
+      if (!user) throw new Error('Sign in to sync this workspace.');
+      const ws = getWorkspace(id);
+      if (!ws) throw new Error('Workspace not found.');
+      if (!ws.localOnly) return ws;
+      if (!isNeverSyncedWorkspace(id)) {
+        throw new Error(
+          'This workspace is a copy of one that was synced before, so it cannot be synced as is. Export its collections and import them into a synced workspace.',
+        );
+      }
+      // A run cut short after the server call left it registered: don't create it twice.
+      const remote = (await teamApi('GET', '/api/workspaces')) as { personal?: Array<{ id: string }> };
+      if (!(remote.personal ?? []).some((w) => w.id === id)) {
+        // F8-07: a plan refusal reaches the renderer with its code and details.
+        await teamApi('POST', '/api/workspaces', { id, name: ws.name }).catch((e) => {
+          throw voltIpcError(e);
+        });
+      }
+      const synced = promoteWorkspaceToCloud(id, user.id);
+      // Records it as known for this account and opens its live stream; the
+      // push (version check and first pull included) follows within a second.
+      void refreshRemoteWorkspaces().catch(() => undefined);
+      notifyDirty();
+      return synced;
     }
     case 'workspace:rename': {
       const { id, name } = input as { id: string; name: string };

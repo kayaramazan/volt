@@ -11,6 +11,7 @@ import {
   WifiOff,
   Cloud,
   CloudOff,
+  CloudUpload,
   Plus,
   Server,
   Settings2,
@@ -34,6 +35,7 @@ import { lazy, Suspense } from 'react';
 import { readOnlyCause } from '@/lib/readonly';
 import { planStatusOf, syncTooltipPlanLine } from '@/lib/plan';
 import { NotificationsBell } from '@/components/collab/CollabBar';
+import { useSyncWorkspaceAction } from '@/hooks/useSyncWorkspaceAction';
 
 // F1-02: viewer-only UI, loaded only when a viewer workspace is shown.
 const ViewerBadge = lazy(() => import('@/components/readonly/ReadOnlyUi').then((m) => ({ default: m.ViewerBadge })));
@@ -72,10 +74,12 @@ export function TopBar() {
   const { open: openModal } = useModals();
 
   // Build workspace options — flat list of personal + team
+  const signedIn = !!authStatus?.loggedIn;
   const workspaceOptions = [
     ...(workspaces?.personal ?? []).map((w) => ({
       value: w.id,
-      label: w.name,
+      // Signed in, a workspace made while signed out does not sync: say so.
+      label: signedIn && (w as { localOnly?: boolean }).localOnly ? `${w.name} · This computer` : w.name,
     })),
     ...(workspaces?.team ?? []).map((w) => ({
       value: w.id,
@@ -184,6 +188,11 @@ export function TopBar() {
             status={syncStatus}
             loggedIn={authStatus?.loggedIn ?? false}
             planLine={refusedCount > 0 ? syncTooltipPlanLine(refusedCount) : null}
+            localWorkspace={
+              signedIn
+                ? ((workspaces?.personal ?? []).find((w) => w.id === workspaceId && (w as { localOnly?: boolean }).localOnly) ?? null)
+                : null
+            }
           />
         )}
         {authStatus?.loggedIn && viewOnlyPending && viewOnlyPending.count > 0 && (
@@ -229,14 +238,33 @@ function SyncIndicator({
   status,
   loggedIn,
   planLine = null,
+  localWorkspace = null,
 }: {
   status: { state?: string; pendingChanges?: number } | undefined;
   loggedIn: boolean;
   /** F8-03: permanent tooltip line for rows kept on this device (never turns red). */
   planLine?: string | null;
+  /** Signed in, and the open workspace was made while signed out (it does not sync). */
+  localWorkspace?: { id: string; name: string } | null;
 }) {
   const { workspaceId } = useSelection();
   const { open: openModal } = useModals();
+  const syncAction = useSyncWorkspaceAction();
+
+  if (loggedIn && localWorkspace) {
+    return (
+      <button
+        type="button"
+        onClick={() => void syncAction.run(localWorkspace)}
+        disabled={syncAction.isPending}
+        className="flex items-center gap-1.5 rounded-md border border-accent/40 bg-accent/10 px-2 py-1 text-xs font-medium text-accent hover:bg-accent/20 disabled:opacity-60"
+        title="This workspace was made while signed out and stays on this computer. Sync it to your account to see it on your other devices."
+      >
+        <CloudUpload size={12} />
+        <span>{syncAction.isPending ? 'Syncing…' : 'Sync this workspace'}</span>
+      </button>
+    );
+  }
 
   if (!loggedIn) {
     // Offline by choice: invite a sign-in (sync across devices, teams) without nagging.

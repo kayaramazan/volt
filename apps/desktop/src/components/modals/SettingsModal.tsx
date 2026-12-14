@@ -29,6 +29,7 @@ import {
   useTeams,
   useWorkspaces,
 } from '@/hooks/useData';
+import { useSyncWorkspaceAction } from '@/hooks/useSyncWorkspaceAction';
 import { useTheme, type ThemePref } from '@/stores/theme';
 import { Select } from '@/components/ui/Select';
 import { formatRelativeTime } from '@/lib/util';
@@ -337,6 +338,7 @@ function WorkspaceSection({ open, onClose }: { open: boolean; onClose: () => voi
   const { data: workspaces } = useWorkspaces();
   const rename = useRenameWorkspace();
   const remove = useDeleteWorkspace();
+  const syncAction = useSyncWorkspaceAction();
   const all = [...(workspaces?.personal ?? []), ...(workspaces?.team ?? [])];
   const current = all.find((w) => w.id === workspaceId) ?? null;
   const [name, setName] = useState('');
@@ -360,8 +362,9 @@ function WorkspaceSection({ open, onClose }: { open: boolean; onClose: () => voi
     );
   }
 
-  // Personal workspaces while signed in; the server rejects anything else with 404.
-  const canMove = !current.ownerTeamId && !!authStatus?.loggedIn;
+  const localOnly = !!(current as { localOnly?: boolean }).localOnly;
+  // Synced personal workspaces while signed in; the server rejects anything else with 404.
+  const canMove = !current.ownerTeamId && !!authStatus?.loggedIn && !localOnly;
   const trimmed = name.trim();
   const dirty = trimmed.length > 0 && trimmed !== current.name;
 
@@ -377,7 +380,6 @@ function WorkspaceSection({ open, onClose }: { open: boolean; onClose: () => voi
 
   async function confirmDelete() {
     if (!current) return;
-    const localOnly = !!(current as { localOnly?: boolean }).localOnly;
     const synced = !localOnly && (!!current.ownerTeamId || !!authStatus?.loggedIn);
     // The copy is "question\n\ndetails": the question becomes the title.
     const [title, ...details] = deleteWorkspaceConfirm(current.name, synced).split('\n\n');
@@ -408,6 +410,25 @@ function WorkspaceSection({ open, onClose }: { open: boolean; onClose: () => voi
             Rename
           </Button>
         </form>
+        {localOnly && (
+          <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-bg-elevated p-2">
+            <p className="text-[11px] text-text-muted">
+              {authStatus?.loggedIn
+                ? 'On this computer only. It was made while signed out, so it does not sync.'
+                : 'On this computer only. Sign in to sync it to your other devices.'}
+            </p>
+            {authStatus?.loggedIn && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => void syncAction.run(current)}
+                disabled={syncAction.isPending}
+              >
+                {syncAction.isPending ? 'Syncing…' : 'Sync this workspace'}
+              </Button>
+            )}
+          </div>
+        )}
         <div className="flex items-center justify-between pt-1">
           <p className="text-[11px] text-text-muted">
             {current.ownerTeamId ? 'Team workspace' : 'Personal workspace'}

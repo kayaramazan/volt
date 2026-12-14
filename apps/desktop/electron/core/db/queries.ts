@@ -170,6 +170,54 @@ export function updateWorkspaceFromRemote(
   return getWorkspace(id);
 }
 
+/** Tables whose rows carry `remote_revision` ('0' = the server never saw the row). */
+const SYNCED_ROW_TABLES = ['collections', 'api_requests', 'environments', 'workspace_globals', 'chain_boards'] as const;
+
+/**
+ * True when neither the workspace nor any of its rows has ever been on the
+ * server. Only such a workspace can be uploaded with "Sync this workspace":
+ * an offline copy of a workspace this account lost access to still holds row
+ * ids that live in that other workspace on the server, which refuses them.
+ */
+export function isNeverSyncedWorkspace(id: string): boolean {
+  const ws = getWorkspace(id);
+  if (!ws || ws.remoteRevision !== '0') return false;
+  const db = getRawDb();
+  return SYNCED_ROW_TABLES.every((table) => {
+    const row = db
+      .prepare(`SELECT 1 AS x FROM ${table} WHERE workspace_id = ? AND remote_revision <> '0' LIMIT 1`)
+      .all(id)[0];
+    return row === undefined;
+  });
+}
+
+/**
+ * "Sync this workspace": a workspace created while signed out becomes this
+ * account's synced personal workspace. The caller has registered it on the
+ * server under the same id. Every live collection, request and environment is
+ * marked dirty as a whole row (no field list: the server has none of them), so
+ * the next push uploads them. Registry rows (globals, chain boards) were
+ * already written dirty, except boards kept on this device for their size,
+ * which stay that way. Tombstones are dropped: the server never had those rows.
+ */
+export function promoteWorkspaceToCloud(id: string, ownerUserId: string) {
+  const ts = now();
+  getDb().transaction((tx) => {
+    tx.update(workspaces)
+      .set({ localOnly: false, ownerUserId, ownerTeamId: null, dirty: true, updatedAt: ts })
+      .where(eq(workspaces.id, id))
+      .run();
+    tx.delete(apiRequests).where(and(eq(apiRequests.workspaceId, id), sql`${apiRequests.deletedAt} IS NOT NULL`)).run();
+    tx.delete(collections).where(and(eq(collections.workspaceId, id), sql`${collections.deletedAt} IS NOT NULL`)).run();
+    tx.delete(environments).where(and(eq(environments.workspaceId, id), sql`${environments.deletedAt} IS NOT NULL`)).run();
+    tx.update(collections).set({ dirty: true }).where(eq(collections.workspaceId, id)).run();
+    tx.update(apiRequests).set({ dirty: true, dirtyFields: null }).where(eq(apiRequests.workspaceId, id)).run();
+    tx.update(environments).set({ dirty: true }).where(eq(environments.workspaceId, id)).run();
+  });
+  invalidateMockRoutes(); // dropped collection tombstones may have held mocks
+  return getWorkspace(id);
+}
+
 export function deleteWorkspaceLocal(id: string) {
   // Hard delete locally — cascade clears child rows.
   // For cloud workspaces, the sync engine will issue a server-side soft delete

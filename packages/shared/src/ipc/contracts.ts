@@ -427,6 +427,12 @@ export const WorkspaceRenameContract = {
   output: Workspace,
 } as const;
 
+/** "Sync this workspace": upload a workspace made while signed out to the signed-in account. */
+export const WorkspaceSyncContract = {
+  input: z.object({ id: uuid }),
+  output: Workspace,
+} as const;
+
 export const WorkspaceDeleteContract = {
   input: z.object({ id: uuid }),
   output: z.object({ deleted: z.boolean() }),
@@ -1132,6 +1138,7 @@ export const IPC = {
   'workspace:list': WorkspaceListContract,
   'workspace:create': WorkspaceCreateContract,
   'workspace:rename': WorkspaceRenameContract,
+  'workspace:sync': WorkspaceSyncContract,
   'workspace:delete': WorkspaceDeleteContract,
 
   'collection:list': CollectionListContract,

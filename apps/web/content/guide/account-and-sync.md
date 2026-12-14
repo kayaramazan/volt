@@ -30,7 +30,8 @@ If you chose **Continue offline**, the top bar shows **Sign in to sync** instead
 
 ![Settings window showing the signed-in account and plan](account-and-sync-1-dark.png)
 
-- A workspace you create **while signed in** is synced to your account. A workspace you create while signed out stays on this computer.
+- A workspace you create **while signed in** is synced to your account. A workspace you create while signed out stays on this computer, and the workspace list marks it **· This computer** once you sign in.
+- To sync one of those, open it and choose **Sync this workspace** in the top bar (or in **Settings** → **Workspace**). Its collections, requests, environments, globals and chains are uploaded and appear on your other devices; it then counts toward your plan's synced workspaces.
 - The sync covers collections, requests, environments, globals created under **Globals** in the Environments tab, chain boards and mock definitions.
 - **Never synced:** request history, and the value of any variable marked secret. See [Privacy and security](/guide/privacy-and-security/).
 
